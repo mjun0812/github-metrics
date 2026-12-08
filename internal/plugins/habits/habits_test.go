@@ -127,6 +127,45 @@ func TestRun_NonPushFiltered(t *testing.T) {
 	}
 }
 
+func repoEv(repo string, when time.Time) string {
+	return `{"type":"PushEvent","repo":{"name":"` + repo + `"},"created_at":"` + when.UTC().Format(time.RFC3339) + `"}`
+}
+
+// TestRun_SkippedRepositories asserts plugin_habits_skipped and the
+// global repositories_skipped drop push events before they are counted.
+func TestRun_SkippedRepositories(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)
+	body := `[` + repoEv("octocat/kept", now) + `,` +
+		repoEv("octocat/Beta", now.Add(-1*time.Hour)) + `,` +
+		repoEv("other/gamma", now.Add(-2*time.Hour)) + `]`
+	pc := pcWith(t, body, map[string]any{
+		"plugin_habits_skipped": "beta",
+		"repositories_skipped":  "Other/Gamma",
+	})
+	out, err := habits.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*habits.Result)
+	total := 0
+	for _, n := range r.Charts.Hours {
+		total += n
+	}
+	if total != 1 || r.Charts.Hours[14] != 1 {
+		t.Errorf("Hours = %v, want only octocat/kept, at 14h", r.Charts.Hours)
+	}
+
+	pc = pcWith(t, `[`+repoEv("octocat/beta", now)+`]`, map[string]any{"plugin_habits_skipped": "beta"})
+	out, err = habits.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r := out.(*habits.Result); !r.Skipped {
+		t.Errorf("only skipped repositories should yield Skipped; got %+v", r)
+	}
+}
+
 func TestRun_CommitsPerDay(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()

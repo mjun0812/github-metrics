@@ -22,6 +22,7 @@ This plugin displays a list of chosen featured repositories.
 | `plugin_repositories_random` | Featured random repositories | `0` | no | number |
 | `plugin_repositories_order` | Featured repositories display order | `featured, pinned, starred, random` | no | array |
 | `plugin_repositories_forks` | Include repositories forks | `no` | no | boolean |
+| `plugin_repositories_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
 | `plugin_repositories_affiliations` | Repositories affiliations | `owner` | no | array |
 <!-- AUTOGEN_END: config-table -->
 

@@ -3,6 +3,7 @@ package languages_test
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
@@ -238,5 +239,34 @@ func TestRun_Ignored(t *testing.T) {
 	// Now Other only holds Shell (300).
 	if r.Other.Size != 300 {
 		t.Errorf("Other.Size = %d, want 300 (Shell only)", r.Other.Size)
+	}
+}
+
+// TestRun_SkippedRepositories asserts plugin_languages_skipped, and the
+// global repositories_skipped it inherits, drop repositories from the
+// totals.
+func TestRun_SkippedRepositories(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		inputs map[string]any
+	}{
+		{"plugin list", map[string]any{"plugin_languages_skipped": "beta, octocat/gamma"}},
+		{"global list", map[string]any{"plugin_languages_skipped": "beta", "repositories_skipped": "octocat/gamma"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tc.inputs["plugin_languages"] = true
+			r := runWith(t, octocatRepos(), tc.inputs)
+			got := map[string]int{}
+			for _, f := range r.Favorites {
+				got[f.Name] = f.Size
+			}
+			want := map[string]int{"Go": 6000, "JavaScript": 2000}
+			if !reflect.DeepEqual(got, want) {
+				t.Errorf("favorites = %v, want %v (octocat/alpha only)", got, want)
+			}
+		})
 	}
 }

@@ -71,8 +71,8 @@ type recentInputs struct {
 	load       int
 	categories map[string]struct{}
 	sections   []string
-	// pluginInputs is reused to keep alias / ignored handling in sync
-	// with standard mode.
+	// pluginInputs is reused to keep alias / ignored / skipped handling
+	// in sync with standard mode.
 	standard inputs
 }
 
@@ -200,7 +200,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	for _, pe := range pushes {
-		if pe.CreatedAt.Before(cutoff) {
+		if pe.CreatedAt.Before(cutoff) || pluginutil.RepoInSet(pe.Repo.Name, in.standard.skipped) {
 			continue
 		}
 		if _, seen := seenRepos[pe.Repo.Name]; !seen {

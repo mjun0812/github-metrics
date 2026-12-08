@@ -1,6 +1,7 @@
 package pluginutil_test
 
 import (
+	"maps"
 	"reflect"
 	"testing"
 
@@ -147,6 +148,94 @@ func TestNextPageFromLink(t *testing.T) {
 			t.Parallel()
 			if got := pluginutil.NextPageFromLink(tc.in); got != tc.want {
 				t.Errorf("NextPageFromLink(%q) = %d, want %d", tc.in, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestReadRepoSet(t *testing.T) {
+	cases := []struct {
+		name string
+		in   any
+		want map[string]struct{}
+	}{
+		{"absent", nil, map[string]struct{}{}},
+		{"comma-and-newline", " A, owner/B \r\nc\n\n", map[string]struct{}{"a": {}, "owner/b": {}, "c": {}}},
+		{"slice", []string{"X", " "}, map[string]struct{}{"x": {}}},
+		{"any-slice", []any{"Owner/Y"}, map[string]struct{}{"owner/y": {}}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			in := map[string]any{}
+			if tc.in != nil {
+				in["k"] = tc.in
+			}
+			if got := pluginutil.ReadRepoSet(in, "k"); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("ReadRepoSet = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRepoInSet(t *testing.T) {
+	set := pluginutil.ReadRepoSet(map[string]any{"k": "alpha, owner/beta"}, "k")
+	cases := []struct {
+		repo string
+		want bool
+	}{
+		{"someone/Alpha", true},
+		{"OWNER/beta", true},
+		{"other/beta", false},
+		{"alpha", true},
+		{"gamma", false},
+	}
+	for _, tc := range cases {
+		if got := pluginutil.RepoInSet(tc.repo, set); got != tc.want {
+			t.Errorf("RepoInSet(%q) = %v, want %v", tc.repo, got, tc.want)
+		}
+	}
+	if pluginutil.RepoInSet("any/repo", nil) {
+		t.Error("RepoInSet with an empty set = true, want false")
+	}
+}
+
+func TestReadSkippedRepos(t *testing.T) {
+	in := map[string]any{"k": "alpha", "repositories_skipped": "Owner/Beta\ngamma"}
+	want := map[string]struct{}{"alpha": {}, "owner/beta": {}, "gamma": {}}
+	if got := pluginutil.ReadSkippedRepos(in, "k"); !reflect.DeepEqual(got, want) {
+		t.Errorf("ReadSkippedRepos = %v, want %v", got, want)
+	}
+}
+
+func TestReadIgnoredUsers(t *testing.T) {
+	// Upstream's users_ignored default (source/plugins/base/metadata.yml).
+	defaults := map[string]struct{}{
+		"github-actions[bot]":     {},
+		"dependabot[bot]":         {},
+		"dependabot-preview[bot]": {},
+		"actions-user":            {},
+		"action@github.com":       {},
+	}
+	withOwn := map[string]struct{}{"me": {}}
+	maps.Copy(withOwn, defaults)
+	cases := []struct {
+		name string
+		in   map[string]any
+		want map[string]struct{}
+	}{
+		{"absent uses defaults", map[string]any{}, defaults},
+		{"own list adds to defaults", map[string]any{"k": "Me"}, withOwn},
+		{
+			"explicit replaces defaults",
+			map[string]any{"k": "me", "users_ignored": "Bot@Example.com"},
+			map[string]struct{}{"me": {}, "bot@example.com": {}},
+		},
+		{"explicit empty disables defaults", map[string]any{"users_ignored": ""}, map[string]struct{}{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pluginutil.ReadIgnoredUsers(tc.in, "k"); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("ReadIgnoredUsers = %v, want %v", got, tc.want)
 			}
 		})
 	}

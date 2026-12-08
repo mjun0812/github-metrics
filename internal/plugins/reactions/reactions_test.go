@@ -5,9 +5,11 @@ import (
 	"errors"
 	"flag"
 	"io"
+	"maps"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -117,6 +119,54 @@ func TestRun_AggregatesReactionContent(t *testing.T) {
 	// absolute display: score == percentage == value/total.
 	if got := r.List["HEART"].Score; got < 0.49 || got > 0.51 {
 		t.Errorf("HEART score = %v, want ~0.5", got)
+	}
+}
+
+// TestRun_IgnoredUsers asserts plugin_reactions_ignored and the global
+// users_ignored (including its bot defaults) drop reactions by user,
+// keeping reactions whose user is gone.
+func TestRun_IgnoredUsers(t *testing.T) {
+	t.Parallel()
+	body := `{"data":{"user":{
+		"issues":{"totalCount":1,"nodes":[
+			{"reactions":{"totalCount":3,"nodes":[
+				{"content":"HEART","user":{"login":"Hubot"}},
+				{"content":"ROCKET","user":{"login":"dependabot[bot]"}},
+				{"content":"EYES","user":null}
+			]}}
+		]},
+		"issueComments":{"totalCount":1,"nodes":[
+			{"reactions":{"totalCount":2,"nodes":[
+				{"content":"THUMBS_UP","user":{"login":"octocat"}},
+				{"content":"LAUGH","user":{"login":"renovate[bot]"}}
+			]}}
+		]}
+	}}}`
+	cases := []struct {
+		name   string
+		inputs map[string]any
+		want   []string
+	}{
+		{"plugin_reactions_ignored adds to default users_ignored", map[string]any{"plugin_reactions_ignored": "hubot"}, []string{"EYES", "LAUGH", "THUMBS_UP"}},
+		{"explicit users_ignored replaces the default", map[string]any{"users_ignored": "renovate[bot]"}, []string{"EYES", "HEART", "ROCKET", "THUMBS_UP"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			inputs := map[string]any{"user": "octocat", "plugin_reactions": true}
+			for k, v := range tc.inputs {
+				inputs[k] = v
+			}
+			pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: inputs, GraphQL: newGQL(t, body)}
+			out, err := reactions.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			got := slices.Sorted(maps.Keys(out.(*reactions.Result).List))
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("reactions = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

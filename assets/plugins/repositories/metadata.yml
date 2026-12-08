@@ -75,6 +75,19 @@ inputs:
     type: boolean
     default: no
 
+  plugin_repositories_skipped:
+    description: |
+      Skipped repositories
+
+      Applies to the featured and random repositories, not to the live pinned and starred fetches.
+    type: array
+    format:
+      - newline-separated
+      - comma-separated
+    default: ""
+    example: my-repo-1, my-repo-2, owner/repo-3, ...
+    inherits: repositories_skipped
+
   plugin_repositories_affiliations:
     description: |
       Repositories affiliations

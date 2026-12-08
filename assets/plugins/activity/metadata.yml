@@ -101,6 +101,7 @@ inputs:
       - `star`: Starring of repositories
       - `public`: Repositories made public
       - `member`: Addition of new collaborator in repository
+      - `other`: Any other event type
     type: array
     format: comma-separated
     default: all
@@ -120,3 +121,4 @@ inputs:
       - star
       - member
       - public
+      - other

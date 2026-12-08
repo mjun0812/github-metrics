@@ -18,7 +18,7 @@ This plugin display repositories contributors from a commit range along with add
 | `plugin_contributors` | Enable contributors plugin | `no` | no | boolean |
 | `plugin_contributors_base` | Base reference | `` | no | string |
 | `plugin_contributors_head` | Head reference | `master` | no | string |
-| `plugin_contributors_ignored` | Ignored users | `` | no | array |
+| `plugin_contributors_ignored` | Ignored users (inherits [`users_ignored`](core.md)) | `` | no | array |
 | `plugin_contributors_contributions` | Contributions count | `no` | no | boolean |
 | `plugin_contributors_sections` | Displayed sections | `contributors` | no | array |
 | `plugin_contributors_categories` | Contribution categories | `{ "📚 Documentation": ["README.md", "docs/**"], "💻 Code": ["source/**", "src/**"], "#️⃣ Others": ["*"] }` | no | json |

@@ -131,7 +131,7 @@ func (p *languagesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 
 	totals := map[string]*acc{}
 	for _, repo := range repos {
-		if _, drop := in.skipped[repo.NameWithOwner]; drop {
+		if pluginutil.RepoInSet(repo.NameWithOwner, in.skipped) {
 			continue
 		}
 		if repo.IsFork && !includeForks {
@@ -307,7 +307,7 @@ func parseInputs(in map[string]any) inputs {
 		other:    true,
 		sections: []string{"most-used"},
 		ignored:  map[string]struct{}{},
-		skipped:  map[string]struct{}{},
+		skipped:  pluginutil.ReadSkippedRepos(in, "plugin_languages_skipped"),
 		aliases:  map[string]string{},
 		colors:   map[string]string{},
 	}
@@ -322,9 +322,6 @@ func parseInputs(in map[string]any) inputs {
 	}
 	for _, s := range pluginutil.ReadCSV(in, "plugin_languages_ignored") {
 		out.ignored[s] = struct{}{}
-	}
-	for _, s := range pluginutil.ReadCSV(in, "plugin_languages_skipped") {
-		out.skipped[s] = struct{}{}
 	}
 	for _, s := range pluginutil.ReadCSV(in, "plugin_languages_aliases") {
 		from, to, ok := splitPair(s, ":")

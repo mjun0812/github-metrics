@@ -17,7 +17,7 @@ This plugin displays coding habits based on recent activity, such as active hour
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_habits` | Enable habits plugin | `no` | no | boolean |
 | `plugin_habits_from` | Events to use | `200` | no | number |
-| `plugin_habits_skipped` | Skipped repositories | `` | no | array |
+| `plugin_habits_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
 | `plugin_habits_days` | Event maximum age | `14` | no | number |
 | `plugin_habits_facts` | Mildly interesting facts | `yes` | no | boolean |
 | `plugin_habits_charts` | Charts | `yes` | no | boolean |

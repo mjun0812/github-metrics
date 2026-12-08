@@ -23,7 +23,7 @@ This plugin displays overall user reactions on recent issues, comments and discu
 | `plugin_reactions_days` | Comments maximum age | `0` | no | number |
 | `plugin_reactions_display` | Display mode | `absolute` | no | string |
 | `plugin_reactions_details` | Additional details | `` | no | array |
-| `plugin_reactions_ignored` | Ignored users | `` | no | array |
+| `plugin_reactions_ignored` | Ignored users (inherits [`users_ignored`](core.md)) | `` | no | array |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

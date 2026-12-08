@@ -118,6 +118,13 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	}
 
 	// Collect raw reaction contents and count scanned comments.
+	// Like upstream, reactions by ignored users are dropped; a reaction
+	// whose user is gone (deleted account) is kept.
+	ignored := pluginutil.ReadIgnoredUsers(pc.Inputs, "plugin_reactions_ignored")
+	isIgnored := func(login string) bool {
+		_, ok := ignored[strings.ToLower(login)]
+		return ok
+	}
 	counts := map[string]int{}
 	comments := 0
 	if resp.User.IssueComments != nil {
@@ -130,7 +137,7 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 				continue
 			}
 			for _, react := range n.Reactions.Nodes {
-				if react == nil {
+				if react == nil || (react.User != nil && isIgnored(react.User.Login)) {
 					continue
 				}
 				counts[string(react.Content)]++
@@ -147,7 +154,7 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 				continue
 			}
 			for _, react := range n.Reactions.Nodes {
-				if react == nil {
+				if react == nil || (react.User != nil && isIgnored(react.User.Login)) {
 					continue
 				}
 				counts[string(react.Content)]++

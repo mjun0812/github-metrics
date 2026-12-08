@@ -17,7 +17,7 @@ This plugin can display which languages you use across all repositories you cont
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_languages` | Enable languages plugin | `no` | no | boolean |
 | `plugin_languages_ignored` | Ignored languages | `` | no | array |
-| `plugin_languages_skipped` | Skipped repositories | `` | no | array |
+| `plugin_languages_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
 | `plugin_languages_limit` | Display limit | `8` | no | number |
 | `plugin_languages_threshold` | Display threshold (percentage) | `0%` | no | string |
 | `plugin_languages_other` | Group unknown, ignored and over-limit languages into "Other" category | `no` | no | boolean |

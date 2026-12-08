@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/config"
@@ -167,6 +168,28 @@ func TestRun_Skipped(t *testing.T) {
 	r := run(t, nil, nil)
 	if !r.Skipped {
 		t.Errorf("expected Skipped=true; got %+v", r)
+	}
+}
+
+// TestRun_SkippedRepositories asserts plugin_repositories_skipped, and
+// the global repositories_skipped it inherits, drop repositories.
+func TestRun_SkippedRepositories(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		inputs map[string]any
+	}{
+		{"plugin list", map[string]any{"plugin_repositories_skipped": "alpha, octocat/gamma"}},
+		{"global list", map[string]any{"plugin_repositories_skipped": "alpha", "repositories_skipped": "octocat/gamma"}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := nameList(run(t, octocatRepos(), tc.inputs).Featured)
+			if want := []string{"octocat/beta", "octocat/epsilon"}; !slices.Equal(got, want) {
+				t.Errorf("featured = %v, want %v", got, want)
+			}
+		})
 	}
 }
 
