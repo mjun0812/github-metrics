@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -46,6 +47,55 @@ const (
 	// x-ratelimit-remaining to "0" and x-ratelimit-reset to a reset epoch.
 	RateLimitPrimary
 )
+
+// StatusError carries the HTTP status of the final response of a
+// request that failed on a non-rate-limit status (typically 5xx): when
+// the retry budget is exhausted, or on the first response with a status
+// given to WithoutRetryOn.
+type StatusError struct {
+	StatusCode int
+	Status     string
+}
+
+func (statusErr *StatusError) Error() string {
+	if statusErr.Status != "" {
+		return "status " + statusErr.Status
+	}
+	return fmt.Sprintf("status %d", statusErr.StatusCode)
+}
+
+// Transient reports whether repeating the same request later can
+// succeed: 500 Internal Server Error and 503 Service Unavailable.
+//
+// 502 Bad Gateway and 504 Gateway Timeout are not transient for
+// GitHub's GraphQL API: they are how it gives up on a query that ran
+// past its execution time limit, so the same query fails the same way.
+// Observed 2026-12-10 against api.github.com: a UserRepositories page of
+// 100 repositories answered 502 about 10-11s after each of five
+// attempts; pages of 50 then succeeded. Other 5xx codes (501 Not
+// Implemented, 505 HTTP Version Not Supported, 511 Network
+// Authentication Required, ...) do not go away on retry either.
+func (statusErr *StatusError) Transient() bool {
+	return statusErr.StatusCode == http.StatusInternalServerError || statusErr.StatusCode == http.StatusServiceUnavailable
+}
+
+type noRetryStatusesKey struct{}
+
+// WithoutRetryOn returns a context whose requests are not retried on a
+// response with one of statuses: the first one fails at once, wrapping
+// a *StatusError. Other statuses, rate-limit responses and transport
+// errors are retried as usual. It is for callers with a better remedy
+// than repeating the same request, such as asking for a smaller page: a
+// query that hits GitHub's GraphQL timeout (502 or 504) times out again
+// on every retry.
+func WithoutRetryOn(ctx context.Context, statuses ...int) context.Context {
+	return context.WithValue(ctx, noRetryStatusesKey{}, statuses)
+}
+
+func retryDisabledOn(ctx context.Context, status int) bool {
+	statuses, _ := ctx.Value(noRetryStatusesKey{}).([]int)
+	return slices.Contains(statuses, status)
+}
 
 // RateLimitedError is returned (or wrapped) when all retry attempts are
 // exhausted due to a GitHub rate-limit response, or when the requested
@@ -183,9 +233,9 @@ type Client struct {
 type Options struct {
 	// UserAgent overrides DefaultUserAgent.
 	UserAgent string
-	// Logger receives retry/backoff messages. nil falls back to a
-	// no-op slog handler so production binaries can route logs
-	// explicitly.
+	// Logger receives retry/backoff messages; failed attempts that are
+	// retried are logged at Warn. nil falls back to a no-op slog handler
+	// so production binaries can route logs explicitly.
 	Logger *slog.Logger
 	// Transport is the underlying RoundTripper. nil uses
 	// retryablehttp's default (which wraps http.DefaultTransport).
@@ -288,8 +338,15 @@ func rateLimitErrorHandler(resp *http.Response, err error, numTries int) (*http.
 		return nil, fmt.Errorf("%sgiving up after %d attempt(s): %w", prefix, numTries, rle)
 	}
 
-	// Default behavior: mirror retryablehttp's own tail (client.go:836-842).
+	// Default behavior: mirror retryablehttp's own tail (client.go:836-842),
+	// but keep the final HTTP status as a typed error so callers can
+	// classify it (e.g. a 502 from an over-heavy GraphQL page should
+	// shrink the page, not fail the fetch).
 	if err == nil {
+		if resp != nil {
+			return nil, fmt.Errorf("giving up after %d attempt(s): %w", numTries,
+				&StatusError{StatusCode: resp.StatusCode, Status: resp.Status})
+		}
 		return nil, fmt.Errorf("giving up after %d attempt(s)", numTries)
 	}
 	return nil, fmt.Errorf("giving up after %d attempt(s): %w", numTries, err)
@@ -411,7 +468,10 @@ func cloneOrNew(h http.Header) http.Header {
 }
 
 // checkRetry implements the project's retry policy:
-//   - 5xx: always retry (transient).
+//   - A status given to WithoutRetryOn: NOT retried → *StatusError.
+//   - 501 Not Implemented: NOT retried → *StatusError; the server does
+//     not support the request, so repeating it cannot help.
+//   - Other 5xx: retry.
 //   - 429 with Retry-After within the cap: retry honoring the header.
 //   - 429 with Retry-After beyond the cap: NOT retried → ErrorHandler returns *RateLimitedError.
 //   - 429 without rate-limit headers: retry with default backoff.
@@ -438,6 +498,11 @@ func checkRetry(ctx context.Context, resp *http.Response, err error) (bool, erro
 	if resp == nil {
 		return true, nil
 	}
+	if retryDisabledOn(ctx, resp.StatusCode) {
+		// A non-nil error sends the response to ErrorHandler, which
+		// wraps it as "giving up after 1 attempt(s): status ...".
+		return false, &StatusError{StatusCode: resp.StatusCode, Status: resp.Status}
+	}
 	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusForbidden {
 		wait, isRL := rateLimitWait(resp)
 		if isRL {
@@ -456,6 +521,9 @@ func checkRetry(ctx context.Context, resp *http.Response, err error) (bool, erro
 		}
 		// 429 without rate-limit headers: retry with default backoff.
 		return true, nil
+	}
+	if resp.StatusCode == http.StatusNotImplemented {
+		return false, &StatusError{StatusCode: resp.StatusCode, Status: resp.Status}
 	}
 	if resp.StatusCode >= 500 && resp.StatusCode <= 599 {
 		return true, nil
@@ -493,11 +561,26 @@ func rateLimitAwareBackoff(min, max time.Duration, attemptNum int, resp *http.Re
 	return retryablehttp.DefaultBackoff(min, max, attemptNum, resp)
 }
 
-// slogAdapter bridges retryablehttp's Logger interface onto slog.
+// slogAdapter bridges retryablehttp's LeveledLogger interface onto
+// slog. A failed attempt is logged at Warn so problems that a later
+// retry recovers from stay visible: retryablehttp reports a transport
+// error as "request failed" (Error) and each retry, with the failed
+// response's status, as "retrying request" (Debug).
 type slogAdapter struct {
 	logger *slog.Logger
 }
 
-func (a *slogAdapter) Printf(format string, v ...any) {
-	a.logger.Debug(fmt.Sprintf(format, v...))
+// retryingRequestMsg is the message retryablehttp logs before each retry.
+const retryingRequestMsg = "retrying request"
+
+func (a *slogAdapter) Error(msg string, kv ...any) { a.logger.Warn(msg, kv...) }
+func (a *slogAdapter) Warn(msg string, kv ...any)  { a.logger.Warn(msg, kv...) }
+func (a *slogAdapter) Info(msg string, kv ...any)  { a.logger.Info(msg, kv...) }
+
+func (a *slogAdapter) Debug(msg string, kv ...any) {
+	if msg == retryingRequestMsg {
+		a.logger.Warn(msg, kv...)
+		return
+	}
+	a.logger.Debug(msg, kv...)
 }

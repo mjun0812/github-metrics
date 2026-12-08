@@ -3,6 +3,7 @@ package action
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -33,6 +34,9 @@ const DefaultOutputRetryDelay = 120 * time.Second
 type RetryPolicy struct {
 	Retries int           // total attempts = Retries + 1
 	Delay   time.Duration // wait between attempts
+	// Logger receives a Warn record for each failed attempt that is
+	// retried. nil uses slog.Default().
+	Logger *slog.Logger
 }
 
 // Do invokes fn up to (Retries + 1) times. It retries when fn's
@@ -68,6 +72,12 @@ func (p RetryPolicy) Do(ctx context.Context, fn func() error) error {
 		}
 
 		if i < attempts-1 {
+			logger := p.Logger
+			if logger == nil {
+				logger = slog.Default()
+			}
+			logger.Warn("attempt failed; retrying",
+				"attempt", i+1, "attempts", attempts, "delay", p.Delay, "err", err)
 			timer := time.NewTimer(p.Delay)
 			select {
 			case <-timer.C:
