@@ -79,6 +79,13 @@ type Provider interface {
 	// CachedCommitCalendar returns the CommitCalendar payload when a
 	// call already fetched it, without fetching.
 	CachedCommitCalendar() (*ContributionCalendar, bool)
+	// Events returns the first limit events, or all when limit <= 0, of the
+	// account's public events feed in the order GitHub serves it:
+	// /orgs/{login}/events for an organization, /users/{login}/events
+	// otherwise. GitHub serves at most 300 events. The feed is not sorted
+	// by CreatedAt and the API takes no ordering parameter, so callers
+	// that need date order must sort.
+	Events(ctx context.Context, limit int) ([]Event, error)
 	// Repo returns the single repository payload for the M7 repository
 	// template, or (nil, nil) when the Provider is not in repository mode.
 	Repo(ctx context.Context) (*Repo, error)

@@ -187,7 +187,7 @@ inputs:
     type: number
     default: 300
     min: 100
-    max: 1000
+    max: 300
 
   plugin_languages_recent_days:
     description: |

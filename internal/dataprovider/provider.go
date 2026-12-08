@@ -58,6 +58,8 @@ type Provider struct {
 
 	group singleflight.Group
 	cache sync.Map // string -> *result
+
+	events eventsFeed
 }
 
 // Options carries optional Provider configuration. Use the zero value

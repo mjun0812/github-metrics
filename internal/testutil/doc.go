@@ -14,6 +14,9 @@
 //   - golden/ — Compare / CompareSVG / CompareJSON family unified
 //     around the existing -update flag (declared in
 //     tests/integration/output_json_test.go).
+//   - eventfeed/ — GitHub REST events feed bodies encoded with
+//     encoding/json, shared by the event-driven plugin and provider
+//     tests.
 //
 // Scope guarantee: testutil is an adopted M9 surface per the project
 // constitution principle III. No production code path imports this

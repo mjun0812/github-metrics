@@ -1,5 +1,5 @@
 // Package habits owns the M4 "habits" plugin. It derives "when do
-// you commit" stats from the user's recent events feed. The full
+// you commit" stats from the account's recent events feed. The full
 // upstream behavior also analyzes commit diffs (lines / indent /
 // chars per line) — the M4 MVP wires the day/hour histograms from
 // PushEvents only, and exposes the input surface for the diff-based
@@ -10,7 +10,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/url"
 	"slices"
 	"sort"
 	"strconv"
@@ -87,44 +86,13 @@ type LanguageShare struct {
 	Share float64 `json:"share"`
 }
 
-type rawEvent struct {
-	Type      string       `json:"type"`
-	CreatedAt time.Time    `json:"created_at"`
-	Repo      rawEventRepo `json:"repo"`
-	Payload   rawEventLoad `json:"payload"`
-}
-
-type rawEventRepo struct {
-	Name string `json:"name"`
-}
-
-type rawEventLoad struct {
-	Commits []rawEventCommit `json:"commits"`
-	Before  string           `json:"before"`
-	Head    string           `json:"head"`
-}
-
-func (p rawEventLoad) commitSHAs() []string {
-	out := make([]string, 0, len(p.Commits))
-	for _, c := range p.Commits {
-		if c.SHA != "" {
-			out = append(out, c.SHA)
-		}
-	}
-	return out
-}
-
-type rawEventCommit struct {
-	SHA string `json:"sha"`
-}
-
 type rawCommitFile struct {
 	Filename  string `json:"filename"`
 	Additions int    `json:"additions"`
 	Deletions int    `json:"deletions"`
 }
 
-// Run pages /users/{login}/events looking for PushEvent activity, then
+// Run pages the account's events feed looking for PushEvent activity, then
 // bins each event into the 24-hour and 7-day histograms. Returns
 // Skipped when no events surface so the partial stays out of the SVG.
 func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
@@ -150,9 +118,11 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	if pc.REST == nil {
 		return skipped("REST client unavailable"), nil
 	}
-	login := pluginutil.LoginFromInputs(pc.Inputs)
-	if login == "" {
+	if pluginutil.LoginFromInputs(pc.Inputs) == "" {
 		return skipped("no login"), nil
+	}
+	if pc.Provider == nil {
+		return skipped("data provider unavailable"), nil
 	}
 	from := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_from", 200)
 	days := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_days", 14)
@@ -160,7 +130,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	langLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_languages_limit", 8)
 	langThreshold := readPercent(pc.Inputs, "plugin_habits_languages_threshold")
 
-	events, err := fetchPushEvents(ctx, pc, login, from)
+	events, err := pushEvents(ctx, pc, from)
 	if err != nil {
 		// Treat REST failure as Skipped rather than retryable per
 		// contract §2 "Skipped=true, SkippedReason='no recent commits'"
@@ -170,8 +140,8 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		return skipped("events fetch failed"), nil
 	}
 	skippedRepos := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_habits_skipped")
-	events = slices.DeleteFunc(events, func(e rawEvent) bool {
-		return pluginutil.RepoInSet(e.Repo.Name, skippedRepos)
+	events = slices.DeleteFunc(events, func(e plugins.Event) bool {
+		return skippedRepos.Has(e.Repo.Name)
 	})
 	if len(events) == 0 {
 		return skipped("no recent commits"), nil
@@ -180,7 +150,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	cutoff := time.Now().UTC().AddDate(0, 0, -days)
 	var charts HabitCharts
 	commitsInWindow := 0
-	windowEvents := make([]rawEvent, 0, len(events))
+	windowEvents := make([]plugins.Event, 0, len(events))
 	for _, e := range events {
 		if e.CreatedAt.IsZero() {
 			continue
@@ -239,7 +209,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 //
 // Per-commit fetch failures are best-effort: a single miss is recorded on
 // Data.Errors and skipped rather than aborting the whole walk.
-func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []rawEvent, limit int, threshold float64) HabitLinguist {
+func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []plugins.Event, limit int, threshold float64) HabitLinguist {
 	totals := map[string]int{}
 	accumulate := func(files []rawCommitFile) {
 		for _, f := range files {
@@ -259,7 +229,7 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []ra
 		if e.Repo.Name == "" {
 			continue
 		}
-		if shas := e.Payload.commitSHAs(); len(shas) > 0 {
+		if shas := e.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
 				files, err := fetchCommitFiles(ctx, pc, e.Repo.Name, sha)
 				if err != nil {
@@ -270,7 +240,7 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []ra
 			}
 			continue
 		}
-		files, err := fetchPushFiles(ctx, pc, e.Repo.Name, e.Payload.Before, e.Payload.Head)
+		files, err := fetchPushFiles(ctx, pc, e.Repo.Name, e.BeforeSHA, e.HeadSHA)
 		if err != nil {
 			pc.Data.AppendError(fmt.Errorf("habits: push %s: %w", e.Repo.Name, err))
 			continue
@@ -318,49 +288,21 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []ra
 	return HabitLinguist{Available: true, Ordered: ordered}
 }
 
-func fetchPushEvents(ctx context.Context, pc *plugins.PluginContext, login string, limit int) ([]rawEvent, error) {
-	const perPage = 100
+// pushEvents returns the PushEvents among the first limit events of the
+// account's events feed (plugins.Provider.Events), as upstream. limit
+// defaults to 100. The charts read every one of them, so a feed that
+// failed before limit events is an error.
+func pushEvents(ctx context.Context, pc *plugins.PluginContext, limit int) ([]plugins.Event, error) {
 	if limit <= 0 {
 		limit = 100
 	}
-	if limit > 300 {
-		limit = 300
+	events, err := pc.Provider.Events(ctx, limit)
+	if err != nil {
+		return nil, err
 	}
-	maxPages := (limit + perPage - 1) / perPage
-	out := make([]rawEvent, 0, limit)
-	for page := 1; page <= maxPages && len(out) < limit; page++ {
-		path := fmt.Sprintf("/users/%s/events?per_page=%d&page=%d",
-			url.PathEscape(login), perPage, page)
-		body, resp, err := pc.REST.Get(ctx, path, nil)
-		if err != nil {
-			return nil, err
-		}
-		if resp == nil {
-			return nil, fmt.Errorf("habits: nil response")
-		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("habits: status %d", resp.StatusCode)
-		}
-		var batch []rawEvent
-		if err := json.Unmarshal(body, &batch); err != nil {
-			return nil, fmt.Errorf("habits: decode: %w", err)
-		}
-		if len(batch) == 0 {
-			break
-		}
-		for _, e := range batch {
-			if e.Type == "PushEvent" {
-				out = append(out, e)
-				if len(out) >= limit {
-					break
-				}
-			}
-		}
-		if len(batch) < perPage {
-			break
-		}
-	}
-	return out, nil
+	return slices.DeleteFunc(slices.Clone(events), func(e plugins.Event) bool {
+		return e.Type != plugins.EventTypePush
+	}), nil
 }
 
 // rawCommit is the subset of /repos/{repo}/commits/{sha} we consume.

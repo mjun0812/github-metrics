@@ -6,6 +6,9 @@
 package plugins
 
 import (
+	"errors"
+	"fmt"
+	"slices"
 	"sync"
 	"time"
 )
@@ -394,4 +397,154 @@ type ContributionDay struct {
 	ContributionCount int
 	Weekday           int
 	Color             string
+}
+
+// Event is one entry of the account's public events feed, as returned
+// by Provider.Events. It carries the union of the payload fields the
+// event-driven plugins (activity, habits, languages.recent) consume.
+type Event struct {
+	Type      EventType
+	Repo      EventRepo
+	CreatedAt time.Time
+	Public    bool
+	// PullRequest is the summary GitHub embeds in pull request events;
+	// nil for every other event type.
+	PullRequest *EventPullRequest
+	// CommitSHAs, BeforeSHA and HeadSHA describe a PushEvent: the SHAs
+	// of the pushed commits, and the SHAs the ref pointed at before and
+	// after the push. GitHub increasingly omits the commit list from the
+	// feed, so consumers fall back to the BeforeSHA...HeadSHA compare
+	// range when CommitSHAs is empty.
+	CommitSHAs []string
+	BeforeSHA  string
+	HeadSHA    string
+	// CommitEmails are the author emails of a PushEvent's commits.
+	CommitEmails []string
+	// IssueAuthor, CommentAuthor and Member are the logins of the issue
+	// author (issue events), the commenter (CommitCommentEvent) and the
+	// added member (MemberEvent).
+	IssueAuthor   string
+	CommentAuthor string
+	Member        string
+}
+
+// EventType is the type of an Event: one of the event types GitHub
+// documents for the Events API, or EventTypeOther for any other value.
+type EventType string
+
+// EventType values. The named types are those GitHub documents at
+// https://docs.github.com/en/rest/using-the-rest-api/github-event-types.
+const (
+	EventTypeCommitComment            EventType = "CommitCommentEvent"
+	EventTypeCreate                   EventType = "CreateEvent"
+	EventTypeDelete                   EventType = "DeleteEvent"
+	EventTypeDiscussion               EventType = "DiscussionEvent"
+	EventTypeFork                     EventType = "ForkEvent"
+	EventTypeGollum                   EventType = "GollumEvent"
+	EventTypeIssueComment             EventType = "IssueCommentEvent"
+	EventTypeIssues                   EventType = "IssuesEvent"
+	EventTypeMember                   EventType = "MemberEvent"
+	EventTypePublic                   EventType = "PublicEvent"
+	EventTypePullRequest              EventType = "PullRequestEvent"
+	EventTypePullRequestReview        EventType = "PullRequestReviewEvent"
+	EventTypePullRequestReviewComment EventType = "PullRequestReviewCommentEvent"
+	EventTypePush                     EventType = "PushEvent"
+	EventTypeRelease                  EventType = "ReleaseEvent"
+	EventTypeWatch                    EventType = "WatchEvent"
+	// EventTypeOther stands for every event type GitHub does not
+	// document.
+	EventTypeOther EventType = "Other"
+)
+
+// documentedEventTypes lists every named EventType except
+// EventTypeOther.
+var documentedEventTypes = []EventType{
+	EventTypeCommitComment, EventTypeCreate, EventTypeDelete, EventTypeDiscussion,
+	EventTypeFork, EventTypeGollum, EventTypeIssueComment, EventTypeIssues,
+	EventTypeMember, EventTypePublic, EventTypePullRequest, EventTypePullRequestReview,
+	EventTypePullRequestReviewComment, EventTypePush, EventTypeRelease, EventTypeWatch,
+}
+
+// EventTypes returns the event types GitHub documents, without
+// EventTypeOther, so consumers can check they handle each of them.
+func EventTypes() []EventType {
+	return slices.Clone(documentedEventTypes)
+}
+
+// ParseEventType returns the EventType named s. It reports false, with
+// EventTypeOther, when s is neither a documented event type nor "Other".
+func ParseEventType(s string) (EventType, bool) {
+	if t := EventType(s); t == EventTypeOther || slices.Contains(documentedEventTypes, t) {
+		return t, true
+	}
+	return EventTypeOther, false
+}
+
+// EventRepo identifies the repository an Event happened in.
+type EventRepo struct {
+	Name string
+}
+
+// EventPullRequest is the pull request summary embedded in a
+// PullRequestEvent. The feed rarely populates the diff stats, so
+// consumers fetch /repos/{owner}/{repo}/pulls/{Number} when they are
+// zero.
+type EventPullRequest struct {
+	Number       int
+	Additions    int
+	Deletions    int
+	ChangedFiles int
+	// Author is the login that opened the pull request.
+	Author string
+}
+
+// EventsStatusError reports a non-2xx response from the events feed so
+// callers can tell transient (5xx) from permanent (4xx) failures
+// without matching error strings.
+type EventsStatusError struct {
+	Status int
+}
+
+func (e *EventsStatusError) Error() string {
+	return fmt.Sprintf("events status %d", e.Status)
+}
+
+// EventsPartialError reports that the events feed failed after earlier
+// pages succeeded. Provider.Events returns those pages' events with it,
+// so a caller they already satisfy can use them (see EventsCover).
+type EventsPartialError struct {
+	Err error
+}
+
+func (e *EventsPartialError) Error() string {
+	return "events feed incomplete: " + e.Err.Error()
+}
+
+func (e *EventsPartialError) Unwrap() error { return e.Err }
+
+// eventsLatency is how late GitHub documents an event can join the feed,
+// so a later page can hold events up to this much newer than the
+// oldest already fetched.
+const eventsLatency = 6 * time.Hour
+
+// EventsCover reports whether events, returned by Provider.Events with
+// err, hold the window a caller asked for. With no error they always do.
+// After an *EventsPartialError they do when since is set and the events
+// already reach back past it, so the unfetched pages hold only older
+// events. Any other error never covers.
+func EventsCover(events []Event, err error, since time.Time) bool {
+	if err == nil {
+		return true
+	}
+	var partial *EventsPartialError
+	if !errors.As(err, &partial) || since.IsZero() {
+		return false
+	}
+	var oldest time.Time
+	for _, e := range events {
+		if !e.CreatedAt.IsZero() && (oldest.IsZero() || e.CreatedAt.Before(oldest)) {
+			oldest = e.CreatedAt
+		}
+	}
+	return !oldest.IsZero() && oldest.Add(eventsLatency).Before(since)
 }

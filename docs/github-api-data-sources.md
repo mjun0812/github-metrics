@@ -39,6 +39,7 @@ REST is used because no equivalent GraphQL endpoint exists.
 | Endpoint                                                              | Data Retrieved                                                                                                        | Plugins Using It                                    |
 | --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------- |
 | `GET /users/{login}/events?per_page=100&page={n}`                     | List of the user's public events (PushEvent, IssueEvent, etc.)                                                        | activity, habits, languages(recent)                 |
+| `GET /orgs/{org}/events?per_page=100&page={n}`                        | List of the organization's public events, used instead of the user feed for organizations                             | activity, habits, languages(recent)                 |
 | `GET /repos/{owner}/{repo}/commits/{sha}`                             | List of changed files for a single commit                                                                             | habits, languages(recent)                           |
 | `GET /repos/{owner}/{repo}/compare/{before}...{head}`                 | List of changed files for a commit range                                                                              | habits, languages(recent)                           |
 | `GET /repos/{owner}/{repo}/stats/contributors`                        | Commit counts and addition/deletion line counts per contributor (202 polling)                                         | contributors                                        |
@@ -149,6 +150,7 @@ The following data can be retrieved via either REST or GraphQL, but the current 
 - `GET /users/{login}/events` can have a delay of up to **6 hours**
 - The GitHub documentation explicitly states "This API is not built to serve real-time use cases"
 - The activity / habits / languages(recent) plugins may be affected
+- The data provider fetches the feed once per run and shares it between these plugins; GitHub serves at most 300 events (page 4 returns HTTP 422)
 
 ### HTML scraping: the topics class names have changed
 

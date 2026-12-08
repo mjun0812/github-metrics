@@ -5,6 +5,8 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,6 +53,95 @@ func fixedResult() *activity.Result {
 			},
 		},
 		Days: 14,
+	}
+}
+
+// TestEventCategory_CoversEveryEventType asserts every event type
+// GitHub documents has a plugin_activity_filter category, so a new
+// plugins.EventType cannot silently fall into "other". DiscussionEvent
+// is the deliberate exception: upstream has no category for it.
+func TestEventCategory_CoversEveryEventType(t *testing.T) {
+	t.Parallel()
+	for _, typ := range plugins.EventTypes() {
+		got := activity.EventCategory(typ)
+		if wantOther := typ == plugins.EventTypeDiscussion; (got == "other") != wantOther {
+			t.Errorf("EventCategory(%s) = %q, want other: %v", typ, got, wantOther)
+		}
+	}
+	if got := activity.EventCategory(plugins.EventTypeOther); got != "other" {
+		t.Errorf("EventCategory(Other) = %q, want other", got)
+	}
+}
+
+// TestCategories_MatchEventCategories asserts the category list that
+// plugin_activity_filter validates against is sorted, has no
+// duplicates, and holds exactly the categories event types map to.
+func TestCategories_MatchEventCategories(t *testing.T) {
+	t.Parallel()
+	if !slices.IsSorted(activity.Categories) || len(slices.Compact(slices.Clone(activity.Categories))) != len(activity.Categories) {
+		t.Errorf("Categories = %v, want sorted and unique", activity.Categories)
+	}
+	used := slices.Clone(activity.Categories[:0])
+	for _, typ := range append(plugins.EventTypes(), plugins.EventTypeOther) {
+		c := activity.EventCategory(typ)
+		if !slices.Contains(activity.Categories, c) {
+			t.Errorf("EventCategory(%s) = %q, missing from Categories", typ, c)
+		}
+		used = append(used, c)
+	}
+	for _, c := range activity.Categories {
+		if !slices.Contains(used, c) {
+			t.Errorf("category %q has no event type", c)
+		}
+	}
+}
+
+// TestPartial_VerbByCategory asserts each event renders the octicon and
+// verb of its plugin_activity_filter category, and that only
+// uncategorised events fall back to the "other" octicon and their raw
+// type.
+func TestPartial_VerbByCategory(t *testing.T) {
+	t.Parallel()
+	otherIcon, _ := activity.EventOcticonAndVerb(plugins.EventTypeOther)
+	cases := []struct {
+		typ  plugins.EventType
+		verb string
+	}{
+		{plugins.EventTypeCommitComment, "Commented"},
+		{plugins.EventTypeIssueComment, "Commented"},
+		{plugins.EventTypePullRequestReviewComment, "Commented"},
+		{plugins.EventTypePullRequestReview, "Reviewed"},
+		{plugins.EventTypeCreate, "Created"},
+		{plugins.EventTypeDelete, "Deleted"},
+		{plugins.EventTypeGollum, "Updated wiki"},
+		{plugins.EventTypeMember, "Added collaborator"},
+		{plugins.EventTypePublic, "Made public"},
+		{plugins.EventTypeDiscussion, "DiscussionEvent"},
+		{plugins.EventTypeOther, "Other"},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.typ), func(t *testing.T) {
+			t.Parallel()
+			icon, verb := activity.EventOcticonAndVerb(tc.typ)
+			if verb != tc.verb {
+				t.Errorf("verb = %q, want %q", verb, tc.verb)
+			}
+			if wantOther := activity.EventCategory(tc.typ) == "other"; (icon == otherIcon) != wantOther {
+				t.Errorf("uses the other octicon = %v, want %v", icon == otherIcon, wantOther)
+			}
+			data := plugins.NewData()
+			data.SetPlugin(activity.Name, &activity.Result{
+				Events: []activity.ActivityEvent{{Type: tc.typ, Repo: "octocat/alpha", Visibility: "public"}},
+				Days:   14,
+			})
+			got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data})
+			if err != nil {
+				t.Fatalf("Partial: %v", err)
+			}
+			if !strings.Contains(got, ">"+tc.verb+" in <") || !strings.Contains(got, icon) {
+				t.Errorf("rendered event lacks its verb %q or octicon:\n%s", tc.verb, got)
+			}
+		})
 	}
 }
 

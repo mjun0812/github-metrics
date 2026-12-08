@@ -2,6 +2,7 @@ package habits_test
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"os"
 	"path/filepath"
@@ -11,11 +12,13 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/habits"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/testutil/eventfeed"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
@@ -85,17 +88,19 @@ func pcWith(t *testing.T, body string, inputs map[string]any) *plugins.PluginCon
 	for k, v := range inputs {
 		pc.Inputs[k] = v
 	}
+	login, _ := pc.Inputs["user"].(string)
+	pc.Provider = dataprovider.New(login, "", nil, pc.REST, nil, dataprovider.Options{})
 	return pc
 }
 
-func ev(typ string, when time.Time) string {
-	return `{"type":"` + typ + `","created_at":"` + when.UTC().Format(time.RFC3339) + `"}`
+func ev(typ string, when time.Time) eventfeed.Event {
+	return eventfeed.Event{Type: typ, CreatedAt: when.UTC()}
 }
 
 func TestRun_PushEventsBuildHistograms(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC) // Friday 14h
-	body := `[` + ev("PushEvent", now) + `,` + ev("PushEvent", now.Add(-3*time.Hour)) + `]`
+	body := eventfeed.Feed(ev("PushEvent", now), ev("PushEvent", now.Add(-3*time.Hour)))
 	pc := pcWith(t, body, nil)
 	out, _ := habits.Plugin.Run(context.Background(), pc)
 	r := out.(*habits.Result)
@@ -118,7 +123,7 @@ func TestRun_PushEventsBuildHistograms(t *testing.T) {
 func TestRun_NonPushFiltered(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)
-	body := `[` + ev("WatchEvent", now) + `,` + ev("PullRequestEvent", now) + `]`
+	body := eventfeed.Feed(ev("WatchEvent", now), ev("PullRequestEvent", now))
 	pc := pcWith(t, body, nil)
 	out, _ := habits.Plugin.Run(context.Background(), pc)
 	r := out.(*habits.Result)
@@ -127,8 +132,15 @@ func TestRun_NonPushFiltered(t *testing.T) {
 	}
 }
 
-func repoEv(repo string, when time.Time) string {
-	return `{"type":"PushEvent","repo":{"name":"` + repo + `"},"created_at":"` + when.UTC().Format(time.RFC3339) + `"}`
+func repoEv(repo string, when time.Time) eventfeed.Event {
+	return eventfeed.Event{Type: "PushEvent", Repo: eventfeed.Repo{Name: repo}, CreatedAt: when.UTC()}
+}
+
+// pushTo renders a PushEvent to octocat/repo carrying payload.
+func pushTo(when time.Time, payload eventfeed.Payload) string {
+	return eventfeed.Feed(eventfeed.Event{
+		Type: "PushEvent", Repo: eventfeed.Repo{Name: "octocat/repo"}, CreatedAt: when, Payload: &payload,
+	})
 }
 
 // TestRun_SkippedRepositories asserts plugin_habits_skipped and the
@@ -136,9 +148,11 @@ func repoEv(repo string, when time.Time) string {
 func TestRun_SkippedRepositories(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)
-	body := `[` + repoEv("octocat/kept", now) + `,` +
-		repoEv("octocat/Beta", now.Add(-1*time.Hour)) + `,` +
-		repoEv("other/gamma", now.Add(-2*time.Hour)) + `]`
+	body := eventfeed.Feed(
+		repoEv("octocat/kept", now),
+		repoEv("octocat/Beta", now.Add(-1*time.Hour)),
+		repoEv("other/gamma", now.Add(-2*time.Hour)),
+	)
 	pc := pcWith(t, body, map[string]any{
 		"plugin_habits_skipped": "beta",
 		"repositories_skipped":  "Other/Gamma",
@@ -156,7 +170,7 @@ func TestRun_SkippedRepositories(t *testing.T) {
 		t.Errorf("Hours = %v, want only octocat/kept, at 14h", r.Charts.Hours)
 	}
 
-	pc = pcWith(t, `[`+repoEv("octocat/beta", now)+`]`, map[string]any{"plugin_habits_skipped": "beta"})
+	pc = pcWith(t, eventfeed.Feed(repoEv("octocat/beta", now)), map[string]any{"plugin_habits_skipped": "beta"})
 	out, err = habits.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -169,7 +183,7 @@ func TestRun_SkippedRepositories(t *testing.T) {
 func TestRun_CommitsPerDay(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	body := `[` + ev("PushEvent", now) + `,` + ev("PushEvent", now.Add(-1*time.Hour)) + `]`
+	body := eventfeed.Feed(ev("PushEvent", now), ev("PushEvent", now.Add(-1*time.Hour)))
 	pc := pcWith(t, body, map[string]any{"plugin_habits_days": 14})
 	out, _ := habits.Plugin.Run(context.Background(), pc)
 	r := out.(*habits.Result)
@@ -182,7 +196,7 @@ func TestRun_CommitsPerDay(t *testing.T) {
 func TestRun_SectionToggles(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)
-	body := `[` + ev("PushEvent", now) + `]`
+	body := eventfeed.Feed(ev("PushEvent", now))
 	for _, tc := range []struct {
 		name       string
 		inputs     map[string]any
@@ -311,6 +325,8 @@ func pcWithRoutes(t *testing.T, routes map[string]string, inputs map[string]any)
 	for k, v := range inputs {
 		pc.Inputs[k] = v
 	}
+	login, _ := pc.Inputs["user"].(string)
+	pc.Provider = dataprovider.New(login, "", nil, pc.REST, nil, dataprovider.Options{})
 	return pc
 }
 
@@ -319,9 +335,7 @@ func TestRun_LanguageActivity_FromCommits(t *testing.T) {
 	now := time.Now().UTC()
 	// One in-window PushEvent carrying an explicit commit SHA. The commit
 	// touches Go (90 bytes) and a small JS file (10 bytes), so Go ~= 0.9.
-	events := `[{"type":"PushEvent","created_at":"` + now.Format(time.RFC3339) + `",` +
-		`"repo":{"name":"octocat/repo"},` +
-		`"payload":{"commits":[{"sha":"abc123"}]}}]`
+	events := pushTo(now, eventfeed.Payload{Commits: []eventfeed.Commit{{SHA: "abc123"}}})
 	commit := `{"files":[` +
 		`{"filename":"main.go","additions":60,"deletions":30},` +
 		`{"filename":"app.js","additions":7,"deletions":3}]}`
@@ -365,9 +379,7 @@ func TestRun_LanguageActivity_ViaCompare(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
 	// PushEvent without payload.commits → resolve via the compare API.
-	events := `[{"type":"PushEvent","created_at":"` + now.Format(time.RFC3339) + `",` +
-		`"repo":{"name":"octocat/repo"},` +
-		`"payload":{"before":"aaa","head":"bbb"}}]`
+	events := pushTo(now, eventfeed.Payload{Before: "aaa", Head: "bbb"})
 	compare := `{"files":[{"filename":"lib.py","additions":40,"deletions":0}]}`
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":                events,
@@ -389,9 +401,7 @@ func TestRun_LanguageActivity_ViaCompare(t *testing.T) {
 func TestRun_LanguageActivity_ThresholdAndLimit(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	events := `[{"type":"PushEvent","created_at":"` + now.Format(time.RFC3339) + `",` +
-		`"repo":{"name":"octocat/repo"},` +
-		`"payload":{"commits":[{"sha":"abc123"}]}}]`
+	events := pushTo(now, eventfeed.Payload{Commits: []eventfeed.Commit{{SHA: "abc123"}}})
 	// Go 95 bytes, JS 5 bytes (5%). A 10% threshold drops JS.
 	commit := `{"files":[` +
 		`{"filename":"main.go","additions":95,"deletions":0},` +
@@ -410,9 +420,7 @@ func TestRun_LanguageActivity_ThresholdAndLimit(t *testing.T) {
 func TestRun_LanguageActivity_NoFiles_NotAvailable(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	events := `[{"type":"PushEvent","created_at":"` + now.Format(time.RFC3339) + `",` +
-		`"repo":{"name":"octocat/repo"},` +
-		`"payload":{"commits":[{"sha":"abc123"}]}}]`
+	events := pushTo(now, eventfeed.Payload{Commits: []eventfeed.Commit{{SHA: "abc123"}}})
 	commit := `{"files":[]}`
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":             events,
@@ -428,9 +436,7 @@ func TestRun_LanguageActivity_NoFiles_NotAvailable(t *testing.T) {
 func TestRun_LanguageActivity_ChartsDisabled_Skipped(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	events := `[{"type":"PushEvent","created_at":"` + now.Format(time.RFC3339) + `",` +
-		`"repo":{"name":"octocat/repo"},` +
-		`"payload":{"commits":[{"sha":"abc123"}]}}]`
+	events := pushTo(now, eventfeed.Payload{Commits: []eventfeed.Commit{{SHA: "abc123"}}})
 	commit := `{"files":[{"filename":"main.go","additions":10,"deletions":0}]}`
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":             events,
@@ -472,5 +478,76 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	}
 	if n := rest.TotalCalls(); n != 0 {
 		t.Errorf("REST calls = %d, want 0", n)
+	}
+}
+
+// TestRun_UsesProviderEvents verifies the plugin reads the shared
+// Provider.Events feed instead of fetching the events itself.
+func TestRun_UsesProviderEvents(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)
+	pc := pcWithRoutes(t, map[string]string{}, map[string]any{"user": "octo-org"})
+	provider := dataprovidertest.NewCountingMock()
+	provider.EventsFn = func(context.Context, int) ([]plugins.Event, error) {
+		return []plugins.Event{
+			{Type: "WatchEvent", Repo: plugins.EventRepo{Name: "octo-org/tool"}, CreatedAt: now},
+			{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octo-org/tool"}, CreatedAt: now},
+		}, nil
+	}
+	pc.Provider = provider
+
+	out, err := habits.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*habits.Result)
+	if r.Skipped {
+		t.Fatalf("Skipped (%s), want the provider's PushEvent", r.SkippedReason)
+	}
+	if r.Charts.Hours[14] != 1 {
+		t.Errorf("Hours[14] = %d, want 1 from the provider's PushEvent", r.Charts.Hours[14])
+	}
+}
+
+// TestRun_FromBoundsEvents — as upstream, habits reads only the first
+// plugin_habits_from events of the feed, and a feed that failed before
+// them is skipped.
+func TestRun_FromBoundsEvents(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)
+	feed := []plugins.Event{
+		{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octocat/a"}, CreatedAt: now},
+		{Type: "WatchEvent", Repo: plugins.EventRepo{Name: "octocat/a"}, CreatedAt: now},
+		{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octocat/a"}, CreatedAt: now},
+	}
+	for _, tc := range []struct {
+		from    int
+		fail    bool
+		pushes  int
+		skipped bool
+	}{{2, false, 1, false}, {3, false, 2, false}, {3, true, 0, true}} {
+		pc := pcWithRoutes(t, map[string]string{}, map[string]any{"plugin_habits_from": tc.from})
+		provider := dataprovidertest.NewCountingMock()
+		provider.EventsFn = func(_ context.Context, limit int) ([]plugins.Event, error) {
+			if limit != tc.from {
+				t.Errorf("from %d: Events(limit = %d), want %d", tc.from, limit, tc.from)
+			}
+			if tc.fail {
+				return feed[:1], &plugins.EventsPartialError{Err: errors.New("502")}
+			}
+			return feed[:min(limit, len(feed))], nil
+		}
+		pc.Provider = provider
+		out, err := habits.Plugin.Run(context.Background(), pc)
+		if err != nil {
+			t.Fatalf("from %d: Run: %v", tc.from, err)
+		}
+		r := out.(*habits.Result)
+		if r.Skipped != tc.skipped {
+			t.Errorf("from %d: Skipped = %v (%s), want %v", tc.from, r.Skipped, r.SkippedReason, tc.skipped)
+		}
+		if !tc.skipped && r.Charts.Hours[14] != tc.pushes {
+			t.Errorf("from %d: Hours[14] = %d, want %d pushes", tc.from, r.Charts.Hours[14], tc.pushes)
+		}
 	}
 }

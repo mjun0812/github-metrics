@@ -68,7 +68,7 @@ type inputs struct {
 	threshold float64
 	other     bool
 	ignored   map[string]struct{}
-	skipped   map[string]struct{}
+	skipped   pluginutil.RepoSet
 	aliases   map[string]string
 	colors    map[string]string
 	sections  []string
@@ -131,7 +131,7 @@ func (p *languagesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 
 	totals := map[string]*acc{}
 	for _, repo := range repos {
-		if pluginutil.RepoInSet(repo.NameWithOwner, in.skipped) {
+		if in.skipped.Has(repo.NameWithOwner) {
 			continue
 		}
 		if repo.IsFork && !includeForks {

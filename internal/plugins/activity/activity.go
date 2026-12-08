@@ -1,6 +1,6 @@
-// Package activity owns the M4 "activity" plugin. It walks the user's
-// public events feed (REST /users/<login>/events) and surfaces a typed
-// timeline of recent activity for the classic SVG.
+// Package activity owns the M4 "activity" plugin.
+// It walks the account's public events feed (plugins.Provider.Events)
+// and surfaces a typed timeline of recent activity for the classic SVG.
 package activity
 
 import (
@@ -51,10 +51,10 @@ func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
 
 // ActivityEvent mirrors one entry from the upstream events array.
 type ActivityEvent struct {
-	Type       string    `json:"type"`
-	Repo       string    `json:"repo"`
-	Date       time.Time `json:"date"`
-	Visibility string    `json:"visibility"`
+	Type       plugins.EventType `json:"type"`
+	Repo       string            `json:"repo"`
+	Date       time.Time         `json:"date"`
+	Visibility Visibility        `json:"visibility"`
 	// Files and Lines carry pull-request diff stats for
 	// PullRequestEvent entries, mirroring upstream
 	// data.plugins.activity.events[].{files,lines}. They stay nil for
@@ -62,6 +62,11 @@ type ActivityEvent struct {
 	// decide whether to render the "N files changed ++A --D" line.
 	Files *EventFiles `json:"files,omitempty"`
 	Lines *EventLines `json:"lines,omitempty"`
+
+	// prNumber is the GitHub number of a PullRequestEvent's pull
+	// request. It travels with the event because the feed is not ordered
+	// by created_at, so the sort moves events.
+	prNumber int
 }
 
 // EventFiles mirrors upstream event.files (PR change counts).
@@ -75,45 +80,6 @@ type EventLines struct {
 	Deleted int `json:"deleted"`
 }
 
-// rawEvent matches the GitHub REST `/users/{login}/events` payload shape
-// for the fields this plugin consumes.
-type rawEvent struct {
-	Type      string     `json:"type"`
-	Repo      rawRepo    `json:"repo"`
-	CreatedAt time.Time  `json:"created_at"`
-	Public    bool       `json:"public"`
-	Payload   rawPayload `json:"payload"`
-}
-
-type rawRepo struct {
-	Name string `json:"name"`
-}
-
-// rawPayload covers the per-event-type `payload` object: the
-// PullRequestEvent's pull_request reference, plus the users that
-// plugin_activity_ignored matches against.
-type rawPayload struct {
-	PullRequest *rawPullRequest `json:"pull_request"`
-	Issue       *rawAuthored    `json:"issue"`
-	Comment     *rawAuthored    `json:"comment"`
-	Member      *rawUser        `json:"member"`
-	Commits     []rawCommit     `json:"commits"`
-}
-
-type rawUser struct {
-	Login string `json:"login"`
-}
-
-type rawAuthored struct {
-	User rawUser `json:"user"`
-}
-
-type rawCommit struct {
-	Author struct {
-		Email string `json:"email"`
-	} `json:"author"`
-}
-
 // rawPullRequest carries the PR diff stats and PR number GitHub embeds
 // in a PullRequestEvent payload.
 //
@@ -124,21 +90,20 @@ type rawCommit struct {
 // `Number` to fetch the full PR via `/repos/{owner}/{repo}/pulls/{num}`
 // when the embedded summary lacks the diff stats.
 type rawPullRequest struct {
-	Number       int     `json:"number"`
-	Additions    int     `json:"additions"`
-	Deletions    int     `json:"deletions"`
-	ChangedFiles int     `json:"changed_files"`
-	User         rawUser `json:"user"`
+	Number       int `json:"number"`
+	Additions    int `json:"additions"`
+	Deletions    int `json:"deletions"`
+	ChangedFiles int `json:"changed_files"`
 }
 
 type inputs struct {
 	limit      int
 	load       int
 	days       int
-	visibility string
-	skipped    map[string]struct{} // repositories to drop, see pluginutil.ReadRepoSet
-	ignored    map[string]struct{} // lowercased logins and commit emails to drop
-	filter     map[string]struct{} // event categories to keep; nil keeps all
+	visibility visibilityFilter
+	skipped    pluginutil.RepoSet // repositories to drop
+	ignored    ignoreSet
+	filter     map[category]struct{} // event categories to keep; nil keeps all
 }
 
 func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
@@ -154,9 +119,11 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if pc.REST == nil {
 		return &Result{Skipped: true, SkippedReason: "REST client unavailable"}, nil
 	}
-	login := pluginutil.LoginFromInputs(pc.Inputs)
-	if login == "" {
+	if pluginutil.LoginFromInputs(pc.Inputs) == "" {
 		return &Result{Skipped: true, SkippedReason: "no login"}, nil
+	}
+	if pc.Provider == nil {
+		return &Result{Skipped: true, SkippedReason: "data provider unavailable"}, nil
 	}
 	in, err := parseInputs(pc.Inputs)
 	if err != nil {
@@ -167,12 +134,14 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	// so the dataprovider-level filter cannot cover it. Forcing
 	// visibility=public keeps private repo names out of the timeline.
 	if pluginutil.Truthy(pc.Inputs["repositories_skip_private"]) {
-		in.visibility = "public"
+		in.visibility = showPublic
 	}
 	cutoff := time.Now().UTC().AddDate(0, 0, -in.days)
 
-	raws, err := fetchEvents(ctx, pc, login, in.load)
-	if err != nil {
+	raws, err := pc.Provider.Events(ctx, in.load)
+	// A feed that failed part way still serves when it reaches back past
+	// the days this card lists.
+	if err != nil && !plugins.EventsCover(raws, err, cutoff) {
 		// 5xx and network timeouts are transient — surface as
 		// *RetryableError so the engine records them on Result.Errors
 		// per contract §2.5. Permanent failures (4xx, malformed login)
@@ -187,21 +156,16 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	// Phase 1: filter + classify events. The PR diff-stat fetch is
 	// deferred to Phase 3 (after truncation) so we never spend REST
 	// budget on events that get dropped by limit.
-	type pendingPR struct {
-		index  int // position in `events`
-		number int
-	}
 	events := make([]ActivityEvent, 0, len(raws))
-	pending := make([]pendingPR, 0)
 	for _, raw := range raws {
-		if pluginutil.RepoInSet(raw.Repo.Name, in.skipped) {
+		if in.skipped.Has(raw.Repo.Name) {
 			continue
 		}
-		if !in.keepsCategory(raw.Type) || raw.ignoredBy(in.ignored) {
+		if !in.keepsCategory(raw.Type) || in.ignored.ignores(raw) {
 			continue
 		}
 		vis := visibilityOf(raw.Public)
-		if !matchesVisibility(vis, in.visibility) {
+		if !in.visibility.keeps(vis) {
 			continue
 		}
 		if !raw.CreatedAt.IsZero() && raw.CreatedAt.Before(cutoff) {
@@ -216,14 +180,13 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		// PullRequestEvent: capture embedded summary now, defer the
 		// /pulls/{number} fallback fetch until after sort + truncate so
 		// only the kept events spend REST budget.
-		if raw.Type == "PullRequestEvent" && raw.Payload.PullRequest != nil {
-			pr := raw.Payload.PullRequest
+		if raw.Type == plugins.EventTypePullRequest && raw.PullRequest != nil {
+			pr := raw.PullRequest
+			ae.prNumber = pr.Number
 			if pr.Additions != 0 || pr.Deletions != 0 || pr.ChangedFiles != 0 {
 				// Rare: GitHub did populate the embedded stats.
 				ae.Files = &EventFiles{Changed: pr.ChangedFiles}
 				ae.Lines = &EventLines{Added: pr.Additions, Deleted: pr.Deletions}
-			} else if pr.Number > 0 {
-				pending = append(pending, pendingPR{index: len(events), number: pr.Number})
 			}
 		}
 		events = append(events, ae)
@@ -257,11 +220,11 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	cache := make(map[prKey]prStats)
 	var droppedRateLimit, droppedOther int
 	var lastRLE *httpx.RateLimitedError
-	for _, p := range pending {
-		if p.index >= len(events) {
-			continue // event was truncated away by Phase 2.
+	for i := range events {
+		if events[i].prNumber <= 0 || events[i].Files != nil {
+			continue
 		}
-		key := prKey{repo: events[p.index].Repo, number: p.number}
+		key := prKey{repo: events[i].Repo, number: events[i].prNumber}
 		stats, cached := cache[key]
 		if !cached {
 			a, d, c, err := fetchPullRequestStats(ctx, pc, key.repo, key.number)
@@ -278,8 +241,8 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 			stats = prStats{additions: a, deletions: d, changedFiles: c}
 			cache[key] = stats
 		}
-		events[p.index].Files = &EventFiles{Changed: stats.changedFiles}
-		events[p.index].Lines = &EventLines{Added: stats.additions, Deleted: stats.deletions}
+		events[i].Files = &EventFiles{Changed: stats.changedFiles}
+		events[i].Lines = &EventLines{Added: stats.additions, Deleted: stats.deletions}
 	}
 	if droppedRateLimit > 0 {
 		pc.Data.AppendError(fmt.Errorf("activity: PR diff stats unavailable for %d PR(s) (rate limited): %w",
@@ -353,59 +316,17 @@ func splitRepo(repo string) (string, string, bool) {
 	return repo[:i], repo[i+1:], true
 }
 
-// fetchEvents pages /users/{login}/events?per_page=100 until either
-// `load` events have been collected or the events API exhausts. Returns
-// the raw events in the order GitHub returned them (newest-first).
-func fetchEvents(ctx context.Context, pc *plugins.PluginContext, login string, load int) ([]rawEvent, error) {
-	const perPage = 100
-	out := make([]rawEvent, 0, load)
-	for page := 1; len(out) < load; page++ {
-		path := fmt.Sprintf("/users/%s/events?per_page=%d&page=%d",
-			url.PathEscape(login), perPage, page)
-		body, resp, err := pc.REST.Get(ctx, path, nil)
-		if err != nil {
-			return nil, err
-		}
-		if resp == nil {
-			return nil, fmt.Errorf("activity: nil response")
-		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, &fetchStatusError{status: resp.StatusCode}
-		}
-		var batch []rawEvent
-		if err := json.Unmarshal(body, &batch); err != nil {
-			return nil, fmt.Errorf("activity: decode events: %w", err)
-		}
-		if len(batch) == 0 {
-			break
-		}
-		out = append(out, batch...)
-		if len(batch) < perPage {
-			break
-		}
-	}
-	if len(out) > load {
-		out = out[:load]
-	}
-	return out, nil
-}
-
 func parseInputs(in map[string]any) (inputs, error) {
 	out := inputs{
 		// Display limit. 5 matches upstream's metadata default
 		// (assets/plugins/activity/metadata.yml plugin_activity_limit)
 		// — the previous 100 rendered an over-long timeline (every event
 		// in the 14-day window) instead of the short recent-activity card.
-		limit: 5,
-		load:  300,
-		days:  14,
-		// "all" matches the metadata-declared default
-		// (assets/plugins/activity/metadata.yml
-		// plugin_activity_visibility) — private events are surfaced
-		// whenever the token can see them, like upstream.
-		visibility: "all",
-		skipped:    pluginutil.ReadSkippedRepos(in, "plugin_activity_skipped"),
-		ignored:    pluginutil.ReadIgnoredUsers(in, "plugin_activity_ignored"),
+		limit:   5,
+		load:    300,
+		days:    14,
+		skipped: pluginutil.ReadSkippedRepos(in, "plugin_activity_skipped"),
+		ignored: pluginutil.ReadIgnoredUsers(in, "plugin_activity_ignored"),
 	}
 	// Non-positive limit/load would panic downstream (events[:limit]
 	// slicing, make(..., 0, load)); keep the defaults instead.
@@ -418,11 +339,11 @@ func parseInputs(in map[string]any) (inputs, error) {
 	if v, ok := pluginutil.ReadInt(in, "plugin_activity_days"); ok {
 		out.days = v
 	}
-	if v, ok := in["plugin_activity_visibility"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			out.visibility = s
-		}
+	visibility, err := parseVisibility(in["plugin_activity_visibility"])
+	if err != nil {
+		return inputs{}, err
 	}
+	out.visibility = visibility
 	filter, err := parseFilter(pluginutil.ReadCSV(in, "plugin_activity_filter"))
 	if err != nil {
 		return inputs{}, err
@@ -431,26 +352,61 @@ func parseInputs(in map[string]any) (inputs, error) {
 	return out, nil
 }
 
-func visibilityOf(public bool) string {
+// Visibility is whether an event happened in a public or a private
+// repository.
+type Visibility string
+
+// Visibility values.
+const (
+	VisibilityPublic  Visibility = "public"
+	VisibilityPrivate Visibility = "private"
+)
+
+func visibilityOf(public bool) Visibility {
 	if public {
-		return "public"
+		return VisibilityPublic
 	}
-	return "private"
+	return VisibilityPrivate
 }
 
-func matchesVisibility(eventVis, want string) bool {
-	switch want {
-	case "all", "":
-		return true
-	case "public", "private":
-		return eventVis == want
+// visibilityFilter is the plugin_activity_visibility input: which
+// events to keep by their Visibility.
+type visibilityFilter string
+
+const (
+	showAll     visibilityFilter = "all"
+	showPublic  visibilityFilter = "public"
+	showPrivate visibilityFilter = "private"
+)
+
+// parseVisibility validates plugin_activity_visibility, ignoring case.
+// It defaults to showAll, the metadata default: private events are
+// surfaced whenever the token can see them, like upstream.
+func parseVisibility(v any) (visibilityFilter, error) {
+	text, ok := v.(string)
+	if !ok && v != nil {
+		return "", fmt.Errorf("activity: plugin_activity_visibility: want a string, got %T", v)
 	}
-	return true
+	if text = strings.TrimSpace(text); text == "" {
+		return showAll, nil
+	}
+	f := visibilityFilter(strings.ToLower(text))
+	switch f {
+	case showAll, showPublic, showPrivate:
+		return f, nil
+	}
+	return "", fmt.Errorf("activity: plugin_activity_visibility: unknown value %q (want one of %s, %s, %s)",
+		text, showAll, showPublic, showPrivate)
 }
 
-// fetchStatusError carries the HTTP status code surfaced by the events
-// endpoint so callers can distinguish transient (5xx) from permanent
-// (4xx) failures without scraping error strings.
+func (f visibilityFilter) keeps(v Visibility) bool {
+	return f == showAll || string(f) == string(v)
+}
+
+// fetchStatusError carries the HTTP status code surfaced by the
+// /repos/{owner}/{repo}/pulls/{number} fallback fetch so callers can
+// distinguish transient (5xx) from permanent (4xx) failures without
+// scraping error strings.
 type fetchStatusError struct {
 	status int
 }
@@ -470,6 +426,10 @@ func isTransientFetchError(err error) bool {
 	var statusErr *fetchStatusError
 	if errors.As(err, &statusErr) {
 		return statusErr.status >= 500
+	}
+	var eventsErr *plugins.EventsStatusError
+	if errors.As(err, &eventsErr) {
+		return eventsErr.Status >= 500
 	}
 	var netErr net.Error
 	if errors.As(err, &netErr) && netErr.Timeout() {

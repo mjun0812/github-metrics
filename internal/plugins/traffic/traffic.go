@@ -124,7 +124,7 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 
 	skipped := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_traffic_skipped")
 	repos := slices.DeleteFunc(slices.Clone(resolveRepositories(ctx, pc)), func(r plugins.Repository) bool {
-		return pluginutil.RepoInSet(r.NameWithOwner, skipped)
+		return skipped.Has(r.NameWithOwner)
 	})
 	views := make(map[string]TrafficView, len(repos))
 	var total TrafficView
