@@ -71,7 +71,7 @@ REST に相当するエンドポイントが存在しないため GraphQL を使
 | `user.issueComments.reactions.content`                     | Issue コメントのリアクション集計                                      | reactions                       |
 | `viewer.sponsorshipsAsMaintainer(first: limit)`            | スポンサー一覧 (tier / 開始日)                                        | sponsors                        |
 | `viewer.sponsorshipsAsSponsor(first: limit)`               | スポンサーしている維持者一覧 (tier / 総額)                            | sponsorships                    |
-| `viewer.repositories.stargazers(orderBy: STARRED_AT)`      | リポジトリのスターガザー時系列                                        | stargazers                      |
+| `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | リポジトリのスターガザー時系列                                    | stargazers                      |
 | `user.lists` / `list.items.repository`                     | Star Lists 一覧＋各リスト内リポジトリ (REST に対応エンドポイントなし) | starlists                       |
 | `user.starredRepositories(orderBy: STARRED_AT_DESC)`       | スターしたリポジトリ一覧 (言語 / ライセンス / 統計付き)               | stars                           |
 | `viewer.pinnedItems(first: 6, types: [REPOSITORY])`        | プロフィールにピン留めされたリポジトリ一覧                            | repositories(pinned)            |

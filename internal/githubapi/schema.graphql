@@ -18,6 +18,7 @@ type Query {
   user(login: String!): User
   organization(login: String!): Organization
   repository(owner: String!, name: String!): Repository
+  repositoryOwner(login: String!): RepositoryOwner
   rateLimit: RateLimit
   viewer: User
 }
@@ -275,6 +276,12 @@ type Repository {
 interface RepositoryOwner {
   login: String!
   avatarUrl(size: Int): URI!
+  repositories(
+    first: Int
+    after: String
+    ownerAffiliations: [RepositoryAffiliation!]
+    orderBy: RepositoryOrder
+  ): RepositoryConnection
 }
 
 type License {
@@ -395,7 +402,12 @@ type Organization implements RepositoryOwner {
   email: String
   description: String
   membersWithRole(first: Int, after: String): OrganizationMemberConnection
-  repositories(first: Int, after: String, orderBy: RepositoryOrder): RepositoryConnection
+  repositories(
+    first: Int
+    after: String
+    ownerAffiliations: [RepositoryAffiliation!]
+    orderBy: RepositoryOrder
+  ): RepositoryConnection
 }
 
 type OrganizationMemberConnection {

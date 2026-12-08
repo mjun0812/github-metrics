@@ -45,8 +45,8 @@ func TestRun_AlwaysSkippedInM4(t *testing.T) {
 func TestRun_WorldmapPopulatedFromStargazerLocations(t *testing.T) {
 	t.Parallel()
 	mux := mocks.NewGraphQLMux(t)
-	mux.OnBody("ViewerStargazersRepos", http.StatusOK, `{
-		"data": {"viewer": {"repositories": {"totalCount": 1, "nodes": [
+	mux.OnBody("OwnerStargazersRepos", http.StatusOK, `{
+		"data": {"repositoryOwner": {"__typename": "User", "repositories": {"totalCount": 1, "nodes": [
 			{"nameWithOwner": "octo/hello", "stargazerCount": 5,
 			 "stargazers": {"totalCount": 5, "edges": [
 				{"starredAt": "2026-05-02T00:00:00Z", "node": {"login": "alice", "location": "Tokyo, Japan"}},
@@ -61,6 +61,7 @@ func TestRun_WorldmapPopulatedFromStargazerLocations(t *testing.T) {
 		t,
 		mocks.WithGraphQL(mux),
 		mocks.WithInputs(map[string]any{
+			"user":                       "octocat",
 			"plugin_stargazers":          true,
 			"plugin_stargazers_worldmap": true,
 		}),
@@ -93,11 +94,12 @@ func TestRun_WorldmapPopulatedFromStargazerLocations(t *testing.T) {
 func TestRun_WorldmapNilWhenNotRequested(t *testing.T) {
 	t.Parallel()
 	mux := mocks.NewGraphQLMux(t)
-	mux.OnBody("ViewerStargazersRepos", http.StatusOK, `{"data":{"viewer":{"repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":2,"stargazers":{"totalCount":2,"edges":[{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-04-01T00:00:00Z"}]}}]}}}}`)
+	mux.OnBody("OwnerStargazersRepos", http.StatusOK, `{"data":{"repositoryOwner":{"__typename":"User","repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":2,"stargazers":{"totalCount":2,"edges":[{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-04-01T00:00:00Z"}]}}]}}}}`)
 	pc := mocks.NewPluginContext(
 		t,
 		mocks.WithGraphQL(mux),
 		mocks.WithInputs(map[string]any{
+			"user":                          "octocat",
 			"plugin_stargazers":             true,
 			"plugin_stargazers_charts_type": "graph",
 		}),
@@ -122,11 +124,11 @@ func TestRun_ChartsUseLast14DailyBuckets(t *testing.T) {
 	defer restore()
 
 	mux := mocks.NewGraphQLMux(t)
-	mux.OnBody("ViewerStargazersRepos", http.StatusOK, `{"data":{"viewer":{"repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":10,"stargazers":{"totalCount":10,"edges":[{"starredAt":"2026-05-01T23:59:59Z"},{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-05-14T09:00:00Z"},{"starredAt":"2026-05-15T00:00:00Z"}]}}]}}}}`)
+	mux.OnBody("OwnerStargazersRepos", http.StatusOK, `{"data":{"repositoryOwner":{"__typename":"User","repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":10,"stargazers":{"totalCount":10,"edges":[{"starredAt":"2026-05-01T23:59:59Z"},{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-05-14T09:00:00Z"},{"starredAt":"2026-05-15T00:00:00Z"}]}}]}}}}`)
 	pc := mocks.NewPluginContext(
 		t,
 		mocks.WithGraphQL(mux),
-		mocks.WithInputs(map[string]any{"plugin_stargazers": true}),
+		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
 	)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -286,16 +288,17 @@ func TestPartial_GraphChart(t *testing.T) {
 // production path.
 func TestPartial_ChartistOutputIdenticalToGraph(t *testing.T) {
 	t.Parallel()
-	const mockResponse = `{"data":{"viewer":{"repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":2,"stargazers":{"totalCount":2,"edges":[{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-04-01T00:00:00Z"}]}}]}}}}`
+	const mockResponse = `{"data":{"repositoryOwner":{"__typename":"User","repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":2,"stargazers":{"totalCount":2,"edges":[{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-04-01T00:00:00Z"}]}}]}}}}`
 
 	runAndRender := func(t *testing.T, chartsType string) string {
 		t.Helper()
 		mux := mocks.NewGraphQLMux(t)
-		mux.OnBody("ViewerStargazersRepos", http.StatusOK, mockResponse)
+		mux.OnBody("OwnerStargazersRepos", http.StatusOK, mockResponse)
 		pc := mocks.NewPluginContext(
 			t,
 			mocks.WithGraphQL(mux),
 			mocks.WithInputs(map[string]any{
+				"user":                          "octocat",
 				"plugin_stargazers":             true,
 				"plugin_stargazers_charts_type": chartsType,
 			}),
@@ -480,5 +483,41 @@ func TestPartial_GraphLabelsDoNotCollide(t *testing.T) {
 				t.Errorf("chart %d data label %q baseline y=%.1f is clipped by the viewport top", ci, d.val, d.y)
 			}
 		}
+	}
+}
+
+// TestRun_QueriesTargetOwnerIncludingOrganizations verifies the chart is
+// drawn from the repositories of the rendered login (not the token's
+// viewer) and that an organization owner is decoded like a user.
+func TestRun_QueriesTargetOwnerIncludingOrganizations(t *testing.T) {
+	restore := stargazers.SetNowForTest(func() time.Time {
+		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
+	})
+	defer restore()
+
+	mux := mocks.NewGraphQLMux(t)
+	var gotLogin any
+	mux.OnFunc("OwnerStargazersRepos", func(vars map[string]any) (int, string) {
+		gotLogin = vars["login"]
+		return http.StatusOK, `{"data":{"repositoryOwner":{"__typename":"Organization","repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octo-org/tool","stargazerCount":8,"stargazers":{"totalCount":8,"edges":[{"starredAt":"2026-05-14T09:00:00Z"}]}}]}}}}`
+	})
+	pc := mocks.NewPluginContext(
+		t,
+		mocks.WithGraphQL(mux),
+		mocks.WithInputs(map[string]any{"user": "octo-org", "plugin_stargazers": true}),
+	)
+	out, err := stargazers.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if gotLogin != "octo-org" {
+		t.Errorf("query login = %v, want octo-org", gotLogin)
+	}
+	r := out.(*stargazers.Result)
+	if r.Skipped || len(r.Charts.Series) != 14 {
+		t.Fatalf("Result = %+v, want an unskipped 14-day series", r)
+	}
+	if last := r.Charts.Series[13]; last.Count != 8 || last.New != 1 {
+		t.Errorf("last bucket = %+v, want Count=8 New=1", last)
 	}
 }
