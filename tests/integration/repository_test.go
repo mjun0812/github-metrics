@@ -74,6 +74,45 @@ func TestRepositoryTemplate_HelloWorld_SVG_Golden(t *testing.T) {
 	golden.CompareSVG(t, res.Output, "repository/octocat_hello-world.svg")
 }
 
+// TestRepositoryTemplate_HeaderCalendarOnly asserts the repository
+// header's mini calendar fetches only the commit calendar, not the
+// owner's contribution totals.
+func TestRepositoryTemplate_HeaderCalendarOnly(t *testing.T) {
+	t.Parallel()
+	deps, fixture := newEngineDeps(t, map[string]string{
+		"User":             userOctocat,
+		"UserRepositories": userRepositories250,
+		"Repository":       repositoryHelloWorld,
+	})
+	if _, err := engine.Compute(context.Background(), engine.Request{
+		Login:    "octocat",
+		Repo:     "hello-world",
+		Account:  plugins.AccountRepository,
+		Template: "repository",
+		Format:   "json",
+		Inputs: map[string]any{
+			"user":          "octocat",
+			"repo":          "hello-world",
+			"chrome_header": "yes",
+		},
+	}, deps); err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	for _, op := range []string{
+		"UserContributionCommits",
+		"UserContributionPullRequestReviews",
+		"UserContributionPullRequests",
+		"UserContributionIssues",
+	} {
+		if n := fixture.opCalls(op); n != 0 {
+			t.Errorf("%s called %d times, want 0", op, n)
+		}
+	}
+	if fixture.opCalls("UserIsocalendar") == 0 {
+		t.Error("UserIsocalendar not called; want the commit calendar fetched")
+	}
+}
+
 // TestRepositoryTemplate_HelloWorld_JSON_Golden compares the JSON
 // output via the M9 shared `golden.CompareJSON` helper.
 func TestRepositoryTemplate_HelloWorld_JSON_Golden(t *testing.T) {

@@ -93,16 +93,22 @@ func (v *OrganizationMembersResponse) GetOrganization() *OrganizationMembersOrga
 
 // OrganizationOrganization includes the requested fields of the GraphQL type Organization.
 type OrganizationOrganization struct {
-	DatabaseId  *int      `json:"databaseId"`
-	Id          string    `json:"id"`
-	Login       string    `json:"login"`
-	Name        *string   `json:"name"`
-	Location    *string   `json:"location"`
-	CreatedAt   time.Time `json:"createdAt"`
-	AvatarUrl   string    `json:"avatarUrl"`
-	WebsiteUrl  *string   `json:"websiteUrl"`
-	Email       *string   `json:"email"`
-	Description *string   `json:"description"`
+	DatabaseId               *int                                                                   `json:"databaseId"`
+	Id                       string                                                                 `json:"id"`
+	Login                    string                                                                 `json:"login"`
+	Name                     *string                                                                `json:"name"`
+	Location                 *string                                                                `json:"location"`
+	CreatedAt                time.Time                                                              `json:"createdAt"`
+	AvatarUrl                string                                                                 `json:"avatarUrl"`
+	WebsiteUrl               *string                                                                `json:"websiteUrl"`
+	IsVerified               bool                                                                   `json:"isVerified"`
+	TwitterUsername          *string                                                                `json:"twitterUsername"`
+	Email                    *string                                                                `json:"email"`
+	Description              *string                                                                `json:"description"`
+	Packages                 *OrganizationOrganizationPackagesPackageConnection                     `json:"packages"`
+	SponsorshipsAsSponsor    *OrganizationOrganizationSponsorshipsAsSponsorSponsorshipConnection    `json:"sponsorshipsAsSponsor"`
+	SponsorshipsAsMaintainer *OrganizationOrganizationSponsorshipsAsMaintainerSponsorshipConnection `json:"sponsorshipsAsMaintainer"`
+	MembersWithRole          *OrganizationOrganizationMembersWithRoleOrganizationMemberConnection   `json:"membersWithRole"`
 }
 
 // GetDatabaseId returns OrganizationOrganization.DatabaseId, and is useful for accessing the field via an interface.
@@ -129,11 +135,75 @@ func (v *OrganizationOrganization) GetAvatarUrl() string { return v.AvatarUrl }
 // GetWebsiteUrl returns OrganizationOrganization.WebsiteUrl, and is useful for accessing the field via an interface.
 func (v *OrganizationOrganization) GetWebsiteUrl() *string { return v.WebsiteUrl }
 
+// GetIsVerified returns OrganizationOrganization.IsVerified, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganization) GetIsVerified() bool { return v.IsVerified }
+
+// GetTwitterUsername returns OrganizationOrganization.TwitterUsername, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganization) GetTwitterUsername() *string { return v.TwitterUsername }
+
 // GetEmail returns OrganizationOrganization.Email, and is useful for accessing the field via an interface.
 func (v *OrganizationOrganization) GetEmail() *string { return v.Email }
 
 // GetDescription returns OrganizationOrganization.Description, and is useful for accessing the field via an interface.
 func (v *OrganizationOrganization) GetDescription() *string { return v.Description }
+
+// GetPackages returns OrganizationOrganization.Packages, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganization) GetPackages() *OrganizationOrganizationPackagesPackageConnection {
+	return v.Packages
+}
+
+// GetSponsorshipsAsSponsor returns OrganizationOrganization.SponsorshipsAsSponsor, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganization) GetSponsorshipsAsSponsor() *OrganizationOrganizationSponsorshipsAsSponsorSponsorshipConnection {
+	return v.SponsorshipsAsSponsor
+}
+
+// GetSponsorshipsAsMaintainer returns OrganizationOrganization.SponsorshipsAsMaintainer, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganization) GetSponsorshipsAsMaintainer() *OrganizationOrganizationSponsorshipsAsMaintainerSponsorshipConnection {
+	return v.SponsorshipsAsMaintainer
+}
+
+// GetMembersWithRole returns OrganizationOrganization.MembersWithRole, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganization) GetMembersWithRole() *OrganizationOrganizationMembersWithRoleOrganizationMemberConnection {
+	return v.MembersWithRole
+}
+
+// OrganizationOrganizationMembersWithRoleOrganizationMemberConnection includes the requested fields of the GraphQL type OrganizationMemberConnection.
+type OrganizationOrganizationMembersWithRoleOrganizationMemberConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns OrganizationOrganizationMembersWithRoleOrganizationMemberConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganizationMembersWithRoleOrganizationMemberConnection) GetTotalCount() int {
+	return v.TotalCount
+}
+
+// OrganizationOrganizationPackagesPackageConnection includes the requested fields of the GraphQL type PackageConnection.
+type OrganizationOrganizationPackagesPackageConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns OrganizationOrganizationPackagesPackageConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganizationPackagesPackageConnection) GetTotalCount() int { return v.TotalCount }
+
+// OrganizationOrganizationSponsorshipsAsMaintainerSponsorshipConnection includes the requested fields of the GraphQL type SponsorshipConnection.
+type OrganizationOrganizationSponsorshipsAsMaintainerSponsorshipConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns OrganizationOrganizationSponsorshipsAsMaintainerSponsorshipConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganizationSponsorshipsAsMaintainerSponsorshipConnection) GetTotalCount() int {
+	return v.TotalCount
+}
+
+// OrganizationOrganizationSponsorshipsAsSponsorSponsorshipConnection includes the requested fields of the GraphQL type SponsorshipConnection.
+type OrganizationOrganizationSponsorshipsAsSponsorSponsorshipConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns OrganizationOrganizationSponsorshipsAsSponsorSponsorshipConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *OrganizationOrganizationSponsorshipsAsSponsorSponsorshipConnection) GetTotalCount() int {
+	return v.TotalCount
+}
 
 // OrganizationRepositoriesOrganization includes the requested fields of the GraphQL type Organization.
 type OrganizationRepositoriesOrganization struct {
@@ -2869,6 +2939,7 @@ type UserUser struct {
 	SponsorshipsAsSponsor    *UserUserSponsorshipsAsSponsorSponsorshipConnection               `json:"sponsorshipsAsSponsor"`
 	StarredRepositories      *UserUserStarredRepositoriesStarredRepositoryConnection           `json:"starredRepositories"`
 	IssueComments            *UserUserIssueCommentsIssueCommentConnection                      `json:"issueComments"`
+	Packages                 *UserUserPackagesPackageConnection                                `json:"packages"`
 	Gists                    *UserUserGistsGistConnection                                      `json:"gists"`
 	DiscussionsStarted       *UserUserDiscussionsStartedRepositoryDiscussionConnection         `json:"discussionsStarted"`
 	DiscussionsComments      *UserUserDiscussionsCommentsRepositoryDiscussionCommentConnection `json:"discussionsComments"`
@@ -2944,6 +3015,9 @@ func (v *UserUser) GetStarredRepositories() *UserUserStarredRepositoriesStarredR
 func (v *UserUser) GetIssueComments() *UserUserIssueCommentsIssueCommentConnection {
 	return v.IssueComments
 }
+
+// GetPackages returns UserUser.Packages, and is useful for accessing the field via an interface.
+func (v *UserUser) GetPackages() *UserUserPackagesPackageConnection { return v.Packages }
 
 // GetGists returns UserUser.Gists, and is useful for accessing the field via an interface.
 func (v *UserUser) GetGists() *UserUserGistsGistConnection { return v.Gists }
@@ -3032,6 +3106,14 @@ type UserUserOrganizationsOrganizationConnection struct {
 
 // GetTotalCount returns UserUserOrganizationsOrganizationConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *UserUserOrganizationsOrganizationConnection) GetTotalCount() int { return v.TotalCount }
+
+// UserUserPackagesPackageConnection includes the requested fields of the GraphQL type PackageConnection.
+type UserUserPackagesPackageConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns UserUserPackagesPackageConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *UserUserPackagesPackageConnection) GetTotalCount() int { return v.TotalCount }
 
 // UserUserSponsorshipsAsMaintainerSponsorshipConnection includes the requested fields of the GraphQL type SponsorshipConnection.
 type UserUserSponsorshipsAsMaintainerSponsorshipConnection struct {
@@ -4575,8 +4657,22 @@ query Organization ($login: String!) {
 		createdAt
 		avatarUrl
 		websiteUrl
+		isVerified
+		twitterUsername
 		email
 		description
+		packages(first: 0) {
+			totalCount
+		}
+		sponsorshipsAsSponsor(first: 0, activeOnly: true) {
+			totalCount
+		}
+		sponsorshipsAsMaintainer(first: 0, activeOnly: true) {
+			totalCount
+		}
+		membersWithRole(first: 0) {
+			totalCount
+		}
 	}
 }
 `
@@ -4882,6 +4978,9 @@ query User ($login: String!) {
 			totalCount
 		}
 		issueComments(first: 0) {
+			totalCount
+		}
+		packages(first: 0) {
 			totalCount
 		}
 		gists(first: 0) {

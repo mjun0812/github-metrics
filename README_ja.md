@@ -129,9 +129,10 @@ docker run --rm \
 | -------------- | ------------------ | ------------------------------------------------------ |
 | `svg`          | `image/svg+xml`    | Go テンプレート (高さは Go 側で算出)                   |
 | `png` / `jpeg` | `image/png/jpeg`   | SVG → resvg ラスタライザ (jpeg は Go 側で再エンコード) |
-| `json`         | `application/json` | `lowlighter/metrics` とバイト互換                      |
+| `json`         | `application/json` | `lowlighter/metrics` と同じ構造                        |
 
-JSON 出力は採用済み plugin について `lowlighter/metrics` と **バイト互換** です。
+JSON 出力は採用済み plugin について `lowlighter/metrics` と **同じ構造** ですが、バイト互換ではありません。
+一部の upstream フィールドがなく、いくつかの追加フィールドがあり、GitHub が返せなかった件数は `NaN` ではなく `0` になります。
 SVG 出力は **DOM 構造が同等** です。要素 / 属性 / class の構造は `lowlighter/metrics` と一致しますが、
 動的な文字列 (バージョンフッター、生成タイムスタンプ) は異なります。
 
@@ -162,7 +163,7 @@ SVG 出力は **DOM 構造が同等** です。要素 / 属性 / class の構造
 
 2. ワークフローを再実行します。未移植 plugin のゲートは `with:` ブロックに残ったままでも問題ありません。都合の良いタイミングで削除します。
 
-3. 出力を比較します。JSON はきれいに差分が取れるはずです。SVG は構造的に一致するはずです (差分を取る前に `xmllint --format` で整形します)。
+3. 出力を比較します。JSON のキーは上記の差分を除いて一致するはずです。SVG は構造的に一致するはずです (差分を取る前に `xmllint --format` で整形します)。
 
 [`docs/migration-to-go_ja.md`](docs/migration-to-go_ja.md) には、採用済み plugin と未移植 plugin、テンプレート、出力形式、1 行ロールバック手順を含む完全なマトリクスを記載しています。
 

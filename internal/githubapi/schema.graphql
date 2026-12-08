@@ -50,6 +50,7 @@ type User implements RepositoryOwner {
   watching(first: Int): RepositoryConnection
   issues(first: Int): IssueConnectionWithReactions
   issueComments(first: Int): IssueCommentConnection
+  packages(first: Int): PackageConnection
   # 442: "Member of N organizations" community-stats counter rendered by
   # upstream base.activity+community.ejs. Only totalCount is read.
   organizations(first: Int): OrganizationConnection
@@ -392,8 +393,21 @@ type Organization implements RepositoryOwner {
   createdAt: DateTime!
   avatarUrl(size: Int): URI!
   websiteUrl: URI
+  isVerified: Boolean!
+  twitterUsername: String
   email: String
   description: String
+  packages(first: Int): PackageConnection
+  sponsorshipsAsMaintainer(
+    first: Int
+    activeOnly: Boolean
+    orderBy: SponsorshipOrder
+  ): SponsorshipConnection
+  sponsorshipsAsSponsor(
+    first: Int
+    activeOnly: Boolean
+    orderBy: SponsorshipOrder
+  ): SponsorshipConnection
   membersWithRole(first: Int, after: String): OrganizationMemberConnection
   repositories(first: Int, after: String, orderBy: RepositoryOrder): RepositoryConnection
 }

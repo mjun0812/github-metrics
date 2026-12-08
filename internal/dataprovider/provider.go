@@ -28,6 +28,8 @@ import (
 // Cache keys used internally by the singleflight + sync.Map memoizer.
 const (
 	keyProfile      = "profile"
+	keyUserContrib  = "userContributions"
+	keyContribTo    = "contributedTo"
 	keyRepositories = "repositories"
 	keyCommits      = "commits"
 	keyRepo         = "repo"
@@ -128,6 +130,89 @@ func (p *Provider) User(ctx context.Context) (*plugins.User, error) {
 	return prof.User, nil
 }
 
+// UserContributions returns User with the contribution totals filled
+// in, fetching them on the first call.
+func (p *Provider) UserContributions(ctx context.Context) (*plugins.User, error) {
+	v, err := p.memoize(ctx, keyUserContrib, func(ctx context.Context) (any, error) {
+		u, err := p.User(ctx)
+		if err != nil {
+			return nil, err
+		}
+		out := *u
+		if err := p.hydrateContributions(ctx, &out); err != nil {
+			return nil, fmt.Errorf("dataprovider: user(%q) contributions: %w", p.login, err)
+		}
+		return &out, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.(*plugins.User), nil
+}
+
+// CachedUserContributions returns the UserContributions result when a
+// call already succeeded, without fetching.
+func (p *Provider) CachedUserContributions() (*plugins.User, bool) {
+	cached, ok := p.cache.Load(keyUserContrib)
+	if !ok {
+		return nil, false
+	}
+	r := cached.(*result)
+	if r.err != nil {
+		return nil, false
+	}
+	u, ok := r.value.(*plugins.User)
+	return u, ok
+}
+
+// contributedTo is the memoized ContributedTo outcome; fetched is false
+// when GitHub could not count the total.
+type contributedTo struct {
+	n       int
+	fetched bool
+}
+
+// ContributedTo returns the user's repositoriesContributedTo total,
+// fetching it on the first call. It is best effort: that field trips
+// GitHub's resource limit on high-activity accounts, so a failure logs
+// a warning and returns 0 (the header hides the counter row).
+func (p *Provider) ContributedTo(ctx context.Context) (int, error) {
+	v, err := p.memoize(ctx, keyContribTo, func(ctx context.Context) (any, error) {
+		if _, err := p.User(ctx); err != nil {
+			return nil, err
+		}
+		resp, err := p.gql.UserRepositoriesContributedTo(ctx, p.login)
+		if err != nil {
+			p.logger.Warn("dataprovider: repositoriesContributedTo unavailable; hiding contributed-to counter",
+				"login", p.login, "err", err)
+			return contributedTo{}, nil
+		}
+		if resp == nil || resp.User == nil || resp.User.RepositoriesContributedTo == nil {
+			return contributedTo{}, nil
+		}
+		return contributedTo{n: resp.User.RepositoriesContributedTo.TotalCount, fetched: true}, nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	return v.(contributedTo).n, nil
+}
+
+// CachedContributedTo returns the ContributedTo total when a call
+// already fetched it, without fetching.
+func (p *Provider) CachedContributedTo() (int, bool) {
+	cached, ok := p.cache.Load(keyContribTo)
+	if !ok {
+		return 0, false
+	}
+	r := cached.(*result)
+	c, ok := r.value.(contributedTo)
+	if r.err != nil || !ok || !c.fetched {
+		return 0, false
+	}
+	return c.n, true
+}
+
 // Organization returns the Organization payload when the resolved
 // profile is an organization account. Returns ErrWrongAccountKind when
 // the login resolves to a user.
@@ -223,6 +308,21 @@ func (p *Provider) CommitCalendar(ctx context.Context) (*plugins.ContributionCal
 		return nil, nil
 	}
 	return v.(*plugins.ContributionCalendar), nil
+}
+
+// CachedCommitCalendar returns the CommitCalendar payload when a call
+// already fetched it, without fetching.
+func (p *Provider) CachedCommitCalendar() (*plugins.ContributionCalendar, bool) {
+	cached, ok := p.cache.Load(keyCommits)
+	if !ok {
+		return nil, false
+	}
+	r := cached.(*result)
+	c, ok := r.value.(*plugins.ContributionCalendar)
+	if r.err != nil || !ok || c == nil {
+		return nil, false
+	}
+	return c, true
 }
 
 // memoize collapses concurrent callers for key, then caches the

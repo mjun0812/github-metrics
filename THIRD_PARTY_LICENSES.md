@@ -8,7 +8,7 @@ This project bundles and redistributes several third-party works. Their licenses
 
 <https://github.com/lowlighter/metrics>
 
-This project is a Go port of a subset of `lowlighter/metrics`. Adopted plugins, templates, and JSON envelopes are byte- or DOM-compatible with the corresponding parts of that upstream project.
+This project is a Go port of a subset of `lowlighter/metrics`. Adopted plugins and templates are DOM-compatible with the corresponding parts of that upstream project, and the JSON output follows its shape.
 
 ```
 MIT License

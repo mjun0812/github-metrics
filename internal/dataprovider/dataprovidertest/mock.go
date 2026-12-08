@@ -21,10 +21,15 @@ type CountingMock struct {
 	// Optional overrides. nil means return a zero-value non-error result.
 	ProfileFn           func(ctx context.Context) (*plugins.Profile, error)
 	UserFn              func(ctx context.Context) (*plugins.User, error)
+	UserContributionsFn func(ctx context.Context) (*plugins.User, error)
+	CachedUserContribFn func() (*plugins.User, bool)
+	ContributedToFn     func(ctx context.Context) (int, error)
+	CachedContribToFn   func() (int, bool)
 	OrganizationFn      func(ctx context.Context) (*plugins.Organization, error)
 	RepositoriesFn      func(ctx context.Context) ([]plugins.Repository, error)
 	RepositorySummaryFn func(ctx context.Context) (*plugins.ComputedRepositories, error)
 	CommitCalendarFn    func(ctx context.Context) (*plugins.ContributionCalendar, error)
+	CachedCalendarFn    func() (*plugins.ContributionCalendar, bool)
 	RepoFn              func(ctx context.Context) (*plugins.Repo, error)
 }
 
@@ -53,6 +58,50 @@ func (m *CountingMock) User(ctx context.Context) (*plugins.User, error) {
 	return &plugins.User{Login: "testuser"}, nil
 }
 
+// UserContributions implements plugins.Provider. Unless overridden it
+// returns the user from Profile.
+func (m *CountingMock) UserContributions(ctx context.Context) (*plugins.User, error) {
+	if m.UserContributionsFn != nil {
+		return m.UserContributionsFn(ctx)
+	}
+	prof, err := m.Profile(ctx)
+	if err != nil || prof == nil {
+		return nil, err
+	}
+	return prof.User, nil
+}
+
+// CachedUserContributions implements plugins.Provider. Unless
+// overridden it reports nothing cached.
+func (m *CountingMock) CachedUserContributions() (*plugins.User, bool) {
+	if m.CachedUserContribFn != nil {
+		return m.CachedUserContribFn()
+	}
+	return nil, false
+}
+
+// ContributedTo implements plugins.Provider. Unless overridden it
+// returns the ContributedTo of the user from Profile.
+func (m *CountingMock) ContributedTo(ctx context.Context) (int, error) {
+	if m.ContributedToFn != nil {
+		return m.ContributedToFn(ctx)
+	}
+	prof, err := m.Profile(ctx)
+	if err != nil || prof == nil || prof.User == nil {
+		return 0, err
+	}
+	return prof.User.ContributedTo, nil
+}
+
+// CachedContributedTo implements plugins.Provider. Unless overridden it
+// reports nothing cached.
+func (m *CountingMock) CachedContributedTo() (int, bool) {
+	if m.CachedContribToFn != nil {
+		return m.CachedContribToFn()
+	}
+	return 0, false
+}
+
 // Organization implements plugins.Provider.
 func (m *CountingMock) Organization(ctx context.Context) (*plugins.Organization, error) {
 	if m.OrganizationFn != nil {
@@ -75,6 +124,15 @@ func (m *CountingMock) RepositorySummary(ctx context.Context) (*plugins.Computed
 		return m.RepositorySummaryFn(ctx)
 	}
 	return &plugins.ComputedRepositories{}, nil
+}
+
+// CachedCommitCalendar implements plugins.Provider. Unless overridden
+// it reports nothing cached.
+func (m *CountingMock) CachedCommitCalendar() (*plugins.ContributionCalendar, bool) {
+	if m.CachedCalendarFn != nil {
+		return m.CachedCalendarFn()
+	}
+	return nil, false
 }
 
 // CommitCalendar implements plugins.Provider.

@@ -58,10 +58,27 @@ type PluginContext struct {
 type Provider interface {
 	Profile(ctx context.Context) (*Profile, error)
 	User(ctx context.Context) (*User, error)
+	// UserContributions returns User with the contribution totals and
+	// recent calendar days filled in. They cost several queries, so
+	// Profile and User leave them zero and only this call fetches them.
+	UserContributions(ctx context.Context) (*User, error)
+	// CachedUserContributions returns what UserContributions returned,
+	// when it already succeeded, without fetching.
+	CachedUserContributions() (*User, bool)
+	// ContributedTo returns the user's repositoriesContributedTo total,
+	// which Profile, User and UserContributions leave zero.
+	ContributedTo(ctx context.Context) (int, error)
+	// CachedContributedTo returns the ContributedTo total when a call
+	// already fetched it, without fetching. A total GitHub could not
+	// count, which ContributedTo reports as 0, is not returned.
+	CachedContributedTo() (int, bool)
 	Organization(ctx context.Context) (*Organization, error)
 	Repositories(ctx context.Context) ([]Repository, error)
 	RepositorySummary(ctx context.Context) (*ComputedRepositories, error)
 	CommitCalendar(ctx context.Context) (*ContributionCalendar, error)
+	// CachedCommitCalendar returns the CommitCalendar payload when a
+	// call already fetched it, without fetching.
+	CachedCommitCalendar() (*ContributionCalendar, bool)
 	// Repo returns the single repository payload for the M7 repository
 	// template, or (nil, nil) when the Provider is not in repository mode.
 	Repo(ctx context.Context) (*Repo, error)
@@ -85,6 +102,20 @@ type Profile struct {
 	Kind         ProfileKind
 	User         *User
 	Organization *Organization
+}
+
+// ProfileWithContributions returns p.Profile, with the user's
+// contribution totals filled in when the account is a user.
+func ProfileWithContributions(ctx context.Context, p Provider) (*Profile, error) {
+	prof, err := p.Profile(ctx)
+	if err != nil || prof == nil || prof.Kind != ProfileKindUser {
+		return prof, err
+	}
+	u, err := p.UserContributions(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &Profile{Kind: ProfileKindUser, User: u}, nil
 }
 
 // PluginImports lets a plugin read another plugin's published result

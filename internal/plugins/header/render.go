@@ -139,7 +139,7 @@ func BasePartial(ctx context.Context, pc *templates.PartialContext) (string, int
 	if pc.Provider == nil {
 		return "", 0, nil
 	}
-	prof, err := pc.Provider.Profile(ctx)
+	prof, err := profileWithContributedTo(ctx, pc.Provider)
 	if err != nil || prof == nil {
 		return "", 0, nil //nolint:nilerr // partial-local degradation: a Profile fetch failure must not break the static dispatcher; classic continues rendering the rest of the SVG.
 	}

@@ -44,12 +44,15 @@ type basePlugin struct{}
 
 func (*basePlugin) Name() string { return Name }
 
-// Result is the JSON payload published under data.Plugins["base"]. It
-// snapshots the aggregated counters the partials render so they can
-// emit their fragments without re-querying Provider.
+// Result is stored under data.Plugins["base"]. It snapshots the
+// aggregated counters the partials render so they can emit their
+// fragments without re-querying Provider.
 type Result struct {
-	Profile           *plugins.Profile              `json:"profile,omitempty"`
-	RepositorySummary *plugins.ComputedRepositories `json:"repository_summary,omitempty"`
+	// Profile and RepositorySummary are what the partials render. They
+	// are not published: the JSON top-level `user` and `computed` carry
+	// them, as upstream's data.user and data.computed do.
+	Profile           *plugins.Profile              `json:"-"`
+	RepositorySummary *plugins.ComputedRepositories `json:"-"`
 	// Error records plugin-local failures so callers can surface them
 	// without stopping the render pipeline.
 	Error error `json:"-"`
@@ -85,7 +88,7 @@ func (*basePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, err
 
 	res := &Result{}
 
-	profile, err := pc.Provider.Profile(ctx)
+	profile, err := plugins.ProfileWithContributions(ctx, pc.Provider)
 	if err != nil {
 		res.Error = err
 		recordError(pc, err)

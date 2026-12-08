@@ -8,7 +8,21 @@ query Organization($login: String!) {
     createdAt
     avatarUrl
     websiteUrl
+    isVerified
+    twitterUsername
     email
     description
+    packages(first: 0) {
+      totalCount
+    }
+    sponsorshipsAsSponsor(first: 0, activeOnly: true) {
+      totalCount
+    }
+    sponsorshipsAsMaintainer(first: 0, activeOnly: true) {
+      totalCount
+    }
+    membersWithRole(first: 0) {
+      totalCount
+    }
   }
 }

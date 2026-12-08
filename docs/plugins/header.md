@@ -44,7 +44,7 @@ metrics-cli --user <your-login> \
 
 ## Requirements
 
-A valid GitHub username or organization login and a token with the `public_access` scope (matches `metadata.yml`). The header plugin reads `Provider.Profile(ctx)` and `Provider.CommitCalendar(ctx)`, both populated lazily by `internal/dataprovider` via the shared GraphQL `user(login:)` / `contributionsCollection` queries.
+A valid GitHub username or organization login and a token with the `public_access` scope (matches `metadata.yml`). The header plugin reads `Provider.Profile(ctx)`, `Provider.ContributedTo(ctx)` and `Provider.CommitCalendar(ctx)`, all populated lazily by `internal/dataprovider` via the shared GraphQL `user(login:)` / `repositoriesContributedTo` / `contributionsCollection` queries.
 
 ## Rendering paths (v2.1+)
 

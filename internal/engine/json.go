@@ -60,7 +60,10 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 				"issues":       0,
 				"pullRequests": 0,
 				"languages":    map[string]any{},
+				"forked":       0,
+				"deployments":  0,
 			},
+			"licenses": licensesToMap(nil),
 		},
 		"plugins": map[string]any{},
 		"errors":  []map[string]string{},
@@ -73,9 +76,12 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 	envelope["account"] = string(data.Account)
 
 	user := data.User
+	withTotals := false
 	repoSummary := data.Computed.Repositories
 	if provider != nil {
-		if u, err := provider.User(ctx); err == nil && u != nil {
+		if u, ok := provider.CachedUserContributions(); ok && u != nil {
+			user, withTotals = u, true
+		} else if u, err := provider.User(ctx); err == nil && u != nil {
 			user = u
 		}
 		if s, err := provider.RepositorySummary(ctx); err == nil && s != nil {
@@ -90,7 +96,31 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 		repoSummary.Languages = map[string]int{}
 	}
 
-	envelope["user"] = userToMap(user)
+	// The top-level `user` is the account: the user, or for an
+	// organization the organization, as upstream's data.user is.
+	var recent []plugins.ContributionDay
+	if provider != nil {
+		if cal, ok := provider.CachedCommitCalendar(); ok {
+			recent = recentDays(cal)
+		}
+	}
+	account := userToMap(user, withTotals, recent)
+	if m, ok := account.(map[string]any); ok {
+		m["repositories"] = accountRepositories(repoSummary)
+		if provider != nil {
+			if n, ok := provider.CachedContributedTo(); ok {
+				m["repositoriesContributedTo"] = map[string]any{"totalCount": n}
+			}
+		}
+	}
+	if account == nil && provider != nil {
+		if o, err := provider.Organization(ctx); err == nil && o != nil {
+			om := orgToMap(o)
+			om["repositories"] = accountRepositories(repoSummary)
+			account = om
+		}
+	}
+	envelope["user"] = account
 	if r := data.RepoRef(); r != nil {
 		// M7: emit `data.repo` only when the repository template
 		// populated it. Classic-template runs omit the field entirely
@@ -111,7 +141,12 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 
 	plugins := map[string]any{}
 	for name, raw := range data.Plugins {
-		plugins[name] = cd.normalize(raw)
+		v := cd.normalize(raw)
+		// A plugin whose result has no published fields adds nothing.
+		if m, ok := v.(map[string]any); ok && len(m) == 0 {
+			continue
+		}
+		plugins[name] = v
 	}
 	envelope["plugins"] = plugins
 
@@ -129,15 +164,112 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 	return envelope
 }
 
-func userToMap(u *plugins.User) any {
+// userToMap renders the User in upstream's data.user shape: scalar
+// fields under their GraphQL names and connections as {totalCount}.
+// The contribution totals are fetched only when a plugin shows them, so
+// unless withTotals says they were, contributionsCollection is left out
+// instead of reading as 0. calendar holds the recent days of a commit
+// calendar a plugin already fetched, with no weeks otherwise, as
+// upstream writes it when its calendar query fails. The caller adds
+// repositoriesContributedTo when it was fetched.
+func userToMap(u *plugins.User, withTotals bool, recent []plugins.ContributionDay) any {
 	if u == nil {
 		return nil
 	}
-	return map[string]any{
-		"login":     u.Login,
-		"name":      u.Name,
-		"avatarUrl": u.AvatarURL,
+	m := map[string]any{
+		"databaseId":               u.DatabaseID,
+		"name":                     u.Name,
+		"login":                    u.Login,
+		"location":                 u.Location,
+		"createdAt":                u.CreatedAt.UTC().Format(time.RFC3339),
+		"avatarUrl":                u.AvatarURL,
+		"websiteUrl":               u.WebsiteURL,
+		"twitterUsername":          u.TwitterUsername,
+		"packages":                 totalCount(u.Packages),
+		"starredRepositories":      totalCount(u.Starred),
+		"watching":                 totalCount(u.Watching),
+		"sponsorshipsAsSponsor":    totalCount(u.Sponsoring),
+		"sponsorshipsAsMaintainer": totalCount(u.SponsorshipsAsMaintainer),
+		"followers":                totalCount(u.Followers),
+		"following":                totalCount(u.Following),
+		"issueComments":            totalCount(u.IssueComments),
+		"organizations":            totalCount(u.Organizations),
 	}
+	if withTotals {
+		m["contributionsCollection"] = map[string]any{
+			"totalCommitContributions":            u.Commits,
+			"totalIssueContributions":             u.IssuesOpened,
+			"totalPullRequestContributions":       u.PullRequestsOpened,
+			"totalPullRequestReviewContributions": u.PullRequestsReviewed,
+		}
+	}
+	m["calendar"] = map[string]any{
+		"contributionCalendar": map[string]any{"weeks": calendarWeeks(recent)},
+	}
+	return m
+}
+
+// recentDays returns the last 15 days of cal: upstream's
+// data.user.calendar asks for 14 days ago through today, and GitHub
+// includes both ends.
+func recentDays(cal *plugins.ContributionCalendar) []plugins.ContributionDay {
+	var days []plugins.ContributionDay
+	for _, w := range cal.Weeks {
+		days = append(days, w.Days...)
+	}
+	if len(days) > 15 {
+		days = days[len(days)-15:]
+	}
+	return days
+}
+
+// calendarWeeks groups days into GitHub's Sunday-first weeks.
+func calendarWeeks(days []plugins.ContributionDay) []any {
+	weeks := []any{}
+	start := 0
+	for i := range days {
+		if i+1 == len(days) || days[i+1].Weekday == 0 {
+			week := make([]any, 0, i+1-start)
+			for _, d := range days[start : i+1] {
+				week = append(week, map[string]any{"color": d.Color})
+			}
+			weeks = append(weeks, map[string]any{"contributionDays": week})
+			start = i + 1
+		}
+	}
+	return weeks
+}
+
+// orgToMap renders the Organization in upstream's data.user shape for
+// an organization account, plus its description, which upstream does
+// not fetch.
+func orgToMap(o *plugins.Organization) map[string]any {
+	return map[string]any{
+		"databaseId":               o.DatabaseID,
+		"name":                     o.Name,
+		"login":                    o.Login,
+		"description":              o.Description,
+		"location":                 o.Location,
+		"createdAt":                o.CreatedAt.UTC().Format(time.RFC3339),
+		"avatarUrl":                o.AvatarURL,
+		"websiteUrl":               o.WebsiteURL,
+		"isVerified":               o.IsVerified,
+		"twitterUsername":          o.TwitterUsername,
+		"packages":                 totalCount(o.Packages),
+		"sponsorshipsAsSponsor":    totalCount(o.Sponsoring),
+		"sponsorshipsAsMaintainer": totalCount(o.SponsorshipsAsMaintainer),
+		"membersWithRole":          totalCount(o.MembersCount),
+	}
+}
+
+// accountRepositories renders upstream's data.user.repositories totals.
+// diskUsage is in kilobytes, as GitHub reports it.
+func accountRepositories(r plugins.ComputedRepositories) map[string]any {
+	return map[string]any{"totalCount": r.Count, "totalDiskUsage": r.DiskUsage}
+}
+
+func totalCount(n int) map[string]any {
+	return map[string]any{"totalCount": n}
 }
 
 // repoToMap renders the M7 `data.repo` envelope field. Snake_case
@@ -202,8 +334,26 @@ func computedToMap(c plugins.Computed) map[string]any {
 			"issues":       r.Issues,
 			"pullRequests": r.PullRequests,
 			"languages":    r.Languages,
+			"forked":       r.Forked,
+			"deployments":  r.Deployments,
 		},
+		"licenses": licensesToMap(r.LicensePreference),
 	}
+}
+
+// licensesToMap renders upstream's computed.licenses: the most used
+// license and the repository count of each of the top licenses (the
+// repository summary keeps only the top 5), keyed by display name.
+func licensesToMap(shares []plugins.LicenseShare) map[string]any {
+	used := map[string]any{}
+	favorite := ""
+	for i, l := range shares {
+		if i == 0 {
+			favorite = l.Name
+		}
+		used[l.Name] = l.Count
+	}
+	return map[string]any{"favorite": favorite, "used": used}
 }
 
 func errString(err error) any {
