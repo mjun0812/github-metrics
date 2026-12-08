@@ -69,3 +69,45 @@ func TestHeader_FetchesOnlyContributedTo(t *testing.T) {
 		t.Errorf("ContributedTo = %d, want 42", n)
 	}
 }
+
+// TestHeader_OrganizationSkipsCommitCalendar verifies the header does not
+// request the user-scoped commit calendar for an organization profile,
+// so an organization render records no calendar error.
+func TestHeader_OrganizationSkipsCommitCalendar(t *testing.T) {
+	mock := dataprovidertest.NewCountingMock()
+	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return &plugins.Profile{
+			Kind:         plugins.ProfileKindOrganization,
+			Organization: &plugins.Organization{Login: "octo-org"},
+		}, nil
+	}
+	calls := 0
+	mock.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
+		calls++
+		return nil, errors.New("user not found")
+	}
+
+	pc := mocks.NewPluginContext(t, mocks.WithInputs(map[string]any{
+		"user":          "octo-org",
+		"chrome_header": "yes",
+	}))
+	pc.Provider = mock
+
+	got, err := header.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := got.(*header.Result)
+	if calls != 0 {
+		t.Errorf("CommitCalendar called %d times, want 0 for an organization", calls)
+	}
+	if result.Error != nil || result.CommitCalendar != nil {
+		t.Errorf("Result = {Error: %v, CommitCalendar: %v}, want both nil", result.Error, result.CommitCalendar)
+	}
+	if errs := pc.Data.SnapshotErrors(); len(errs) != 0 {
+		t.Errorf("Data.SnapshotErrors() = %v, want none", errs)
+	}
+	if result.Profile == nil || result.Profile.Organization == nil {
+		t.Errorf("Result.Profile = %+v, want the organization profile", result.Profile)
+	}
+}

@@ -58,26 +58,25 @@ inputs:
     description: |
       Displayed sections
 
-      User and organization accounts support the following values:
+      User accounts support the following values:
       - `followers`
       - `following`/`followed`
-      - `sponsoring`/`sponsored`
-      - `sponsors`
-      - `members` (organization only)
-      - `thanks`(to be configured with [`plugin_people_thanks`](/source/plugins/people/README.md#plugin_people_thanks))
+
+      Organization accounts support the following values:
+      - `members`
 
       Repositories support the following values:
-      - `sponsors` (same as owner sponsors)
       - `contributors`
       - `stargazers`
       - `watchers`
-      - `thanks`(to be configured with [`plugin_people_thanks`](/source/plugins/people/README.md#plugin_people_thanks))
 
-      Specified order is honored
+      `sponsors`, `sponsoring`/`sponsored` and `thanks` are not supported yet and are ignored.
+
+      Specified order is honored.
     type: array
     format: comma-separated
     default: followers, following
-    example: follower, following, sponsors, sponsoring
+    example: followers, following
     values:
       - followers
       - following

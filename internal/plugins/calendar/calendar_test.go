@@ -2,6 +2,7 @@ package calendar_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/calendar"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -43,7 +45,7 @@ func run(t *testing.T, cal *plugins.ContributionCalendar, inputs map[string]any)
 	for k, v := range inputs {
 		in[k] = v
 	}
-	pc := &plugins.PluginContext{Data: data, Inputs: in}
+	pc := &plugins.PluginContext{Data: data, Inputs: in, Provider: dataprovidertest.FromData(data)}
 	out, err := calendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -139,6 +141,7 @@ func TestRun_FetchesFullCalendarYears(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": 0}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := calendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -199,6 +202,7 @@ func TestRun_FetchesLimitedCalendarYears(t *testing.T) {
 				mocks.WithData(data),
 				mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": tc.limit}),
 			)
+			pc.Provider = dataprovidertest.FromData(data)
 			if _, err := calendar.Plugin.Run(context.Background(), pc); err != nil {
 				t.Fatalf("Run: %v", err)
 			}
@@ -240,6 +244,7 @@ func TestRun_ChunkBoundaryWeekStaysWhole(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": 1}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := calendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -354,6 +359,7 @@ func TestRun_FetchedCalendarOverridesComputedCalendar(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": 1}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := calendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -379,6 +385,7 @@ func TestRun_FetchErrorFallsBackToComputedCalendar(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": 1}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := calendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -458,5 +465,57 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	}
 	if n := rest.TotalCalls(); n != 0 {
 		t.Errorf("REST calls = %d, want 0", n)
+	}
+}
+
+// TestRun_OrganizationSkipped verifies an organization profile skips the
+// plugin without requesting the user-scoped contribution calendar.
+func TestRun_OrganizationSkipped(t *testing.T) {
+	t.Parallel()
+	mock := dataprovidertest.NewCountingMock()
+	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return &plugins.Profile{
+			Kind:         plugins.ProfileKindOrganization,
+			Organization: &plugins.Organization{Login: "octo-org"},
+		}, nil
+	}
+	calendarCalls := 0
+	mock.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
+		calendarCalls++
+		return makeCal([]int{2025}), nil
+	}
+	pc := &plugins.PluginContext{
+		Inputs:   map[string]any{"plugin_calendar": true},
+		Data:     plugins.NewData(),
+		Provider: mock,
+	}
+	out, err := calendar.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*calendar.Result)
+	if !result.Skipped || result.SkippedReason != "not applicable to organizations" {
+		t.Errorf("Result = %+v, want skipped as not applicable to organizations", result)
+	}
+	if calendarCalls != 0 {
+		t.Errorf("CommitCalendar called %d times for an organization, want 0", calendarCalls)
+	}
+}
+
+// TestRun_ProfileErrorFails verifies a failed account-kind lookup fails
+// the plugin instead of rendering as if the login were a user.
+func TestRun_ProfileErrorFails(t *testing.T) {
+	t.Parallel()
+	mock := dataprovidertest.NewCountingMock()
+	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return nil, errors.New("profile unavailable")
+	}
+	pc := &plugins.PluginContext{
+		Inputs:   map[string]any{"plugin_calendar": true},
+		Data:     plugins.NewData(),
+		Provider: mock,
+	}
+	if _, err := calendar.Plugin.Run(context.Background(), pc); err == nil {
+		t.Fatal("Run: want error when the profile lookup fails")
 	}
 }

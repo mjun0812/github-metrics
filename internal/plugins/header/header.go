@@ -80,6 +80,18 @@ func (*headerPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 	}
 	res.Profile = profile
 
+	// Organizations have no contribution calendar and the calendar
+	// query is user-scoped, so the organization header renders without it.
+	isOrg, err := plugins.IsOrganization(ctx, pc)
+	if err != nil {
+		res.Error = err
+		recordError(pc, err)
+		return res, nil //nolint:nilerr // same plugin-local failure contract as the profile lookup above.
+	}
+	if isOrg {
+		return res, nil
+	}
+
 	cal, err := pc.Provider.CommitCalendar(ctx)
 	if err != nil {
 		res.Error = err

@@ -1,5 +1,6 @@
 // Package people owns the M4 "people" plugin. User mode fetches
-// followers / following lists via GraphQL. Repository mode fetches
+// followers / following lists via GraphQL, and an organization's
+// members via GraphQL membersWithRole. Repository mode fetches
 // contributors / stargazers / watchers through REST repository
 // endpoints so the repository template can reuse the same people
 // partial with real avatar data.
@@ -55,6 +56,9 @@ type Result struct {
 	Size          int                 `json:"size,omitempty"`
 	Types         map[string][]Person `json:"types"`
 	Counts        map[string]int      `json:"counts,omitempty"`
+	// Order lists the keys of Types in the order plugin_people_types
+	// requested them; the partial renders sections in this order.
+	Order []string `json:"-"`
 }
 
 // Avatar size bounds mirror assets/plugins/people/metadata.yml
@@ -97,17 +101,23 @@ type Person struct {
 var knownTypes = map[string]bool{
 	"followers":    true,
 	"following":    true,
-	"sponsors":     true, // recognized but stub-empty in M4
 	"contributors": true,
 	"stargazers":   true,
 	"watchers":     true,
 	"members":      true,
 }
 
-// Run dispatches per requested type. User-mode followers/following hit
-// GraphQL. Repository-mode contributors/stargazers/watchers hit REST.
-// Other supported types return empty lists. Unknown types are logged
-// and skipped.
+// typeAliases maps upstream's alternative type names to the name this
+// plugin uses.
+var typeAliases = map[string]string{
+	"followed": "following",
+}
+
+// Run dispatches per requested type. A user's followers/following and
+// an organization's members hit GraphQL; repository-mode
+// contributors/stargazers/watchers hit REST. Types that do not belong
+// to the rendered context are dropped, and unknown types are logged and
+// skipped.
 func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
 	if pc == nil || pc.Data == nil {
 		return nil, nil
@@ -125,17 +135,37 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	size := readPeopleSize(pc.Inputs)
 	shuffle := pluginutil.ReadBool(pc.Inputs, "plugin_people_shuffle")
 
+	isOrg := false
+	if repo == nil {
+		var err error
+		if isOrg, err = plugins.IsOrganization(ctx, pc); err != nil {
+			return nil, fmt.Errorf("people: %w", err)
+		}
+	}
+
 	out := make(map[string][]Person, len(types))
 	counts := make(map[string]int)
 	needFollowers := false
 	needFollowing := false
+	needMembers := false
 	repoTypes := []string{}
+	order := []string{}
 	for _, t := range types {
 		t = strings.ToLower(strings.TrimSpace(t))
+		if alias, ok := typeAliases[t]; ok {
+			t = alias
+		}
 		if !knownTypes[t] {
 			if pc.Logger != nil {
 				pc.Logger.Warn("people: unknown type", slog.String("type", t))
 			}
+			continue
+		}
+		// As upstream, each context keeps only its own types.
+		if !typeApplies(t, repo != nil, isOrg) {
+			continue
+		}
+		if _, dup := out[t]; dup {
 			continue
 		}
 		if t == "followers" {
@@ -144,20 +174,28 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		if t == "following" {
 			needFollowing = true
 		}
-		if repo != nil && isRepositoryPeopleType(t) {
+		if t == "members" {
+			needMembers = true
+		}
+		if isRepositoryPeopleType(t) {
 			repoTypes = append(repoTypes, t)
 		}
 		out[t] = []Person{}
+		order = append(order, t)
 	}
 
-	if needFollowers || needFollowing {
+	login := ""
+	if needFollowers || needFollowing || needMembers {
 		if pc.GraphQL == nil {
 			return &Result{Skipped: true, SkippedReason: "GraphQL client unavailable", Types: map[string][]Person{}}, nil
 		}
-		login := pluginutil.LoginFromInputs(pc.Inputs)
+		login = pluginutil.LoginFromInputs(pc.Inputs)
 		if login == "" {
 			return &Result{Skipped: true, SkippedReason: "no login", Types: map[string][]Person{}}, nil
 		}
+	}
+
+	if needFollowers || needFollowing {
 		// GitHub's GraphQL connections reject first > 100 with
 		// EXCESSIVE_PAGINATION and a negative first outright, either of
 		// which fails the entire query and blanks the section, so clamp
@@ -169,12 +207,29 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		}
 		if resp != nil && resp.User != nil {
 			if needFollowers && resp.User.Followers != nil {
-				out["followers"] = followersToPeople(resp.User.Followers.Nodes)
+				out["followers"] = toPeople(resp.User.Followers.Nodes)
 				counts["followers"] = resp.User.Followers.TotalCount
 			}
 			if needFollowing && resp.User.Following != nil {
-				out["following"] = followingToPeople(resp.User.Following.Nodes)
+				out["following"] = toPeople(resp.User.Following.Nodes)
 				counts["following"] = resp.User.Following.TotalCount
+			}
+		}
+	}
+
+	if needMembers {
+		first := limit
+		if first > 100 {
+			first = 100
+		}
+		if first > 0 {
+			resp, err := pc.GraphQL.OrganizationMembers(ctx, login, first, nil)
+			if err != nil {
+				return nil, xerrors.NewRetryableError(fmt.Errorf("people: members: %w", err))
+			}
+			if resp != nil && resp.Organization != nil && resp.Organization.MembersWithRole != nil {
+				out["members"] = toPeople(resp.Organization.MembersWithRole.Nodes)
+				counts["members"] = resp.Organization.MembersWithRole.TotalCount
 			}
 		}
 	}
@@ -207,11 +262,25 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		}
 	}
 
-	return &Result{Mode: plugins.AggregationMode(pc.Data), Size: size, Types: out, Counts: counts}, nil
+	return &Result{Mode: plugins.AggregationMode(pc.Data), Size: size, Types: out, Order: order, Counts: counts}, nil
 }
 
 func isRepositoryPeopleType(t string) bool {
 	return t == "contributors" || t == "stargazers" || t == "watchers"
+}
+
+// typeApplies reports whether a known type belongs to the rendered
+// context: repository types to the repository template, members to an
+// organization, followers/following to a user.
+func typeApplies(typ string, repoMode, isOrg bool) bool {
+	switch {
+	case repoMode:
+		return isRepositoryPeopleType(typ)
+	case isOrg:
+		return typ == "members"
+	default:
+		return typ == "followers" || typ == "following"
+	}
 }
 
 // fetchRepositoryPeople pages through the repository-mode REST endpoint
@@ -288,32 +357,28 @@ func fetchRepositoryPeople(ctx context.Context, rest *githubapi.REST, owner, rep
 	return out, morePages, nil
 }
 
-func followersToPeople(nodes []*githubapi.UserFollowersUserFollowersUserConnectionNodesUser) []Person {
-	out := make([]Person, 0, len(nodes))
-	for _, n := range nodes {
-		if n == nil {
-			continue
-		}
-		name := ""
-		if n.Name != nil {
-			name = *n.Name
-		}
-		out = append(out, Person{Login: n.Login, Name: name, AvatarURL: n.AvatarUrl})
-	}
-	return out
+// graphQLPerson is a pointer to the login/name/avatar selection
+// genqlient generates for each GraphQL people connection.
+type graphQLPerson[T any] interface {
+	*T
+	GetLogin() string
+	GetName() *string
+	GetAvatarUrl() string
 }
 
-func followingToPeople(nodes []*githubapi.UserFollowersUserFollowingUserConnectionNodesUser) []Person {
+// toPeople converts GraphQL connection nodes to Persons, dropping nil
+// nodes.
+func toPeople[T any, P graphQLPerson[T]](nodes []P) []Person {
 	out := make([]Person, 0, len(nodes))
 	for _, n := range nodes {
 		if n == nil {
 			continue
 		}
 		name := ""
-		if n.Name != nil {
-			name = *n.Name
+		if namePtr := n.GetName(); namePtr != nil {
+			name = *namePtr
 		}
-		out = append(out, Person{Login: n.Login, Name: name, AvatarURL: n.AvatarUrl})
+		out = append(out, Person{Login: n.GetLogin(), Name: name, AvatarURL: n.GetAvatarUrl()})
 	}
 	return out
 }

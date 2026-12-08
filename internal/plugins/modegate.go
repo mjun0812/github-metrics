@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 )
@@ -83,4 +84,14 @@ func loggerFor(pc *PluginContext) *slog.Logger {
 		return pc.Logger
 	}
 	return slog.Default()
+}
+
+// IsOrganization reports whether the rendered login is an organization.
+// It reads the Provider's memoized profile.
+func IsOrganization(ctx context.Context, pc *PluginContext) (bool, error) {
+	prof, err := pc.Provider.Profile(ctx)
+	if err != nil {
+		return false, err
+	}
+	return prof != nil && prof.Kind == ProfileKindOrganization, nil
 }

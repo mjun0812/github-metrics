@@ -150,3 +150,21 @@ func (m *CountingMock) Repo(ctx context.Context) (*plugins.Repo, error) {
 	}
 	return nil, nil
 }
+
+// FromData returns a CountingMock that answers from data, read at call
+// time: a user profile and User from data.User, and CommitCalendar from
+// data.Computed.ContributionCalendar. It suits plugin tests that build
+// their inputs on a plugins.Data.
+func FromData(data *plugins.Data) *CountingMock {
+	mock := NewCountingMock()
+	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return &plugins.Profile{Kind: plugins.ProfileKindUser, User: data.User}, nil
+	}
+	mock.UserFn = func(context.Context) (*plugins.User, error) {
+		return data.User, nil
+	}
+	mock.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
+		return data.Computed.ContributionCalendar, nil
+	}
+	return mock
+}
