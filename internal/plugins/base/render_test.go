@@ -326,7 +326,7 @@ func TestRepositoriesPartial_LegacyPluginBaseEnables(t *testing.T) {
 	}
 }
 
-func TestRepositoriesPartial_OrgProfileEmpty(t *testing.T) {
+func TestRepositoriesPartial_OrgProfileRendersWithoutSponsors(t *testing.T) {
 	t.Parallel()
 	d := plugins.NewData()
 	putResult(d, &base.Result{
@@ -334,11 +334,29 @@ func TestRepositoriesPartial_OrgProfileEmpty(t *testing.T) {
 			Kind:         plugins.ProfileKindOrganization,
 			Organization: &plugins.Organization{Login: "octolabs"},
 		},
-		RepositorySummary: &plugins.ComputedRepositories{Count: 1},
+		RepositorySummary: &plugins.ComputedRepositories{Count: 4, Releases: 10, Stargazers: 8, Forks: 3, Watchers: 5},
 	})
-	got, _, err := base.RepositoriesPartial(context.Background(), newPC(d, gates()))
-	if err != nil || got != "" {
-		t.Fatalf("RepositoriesPartial(org) = %q, %v; want \"\", nil", got, err)
+	got, height, err := base.RepositoriesPartial(context.Background(), newPC(d, gates()))
+	if err != nil {
+		t.Fatalf("RepositoriesPartial(org): %v", err)
+	}
+	if height <= 0 {
+		t.Errorf("height = %d, want > 0", height)
+	}
+	for _, want := range []string{
+		`data-section="repositories"`,
+		`4 Repositories`,
+		`10 Releases`,
+		`8 Stargazers`,
+		`3 Forkers`,
+		`5 Watchers`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in organization repositories output:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "Sponsor") {
+		t.Errorf("organization repositories output must omit the sponsors row:\n%s", got)
 	}
 }
 

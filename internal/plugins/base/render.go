@@ -183,7 +183,9 @@ func ActivityPartial(_ context.Context, pc *templates.PartialContext) (string, i
 }
 
 // RepositoriesPartial renders the repositories summary panel. Mirrors
-// the deleted upstream base.repositories.ejs.
+// the deleted upstream base.repositories.ejs, which renders for both
+// user and organization accounts. The sponsors row needs the user's
+// sponsorship count, so it is omitted for organizations.
 func RepositoriesPartial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
 	if !repositoriesEnabled(pc) {
 		return "", 0, nil
@@ -192,7 +194,12 @@ func RepositoriesPartial(_ context.Context, pc *templates.PartialContext) (strin
 	if !ok {
 		return "", 0, nil
 	}
-	if r.Profile == nil || r.Profile.Kind != plugins.ProfileKindUser || r.Profile.User == nil {
+	if r.Profile == nil {
+		return "", 0, nil
+	}
+	user := r.Profile.Kind == plugins.ProfileKindUser && r.Profile.User != nil
+	org := r.Profile.Kind == plugins.ProfileKindOrganization && r.Profile.Organization != nil
+	if !user && !org {
 		return "", 0, nil
 	}
 	summary := r.RepositorySummary
@@ -217,8 +224,10 @@ func RepositoriesPartial(_ context.Context, pc *templates.PartialContext) (strin
 
 	// Right column: sponsors / stargazers / forkers / watchers / views.
 	right := chrome.NewSVGColumn(chrome.CardWidth/2, chrome.CardWidth/2, colTop)
-	right.Field(octHeartSponsor, countLabel(r.Profile.User.SponsorshipsAsMaintainer,
-		"Sponsor", "Sponsors"))
+	if user {
+		right.Field(octHeartSponsor, countLabel(r.Profile.User.SponsorshipsAsMaintainer,
+			"Sponsor", "Sponsors"))
+	}
 	right.Field(octStar, countLabel(summary.Stargazers, "Stargazer", "Stargazers"))
 	right.Field(octForker, countLabel(summary.Forks, "Forker", "Forkers"))
 	right.Field(octEye, countLabel(summary.Watchers, "Watcher", "Watchers"))
