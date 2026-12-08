@@ -551,3 +551,32 @@ func TestRun_FromBoundsEvents(t *testing.T) {
 		}
 	}
 }
+
+// A failed commit fetch is recorded without the name of a private
+// repository; a public one is still named.
+func TestRun_LanguageActivity_ErrorHidesPrivateRepo(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC().Format(time.RFC3339)
+	events := `[{"type":"PushEvent","created_at":"` + now + `","public":false,` +
+		`"repo":{"name":"octocat/secret"},"payload":{"commits":[{"sha":"abc123"}]}},` +
+		`{"type":"PushEvent","created_at":"` + now + `","public":true,` +
+		`"repo":{"name":"octocat/open"},"payload":{"commits":[{"sha":"def456"}]}}]`
+	pc := pcWithRoutes(t, map[string]string{"/users/octocat/events*": events}, nil)
+	if _, err := habits.Plugin.Run(context.Background(), pc); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	errs := pc.Data.SnapshotErrors()
+	msgs := make([]string, 0, len(errs))
+	for _, err := range errs {
+		msgs = append(msgs, err.Error())
+	}
+	joined := strings.Join(msgs, "\n")
+	if strings.Contains(joined, "octocat/secret") {
+		t.Errorf("errors name the private repository:\n%s", joined)
+	}
+	for _, want := range []string{"habits: commit (private)/abc123", "habits: commit octocat/open/def456"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("errors missing %q:\n%s", want, joined)
+		}
+	}
+}

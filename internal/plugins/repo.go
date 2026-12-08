@@ -65,8 +65,8 @@ type Repo struct {
 	// IsArchived flips on for archived repos so partials can either
 	// surface a badge or quietly skip the activity section.
 	IsArchived bool
-	// IsPrivate is set for a private repository, whose name is kept out
-	// of the logs (httpx.WithPrivateRepo).
+	// IsPrivate is set for a private repository, which the provider
+	// names by its alias (privacy.Alias).
 	IsPrivate bool
 	// SponsorshipsAsMaintainer mirrors `template.mjs:21` —
 	// `data.repo.sponsorshipsAsMaintainer = data.user.sponsorshipsAsMaintainer`.
