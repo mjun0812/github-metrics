@@ -108,10 +108,10 @@ func (p *Provider) fetchRepo(ctx context.Context) (*plugins.Repo, error) {
 
 	// #464: the repository header mini calendar mirrors upstream's
 	// `computed.calendar` (the user's trailing contribution days). Copy
-	// it from the user payload so the header partial stays a pure read of
-	// Data.Repo.
-	if u, uerr := p.User(ctx); uerr == nil && u != nil {
-		out.Calendar = u.RecentContributions
+	// it from the commit calendar so the header partial stays a pure read
+	// of Data.Repo.
+	if cal, cerr := p.CommitCalendar(ctx); cerr == nil && cal != nil {
+		out.Calendar = recentDaysFromWeeks(cal.Weeks, recentContributionDays)
 	}
 
 	// REST fallbacks — best-effort.

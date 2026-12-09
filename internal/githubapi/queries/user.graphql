@@ -47,6 +47,9 @@ query User($login: String!) {
     issueComments(first: 0) {
       totalCount
     }
+    packages(first: 0) {
+      totalCount
+    }
     # achievements: 18-upstream-achievements rewrite. Surfaces the
     # totals required by the Gister / Chatter / Helper badges (see
     # internal/plugins/achievements/achievements.go). Each connection

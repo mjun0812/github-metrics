@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
+	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/testutil/golden"
 )
 
@@ -25,8 +26,9 @@ func TestComputeJSON_OctocatGolden(t *testing.T) {
 	engine.SetVersionForTest(t, "test-version")
 
 	deps, _ := newEngineDeps(t, map[string]string{
-		"User":             userOctocat,
-		"UserRepositories": userRepositories250,
+		"User":                          userOctocat,
+		"UserRepositories":              userRepositories250,
+		"UserRepositoriesContributedTo": userRepositoriesContributedToOcto,
 	})
 
 	res, err := engine.Compute(context.Background(), engine.Request{
@@ -35,8 +37,7 @@ func TestComputeJSON_OctocatGolden(t *testing.T) {
 		// The golden was captured with the v2 default-all section
 		// gate. v3.0 (#649) requires explicit chrome_* opt-in for
 		// the section set; populate base.Run by enabling at least
-		// one of activity / community / repositories so the JSON
-		// envelope's base.profile remains populated.
+		// one of activity / community / repositories.
 		Inputs: map[string]any{
 			"chrome_header":       "yes",
 			"chrome_activity":     "yes",
@@ -56,6 +57,143 @@ func TestComputeJSON_OctocatGolden(t *testing.T) {
 	}
 
 	golden.CompareJSON(t, res.Output, "json/octocat.json")
+}
+
+// TestComputeJSON_NoContributionQueries asserts a JSON render whose
+// plugins show no contribution totals fetches none of them: the JSON
+// envelope's user needs only the profile.
+func TestComputeJSON_NoContributionQueries(t *testing.T) {
+	t.Parallel()
+	deps, fixture := newEngineDeps(t, map[string]string{
+		"User":             userOctocat,
+		"UserRepositories": userRepositories250,
+	})
+	res, err := engine.Compute(context.Background(), engine.Request{
+		Login:  "octocat",
+		Format: "json",
+	}, deps)
+	if err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	var out struct {
+		User map[string]any `json:"user"`
+	}
+	if err := json.Unmarshal(res.Output, &out); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	if f, _ := out.User["followers"].(map[string]any); f["totalCount"] != float64(1555) {
+		t.Errorf("user.followers = %v, want {totalCount: 1555}", out.User["followers"])
+	}
+	if v, ok := out.User["contributionsCollection"]; ok {
+		t.Errorf("user.contributionsCollection = %v, want omitted as it was not fetched", v)
+	}
+	for _, op := range []string{
+		"UserContributionCommits",
+		"UserContributionPullRequestReviews",
+		"UserContributionPullRequests",
+		"UserContributionIssues",
+		"UserIsocalendar",
+		"UserRepositoriesContributedTo",
+	} {
+		if n := fixture.opCalls(op); n != 0 {
+			t.Errorf("%s called %d times, want 0", op, n)
+		}
+	}
+	if n := fixture.opCalls("User"); n != 1 {
+		t.Errorf("User called %d times, want 1", n)
+	}
+}
+
+// TestComputeJSON_HeaderCalendar asserts the commit calendar the header
+// fetched is published once, as upstream's `user.calendar`, and that
+// plugins.header, which then publishes nothing, is left out.
+func TestComputeJSON_HeaderCalendar(t *testing.T) {
+	t.Parallel()
+	deps, _ := newEngineDeps(t, map[string]string{
+		"User":             userOctocat,
+		"UserRepositories": userRepositories250,
+		"UserIsocalendar":  p1UserIsocalendar,
+	})
+	res, err := engine.Compute(context.Background(), engine.Request{
+		Login:  "octocat",
+		Format: "json",
+		Inputs: map[string]any{"chrome_header": "yes"},
+	}, deps)
+	if err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	var out struct {
+		User struct {
+			Calendar struct {
+				ContributionCalendar struct {
+					Weeks []struct {
+						ContributionDays []map[string]any `json:"contributionDays"`
+					} `json:"weeks"`
+				} `json:"contributionCalendar"`
+			} `json:"calendar"`
+		} `json:"user"`
+		Plugins map[string]map[string]any `json:"plugins"`
+	}
+	if err := json.Unmarshal(res.Output, &out); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	days := 0
+	for _, w := range out.User.Calendar.ContributionCalendar.Weeks {
+		days += len(w.ContributionDays)
+	}
+	if days != 15 {
+		t.Errorf("user.calendar has %d days, want 15", days)
+	}
+	if v, ok := out.Plugins["header"]; ok {
+		t.Errorf("plugins.header = %v, want omitted as it publishes nothing", v)
+	}
+}
+
+// TestComputeJSON_OrganizationAccount asserts the JSON `account` field
+// is "organization" for an organization login, although the request
+// carries the default AccountUser, and that `user` holds the
+// organization.
+func TestComputeJSON_OrganizationAccount(t *testing.T) {
+	t.Parallel()
+	deps, _ := newEngineDeps(t, map[string]string{
+		"Organization":             orgGithub,
+		"OrganizationRepositories": orgRepositories12,
+	})
+	res, err := engine.Compute(context.Background(), engine.Request{
+		Login:   "github",
+		Format:  "json",
+		Account: plugins.AccountUser,
+	}, deps)
+	if err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	var out struct {
+		Account string         `json:"account"`
+		User    map[string]any `json:"user"`
+	}
+	if err := json.Unmarshal(res.Output, &out); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	if out.Account != "organization" {
+		t.Errorf("account = %q, want organization", out.Account)
+	}
+	// The top-level user is the organization.
+	if out.User["login"] != "github" || out.User["name"] != "GitHub" {
+		t.Errorf("user = %v, want the github organization", out.User)
+	}
+	if out.User["description"] != "How people build software." {
+		t.Errorf("user.description = %v, want the organization description", out.User["description"])
+	}
+	if _, ok := out.User["membersWithRole"].(map[string]any); !ok {
+		t.Errorf("user.membersWithRole = %v, want {totalCount}", out.User["membersWithRole"])
+	}
+	if r, _ := out.User["repositories"].(map[string]any); r["totalCount"] != float64(12) {
+		t.Errorf("user.repositories = %v, want totalCount 12", out.User["repositories"])
+	}
+	// Upstream queries the calendar for user accounts only.
+	if v, ok := out.User["calendar"]; ok {
+		t.Errorf("user.calendar = %v, want omitted for an organization", v)
+	}
 }
 
 // Keep `updateGolden` referenced — its declaration is the project's

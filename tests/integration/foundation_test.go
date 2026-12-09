@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -49,15 +50,27 @@ import (
 type graphQLFixture struct {
 	responses map[string]string
 	calls     atomic.Int32
+
+	mu  sync.Mutex
+	ops map[string]int
 }
 
-func newGraphQLFixture() *graphQLFixture { return &graphQLFixture{responses: map[string]string{}} }
+func newGraphQLFixture() *graphQLFixture {
+	return &graphQLFixture{responses: map[string]string{}, ops: map[string]int{}}
+}
+
+// opCalls reports how many requests named operation op.
+func (g *graphQLFixture) opCalls(op string) int {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.ops[op]
+}
 
 func (g *graphQLFixture) On(op, body string) { g.responses[op] = body }
 
 // onContributionDefaults registers canned responses for the split
 // contributionsCollection queries (four single-field aggregates + the
-// windowed mini calendar) so profile hydration succeeds. Each op is only
+// windowed mini calendar) so UserContributions succeeds. Each op is only
 // filled when a test has not already registered its own response, so
 // callers keep full control over the values they assert on.
 func (g *graphQLFixture) onContributionDefaults() {
@@ -85,6 +98,9 @@ func (g *graphQLFixture) RoundTrip(req *http.Request) (*http.Response, error) {
 		Query  string `json:"query"`
 	}
 	_ = json.Unmarshal(body, &payload)
+	g.mu.Lock()
+	g.ops[payload.OpName]++
+	g.mu.Unlock()
 
 	resp, ok := g.responses[payload.OpName]
 	if !ok {
@@ -181,6 +197,7 @@ const (
 	userContributionPullRequestReviewsOcto = `{"data":{"user":{"contributionsCollection":{"totalPullRequestReviewContributions":68}}}}`
 	userContributionPullRequestsOctocat    = `{"data":{"user":{"contributionsCollection":{"totalPullRequestContributions":290}}}}`
 	userContributionIssuesOctocat          = `{"data":{"user":{"contributionsCollection":{"totalIssueContributions":443}}}}`
+	userRepositoriesContributedToOcto      = `{"data":{"user":{"repositoriesContributedTo":{"totalCount":42}}}}`
 
 	// The trailing mini calendar is reconstructed from windowed
 	// contributionsCollection(from,to) queries. An empty week list keeps
@@ -241,8 +258,9 @@ func newEngineDeps(t testing.TB, gqlBody map[string]string) (engine.Deps, *graph
 	for op, body := range gqlBody {
 		fixture.On(op, body)
 	}
-	// Auto-register the split contributionsCollection queries so profile
-	// hydration succeeds; callers may override any of them via gqlBody.
+	// Auto-register the split contributionsCollection queries so
+	// UserContributions succeeds; callers may override any of them via
+	// gqlBody.
 	fixture.onContributionDefaults()
 
 	gql, err := githubapi.NewGraphQL(
@@ -350,7 +368,8 @@ func TestEngine_ComputeUser(t *testing.T) {
 }
 
 // TestEngine_ComputeOrganization is US5 AS3: organization dispatch
-// uses the GraphQL Organization queries.
+// uses the GraphQL Organization queries, and the requested AccountUser
+// is overridden with AccountOrganization.
 func TestEngine_ComputeOrganization(t *testing.T) {
 	t.Parallel()
 
@@ -363,7 +382,7 @@ func TestEngine_ComputeOrganization(t *testing.T) {
 	res, err := engine.Compute(context.Background(), engine.Request{
 		Login:    "github",
 		Template: "noop",
-		Account:  plugins.AccountOrganization,
+		Account:  plugins.AccountUser,
 	}, deps)
 	if err != nil {
 		t.Fatalf("Compute: %v", err)

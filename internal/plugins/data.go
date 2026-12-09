@@ -136,6 +136,11 @@ type User struct {
 	Name                     string
 	AvatarURL                string
 	CreatedAt                time.Time
+	DatabaseID               int
+	Location                 string
+	WebsiteURL               string
+	TwitterUsername          *string
+	Packages                 int
 	Followers                int
 	Following                int
 	Watching                 int
@@ -181,12 +186,21 @@ type User struct {
 // `organization(login)` GraphQL fields the project consumes, including
 // the paged member list and the paged repositories accumulator.
 type Organization struct {
-	Login        string
-	Name         string
-	Description  string
-	AvatarURL    string
-	MembersCount int
-	Members      []OrgMember
+	Login                    string
+	Name                     string
+	Description              string
+	AvatarURL                string
+	CreatedAt                time.Time
+	DatabaseID               int
+	Location                 string
+	WebsiteURL               string
+	TwitterUsername          *string
+	IsVerified               bool
+	Packages                 int
+	Sponsoring               int
+	SponsorshipsAsMaintainer int
+	MembersCount             int
+	Members                  []OrgMember
 }
 
 // OrgMember is a single organization member entry surfaced by

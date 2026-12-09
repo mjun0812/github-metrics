@@ -17,7 +17,9 @@
 
 - **入力互換性**: サポート対象の `with:` input 名 / 既定値 / 型は
   `lowlighter/metrics` と完全互換 (`uses:` 行だけを差し替えれば動作する)。
-- **出力互換性**: JSON は `lowlighter/metrics` とバイト互換、SVG は **DOM 構造単位** で
+- **出力互換性**: JSON は `lowlighter/metrics` と同じ構造 (バイト単位ではない: 一部の
+  upstream フィールドがなく、いくつかの追加フィールドがあり、GitHub が返せなかった
+  件数は `NaN` ではなく `0`)、SVG は **DOM 構造単位** で
   `lowlighter/metrics` と同等である (バージョン文字列 / 生成時刻の差分は許容)。
 
 ## 2. サポート対象機能
@@ -65,7 +67,7 @@
 | 形式 | CLI flag        | 備考                                  |
 | ---- | --------------- | ------------------------------------- |
 | SVG  | `--output svg`  | デフォルト                            |
-| JSON | `--output json` | `lowlighter/metrics` とバイト互換     |
+| JSON | `--output json` | `lowlighter/metrics` と同じ構造       |
 | PNG  | `--output png`  | resvg でネイティブ SVG をラスタライズ |
 | JPEG | `--output jpeg` | resvg PNG を Go で JPEG 再エンコード  |
 
@@ -226,8 +228,8 @@ scheduled run を待つ。`output_action: commit` 等の出力ア
 
 ### Step 4: 出力検証
 
-- **JSON 出力**: `lowlighter/metrics` とバイト互換のため、
-  `diff old.json new.json` が空であることを確認できる。
+- **JSON 出力**: `lowlighter/metrics` と同じ構造だがバイト互換ではないため、
+  `diff old.json new.json` には [§1](#1-概要) に挙げた差分だけが出る。
 - **SVG 出力**: DOM 構造単位での同等性。バージョン文字列
   (`github-metrics@vX.Y.Z`) や生成時刻 (`Last updated ...`)
   は差分が出る。構造を確認するには `xmllint --format` で

@@ -10,6 +10,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/base"
 )
 
 func TestMarshal_TopLevelShape(t *testing.T) {
@@ -17,10 +18,14 @@ func TestMarshal_TopLevelShape(t *testing.T) {
 
 	data := plugins.NewData()
 	data.Account = plugins.AccountUser
-	data.User = &plugins.User{Login: "octocat", Name: "The Octocat", AvatarURL: "https://example/x.png"}
+	data.User = &plugins.User{Login: "octocat", Name: "The Octocat", AvatarURL: "https://example/x.png", Followers: 5, Commits: 9}
 	data.Computed.Repositories.Count = 250
 	data.Computed.Repositories.Stargazers = 150
 	data.Computed.Repositories.Forks = 13
+	data.Computed.Repositories.DiskUsage = 640
+	data.Computed.Repositories.Deployments = 3
+	data.Computed.Repositories.LicensePreference = []plugins.LicenseShare{{Name: "MIT", Count: 4}, {Name: "Apache-2.0", Count: 2}}
+	data.Plugins["base"] = &base.Result{Profile: &plugins.Profile{}, RepositorySummary: &data.Computed.Repositories}
 
 	body, err := engine.Marshal(data)
 	if err != nil {
@@ -47,10 +52,36 @@ func TestMarshal_TopLevelShape(t *testing.T) {
 	if user["login"] != "octocat" {
 		t.Errorf("user.login = %v", user["login"])
 	}
+	if user["avatarUrl"] != "https://example/x.png" {
+		t.Errorf("user.avatarUrl = %v", user["avatarUrl"])
+	}
+	if f, _ := user["followers"].(map[string]any); f["totalCount"] != float64(5) {
+		t.Errorf("user.followers = %v, want {totalCount: 5}", user["followers"])
+	}
+	if cal, _ := json.Marshal(user["calendar"]); string(cal) != `{"contributionCalendar":{"weeks":[]}}` {
+		t.Errorf("user.calendar = %s, want no weeks", cal)
+	}
+	for _, k := range []string{"contributionsCollection", "repositoriesContributedTo"} {
+		if _, ok := user[k]; ok {
+			t.Errorf("user.%s present, want omitted", k)
+		}
+	}
 	computed, _ := got["computed"].(map[string]any)
 	repos, _ := computed["repositories"].(map[string]any)
 	if repos["count"].(float64) != 250 {
 		t.Errorf("computed.repositories.count = %v", repos["count"])
+	}
+	if repos["deployments"] != float64(3) {
+		t.Errorf("computed.repositories.deployments = %v, want 3", repos["deployments"])
+	}
+	if lic, _ := json.Marshal(computed["licenses"]); string(lic) != `{"favorite":"MIT","used":{"Apache-2.0":2,"MIT":4}}` {
+		t.Errorf("computed.licenses = %s", lic)
+	}
+	if r, _ := json.Marshal(user["repositories"]); string(r) != `{"totalCount":250,"totalDiskUsage":640}` {
+		t.Errorf("user.repositories = %s", r)
+	}
+	if _, ok := got["plugins"].(map[string]any)["base"]; ok {
+		t.Error("plugins.base present, want omitted as it publishes nothing")
 	}
 }
 

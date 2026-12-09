@@ -610,7 +610,7 @@ func effectiveData(ctx context.Context, pc *plugins.PluginContext) *plugins.Data
 	if pc.Provider == nil {
 		return eff
 	}
-	if u, err := pc.Provider.User(ctx); err == nil && u != nil {
+	if u, err := pc.Provider.UserContributions(ctx); err == nil && u != nil {
 		eff.User = u
 	}
 	if summary, err := pc.Provider.RepositorySummary(ctx); err == nil && summary != nil {

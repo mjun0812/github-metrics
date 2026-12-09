@@ -875,11 +875,12 @@ func TestProvider_Repositories_EmptyDataNullReturnsError(t *testing.T) {
 
 const oneDayWindowBody = `{"data":{"user":{"contributionsCollection":{"contributionCalendar":{"weeks":[{"firstDay":"2026-01-01","contributionDays":[{"date":"2026-01-01","contributionCount":5,"weekday":4,"color":"#40c463"}]}]}}}}}`
 
-// TestProvider_Profile_HydratesSplitContributionAggregates verifies the
-// activity aggregates and the mini calendar are assembled from the split
+// TestProvider_UserContributions_FromSplitQueries verifies the activity
+// aggregates and the mini calendar are assembled from the split
 // single-field queries (#781) rather than one combined
-// contributionsCollection selection.
-func TestProvider_Profile_HydratesSplitContributionAggregates(t *testing.T) {
+// contributionsCollection selection, and that User alone fetches none
+// of them.
+func TestProvider_UserContributions_FromSplitQueries(t *testing.T) {
 	t.Parallel()
 	tr := newCountingTransport()
 	tr.setResponse("User", userResponseBody)
@@ -890,9 +891,25 @@ func TestProvider_Profile_HydratesSplitContributionAggregates(t *testing.T) {
 	tr.setResponse("UserIsocalendar", oneDayWindowBody)
 	p := newProviderWith(t, tr)
 
-	u, err := p.User(context.Background())
-	if err != nil {
+	if _, err := p.User(context.Background()); err != nil {
 		t.Fatalf("User: %v", err)
+	}
+	if got := tr.count("UserContributionCommits") + tr.count("UserIsocalendar"); got != 0 {
+		t.Errorf("User issued %d contribution queries, want 0", got)
+	}
+	if _, ok := p.CachedUserContributions(); ok {
+		t.Error("CachedUserContributions reported a result before UserContributions ran")
+	}
+
+	u, err := p.UserContributions(context.Background())
+	if err != nil {
+		t.Fatalf("UserContributions: %v", err)
+	}
+	if n := tr.count("UserRepositoriesContributedTo"); n != 0 {
+		t.Errorf("UserContributions queried repositoriesContributedTo %d times, want 0", n)
+	}
+	if cached, ok := p.CachedUserContributions(); !ok || cached != u {
+		t.Errorf("CachedUserContributions = %p, %v; want the UserContributions result", cached, ok)
 	}
 	if u.Commits != 7293 {
 		t.Errorf("Commits = %d, want 7293", u.Commits)
@@ -916,52 +933,70 @@ func TestProvider_Profile_HydratesSplitContributionAggregates(t *testing.T) {
 	}
 }
 
-// TestProvider_Profile_ContributedToDegradesGracefully verifies the
-// best-effort contract for repositoriesContributedTo: that single field
-// also trips the resource limit on high-activity accounts, so its failure
-// must leave the rest of the profile intact, zero the ContributedTo
-// counter (the header hides the row) and log a warning — never abort the
-// whole profile.
-func TestProvider_Profile_ContributedToDegradesGracefully(t *testing.T) {
+// TestProvider_ContributedTo verifies repositoriesContributedTo is
+// fetched by ContributedTo alone, and its best-effort contract: that
+// field trips the resource limit on high-activity accounts, so a failure
+// returns 0 (the header hides the row) and logs a warning instead of
+// erroring.
+func TestProvider_ContributedTo(t *testing.T) {
 	t.Parallel()
-	tr := newCountingTransport()
-	tr.setResponse("User", userResponseBody)
-	tr.setResponse("UserContributionCommits", `{"data":{"user":{"contributionsCollection":{"totalCommitContributions":7293}}}}`)
-	tr.setResponse("UserContributionPullRequestReviews", `{"data":{"user":{"contributionsCollection":{"totalPullRequestReviewContributions":68}}}}`)
-	tr.setResponse("UserContributionPullRequests", `{"data":{"user":{"contributionsCollection":{"totalPullRequestContributions":290}}}}`)
-	tr.setResponse("UserContributionIssues", `{"data":{"user":{"contributionsCollection":{"totalIssueContributions":443}}}}`)
-	tr.setResponse("UserIsocalendar", oneDayWindowBody)
-	tr.setResponse("UserRepositoriesContributedTo", `{"errors":[{"message":"RESOURCE_LIMITS_EXCEEDED"}]}`)
+	cases := []struct {
+		name     string
+		body     string
+		want     int
+		wantWarn bool
+	}{
+		{"total", `{"data":{"user":{"repositoriesContributedTo":{"totalCount":12}}}}`, 12, false},
+		{"resource limit", `{"errors":[{"message":"RESOURCE_LIMITS_EXCEEDED"}]}`, 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tr := newCountingTransport()
+			tr.setResponse("User", userResponseBody)
+			tr.setResponse("UserRepositoriesContributedTo", tc.body)
+			var buf bytes.Buffer
+			logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
+			gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{
+				Transport:      tr,
+				DisableRetries: true,
+			})
+			if err != nil {
+				t.Fatalf("NewGraphQL: %v", err)
+			}
+			p := dataprovider.New("octocat", "", gql, nil, logger, dataprovider.Options{})
 
-	var buf bytes.Buffer
-	logger := slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn}))
-	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{
-		Transport:      tr,
-		DisableRetries: true,
-	})
-	if err != nil {
-		t.Fatalf("NewGraphQL: %v", err)
-	}
-	p := dataprovider.New("octocat", "", gql, nil, logger, dataprovider.Options{})
-
-	u, err := p.User(context.Background())
-	if err != nil {
-		t.Fatalf("User should succeed despite contributed-to failure: %v", err)
-	}
-	// Load-bearing aggregates are still populated.
-	if u.Commits != 7293 || u.PullRequestsOpened != 290 {
-		t.Errorf("aggregates lost: Commits=%d PullRequestsOpened=%d", u.Commits, u.PullRequestsOpened)
-	}
-	// The degraded counter is zero so the header hides the row (never "0").
-	if u.ContributedTo != 0 {
-		t.Errorf("ContributedTo = %d, want 0 (degraded/hidden)", u.ContributedTo)
+			if _, uerr := p.User(context.Background()); uerr != nil {
+				t.Fatalf("User: %v", uerr)
+			}
+			if n := tr.count("UserRepositoriesContributedTo"); n != 0 {
+				t.Errorf("User queried repositoriesContributedTo %d times, want 0", n)
+			}
+			if _, ok := p.CachedContributedTo(); ok {
+				t.Error("CachedContributedTo reported a total before ContributedTo ran")
+			}
+			got, err := p.ContributedTo(context.Background())
+			if err != nil {
+				t.Fatalf("ContributedTo: %v", err)
+			}
+			if got != tc.want {
+				t.Errorf("ContributedTo = %d, want %d", got, tc.want)
+			}
+			// A total GitHub could not count is not reported as cached.
+			if n, ok := p.CachedContributedTo(); ok != !tc.wantWarn || n != tc.want {
+				t.Errorf("CachedContributedTo = %d, %v; want %d, %v", n, ok, tc.want, !tc.wantWarn)
+			}
+			if warned := strings.Contains(buf.String(), "repositoriesContributedTo unavailable"); warned != tc.wantWarn {
+				t.Errorf("warning logged = %v, want %v; log: %s", warned, tc.wantWarn, buf.String())
+			}
+		})
 	}
 }
 
-// TestProvider_Profile_AggregateFailureAbortsProfile verifies that a
-// split aggregate query failure surfaces as a profile error instead of a
-// silently zeroed counter.
-func TestProvider_Profile_AggregateFailureAbortsProfile(t *testing.T) {
+// TestProvider_UserContributions_AggregateFailureErrors verifies that a
+// split aggregate query failure surfaces as an error instead of a
+// silently zeroed counter, and leaves User unaffected.
+func TestProvider_UserContributions_AggregateFailureErrors(t *testing.T) {
 	t.Parallel()
 	tr := newCountingTransport()
 	tr.setResponse("User", userResponseBody)
@@ -969,8 +1004,14 @@ func TestProvider_Profile_AggregateFailureAbortsProfile(t *testing.T) {
 	tr.setResponse("UserIsocalendar", oneDayWindowBody)
 	p := newProviderWith(t, tr)
 
-	if _, err := p.User(context.Background()); err == nil {
-		t.Fatalf("expected profile error when an aggregate query fails")
+	if _, err := p.UserContributions(context.Background()); err == nil {
+		t.Fatalf("expected UserContributions error when an aggregate query fails")
+	}
+	if _, ok := p.CachedUserContributions(); ok {
+		t.Error("CachedUserContributions reported a result after UserContributions failed")
+	}
+	if _, err := p.User(context.Background()); err != nil {
+		t.Fatalf("User: %v", err)
 	}
 }
 

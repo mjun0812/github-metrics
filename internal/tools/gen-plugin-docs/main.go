@@ -583,14 +583,14 @@ func defaultRequirements(slug string, ls localeStrings) string {
 		case "core":
 			return "Core has no standalone visual output; this page documents its inputs only. The plugin implements global configuration parsing (template selection, timezone, animations, output format, etc.) and the parallel plugin runner that drives every other plugin. There are no API scopes or render prerequisites of its own — every other plugin in this repository depends on `core` having populated `data.Config` before it runs."
 		case "base":
-			return "Base reads `Provider.Profile(ctx)` and `Provider.RepositorySummary(ctx)` from the shared `internal/dataprovider`. Both are populated lazily by the standard GraphQL user/organization + repositories paging queries — no extra API scopes beyond `public_access` are required. The plugin emits no standalone card on its own; its two panels (gated by `chrome_activity` / `chrome_community` and `chrome_repositories` from `assets/plugins/chrome/metadata.yml`, #640) compose with any other plugin selection to restore the legacy `base` chrome look."
+			return "Base reads `Provider.Profile(ctx)`, the user's contribution totals via `Provider.UserContributions(ctx)`, and `Provider.RepositorySummary(ctx)` from the shared `internal/dataprovider`. All are populated lazily by the standard GraphQL user/organization, `contributionsCollection` and repositories paging queries — no extra API scopes beyond `public_access` are required. The plugin emits no standalone card on its own; its two panels (gated by `chrome_activity` / `chrome_community` and `chrome_repositories` from `assets/plugins/chrome/metadata.yml`, #640) compose with any other plugin selection to restore the legacy `base` chrome look."
 		}
 	case "ja":
 		switch slug {
 		case "core":
 			return "`core` は単独の視覚出力を持たず、このページはその入力設定を記載するためのものです。テンプレート選択・タイムゾーン・アニメーション・出力形式などのグローバル設定の解析と、他のすべてのプラグインを駆動する並列プラグインランナーを実装しています。API スコープや描画上の前提はありません。ただし、他のすべてのプラグインは `core` が `data.Config` を構築済みであることを前提に動作します。"
 		case "base":
-			return "`base` は共有の `internal/dataprovider` から `Provider.Profile(ctx)` と `Provider.RepositorySummary(ctx)` を参照します。いずれも標準の GraphQL user/organization + repositories ページングクエリで遅延的に構築されるため、`public_access` を超える API スコープは不要です。単独のカードは描画せず、2 つのパネル (`assets/plugins/chrome/metadata.yml` の `chrome_activity` / `chrome_community` および `chrome_repositories` で切り替え、#640) が他のプラグインの選択結果に合成され、従来の `base` chrome の見た目を復元します。"
+			return "`base` は共有の `internal/dataprovider` から `Provider.Profile(ctx)`、ユーザーのコントリビューション集計 (`Provider.UserContributions(ctx)`)、`Provider.RepositorySummary(ctx)` を参照します。いずれも標準の GraphQL user/organization、`contributionsCollection`、repositories ページングクエリで遅延的に構築されるため、`public_access` を超える API スコープは不要です。単独のカードは描画せず、2 つのパネル (`assets/plugins/chrome/metadata.yml` の `chrome_activity` / `chrome_community` および `chrome_repositories` で切り替え、#640) が他のプラグインの選択結果に合成され、従来の `base` chrome の見た目を復元します。"
 		}
 	}
 	return ""

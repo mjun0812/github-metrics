@@ -33,6 +33,29 @@ func (p *providerStub) CommitCalendar(context.Context) (*plugins.ContributionCal
 }
 
 func (p *providerStub) User(context.Context) (*plugins.User, error) { return nil, nil }
+
+func (p *providerStub) UserContributions(context.Context) (*plugins.User, error) {
+	if p.profile == nil {
+		return nil, p.profileErr
+	}
+	return p.profile.User, p.profileErr
+}
+
+func (p *providerStub) CachedUserContributions() (*plugins.User, bool) { return nil, false }
+
+func (p *providerStub) CachedContributedTo() (int, bool) { return 0, false }
+
+func (p *providerStub) CachedCommitCalendar() (*plugins.ContributionCalendar, bool) {
+	return nil, false
+}
+
+func (p *providerStub) ContributedTo(context.Context) (int, error) {
+	if p.profile == nil || p.profile.User == nil {
+		return 0, p.profileErr
+	}
+	return p.profile.User.ContributedTo, p.profileErr
+}
+
 func (p *providerStub) Organization(context.Context) (*plugins.Organization, error) {
 	return nil, nil
 }

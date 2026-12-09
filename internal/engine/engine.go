@@ -182,6 +182,16 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		},
 	)
 
+	// Override AccountUser with AccountOrganization when the login is an
+	// organization, so Data.Account (and the JSON `account`) say so.
+	// Profile is memoized, so plugins reuse this lookup, and an error is
+	// left for them to report.
+	if data.Account == plugins.AccountUser {
+		if prof, err := provider.Profile(ctx); err == nil && prof != nil && prof.Kind == plugins.ProfileKindOrganization {
+			data.Account = plugins.AccountOrganization
+		}
+	}
+
 	pc := &plugins.PluginContext{
 		Inputs:     inputs,
 		Logger:     deps.Logger,

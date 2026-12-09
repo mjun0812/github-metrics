@@ -129,9 +129,10 @@ docker run --rm \
 | -------------- | ------------------ | ---------------------------------------------- |
 | `svg`          | `image/svg+xml`    | Go templates (height computed in Go)           |
 | `png` / `jpeg` | `image/png/jpeg`   | SVG → resvg rasterizer (jpeg re-encoded in Go) |
-| `json`         | `application/json` | Byte-compatible with `lowlighter/metrics`      |
+| `json`         | `application/json` | Same shape as `lowlighter/metrics`             |
 
-The JSON output is **byte-compatible** with `lowlighter/metrics` for the adopted plugins.
+The JSON output has the **same shape** as `lowlighter/metrics` for the adopted plugins, but is not byte-compatible:
+some upstream fields are missing, a few extra fields are kept, and counts GitHub could not return are `0`, not `NaN`.
 The SVG output is **DOM-structurally equivalent**: element / attribute / class structure matches `lowlighter/metrics`,
 though dynamic strings (version footer, generated timestamp) differ.
 
@@ -162,7 +163,7 @@ Compose your profile README by embedding the per-plugin SVGs.
 
 2. Re-run the workflow. Unported plugin gates can remain in the `with:` block; remove them whenever convenient.
 
-3. Compare the output. JSON should diff cleanly. SVG should match structurally (run `xmllint --format` before diffing).
+3. Compare the output. JSON keys should match, apart from the differences above. SVG should match structurally (run `xmllint --format` before diffing).
 
 [`docs/migration-to-go.md`](docs/migration-to-go.md) contains the full matrix: adopted vs. unported plugins, templates, output formats, and the one-line rollback procedure.
 

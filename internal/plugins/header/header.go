@@ -33,10 +33,14 @@ type headerPlugin struct{}
 
 func (*headerPlugin) Name() string { return Name }
 
-// Result is the JSON payload published under data.Plugins["header"].
+// Result is stored under data.Plugins["header"].
 type Result struct {
-	Profile        *plugins.Profile              `json:"profile,omitempty"`
-	CommitCalendar *plugins.ContributionCalendar `json:"commit_calendar,omitempty"`
+	// Profile is what the partial renders. It is not published: the JSON
+	// top-level `user` already carries the account.
+	Profile *plugins.Profile `json:"-"`
+	// CommitCalendar is not published either: the JSON top-level
+	// `user.calendar` carries the days the partial shows.
+	CommitCalendar *plugins.ContributionCalendar `json:"-"`
 	// Error records plugin-local failures so callers can surface them
 	// without stopping the render pipeline.
 	Error error `json:"-"`
@@ -68,7 +72,7 @@ func (*headerPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 
 	res := &Result{}
 
-	profile, err := pc.Provider.Profile(ctx)
+	profile, err := profileWithContributedTo(ctx, pc.Provider)
 	if err != nil {
 		res.Error = err
 		recordError(pc, err)
@@ -85,6 +89,22 @@ func (*headerPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 	res.CommitCalendar = cal
 
 	return res, nil
+}
+
+// profileWithContributedTo returns p.Profile with the user's
+// ContributedTo filled in: the only contribution total the header shows.
+func profileWithContributedTo(ctx context.Context, p plugins.Provider) (*plugins.Profile, error) {
+	prof, err := p.Profile(ctx)
+	if err != nil || prof == nil || prof.Kind != plugins.ProfileKindUser || prof.User == nil {
+		return prof, err
+	}
+	n, err := p.ContributedTo(ctx)
+	if err != nil {
+		return nil, err
+	}
+	u := *prof.User
+	u.ContributedTo = n
+	return &plugins.Profile{Kind: plugins.ProfileKindUser, User: &u}, nil
 }
 
 // recordError threads a plugin-local Provider failure onto the shared

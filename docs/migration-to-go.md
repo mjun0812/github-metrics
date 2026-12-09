@@ -17,8 +17,10 @@ the commonly used **21 plugins + 2 templates + 4 output formats**.
 - **Input compatibility**: The `with:` input names, default values, and
   types for supported features are fully compatible with `lowlighter/metrics` (you only
   need to replace the `uses:` line for it to work).
-- **Output compatibility**: JSON is byte-compatible with `lowlighter/metrics`, and SVG
-  is equivalent to `lowlighter/metrics` at the **DOM structure level** (differences in
+- **Output compatibility**: JSON has the same shape as `lowlighter/metrics` (not
+  byte-for-byte: some upstream fields are missing, a few extra fields are kept, and
+  counts GitHub could not return are `0`, not `NaN`), and SVG is equivalent to
+  `lowlighter/metrics` at the **DOM structure level** (differences in
   version strings and generation timestamps are allowed).
 
 ## 2. Supported features
@@ -66,7 +68,7 @@ GraphQL API (`user.lists`), so no browser is required.
 | Format | CLI flag        | Notes                                     |
 | ------ | --------------- | ----------------------------------------- |
 | SVG    | `--output svg`  | Default                                   |
-| JSON   | `--output json` | Byte-compatible with `lowlighter/metrics` |
+| JSON   | `--output json` | Same shape as `lowlighter/metrics`        |
 | PNG    | `--output png`  | Rasterizes the native SVG with resvg      |
 | JPEG   | `--output jpeg` | Re-encodes the resvg PNG to JPEG in Go    |
 
@@ -229,8 +231,9 @@ with the same semantics as `lowlighter/metrics`.
 
 ### Step 4: Verify the output
 
-- **JSON output**: Since it is byte-compatible with `lowlighter/metrics`, you can
-  confirm that `diff old.json new.json` produces no output.
+- **JSON output**: It has the same shape as `lowlighter/metrics` but is not
+  byte-compatible, so `diff old.json new.json` shows only the differences listed in
+  [§1](#1-overview).
 - **SVG output**: Equivalence is at the DOM structure level. The version
   string (`github-metrics@vX.Y.Z`) and generation timestamp
   (`Last updated ...`) will differ. To check the structure, format with

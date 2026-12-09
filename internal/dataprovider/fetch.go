@@ -61,13 +61,9 @@ func (p *Provider) fetchProfile(ctx context.Context) (*plugins.Profile, error) {
 
 	userResp, userErr := p.gql.User(ctx, p.login)
 	if userErr == nil && userResp != nil && userResp.User != nil {
-		user := userFromGraphQL(userResp.User)
-		if err := p.hydrateContributions(ctx, user); err != nil {
-			return nil, fmt.Errorf("dataprovider: user(%q) contributions: %w", p.login, err)
-		}
 		return &plugins.Profile{
 			Kind: plugins.ProfileKindUser,
-			User: user,
+			User: userFromGraphQL(userResp.User),
 		}, nil
 	}
 
@@ -97,9 +93,9 @@ func (p *Provider) fetchProfile(ctx context.Context) (*plugins.Profile, error) {
 // userFromGraphQL converts the genqlient-generated user payload into
 // the plugins.User shape downstream code consumes. The activity
 // aggregates (Commits / PullRequestsReviewed / PullRequestsOpened /
-// IssuesOpened), ContributedTo and RecentContributions are filled
-// separately by hydrateContributions from the split contributionsCollection
-// queries.
+// IssuesOpened) and RecentContributions are filled separately by
+// UserContributions from the split contributionsCollection queries, and
+// ContributedTo by ContributedTo.
 func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 	if u == nil {
 		return nil
@@ -109,6 +105,11 @@ func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 		Name:                     derefString(u.Name),
 		AvatarURL:                u.AvatarUrl,
 		CreatedAt:                u.CreatedAt,
+		DatabaseID:               derefInt(u.DatabaseId),
+		Location:                 derefString(u.Location),
+		WebsiteURL:               derefString(u.WebsiteUrl),
+		TwitterUsername:          u.TwitterUsername,
+		Packages:                 totalCount(u.Packages),
 		Followers:                connTotalFollowers(u),
 		Following:                connTotalFollowing(u),
 		Watching:                 connTotalWatching(u),
@@ -125,9 +126,9 @@ func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 }
 
 // hydrateContributions fills the activity aggregates (commits / reviews /
-// PRs / issues), the "contributed to" counter and the trailing
-// mini-calendar days on user. GitHub rejects a contributionsCollection
-// selection that combines two or more aggregate fields
+// PRs / issues) and the trailing mini-calendar days on user. GitHub
+// rejects a contributionsCollection selection that combines two or more
+// aggregate fields
 // (RESOURCE_LIMITS_EXCEEDED nulls the whole user), so each aggregate is
 // fetched as its own single-field query and the calendar is
 // reconstructed from windowed slices. The requests are issued
@@ -136,12 +137,8 @@ func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 // runners), and GitHub's guidance is to keep GraphQL calls serial.
 //
 // The four aggregates and the calendar are load-bearing: any failure
-// aborts the profile fetch so the caller surfaces a real error rather
-// than silently zeroed counters. repositoriesContributedTo is best
-// effort — that single field also trips the resource limit on
-// high-activity accounts, so a failure only logs a warning and leaves
-// ContributedTo at zero (the header hides the counter row) instead of
-// blanking the whole card.
+// fails UserContributions so the caller surfaces a real error rather
+// than silently zeroed counters.
 func (p *Provider) hydrateContributions(ctx context.Context, user *plugins.User) error {
 	if user == nil {
 		return nil
@@ -181,15 +178,6 @@ func (p *Provider) hydrateContributions(ctx context.Context, user *plugins.User)
 	if cal != nil {
 		user.RecentContributions = recentDaysFromWeeks(cal.Weeks, recentContributionDays)
 	}
-	contributedTo, err := p.gql.UserRepositoriesContributedTo(ctx, p.login)
-	if err != nil {
-		p.logger.Warn("dataprovider: repositoriesContributedTo unavailable; hiding contributed-to counter",
-			"login", p.login, "err", err)
-		return nil
-	}
-	if contributedTo != nil && contributedTo.User != nil && contributedTo.User.RepositoriesContributedTo != nil {
-		user.ContributedTo = contributedTo.User.RepositoriesContributedTo.TotalCount
-	}
 	return nil
 }
 
@@ -202,11 +190,33 @@ func organizationFromGraphQL(o *githubapi.OrganizationOrganization) *plugins.Org
 		return nil
 	}
 	return &plugins.Organization{
-		Login:       o.Login,
-		Name:        derefString(o.Name),
-		Description: derefString(o.Description),
-		AvatarURL:   o.AvatarUrl,
+		Login:                    o.Login,
+		Name:                     derefString(o.Name),
+		Description:              derefString(o.Description),
+		AvatarURL:                o.AvatarUrl,
+		CreatedAt:                o.CreatedAt,
+		DatabaseID:               derefInt(o.DatabaseId),
+		Location:                 derefString(o.Location),
+		WebsiteURL:               derefString(o.WebsiteUrl),
+		TwitterUsername:          o.TwitterUsername,
+		IsVerified:               o.IsVerified,
+		Packages:                 totalCount(o.Packages),
+		Sponsoring:               totalCount(o.SponsorshipsAsSponsor),
+		SponsorshipsAsMaintainer: totalCount(o.SponsorshipsAsMaintainer),
+		MembersCount:             totalCount(o.MembersWithRole),
 	}
+}
+
+// totalCount returns c's totalCount, or 0 when GitHub returned no
+// connection.
+func totalCount[T any, C interface {
+	*T
+	GetTotalCount() int
+}](c C) int {
+	if c == nil {
+		return 0
+	}
+	return c.GetTotalCount()
 }
 
 // fetchRepoResult drives the batch-halving repository paging loop and
