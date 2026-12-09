@@ -17,6 +17,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/geo"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
 
 // Name is the canonical plugin slug.
@@ -151,7 +152,8 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 			Charts: StargazersCharts{Type: chartsType, Series: []ChartPoint{}},
 		}, nil
 	}
-	// Spec 013: user-mode chart from viewer.repositories(owner).stargazers
+	// Spec 013: user-mode chart from repositoryOwner(login).repositories(owner).stargazers,
+	// which serves both user and organization accounts.
 	base := &Result{
 		Mode:   plugins.ModeUser,
 		List:   []Stargazer{},
@@ -162,17 +164,23 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 		base.SkippedReason = "GraphQL client unavailable"
 		return base, nil
 	}
-	resp, err := pc.GraphQL.ViewerStargazersRepos(ctx, 10, 100)
+	login := pluginutil.LoginFromInputs(pc.Inputs)
+	if login == "" {
+		base.Skipped = true
+		base.SkippedReason = "no login"
+		return base, nil
+	}
+	resp, err := pc.GraphQL.OwnerStargazersRepos(ctx, login, 10, 100)
 	if err != nil {
 		base.Skipped = true
 		base.SkippedReason = "GraphQL fetch failed"
 		pc.Data.AppendError(xerrors.NewRetryableError(err))
 		return base, nil
 	}
-	series := buildSeries(resp)
-	base.Charts.Series = series
+	repos := ownerRepositories(resp)
+	base.Charts.Series = buildSeries(repos)
 	if worldmapEnabled {
-		base.Worldmap = buildWorldmap(resp, pc)
+		base.Worldmap = buildWorldmap(repos, pc)
 	}
 	return base, nil
 }
@@ -185,13 +193,26 @@ func LookupLocationForSample(location string) (geo.Location, bool) {
 	return geo.Default().Lookup(location)
 }
 
+// ownerRepos is the owned-repository connection of the user or
+// organization the stargazers chart is drawn for.
+type ownerRepos = githubapi.OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnection
+
+// ownerRepositories unwraps the repositoryOwner interface, returning nil
+// when the login resolved to no account or carried no repositories.
+func ownerRepositories(resp *githubapi.OwnerStargazersReposResponse) *ownerRepos {
+	if resp == nil || resp.RepositoryOwner == nil || *resp.RepositoryOwner == nil {
+		return nil
+	}
+	return (*resp.RepositoryOwner).GetRepositories()
+}
+
 // buildWorldmap turns the raw stargazer response into a deduplicated
 // list of WorldmapPoints. Each stargazer's location is normalized and
 // resolved through the offline geocoder; unresolvable entries are
 // dropped silently (they are the majority — most GitHub users leave
 // location empty).
-func buildWorldmap(resp *githubapi.ViewerStargazersReposResponse, pc *plugins.PluginContext) *StargazersWorldmap {
-	if resp == nil || resp.Viewer == nil || resp.Viewer.Repositories == nil {
+func buildWorldmap(repos *ownerRepos, pc *plugins.PluginContext) *StargazersWorldmap {
+	if repos == nil {
 		return &StargazersWorldmap{Points: []WorldmapPoint{}}
 	}
 	g := geo.Default()
@@ -200,11 +221,11 @@ func buildWorldmap(resp *githubapi.ViewerStargazersReposResponse, pc *plugins.Pl
 	type key struct{ lat, lng float64 }
 	agg := map[key]*WorldmapPoint{}
 	// Dedupe by unique stargazer login within a single run so a user
-	// starring several of the viewer's repos still contributes exactly
+	// starring several of the owner's repos still contributes exactly
 	// one marker weight — otherwise a mildly popular repo owner would
 	// see spurious clustering.
 	seenLogin := map[string]struct{}{}
-	for _, repo := range resp.Viewer.Repositories.Nodes {
+	for _, repo := range repos.Nodes {
 		if repo == nil || repo.Stargazers == nil {
 			continue
 		}
@@ -295,15 +316,15 @@ func worldmapLess(a, b WorldmapPoint) bool {
 // buildSeries flattens stargazers across all owned repos into the
 // upstream last-14-days daily window and accumulates into a cumulative
 // count series.
-func buildSeries(resp *githubapi.ViewerStargazersReposResponse) []ChartPoint {
-	if resp == nil || resp.Viewer == nil || resp.Viewer.Repositories == nil {
+func buildSeries(repos *ownerRepos) []ChartPoint {
+	if repos == nil {
 		return []ChartPoint{}
 	}
-	return buildSeriesAt(resp, currentNow().UTC())
+	return buildSeriesAt(repos, currentNow().UTC())
 }
 
-func buildSeriesAt(resp *githubapi.ViewerStargazersReposResponse, now time.Time) []ChartPoint {
-	if resp == nil || resp.Viewer == nil || resp.Viewer.Repositories == nil {
+func buildSeriesAt(repos *ownerRepos, now time.Time) []ChartPoint {
+	if repos == nil {
 		return []ChartPoint{}
 	}
 	end := dayStart(now.UTC())
@@ -311,7 +332,7 @@ func buildSeriesAt(resp *githubapi.ViewerStargazersReposResponse, now time.Time)
 	daily := map[string]int{}
 	total := 0
 	windowStars := 0
-	for _, repo := range resp.Viewer.Repositories.Nodes {
+	for _, repo := range repos.Nodes {
 		if repo == nil || repo.Stargazers == nil {
 			continue
 		}

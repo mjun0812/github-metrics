@@ -1,5 +1,5 @@
-query ViewerStargazersRepos($repoFirst: Int!, $starFirst: Int!) {
-  viewer {
+query OwnerStargazersRepos($login: String!, $repoFirst: Int!, $starFirst: Int!) {
+  repositoryOwner(login: $login) {
     repositories(
       first: $repoFirst
       ownerAffiliations: [OWNER]

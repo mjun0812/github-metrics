@@ -215,10 +215,11 @@ func (g *GraphQL) UserNotable(ctx context.Context, login string, first int, afte
 	return UserNotable(ctx, g.client, login, first, after, types, self)
 }
 
-// ViewerStargazersRepos fetches the viewer's top repos and their
-// stargazers (latest N) for the "stargazers" plugin (spec 013).
-func (g *GraphQL) ViewerStargazersRepos(ctx context.Context, repoFirst, starFirst int) (*ViewerStargazersReposResponse, error) {
-	return ViewerStargazersRepos(ctx, g.client, repoFirst, starFirst)
+// OwnerStargazersRepos fetches the top repos owned by login (a user or
+// an organization) and their stargazers (latest N) for the
+// "stargazers" plugin (spec 013).
+func (g *GraphQL) OwnerStargazersRepos(ctx context.Context, login string, repoFirst, starFirst int) (*OwnerStargazersReposResponse, error) {
+	return OwnerStargazersRepos(ctx, g.client, login, repoFirst, starFirst)
 }
 
 // ViewerPinnedItems fetches the viewer's pinned repositories for the

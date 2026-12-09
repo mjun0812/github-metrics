@@ -73,7 +73,7 @@ GraphQL is used because no equivalent REST endpoint exists.
 | `user.issueComments.reactions.user.login`                  | Reaction authors, for `plugin_reactions_ignored`                           | reactions                       |
 | `viewer.sponsorshipsAsMaintainer(first: limit)`            | List of sponsors (tier, start date)                                        | sponsors                        |
 | `viewer.sponsorshipsAsSponsor(first: limit)`               | List of maintainers the user sponsors (tier, total amount)                 | sponsorships                    |
-| `viewer.repositories.stargazers(orderBy: STARRED_AT)`      | Time series of a repository's stargazers                                   | stargazers                      |
+| `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | Time series of a repository's stargazers                               | stargazers                      |
 | `user.lists` / `list.items.repository`                     | List of Star Lists plus the repositories in each list — no REST equivalent | starlists                       |
 | `user.starredRepositories(orderBy: STARRED_AT_DESC)`       | List of starred repositories (with language, license, stats)               | stars                           |
 | `viewer.pinnedItems(first: 6, types: [REPOSITORY])`        | List of repositories pinned on the profile                                 | repositories(pinned)            |
