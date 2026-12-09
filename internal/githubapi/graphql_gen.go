@@ -4842,6 +4842,8 @@ type __UserReactionsInput struct {
 	Login         string `json:"login"`
 	IssuesFirst   int    `json:"issuesFirst"`
 	CommentsFirst int    `json:"commentsFirst"`
+	WithIssues    bool   `json:"withIssues"`
+	WithComments  bool   `json:"withComments"`
 }
 
 // GetLogin returns __UserReactionsInput.Login, and is useful for accessing the field via an interface.
@@ -4852,6 +4854,12 @@ func (v *__UserReactionsInput) GetIssuesFirst() int { return v.IssuesFirst }
 
 // GetCommentsFirst returns __UserReactionsInput.CommentsFirst, and is useful for accessing the field via an interface.
 func (v *__UserReactionsInput) GetCommentsFirst() int { return v.CommentsFirst }
+
+// GetWithIssues returns __UserReactionsInput.WithIssues, and is useful for accessing the field via an interface.
+func (v *__UserReactionsInput) GetWithIssues() bool { return v.WithIssues }
+
+// GetWithComments returns __UserReactionsInput.WithComments, and is useful for accessing the field via an interface.
+func (v *__UserReactionsInput) GetWithComments() bool { return v.WithComments }
 
 // __UserRepositoriesContributedToInput is used internally by genqlient
 type __UserRepositoriesContributedToInput struct {
@@ -5801,9 +5809,9 @@ func UserNotable(
 
 // The query executed by UserReactions.
 const UserReactions_Operation = `
-query UserReactions ($login: String!, $issuesFirst: Int!, $commentsFirst: Int!) {
+query UserReactions ($login: String!, $issuesFirst: Int!, $commentsFirst: Int!, $withIssues: Boolean!, $withComments: Boolean!) {
 	user(login: $login) {
-		issues(first: $issuesFirst) {
+		issues(first: $issuesFirst) @include(if: $withIssues) {
 			totalCount
 			nodes {
 				reactions(last: 100) {
@@ -5817,7 +5825,7 @@ query UserReactions ($login: String!, $issuesFirst: Int!, $commentsFirst: Int!) 
 				}
 			}
 		}
-		issueComments(first: $commentsFirst) {
+		issueComments(first: $commentsFirst) @include(if: $withComments) {
 			totalCount
 			nodes {
 				reactions(last: 100) {
@@ -5841,6 +5849,8 @@ func UserReactions(
 	login string,
 	issuesFirst int,
 	commentsFirst int,
+	withIssues bool,
+	withComments bool,
 ) (data_ *UserReactionsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "UserReactions",
@@ -5849,6 +5859,8 @@ func UserReactions(
 			Login:         login,
 			IssuesFirst:   issuesFirst,
 			CommentsFirst: commentsFirst,
+			WithIssues:    withIssues,
+			WithComments:  withComments,
 		},
 	}
 

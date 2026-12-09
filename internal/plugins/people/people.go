@@ -61,31 +61,17 @@ type Result struct {
 	Order []string `json:"-"`
 }
 
-// Avatar size bounds mirror assets/plugins/people/metadata.yml
-// (plugin_people_size: default 28, min 8, max 64).
-const (
-	defaultPeopleSize = 28
-	minPeopleSize     = 8
-	maxPeopleSize     = 64
-)
-
 // peopleMaxPages caps repository-mode REST pagination so a repository
 // with thousands of stargazers / watchers / contributors cannot spin an
 // unbounded fetch loop when plugin_people_limit is very large. 10 pages
 // * per_page=100 = 1000 people.
 const peopleMaxPages = 10
 
-// readPeopleSize resolves plugin_people_size, applying the metadata
-// default (28) and clamping to [min 8, max 64].
+// readPeopleSize resolves plugin_people_size, or its metadata.yml
+// default. The action has already clamped it to its metadata.yml
+// limits (internal/action/bounds.go).
 func readPeopleSize(in map[string]any) int {
-	size := pluginutil.ReadIntDefault(in, "plugin_people_size", defaultPeopleSize)
-	if size < minPeopleSize {
-		size = minPeopleSize
-	}
-	if size > maxPeopleSize {
-		size = maxPeopleSize
-	}
-	return size
+	return pluginutil.ReadIntDefault(in, "plugin_people_size")
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
@@ -126,12 +112,12 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		return &Result{Skipped: true, SkippedReason: "plugin disabled", Types: map[string][]Person{}}, nil
 	}
 	repo := pc.Data.RepoRef()
-	defaultTypes := []string{"followers", "following"}
+	defaultTypes := pluginutil.DefaultCSV("plugin_people_types")
 	if repo != nil {
 		defaultTypes = []string{"stargazers", "watchers"}
 	}
 	types := readCSVDefault(pc.Inputs, "plugin_people_types", defaultTypes)
-	limit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_people_limit", 24)
+	limit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_people_limit")
 	size := readPeopleSize(pc.Inputs)
 	shuffle := pluginutil.ReadBool(pc.Inputs, "plugin_people_shuffle")
 
@@ -267,7 +253,7 @@ func fetchUserPeople(ctx context.Context, gql *githubapi.GraphQL, login string, 
 			return err
 		}
 		if resp == nil || resp.User == nil {
-			return nil
+			break
 		}
 		if connection := resp.User.Followers; followers && connection != nil {
 			followersAfter = nil

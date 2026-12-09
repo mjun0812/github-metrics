@@ -412,10 +412,10 @@ func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, repo, before
 
 func parseRecentInputs(in map[string]any) recentInputs {
 	out := recentInputs{
-		days:       14,
-		load:       100,
-		categories: map[string]struct{}{"programming": {}},
-		sections:   []string{"most-used"},
+		days:       pluginutil.DefaultInt("plugin_languages_recent_days"),
+		load:       pluginutil.DefaultInt("plugin_languages_recent_load"),
+		categories: map[string]struct{}{},
+		sections:   pluginutil.DefaultCSV("plugin_languages_sections"),
 		standard:   parseInputs(in),
 	}
 	if v, ok := pluginutil.ReadInt(in, "plugin_languages_recent_days"); ok {
@@ -426,16 +426,17 @@ func parseRecentInputs(in map[string]any) recentInputs {
 	if v, ok := pluginutil.ReadInt(in, "plugin_languages_recent_load"); ok && v > 0 {
 		out.load = v
 	}
-	if cats := pluginutil.ReadCSV(in, "plugin_languages_recent_categories"); len(cats) > 0 {
-		out.categories = map[string]struct{}{}
-		for _, c := range cats {
-			out.categories[strings.ToLower(c)] = struct{}{}
-		}
+	cats := pluginutil.ReadCSV(in, "plugin_languages_recent_categories")
+	if len(cats) == 0 {
+		cats = pluginutil.DefaultCSV("plugin_languages_recent_categories")
+	}
+	for _, c := range cats {
+		out.categories[strings.ToLower(c)] = struct{}{}
 	}
 	if v, ok := in["plugin_languages_sections"]; ok {
 		out.sections = pluginutil.ReadCSVValue(v)
 		if len(out.sections) == 0 {
-			out.sections = []string{"most-used"}
+			out.sections = pluginutil.DefaultCSV("plugin_languages_sections")
 		}
 	}
 	return out

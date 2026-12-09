@@ -18,7 +18,7 @@ This plugin displays [starred topics](https://github.com/stars?filter=topics).
 | `plugin_topics` | Enable topics plugin | `no` | no | boolean |
 | `plugin_topics_mode` | Display mode | `starred` | no | string |
 | `plugin_topics_sort` | Sorting method | `stars` | no | string |
-| `plugin_topics_limit` | Display limit | `15` | no | number |
+| `plugin_topics_limit` | Display limit | `15` | no | number (0–20; 0: no limit) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

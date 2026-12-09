@@ -29,7 +29,7 @@ import (
 	"sort"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"github.com/mjun0812/github-metrics/internal/metadata"
 )
 
 // adoptedSlugs is the canonical list of user-facing plugin slugs that
@@ -157,46 +157,19 @@ func run(root string) error {
 	return updateReadme(root)
 }
 
-// pluginMetadata is the subset of assets/plugins/<slug>/metadata.yml
-// the doc generator consumes.
-type pluginMetadata struct {
-	Name        string                 `yaml:"name"`
-	Description string                 `yaml:"description"`
-	Supports    []string               `yaml:"supports"`
-	Scopes      []string               `yaml:"scopes"`
-	Inputs      map[string]pluginInput `yaml:"inputs"`
-}
-
-type pluginInput struct {
-	Description string `yaml:"description"`
-	Type        string `yaml:"type"`
-	Default     any    `yaml:"default"`
-	Required    bool   `yaml:"required"`
-	Inherits    string `yaml:"inherits"`
-}
-
-// loadMetadata parses assets/plugins/<slug>/metadata.yml. Inputs are
-// returned as an ordered slice (yaml.v3 Node walking) so the table
-// rows match the upstream metadata declaration order.
-func loadMetadata(root, slug string) (pluginMetadata, []string, error) {
+// loadMetadata parses assets/plugins/<slug>/metadata.yml, with the
+// input keys in declaration order so the table rows match upstream.
+func loadMetadata(root, slug string) (metadata.Plugin, []string, error) {
 	path := filepath.Join(root, "assets", "plugins", slug, "metadata.yml")
 	raw, err := os.ReadFile(path) //nolint:gosec // operator-controlled paths inside the project tree
 	if err != nil {
-		return pluginMetadata{}, nil, fmt.Errorf("read %s: %w", path, err)
+		return metadata.Plugin{}, nil, fmt.Errorf("read %s: %w", path, err)
 	}
-	var meta pluginMetadata
-	if err := yaml.Unmarshal(raw, &meta); err != nil {
-		return pluginMetadata{}, nil, fmt.Errorf("unmarshal %s: %w", path, err)
+	meta, err := metadata.Parse(raw, false)
+	if err != nil {
+		return metadata.Plugin{}, nil, fmt.Errorf("unmarshal %s: %w", path, err)
 	}
-
-	// Re-walk the YAML tree to recover the inputs key order, because
-	// Go maps lose ordering.
-	var doc yaml.Node
-	if err := yaml.Unmarshal(raw, &doc); err != nil {
-		return pluginMetadata{}, nil, fmt.Errorf("yaml ast %s: %w", path, err)
-	}
-	keys := extractInputKeys(&doc)
-	return meta, keys, nil
+	return meta, meta.InputOrder, nil
 }
 
 // loadJATranslation reads the optional Japanese translation overlay for
@@ -210,29 +183,27 @@ func loadMetadata(root, slug string) (pluginMetadata, []string, error) {
 // a clear error pointing at the offending key and file. This is the
 // fail-loud counterpart to the skip-when-absent policy — a mis-spelled
 // overlay must never silently ship an English-content JA page.
-func loadJATranslation(root, slug string) (pluginMetadata, bool, error) {
+func loadJATranslation(root, slug string) (metadata.Plugin, bool, error) {
 	path := filepath.Join(root, "assets", "plugins", slug, "metadata_ja.yml")
 	raw, err := os.ReadFile(path) //nolint:gosec // operator-controlled paths inside the project tree
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return pluginMetadata{}, false, nil
+			return metadata.Plugin{}, false, nil
 		}
-		return pluginMetadata{}, false, fmt.Errorf("read %s: %w", path, err)
+		return metadata.Plugin{}, false, fmt.Errorf("read %s: %w", path, err)
 	}
 	// An overlay containing only whitespace / comments carries no
 	// translation. Treat it the same as an absent file so the JA page
 	// is skipped rather than emitted with English prose.
 	if len(bytes.TrimSpace(stripYAMLComments(raw))) == 0 {
-		return pluginMetadata{}, false, nil
+		return metadata.Plugin{}, false, nil
 	}
-	dec := yaml.NewDecoder(bytes.NewReader(raw))
-	dec.KnownFields(true)
-	var meta pluginMetadata
-	if err := dec.Decode(&meta); err != nil {
+	meta, err := metadata.Parse(raw, true)
+	if err != nil {
 		if errors.Is(err, io.EOF) {
-			return pluginMetadata{}, false, nil
+			return metadata.Plugin{}, false, nil
 		}
-		return pluginMetadata{}, false, fmt.Errorf("unmarshal %s: %w", path, err)
+		return metadata.Plugin{}, false, fmt.Errorf("unmarshal %s: %w", path, err)
 	}
 	return meta, true, nil
 }
@@ -267,13 +238,13 @@ func stripYAMLComments(raw []byte) []byte {
 // is the map-key counterpart to the strict decoder in
 // `loadJATranslation`: the struct decoder rejects typos in top-level
 // keys, and this pass rejects typos inside the `inputs:` map.
-func applyTranslation(base, overlay pluginMetadata) (pluginMetadata, error) {
+func applyTranslation(base, overlay metadata.Plugin) (metadata.Plugin, error) {
 	out := base
 	if s := strings.TrimSpace(overlay.Description); s != "" {
 		out.Description = overlay.Description
 	}
 	if len(overlay.Inputs) > 0 {
-		merged := make(map[string]pluginInput, len(base.Inputs))
+		merged := make(map[string]metadata.Input, len(base.Inputs))
 		for k, v := range base.Inputs {
 			merged[k] = v
 		}
@@ -287,7 +258,7 @@ func applyTranslation(base, overlay pluginMetadata) (pluginMetadata, error) {
 		}
 		if len(unknown) > 0 {
 			sort.Strings(unknown)
-			return pluginMetadata{}, fmt.Errorf("overlay references unknown input(s) %v not present in the base metadata.yml", unknown)
+			return metadata.Plugin{}, fmt.Errorf("overlay references unknown input(s) %v not present in the base metadata.yml", unknown)
 		}
 		for k, ov := range overlay.Inputs {
 			bv := merged[k]
@@ -299,29 +270,6 @@ func applyTranslation(base, overlay pluginMetadata) (pluginMetadata, error) {
 		out.Inputs = merged
 	}
 	return out, nil
-}
-
-// extractInputKeys returns the input map keys in declaration order.
-func extractInputKeys(doc *yaml.Node) []string {
-	if doc == nil || doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 {
-		return nil
-	}
-	root := doc.Content[0]
-	if root.Kind != yaml.MappingNode {
-		return nil
-	}
-	for i := 0; i < len(root.Content)-1; i += 2 {
-		k := root.Content[i]
-		v := root.Content[i+1]
-		if k.Value == "inputs" && v.Kind == yaml.MappingNode {
-			out := make([]string, 0, len(v.Content)/2)
-			for j := 0; j < len(v.Content)-1; j += 2 {
-				out = append(out, v.Content[j].Value)
-			}
-			return out
-		}
-	}
-	return nil
 }
 
 // pluginPagePath returns the docs/plugins/<slug>[<suffix>].md path for
@@ -370,8 +318,8 @@ func generatePluginPage(root, slug string, ls localeStrings) error {
 // callers that do not need locale awareness. It preserves the historic
 // 4-arg signature (`slug`, `meta`, `inputKeys`, `existing`) so existing
 // unit tests continue to compile unchanged.
-func renderPluginPage(slug string, m pluginMetadata, inputKeys []string, existing []byte) string {
-	return renderPluginPageLocale(slug, m, inputKeys, existing, enStrings)
+func renderPluginPage(slug string, meta metadata.Plugin, inputKeys []string, existing []byte) string {
+	return renderPluginPageLocale(slug, meta, inputKeys, existing, enStrings)
 }
 
 // renderPluginPageLocale emits the full markdown for one plugin in the
@@ -380,7 +328,7 @@ func renderPluginPage(slug string, m pluginMetadata, inputKeys []string, existin
 // use", "Requirements", "Notes") are pulled forward. Section headings
 // are drawn from `ls`, so the same preserve-around-AUTOGEN flow works
 // for both English and Japanese pages.
-func renderPluginPageLocale(slug string, meta pluginMetadata, inputKeys []string, existing []byte, ls localeStrings) string {
+func renderPluginPageLocale(slug string, meta metadata.Plugin, inputKeys []string, existing []byte, ls localeStrings) string {
 	whenSection, requirementsSection, pitfallsSection := extractHumanZonesLocale(string(existing), ls)
 
 	var b strings.Builder
@@ -514,8 +462,13 @@ func renderPluginPageLocale(slug string, meta pluginMetadata, inputKeys []string
 }
 
 // formatInputRow renders a single row in the input config table.
-func formatInputRow(key string, in pluginInput, ls localeStrings) string {
+func formatInputRow(key string, in metadata.Input, ls localeStrings) string {
 	desc := firstParagraph(in.Description)
+	// A "see description" zero note points at the rest of the
+	// description, so keep every paragraph.
+	if in.Zero == "see description" {
+		desc = strings.ReplaceAll(strings.TrimSpace(in.Description), "\n\n", "<br>")
+	}
 	desc = strings.ReplaceAll(desc, "\n", " ")
 	desc = strings.ReplaceAll(desc, "|", `\|`)
 	if desc == "" {
@@ -523,6 +476,13 @@ func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 	}
 	if in.Inherits != "" {
 		desc += fmt.Sprintf(ls.InheritsNote, "[`"+in.Inherits+"`](core.md)")
+	}
+	if in.Warning != "" {
+		warning := in.Warning
+		if tr, ok := ls.Warnings[warning]; ok {
+			warning = tr
+		}
+		desc += fmt.Sprintf(ls.WarningNote, warning)
 	}
 
 	def := formatDefault(in.Default)
@@ -540,27 +500,48 @@ func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 	if typ == "" {
 		typ = "string"
 	}
+	typ += formatBounds(in, ls)
 	return fmt.Sprintf("| `%s` | %s | `%s` | %s | %s |\n", key, desc, def, req, typ)
 }
 
-func formatDefault(d any) string {
-	if d == nil {
+// formatBounds renders a number input's limits and zero behaviour for
+// the type column: " (1–60)", " (≥ 0; 0: disable)", " (≤ 64)".
+func formatBounds(in metadata.Input, ls localeStrings) string {
+	if in.Type != "number" {
 		return ""
 	}
-	switch x := d.(type) {
-	case string:
-		return x
-	case bool:
-		if x {
-			return "yes"
-		}
-		return "no"
-	case int:
-		return fmt.Sprintf("%d", x)
-	case float64:
-		return fmt.Sprintf("%g", x)
+	var parts []string
+	switch {
+	case in.Min != nil && in.Max != nil:
+		parts = append(parts, fmt.Sprintf("%g–%g", *in.Min, *in.Max))
+	case in.Min != nil:
+		parts = append(parts, fmt.Sprintf("≥ %g", *in.Min))
+	case in.Max != nil:
+		parts = append(parts, fmt.Sprintf("≤ %g", *in.Max))
 	}
-	return fmt.Sprintf("%v", d)
+	if in.Zero != "" {
+		zero := in.Zero
+		if tr, ok := ls.ZeroBehaviours[zero]; ok {
+			zero = tr
+		}
+		parts = append(parts, fmt.Sprintf(ls.ZeroNote, zero))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(parts, "; ") + ")"
+}
+
+// formatDefault shows a default as written, with YAML's true/false as
+// the yes/no the other boolean defaults use.
+func formatDefault(d metadata.Scalar) string {
+	switch d {
+	case "true":
+		return "yes"
+	case "false":
+		return "no"
+	}
+	return string(d)
 }
 
 // defaultRequirements returns the first-gen Requirements paragraph for

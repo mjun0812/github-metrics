@@ -21,9 +21,6 @@ import (
 // Name is the canonical plugin slug.
 const Name = "notable"
 
-// defaultLimit caps the number of aggregated contributions rendered.
-const defaultLimit = 5
-
 // notablePageSize is the per-page count requested from
 // repositoriesContributedTo (upstream defaults to 100 via
 // repositories.batch). The connection is already ordered by stargazers
@@ -301,7 +298,7 @@ func ownerTypeFilter(in map[string]any) string {
 	case "all", "organization", "user":
 		return v
 	default:
-		return "organization"
+		return pluginutil.DefaultString("plugin_notable_from")
 	}
 }
 
@@ -330,7 +327,7 @@ func contributionTypes(in map[string]any) []githubapi.RepositoryContributionType
 	// []string (YAML config), and []any (INPUTS JSON, #664).
 	raw := strings.Join(pluginutil.ReadCSV(in, "plugin_notable_types"), ",")
 	if raw == "" {
-		raw = "commit"
+		raw = strings.Join(pluginutil.DefaultCSV("plugin_notable_types"), ",")
 	}
 	out := make([]githubapi.RepositoryContributionType, 0, 3)
 	seen := make(map[githubapi.RepositoryContributionType]struct{}, 3)
@@ -358,14 +355,15 @@ func contributionTypes(in map[string]any) []githubapi.RepositoryContributionType
 	return out
 }
 
-// notableLimit reads plugin_notable_limit (default 5). ReadInt handles
+// notableLimit reads plugin_notable_limit, using its metadata.yml
+// default when it is unset or not positive. ReadInt handles
 // the string / float64 shapes that INPUT_* env and INPUTS JSON deliver
 // (#661) — a bare v.(int) only ever matched YAML-config values.
 func notableLimit(in map[string]any) int {
 	if n, ok := pluginutil.ReadInt(in, "plugin_notable_limit"); ok && n > 0 {
 		return n
 	}
-	return defaultLimit
+	return pluginutil.DefaultInt("plugin_notable_limit")
 }
 
 // stringInput returns the string value for key, or "".

@@ -144,6 +144,7 @@ func TestRun_LimitOtherAggregation(t *testing.T) {
 	r := runWith(t, octocatRepos(), map[string]any{
 		"plugin_languages":       true,
 		"plugin_languages_limit": 3,
+		"plugin_languages_other": true,
 	})
 	if r.Skipped {
 		t.Fatalf("unexpected Skipped: %+v", r)
@@ -239,6 +240,7 @@ func TestRun_Ignored(t *testing.T) {
 		"plugin_languages":         true,
 		"plugin_languages_ignored": "Markdown",
 		"plugin_languages_limit":   3,
+		"plugin_languages_other":   true,
 	})
 	if r.Skipped {
 		t.Fatalf("unexpected Skipped: %+v", r)

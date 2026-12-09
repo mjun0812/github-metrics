@@ -92,3 +92,18 @@ func TestCore_BooleanAndDisplayAndDebugFlags(t *testing.T) {
 		t.Errorf("DebugFlags len = %d", len(pc.Data.Config.DebugFlags))
 	}
 }
+
+func TestCore_BooleanDefaults(t *testing.T) {
+	t.Parallel()
+
+	pc := &plugins.PluginContext{Inputs: map[string]any{}, Data: plugins.NewData()}
+	if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
+		t.Fatalf("core.Run: %v", err)
+	}
+	if !pc.Data.Config.Animations {
+		t.Errorf("Animations should default to true")
+	}
+	if !pc.Data.Config.Base64 {
+		t.Errorf("Base64 should default to true")
+	}
+}

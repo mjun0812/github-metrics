@@ -356,15 +356,10 @@ func randomSubset(src []plugins.Repository, limit int, shuffle func(n int, swap 
 
 func parseInputs(in map[string]any) inputs {
 	out := inputs{
-		order:        "stars",
-		limit:        6,
+		order:        pluginutil.ReadStringDefault(in, "plugin_repositories_order"),
+		limit:        pluginutil.ReadIntDefault(in, "plugin_repositories_batch"),
 		affiliations: map[string]struct{}{},
 		skipped:      pluginutil.ReadSkippedRepos(in, "plugin_repositories_skipped"),
-	}
-	if v, ok := in["plugin_repositories_order"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			out.order = s
-		}
 	}
 	if v, ok := in["plugin_repositories_pinned"]; ok {
 		out.pinned = pluginutil.Truthy(v)
@@ -382,9 +377,6 @@ func parseInputs(in map[string]any) inputs {
 		out.affiliations[strings.ToUpper(s)] = struct{}{}
 	}
 	out.featured = pluginutil.ReadCSV(in, "plugin_repositories_featured")
-	if v, ok := pluginutil.ReadInt(in, "plugin_repositories_batch"); ok {
-		out.limit = v
-	}
 	return out
 }
 

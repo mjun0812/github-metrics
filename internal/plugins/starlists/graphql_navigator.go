@@ -40,12 +40,6 @@ type graphqlNavigator struct {
 // for. listsFirst caps the number of lists fetched; itemsFirst caps
 // the items per list (GitHub's GraphQL `first` limit is 100).
 func NewGraphQLNavigator(client graphqlClient, login string, listsFirst, itemsFirst int) Navigator {
-	if listsFirst <= 0 {
-		listsFirst = 10
-	}
-	if itemsFirst <= 0 {
-		itemsFirst = 50
-	}
 	return &graphqlNavigator{
 		client:     client,
 		login:      login,

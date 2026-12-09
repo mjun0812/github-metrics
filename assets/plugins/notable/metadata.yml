@@ -72,6 +72,14 @@ inputs:
     extras:
       - metrics.api.github.overuse
 
+  plugin_notable_limit:
+    description: |
+      Maximum number of contributions
+
+      0 or less uses the default
+    type: number
+    default: 5
+
   plugin_notable_types:
     description: |
       Contribution types filter

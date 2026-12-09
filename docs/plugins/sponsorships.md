@@ -17,7 +17,7 @@ This plugin displays sponsorships funded through [GitHub sponsors](https://githu
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_sponsorships` | Enable sponsorships plugin | `no` | no | boolean |
 | `plugin_sponsorships_sections` | Displayed sections | `amount, sponsorships` | no | array |
-| `plugin_sponsorships_size` | Profile picture display size | `24` | no | number |
+| `plugin_sponsorships_size` | Profile picture display size (**not implemented**) | `24` | no | number (8–64) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

@@ -59,6 +59,7 @@ inputs:
     max: 100
 
   plugin_repositories_order:
+    warning: read as the sort (stars, forks or watchers) of automatically listed featured repositories, not the section order, so the default leaves them unsorted; an explicit featured list keeps its own order
     description: |
       Featured repositories display order
     type: array
@@ -74,6 +75,14 @@ inputs:
       Include repositories forks
     type: boolean
     default: no
+
+  plugin_repositories_batch:
+    description: |
+      Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](/source/plugins/repositories/README.md#plugin_repositories_featured), which are not limited by this input; also caps the starred and random sections
+    type: number
+    default: 6
+    min: 0
+    zero: no limit
 
   plugin_repositories_skipped:
     description: |

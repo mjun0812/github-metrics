@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mjun0812/github-metrics/internal/metadata"
 )
 
 // TestRenderPluginPage_CoreOmitsSampleImage — `core` has no standalone
@@ -12,7 +14,7 @@ import (
 // plugin-core.svg image and SHOULD include the canonical no-output notice.
 func TestRenderPluginPage_CoreOmitsSampleImage(t *testing.T) {
 	t.Parallel()
-	meta := pluginMetadata{Name: "core", Description: "Global configuration and options"}
+	meta := metadata.Plugin{Name: "core", Description: "Global configuration and options"}
 	got := renderPluginPage("core", meta, nil, nil)
 	if strings.Contains(got, "plugin-core.svg") {
 		t.Errorf("core page must not reference plugin-core.svg sample image:\n%s", got)
@@ -27,11 +29,11 @@ func TestRenderPluginPage_CoreOmitsSampleImage(t *testing.T) {
 // usage snippet.
 func TestRenderPluginPage_HasRequiredSections(t *testing.T) {
 	t.Parallel()
-	meta := pluginMetadata{
+	meta := metadata.Plugin{
 		Name:        "languages",
 		Description: "Display language usage across repositories.",
-		Inputs: map[string]pluginInput{
-			"plugin_languages": {Description: "Enable languages plugin", Type: "boolean", Default: false},
+		Inputs: map[string]metadata.Input{
+			"plugin_languages": {Description: "Enable languages plugin", Type: "boolean", Default: "no"},
 		},
 	}
 	got := renderPluginPage("languages", meta, []string{"plugin_languages"}, nil)
@@ -116,7 +118,7 @@ func TestRenderPluginPageLocale_PreservesHumanZones(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			meta := pluginMetadata{Name: "languages", Description: "desc"}
+			meta := metadata.Plugin{Name: "languages", Description: "desc"}
 			got := renderPluginPageLocale("languages", meta, nil, []byte(tc.existing), tc.strs)
 			for _, want := range tc.want {
 				if !strings.Contains(got, want) {
@@ -138,7 +140,7 @@ func TestRenderPluginPageLocale_PreservesHumanZones(t *testing.T) {
 // with a TODO placeholder.
 func TestRenderPluginPage_SkipsEmptySections(t *testing.T) {
 	t.Parallel()
-	meta := pluginMetadata{Name: "habits", Description: "habits desc"}
+	meta := metadata.Plugin{Name: "habits", Description: "habits desc"}
 	got := renderPluginPage("habits", meta, nil, nil)
 	if strings.Contains(got, "<!-- TODO:") {
 		t.Errorf("TODO placeholder should not be emitted:\n%s", got)
@@ -213,16 +215,16 @@ table
 // translator typos — see TestApplyTranslation_UnknownInputIsError.
 func TestApplyTranslation_MergesDescriptionAndInputs(t *testing.T) {
 	t.Parallel()
-	base := pluginMetadata{
+	base := metadata.Plugin{
 		Description: "English description",
-		Inputs: map[string]pluginInput{
-			"a": {Description: "English A", Type: "boolean", Default: false},
-			"b": {Description: "English B", Type: "number", Default: 5},
+		Inputs: map[string]metadata.Input{
+			"a": {Description: "English A", Type: "boolean", Default: "no"},
+			"b": {Description: "English B", Type: "number", Default: "5"},
 		},
 	}
-	overlay := pluginMetadata{
+	overlay := metadata.Plugin{
 		Description: "日本語の説明",
-		Inputs: map[string]pluginInput{
+		Inputs: map[string]metadata.Input{
 			"a": {Description: "日本語 A"},
 		},
 	}
@@ -253,14 +255,14 @@ func TestApplyTranslation_MergesDescriptionAndInputs(t *testing.T) {
 // exact fail-silent trap the review flagged.
 func TestApplyTranslation_UnknownInputIsError(t *testing.T) {
 	t.Parallel()
-	base := pluginMetadata{
+	base := metadata.Plugin{
 		Description: "English",
-		Inputs: map[string]pluginInput{
+		Inputs: map[string]metadata.Input{
 			"plugin_languages": {Description: "Enable", Type: "boolean"},
 		},
 	}
-	overlay := pluginMetadata{
-		Inputs: map[string]pluginInput{
+	overlay := metadata.Plugin{
+		Inputs: map[string]metadata.Input{
 			// Typo — intended `plugin_languages`.
 			"pluin_languages": {Description: "有効化"},
 		},
@@ -280,11 +282,11 @@ func TestApplyTranslation_UnknownInputIsError(t *testing.T) {
 // English headings.
 func TestRenderPluginPageLocale_JAUsesTranslatedHeadings(t *testing.T) {
 	t.Parallel()
-	meta := pluginMetadata{
+	meta := metadata.Plugin{
 		Name:        "languages",
 		Description: "日本語の説明",
-		Inputs: map[string]pluginInput{
-			"plugin_languages": {Description: "有効化", Type: "boolean", Default: false},
+		Inputs: map[string]metadata.Input{
+			"plugin_languages": {Description: "有効化", Type: "boolean", Default: "no"},
 		},
 	}
 	got := renderPluginPageLocale("languages", meta, []string{"plugin_languages"}, nil, jaStrings)
@@ -412,12 +414,12 @@ func ptr(s string) *string { return &s }
 
 func TestFormatInputRow_Inherits(t *testing.T) {
 	t.Parallel()
-	in := pluginInput{Description: "Skipped repositories\n\nMore detail.", Type: "array", Inherits: "repositories_skipped"}
+	in := metadata.Input{Description: "Skipped repositories\n\nMore detail.", Type: "array", Inherits: "repositories_skipped"}
 	ja := in
 	ja.Description = "集計から除外するリポジトリ。"
 	cases := []struct {
 		ls   localeStrings
-		in   pluginInput
+		in   metadata.Input
 		want string
 	}{
 		{enStrings, in, "| `plugin_x_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |\n"},
@@ -428,8 +430,81 @@ func TestFormatInputRow_Inherits(t *testing.T) {
 			t.Errorf("%s: got %q, want %q", tc.ls.Code, got, tc.want)
 		}
 	}
-	plain := pluginInput{Description: "Skipped repositories", Type: "array"}
+	plain := metadata.Input{Description: "Skipped repositories", Type: "array"}
 	if got := formatInputRow("plugin_x_skipped", plain, enStrings); strings.Contains(got, "inherits") {
 		t.Errorf("input without inherits mentions it: %q", got)
+	}
+}
+
+func fptr(f float64) *float64 { return &f }
+
+// An input's warning follows its description, translated when the
+// locale lists it.
+func TestFormatInputRow_Warning(t *testing.T) {
+	t.Parallel()
+	in := metadata.Input{Description: "Thanks", Type: "array", Warning: "not implemented"}
+	ja := in
+	ja.Description = "感謝"
+	for _, tc := range []struct {
+		ls   localeStrings
+		in   metadata.Input
+		want string
+	}{
+		{enStrings, in, "| `plugin_x_thanks` | Thanks (**not implemented**) | `` | no | array |\n"},
+		{jaStrings, ja, "| `plugin_x_thanks` | 感謝(**未実装**) | `` | no | array |\n"},
+	} {
+		if got := formatInputRow("plugin_x_thanks", tc.in, tc.ls); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.ls.Code, got, tc.want)
+		}
+	}
+	in.Warning = ""
+	if got := formatInputRow("plugin_x_thanks", in, enStrings); strings.Contains(got, "**") {
+		t.Errorf("input without a warning shows one: %q", got)
+	}
+}
+
+// A "see description" zero note keeps the paragraphs it points at; any
+// other input keeps only the first.
+func TestFormatInputRow_ZeroSeeDescription(t *testing.T) {
+	t.Parallel()
+	desc := "Time range\n\nIf set to `0` the account\nregistration date will be used."
+	in := metadata.Input{Description: desc, Type: "number", Min: fptr(0), Zero: "see description"}
+	want := "| `plugin_x_days` | Time range<br>If set to `0` the account registration date will be used. | `` | no | number (≥ 0; 0: see description) |\n"
+	if got := formatInputRow("plugin_x_days", in, enStrings); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	in.Zero = "disable"
+	if got := formatInputRow("plugin_x_days", in, enStrings); strings.Contains(got, "registration") {
+		t.Errorf("non see-description row kept later paragraphs: %q", got)
+	}
+}
+
+// A number input's metadata limits and zero behaviour show in its type,
+// since the action clamps to them; other types show neither.
+func TestFormatInputRow_Bounds(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		in   metadata.Input
+		ls   localeStrings
+		want string
+	}{
+		{"both", metadata.Input{Type: "number", Min: fptr(1), Max: fptr(60)}, enStrings, "number (1–60)"},
+		{"fractional", metadata.Input{Type: "number", Min: fptr(0), Max: fptr(7.5)}, enStrings, "number (0–7.5)"},
+		{"min and zero", metadata.Input{Type: "number", Min: fptr(0), Zero: "disable"}, enStrings, "number (≥ 0; 0: no limit)"},
+		{"max only", metadata.Input{Type: "number", Max: fptr(64)}, enStrings, "number (≤ 64)"},
+		{"zero only", metadata.Input{Type: "number", Zero: "disable"}, enStrings, "number (0: no limit)"},
+		{"zero translated", metadata.Input{Type: "number", Min: fptr(0), Max: fptr(15), Zero: "disable"}, jaStrings, "number (0–15; 0: 制限なし)"},
+		{"zero untranslated passes through", metadata.Input{Type: "number", Zero: "other"}, jaStrings, "number (0: other)"},
+		{"unbounded", metadata.Input{Type: "number"}, enStrings, "number"},
+		{"not a number", metadata.Input{Type: "string", Min: fptr(1)}, enStrings, "string"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			row := formatInputRow("plugin_x", tc.in, tc.ls)
+			if !strings.HasSuffix(row, "| "+tc.want+" |\n") {
+				t.Errorf("row = %q, want type %q", row, tc.want)
+			}
+		})
 	}
 }

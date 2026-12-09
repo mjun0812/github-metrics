@@ -16,11 +16,11 @@ This plugin displays recent activity on GitHub.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_activity` | Enable activity plugin | `no` | no | boolean |
-| `plugin_activity_limit` | Display limit | `5` | no | number |
-| `plugin_activity_load` | Events to load | `300` | no | number |
-| `plugin_activity_days` | Events maximum age | `14` | no | number |
+| `plugin_activity_limit` | Display limit | `5` | no | number (1–300) |
+| `plugin_activity_load` | Events to load | `300` | no | number (100–300) |
+| `plugin_activity_days` | Events maximum age | `14` | no | number (0–365; 0: no limit) |
 | `plugin_activity_visibility` | Events visibility | `all` | no | string |
-| `plugin_activity_timestamps` | Events timestamps | `no` | no | boolean |
+| `plugin_activity_timestamps` | Events timestamps (**not implemented**) | `no` | no | boolean |
 | `plugin_activity_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
 | `plugin_activity_ignored` | Ignored users (inherits [`users_ignored`](core.md)) | `` | no | array |
 | `plugin_activity_filter` | Events types | `all` | no | array |

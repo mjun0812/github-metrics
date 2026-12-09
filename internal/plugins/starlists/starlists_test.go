@@ -11,7 +11,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/config"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/starlists"
 	"github.com/mjun0812/github-metrics/internal/render/fontmetrics"
@@ -192,6 +195,17 @@ func TestRun_LimitRepositories(t *testing.T) {
 		t.Errorf("Repositories[0].Description = %q, want first", got[0].Repositories[0].Description)
 	}
 
+	// 0 lists none, as upstream's slice(0, 0).
+	out0, err := starlists.Plugin.Run(context.Background(), newPC(t, nav, map[string]any{
+		"plugin_starlists_limit_repositories": "0",
+	}))
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if repos := out0.(*starlists.Result).List[0].Repositories; len(repos) != 0 {
+		t.Errorf("limit 0: Repositories = %v, want none", repos)
+	}
+
 	// repositories_skip_private drops the private repo, so cap=2 yields
 	// the two public repos (private one excluded, not just truncated).
 	pc2 := newPC(t, nav, map[string]any{
@@ -209,6 +223,35 @@ func TestRun_LimitRepositories(t *testing.T) {
 	for _, r := range repos {
 		if r.IsPrivate {
 			t.Errorf("private repo %q leaked past repositories_skip_private", r.Name)
+		}
+	}
+}
+
+// The GraphQL fetch sizes come from the inputs: plugin_starlists_limit
+// lists, and plugin_starlists_limit_repositories per list, or a whole
+// page of 100 to shuffle from.
+func TestFetchSizes(t *testing.T) {
+	t.Parallel()
+	gql, err := githubapi.NewGraphQL(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost/graphql", httpx.Options{DisableRetries: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		inputs              map[string]any
+		lists, repositories int
+	}{
+		{map[string]any{"plugin_starlists_shuffle_repositories": false}, 2, 2},
+		{map[string]any{"plugin_starlists_limit": 30, "plugin_starlists_limit_repositories": 80, "plugin_starlists_shuffle_repositories": false}, 30, 80},
+		{map[string]any{"plugin_starlists_limit_repositories": 0, "plugin_starlists_shuffle_repositories": false}, 2, 0},
+		{map[string]any{"plugin_starlists_limit_repositories": 5}, 2, 100},
+		{map[string]any{"plugin_starlists_limit_repositories": 1, "plugin_starlists_shuffle_repositories": false, "repositories_skip_private": true}, 2, 100},
+		{map[string]any{"plugin_starlists_limit_repositories": 0, "plugin_starlists_shuffle_repositories": false, "plugin_starlists_languages": true}, 2, 100},
+	} {
+		pc := newPC(t, nil, tc.inputs)
+		pc.GraphQL = gql
+		lists, repositories := starlists.FetchSizes(pc)
+		if lists != tc.lists || repositories != tc.repositories {
+			t.Errorf("%v: fetch %d lists, %d repositories; want %d, %d", tc.inputs, lists, repositories, tc.lists, tc.repositories)
 		}
 	}
 }

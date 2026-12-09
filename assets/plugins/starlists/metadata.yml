@@ -42,6 +42,7 @@ inputs:
     default: no
 
   plugin_starlists_limit_languages:
+    warning: not implemented
     description: |
       Display limit (languages per star list)
     type: number
@@ -50,6 +51,7 @@ inputs:
     zero: disable
 
   plugin_starlists_languages_ignored:
+    warning: not implemented
     description: |
       Ignored languages in star lists
     type: array
@@ -58,6 +60,7 @@ inputs:
     example: html, css, ...
 
   plugin_starlists_languages_aliases:
+    warning: not implemented
     description: |
       Custom languages names in star lists
     type: string
@@ -73,6 +76,7 @@ inputs:
     default: yes
 
   plugin_starlists_ignored:
+    warning: not implemented
     description: |
       Skipped star lists
 
@@ -83,6 +87,7 @@ inputs:
     example: 😎 list1, 🥳 list2, ...
 
   plugin_starlists_only:
+    warning: not implemented
     description:  |
       Showcased star lists
 

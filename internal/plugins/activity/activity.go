@@ -324,13 +324,9 @@ func splitRepo(repo string) (string, string, bool) {
 
 func parseInputs(in map[string]any) (inputs, error) {
 	out := inputs{
-		// Display limit. 5 matches upstream's metadata default
-		// (assets/plugins/activity/metadata.yml plugin_activity_limit)
-		// — the previous 100 rendered an over-long timeline (every event
-		// in the 14-day window) instead of the short recent-activity card.
-		limit:   5,
-		load:    300,
-		days:    14,
+		limit:   pluginutil.DefaultInt("plugin_activity_limit"),
+		load:    pluginutil.DefaultInt("plugin_activity_load"),
+		days:    pluginutil.DefaultInt("plugin_activity_days"),
 		skipped: pluginutil.ReadSkippedRepos(in, "plugin_activity_skipped"),
 		ignored: pluginutil.ReadIgnoredUsers(in, "plugin_activity_ignored"),
 	}
@@ -386,7 +382,7 @@ const (
 )
 
 // parseVisibility validates plugin_activity_visibility, ignoring case.
-// It defaults to showAll, the metadata default: private events are
+// It defaults to the metadata default, all: private events are
 // surfaced whenever the token can see them, like upstream.
 func parseVisibility(v any) (visibilityFilter, error) {
 	text, ok := v.(string)
@@ -394,7 +390,7 @@ func parseVisibility(v any) (visibilityFilter, error) {
 		return "", fmt.Errorf("activity: plugin_activity_visibility: want a string, got %T", v)
 	}
 	if text = strings.TrimSpace(text); text == "" {
-		return showAll, nil
+		text = pluginutil.DefaultString("plugin_activity_visibility")
 	}
 	f := visibilityFilter(strings.ToLower(text))
 	switch f {

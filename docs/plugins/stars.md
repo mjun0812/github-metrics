@@ -16,7 +16,7 @@ This plugin displays recently starred repositories.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_stars` | Enable stars plugin | `no` | no | boolean |
-| `plugin_stars_limit` | Display limit | `4` | no | number |
+| `plugin_stars_limit` | Display limit | `4` | no | number (1–100) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

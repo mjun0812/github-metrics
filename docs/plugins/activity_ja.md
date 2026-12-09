@@ -16,11 +16,11 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_activity` | `activity` プラグインを有効化します。 | `no` | no | boolean |
-| `plugin_activity_limit` | 表示する件数の上限。 | `5` | no | number |
-| `plugin_activity_load` | 読み込むイベント数。 | `300` | no | number |
-| `plugin_activity_days` | 対象とするイベントの最大日数。 | `14` | no | number |
+| `plugin_activity_limit` | 表示する件数の上限。 | `5` | no | number (1–300) |
+| `plugin_activity_load` | 読み込むイベント数。 | `300` | no | number (100–300) |
+| `plugin_activity_days` | 対象とするイベントの最大日数。 | `14` | no | number (0–365; 0: 制限なし) |
 | `plugin_activity_visibility` | 表示するイベントの公開範囲。 | `all` | no | string |
-| `plugin_activity_timestamps` | イベントごとのタイムスタンプ表示。 | `no` | no | boolean |
+| `plugin_activity_timestamps` | イベントごとのタイムスタンプ表示。(**未実装**) | `no` | no | boolean |
 | `plugin_activity_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md) を継承) | `` | no | array |
 | `plugin_activity_ignored` | 集計から除外するユーザー。([`users_ignored`](core.md) を継承) | `` | no | array |
 | `plugin_activity_filter` | 対象とするイベント種別。 | `all` | no | array |

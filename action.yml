@@ -53,8 +53,18 @@ inputs:
     default: 'no'
     required: false
 
+  committer_author:
+    description: 'Commit author name'
+    default: 'metrics[bot]'
+    required: false
+
   committer_branch:
     description: 'Target branch'
+    required: false
+
+  committer_email:
+    description: 'Commit author email'
+    default: 'metrics@noreply.localhost'
     required: false
 
   committer_gist:
@@ -107,7 +117,7 @@ inputs:
 
   config_padding:
     description: 'Output padding'
-    default: '0, 8 + 11%'
+    default: '0'
     required: false
 
   config_rate_limit_guard:
@@ -167,10 +177,12 @@ inputs:
 
   github_api_graphql:
     description: 'GitHub GraphQL API endpoint'
+    default: 'https://api.github.com'
     required: false
 
   github_api_rest:
     description: 'GitHub REST API endpoint'
+    default: 'https://api.github.com'
     required: false
 
   markdown:
@@ -344,7 +356,7 @@ inputs:
 
   plugin_habits_charts:
     description: 'Charts'
-    default: 'yes'
+    default: 'no'
     required: false
 
   plugin_habits_charts_type:
@@ -505,6 +517,11 @@ inputs:
     default: 'no'
     required: false
 
+  plugin_notable_limit:
+    description: 'Maximum number of contributions'
+    default: '5'
+    required: false
+
   plugin_notable_repositories:
     description: 'Repository name'
     default: 'no'
@@ -564,7 +581,7 @@ inputs:
 
   plugin_people_types:
     description: 'Displayed sections'
-    default: 'followers, following'
+    default: '<default-value>'
     required: false
 
   plugin_reactions:
@@ -618,6 +635,11 @@ inputs:
   plugin_repositories_affiliations:
     description: 'Repositories affiliations'
     default: 'owner'
+    required: false
+
+  plugin_repositories_batch:
+    description: 'Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](/source/plugins/repositories/README.md#plugin_repositories_featured), which are not limited by this input; also caps the starred and random sections'
+    default: '6'
     required: false
 
   plugin_repositories_featured:

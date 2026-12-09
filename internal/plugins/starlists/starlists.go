@@ -257,8 +257,8 @@ func analyzeLanguages(ctx context.Context, pc *plugins.PluginContext, list []Sta
 }
 
 // limitRepositories drops private repos when skipPrivate is set
-// (repositories_skip_private, #656) then truncates to limit. limit <= 0
-// means "unlimited" (see parseInputs). Returns nil when nothing
+// (repositories_skip_private, #656) then truncates to limit, so 0
+// keeps none, as upstream. Returns nil when nothing
 // survives so the partial omits the `<div class="repositories">`
 // wrapper entirely.
 func limitRepositories(repos []Repository, limit int, skipPrivate bool) []Repository {
@@ -275,8 +275,8 @@ func limitRepositories(repos []Repository, limit int, skipPrivate bool) []Reposi
 			out = append(out, r)
 		}
 	}
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
+	if len(out) > max(limit, 0) {
+		out = out[:max(limit, 0)]
 	}
 	if len(out) == 0 {
 		return nil
@@ -299,14 +299,16 @@ func pickNavigator(pc *plugins.PluginContext, login string, in starlistsInputs) 
 	if pc == nil || pc.GraphQL == nil {
 		return nil
 	}
-	listsFirst := in.limit
-	if listsFirst <= 0 {
-		listsFirst = 10
+	// Shuffling picks from a whole page of repositories, as upstream
+	// does from the first page of a list; 100 is GitHub's largest page.
+	// A whole page is also fetched when private repositories are
+	// dropped before the limit, and for language analysis, which
+	// upstream runs over every repository in a list.
+	itemsFirst := in.limitRepositories
+	if in.shuffle || in.skipPrivate || in.languages {
+		itemsFirst = 100
 	}
-	// GitHub's GraphQL caps `first` at 100; keep items capped at 50 to
-	// stay well inside the per-query node budget. Items rarely exceed
-	// that in real starlists.
-	return NewGraphQLNavigator(pc.GraphQL, login, listsFirst, 50)
+	return NewGraphQLNavigator(pc.GraphQL, login, in.limit, itemsFirst)
 }
 
 // resolveRepositories reads the per-node accumulator via the shared
@@ -337,17 +339,14 @@ func resolveRepositories(ctx context.Context, pc *plugins.PluginContext) []plugi
 
 func parseInputs(in map[string]any) starlistsInputs {
 	out := starlistsInputs{
-		limit:             4,
-		limitRepositories: 2,
+		limit:             pluginutil.DefaultInt("plugin_starlists_limit"),
+		limitRepositories: pluginutil.DefaultInt("plugin_starlists_limit_repositories"),
 		languages:         false,
 		shuffle:           true,
 	}
 	if v, ok := pluginutil.ReadInt(in, "plugin_starlists_limit"); ok {
 		out.limit = v
 	}
-	// plugin_starlists_limit_repositories has no "zero: disable" in
-	// metadata.yml, so 0 means "unlimited" — matching the sibling
-	// plugin_starlists_limit handling below (in.limit > 0 guard).
 	if v, ok := pluginutil.ReadInt(in, "plugin_starlists_limit_repositories"); ok {
 		out.limitRepositories = v
 	}
