@@ -36,10 +36,6 @@ type localeStrings struct {
 	InputColDefault  string
 	InputColRequired string
 	InputColType     string
-	// InheritsNote is appended to the description of an input whose
-	// metadata declares `inherits`, including any leading separator;
-	// %s is the linked core input name.
-	InheritsNote string
 
 	// Small labels inside the table body.
 	YesLabel                 string
@@ -79,7 +75,6 @@ var enStrings = localeStrings{
 	InputColDefault:          "Default",
 	InputColRequired:         "Required",
 	InputColType:             "Type",
-	InheritsNote:             " (inherits %s)",
 	YesLabel:                 "yes",
 	NoLabel:                  "no",
 	NoDescriptionPlaceholder: "(no description)",
@@ -111,7 +106,6 @@ var jaStrings = localeStrings{
 	InputColDefault:          "既定値",
 	InputColRequired:         "必須",
 	InputColType:             "型",
-	InheritsNote:             "(%s を継承)",
 	YesLabel:                 "yes",
 	NoLabel:                  "no",
 	NoDescriptionPlaceholder: "(説明なし)",

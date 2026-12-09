@@ -120,7 +120,7 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		if !in.includeForks && r.IsFork {
 			continue
 		}
-		if pluginutil.RepoInSet(r.NameWithOwner, in.skipped) {
+		if _, drop := in.skipped[r.NameWithOwner]; drop {
 			continue
 		}
 		filtered = append(filtered, r)
@@ -367,7 +367,7 @@ func parseInputs(in map[string]any) inputs {
 		order:        "stars",
 		limit:        6,
 		affiliations: map[string]struct{}{},
-		skipped:      pluginutil.ReadSkippedRepos(in, "plugin_repositories_skipped"),
+		skipped:      map[string]struct{}{},
 	}
 	if v, ok := in["plugin_repositories_order"]; ok {
 		if s, ok := v.(string); ok && s != "" {
@@ -390,6 +390,9 @@ func parseInputs(in map[string]any) inputs {
 		out.affiliations[strings.ToUpper(s)] = struct{}{}
 	}
 	out.featured = pluginutil.ReadCSV(in, "plugin_repositories_featured")
+	for _, s := range pluginutil.ReadCSV(in, "plugin_repositories_skipped") {
+		out.skipped[s] = struct{}{}
+	}
 	if v, ok := pluginutil.ReadInt(in, "plugin_repositories_batch"); ok {
 		out.limit = v
 	}

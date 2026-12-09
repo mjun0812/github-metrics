@@ -69,8 +69,6 @@ REST に相当するエンドポイントが存在しないため GraphQL を使
 | `user.following(first: limit)`                             | フォロー中一覧                                                        | people                          |
 | `user.issues.reactions.content`                            | Issue のリアクション集計                                              | reactions                       |
 | `user.issueComments.reactions.content`                     | Issue コメントのリアクション集計                                      | reactions                       |
-| `user.issues.reactions.user.login`                         | リアクションしたユーザー (`plugin_reactions_ignored` 用)              | reactions                       |
-| `user.issueComments.reactions.user.login`                  | リアクションしたユーザー (`plugin_reactions_ignored` 用)              | reactions                       |
 | `viewer.sponsorshipsAsMaintainer(first: limit)`            | スポンサー一覧 (tier / 開始日)                                        | sponsors                        |
 | `viewer.sponsorshipsAsSponsor(first: limit)`               | スポンサーしている維持者一覧 (tier / 総額)                            | sponsorships                    |
 | `viewer.repositories.stargazers(orderBy: STARRED_AT)`      | リポジトリのスターガザー時系列                                        | stargazers                      |

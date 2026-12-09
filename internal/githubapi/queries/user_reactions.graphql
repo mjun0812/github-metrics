@@ -7,9 +7,6 @@ query UserReactions($login: String!, $issuesFirst: Int!, $commentsFirst: Int!) {
           totalCount
           nodes {
             content
-            user {
-              login
-            }
           }
         }
       }
@@ -21,9 +18,6 @@ query UserReactions($login: String!, $issuesFirst: Int!, $commentsFirst: Int!) {
           totalCount
           nodes {
             content
-            user {
-              login
-            }
           }
         }
       }

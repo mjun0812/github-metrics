@@ -69,8 +69,6 @@ GraphQL is used because no equivalent REST endpoint exists.
 | `user.following(first: limit)`                             | List of accounts the user is following                                     | people                          |
 | `user.issues.reactions.content`                            | Aggregated reactions on issues                                             | reactions                       |
 | `user.issueComments.reactions.content`                     | Aggregated reactions on issue comments                                     | reactions                       |
-| `user.issues.reactions.user.login`                         | Reaction authors, for `plugin_reactions_ignored`                           | reactions                       |
-| `user.issueComments.reactions.user.login`                  | Reaction authors, for `plugin_reactions_ignored`                           | reactions                       |
 | `viewer.sponsorshipsAsMaintainer(first: limit)`            | List of sponsors (tier, start date)                                        | sponsors                        |
 | `viewer.sponsorshipsAsSponsor(first: limit)`               | List of maintainers the user sponsors (tier, total amount)                 | sponsorships                    |
 | `viewer.repositories.stargazers(orderBy: STARRED_AT)`      | Time series of a repository's stargazers                                   | stargazers                      |

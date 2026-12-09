@@ -184,7 +184,6 @@ type ReactionConnection {
 
 type Reaction {
   content: ReactionContent!
-  user: User
 }
 
 enum ReactionContent {

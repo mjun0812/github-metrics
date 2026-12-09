@@ -11,7 +11,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -169,10 +168,6 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		//nolint:nilerr // intentional: REST failure maps to Skipped
 		return skipped("events fetch failed"), nil
 	}
-	skippedRepos := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_habits_skipped")
-	events = slices.DeleteFunc(events, func(e rawEvent) bool {
-		return pluginutil.RepoInSet(e.Repo.Name, skippedRepos)
-	})
 	if len(events) == 0 {
 		return skipped("no recent commits"), nil
 	}

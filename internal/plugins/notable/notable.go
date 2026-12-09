@@ -125,7 +125,7 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	self := includeSelf(pc.Inputs)        // default false (exclude own repos)
 	types := contributionTypes(pc.Inputs) // default [COMMIT]
 	useHandle := pluginutil.Truthy(pc.Inputs["plugin_notable_repositories"])
-	skipped := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_notable_skipped")
+	skipped := skippedSet(pc.Inputs)
 	limit := notableLimit(pc.Inputs)
 	// repositories_skip_private (#656) is a cross-plugin filter;
 	// repositoriesContributedTo is fetched here (not via the provider
@@ -214,7 +214,7 @@ func collectNotable(
 			continue
 		}
 		// skipped filter: drop repositories by name or owner/repo handle.
-		if pluginutil.RepoInSet(n.NameWithOwner, skipped) {
+		if isSkipped(n.NameWithOwner, skipped) {
 			continue
 		}
 
@@ -347,6 +347,51 @@ func contributionTypes(in map[string]any) []githubapi.RepositoryContributionType
 	return out
 }
 
+// skippedSet reads plugin_notable_skipped (newline- or comma-separated
+// repository names / handles).
+func skippedSet(in map[string]any) map[string]struct{} {
+	set := make(map[string]struct{})
+	add := func(s string) {
+		s = strings.TrimSpace(s)
+		if s != "" {
+			set[strings.ToLower(s)] = struct{}{}
+		}
+	}
+	switch v := in["plugin_notable_skipped"].(type) {
+	case string:
+		for _, line := range strings.FieldsFunc(v, func(r rune) bool {
+			return r == ',' || r == '\n' || r == '\r'
+		}) {
+			add(line)
+		}
+	case []string:
+		for _, s := range v {
+			add(s)
+		}
+	case []any:
+		// INPUTS-JSON arrays decode to []any (#664).
+		for _, s := range pluginutil.ReadCSVValue(v) {
+			add(s)
+		}
+	}
+	return set
+}
+
+// isSkipped reports whether a repository handle matches the skipped set,
+// either by bare repository name or by full "owner/repo" handle.
+func isSkipped(nameWithOwner string, skipped map[string]struct{}) bool {
+	if len(skipped) == 0 {
+		return false
+	}
+	full := strings.ToLower(nameWithOwner)
+	if _, ok := skipped[full]; ok {
+		return true
+	}
+	repo := strings.ToLower(notableRepoName(nameWithOwner))
+	_, ok := skipped[repo]
+	return ok
+}
+
 // notableLimit reads plugin_notable_limit (default 5). ReadInt handles
 // the string / float64 shapes that INPUT_* env and INPUTS JSON deliver
 // (#661) — a bare v.(int) only ever matched YAML-config values.
@@ -366,6 +411,15 @@ func stringInput(in map[string]any, key string) string {
 		return v
 	}
 	return ""
+}
+
+// notableRepoName returns the repository name portion of a
+// "owner/repo" handle.
+func notableRepoName(nameWithOwner string) string {
+	if _, repo, ok := strings.Cut(nameWithOwner, "/"); ok {
+		return repo
+	}
+	return nameWithOwner
 }
 
 func notableOwnerLogin(n *notableRepoNode) string {
