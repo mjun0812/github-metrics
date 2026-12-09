@@ -258,7 +258,7 @@ func computeStreak(days []int) Streak {
 
 func parseDuration(in map[string]any) string {
 	if in == nil {
-		return "half-year"
+		return pluginutil.DefaultString("plugin_isocalendar_duration")
 	}
 	if v, ok := in["plugin_isocalendar_duration"]; ok {
 		if s, ok := v.(string); ok {
@@ -268,5 +268,5 @@ func parseDuration(in map[string]any) string {
 			}
 		}
 	}
-	return "half-year"
+	return pluginutil.DefaultString("plugin_isocalendar_duration")
 }

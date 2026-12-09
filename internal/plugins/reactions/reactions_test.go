@@ -202,6 +202,61 @@ func TestRun_ClampsConnectionLimitTo100(t *testing.T) {
 	}
 }
 
+// TestRun_ZeroLimitSkipsConnection checks that, like upstream, a limit
+// of 0 leaves its connection out of the query, and that with both at 0
+// no request is sent.
+func TestRun_ZeroLimitSkipsConnection(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name          string
+		issues, limit int
+		want          []string
+		wantNoRequest bool
+	}{
+		{"issues", 0, 5, []string{`"withIssues":false`, `"withComments":true`}, false},
+		{"comments", 5, 0, []string{`"withIssues":true`, `"withComments":false`}, false},
+		{"both", 0, 0, nil, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux := &fixedMux{body: `{"data":{"user":{}}}`}
+			gql, err := githubapi.NewGraphQL(
+				config.NewToken("MOCKED_TOKEN"),
+				"http://mock.localhost/graphql",
+				httpx.Options{Transport: mux, DisableRetries: true},
+			)
+			if err != nil {
+				t.Fatalf("NewGraphQL: %v", err)
+			}
+			pc := &plugins.PluginContext{
+				Data: plugins.NewData(),
+				Inputs: map[string]any{
+					"user":                          "octocat",
+					"plugin_reactions":              true,
+					"plugin_reactions_limit":        tc.limit,
+					"plugin_reactions_limit_issues": tc.issues,
+				},
+				GraphQL: gql,
+			}
+			out, err := reactions.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if r := out.(*reactions.Result); r.Total != 0 || r.Comments != 0 {
+				t.Errorf("Total/Comments = %d/%d; want 0/0", r.Total, r.Comments)
+			}
+			if tc.wantNoRequest && mux.lastReq != "" {
+				t.Errorf("expected no request; got %s", mux.lastReq)
+			}
+			for _, s := range tc.want {
+				if !strings.Contains(mux.lastReq, s) {
+					t.Errorf("request missing %s; req=%s", s, mux.lastReq)
+				}
+			}
+		})
+	}
+}
+
 func TestRun_RelativeDisplayScalesByMax(t *testing.T) {
 	t.Parallel()
 	// HEART x3 (max), THUMBS_UP x1. relative score = value/max.

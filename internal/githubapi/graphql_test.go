@@ -121,6 +121,29 @@ func TestGraphQL_NotNeededTokenOmitsAuth(t *testing.T) {
 	}
 }
 
+// TestNewGraphQL_Endpoint checks /graphql is appended to an endpoint
+// that does not end with it, as upstream's octokit does for
+// github_api_graphql, and an empty one gives DefaultGraphQLURL.
+func TestNewGraphQL_Endpoint(t *testing.T) {
+	t.Parallel()
+	for in, want := range map[string]string{
+		"":                                 githubapi.DefaultGraphQLURL,
+		"https://api.github.com":           "https://api.github.com/graphql",
+		"https://api.github.com/":          "https://api.github.com/graphql",
+		"https://api.github.com/graphql":   "https://api.github.com/graphql",
+		"https://ghe.example/api":          "https://ghe.example/api/graphql",
+		"https://ghe.example/api/graphql/": "https://ghe.example/api/graphql",
+	} {
+		g, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), in, httpx.Options{DisableRetries: true})
+		if err != nil {
+			t.Fatalf("NewGraphQL(%q): %v", in, err)
+		}
+		if got := g.BaseURL(); got != want {
+			t.Errorf("NewGraphQL(%q).BaseURL() = %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestGraphQL_MockedTokenPanicsOnRealHost(t *testing.T) {
 	t.Parallel()
 

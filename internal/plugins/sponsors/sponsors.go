@@ -8,7 +8,6 @@ package sponsors
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -132,34 +131,18 @@ func (p *sponsorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 			Sponsors:      []Sponsor{},
 		}, nil
 	}
-	// Parse 011 v2 inputs. Defaults mirror upstream
-	// assets/plugins/sponsors/metadata.yml: sections=goal,list,about,
-	// size=24, title="Sponsor Me!".
-	sections := []string{"goal", "list", "about"}
-	if v, ok := pc.Inputs["plugin_sponsors_sections"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			sections = splitCSV(s)
-		}
+	// Parse 011 v2 inputs; unset ones take their metadata.yml defaults.
+	sections := pluginutil.ReadCSV(pc.Inputs, "plugin_sponsors_sections")
+	if len(sections) == 0 {
+		sections = pluginutil.DefaultCSV("plugin_sponsors_sections")
 	}
 	past := false
 	if v, ok := pc.Inputs["plugin_sponsors_past"]; ok {
 		past = pluginutil.Truthy(v)
 	}
-	// ReadInt handles the string / float64 shapes that INPUT_* env and
-	// INPUTS JSON deliver (#661) — a bare v.(int) only matched YAML.
-	// Clamped to the metadata.yml range: an unbounded size grows the card
-	// by that many pixels per avatar row.
-	size := 24
-	if n, ok := pluginutil.ReadInt(pc.Inputs, "plugin_sponsors_size"); ok && n > 0 {
-		size = min(max(n, 8), 64)
-	}
-	title := "Sponsor Me!"
+	size := pluginutil.ReadIntDefault(pc.Inputs, "plugin_sponsors_size")
+	title := pluginutil.ReadStringDefault(pc.Inputs, "plugin_sponsors_title")
 	user := loginFromProvider(ctx, pc)
-	if v, ok := pc.Inputs["plugin_sponsors_title"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			title = s
-		}
-	}
 
 	base := &Result{
 		Mode:         plugins.AggregationMode(pc.Data),
@@ -281,18 +264,6 @@ func collectPast(nodes []*githubapi.ViewerSponsorsViewerUserPastSponsorshipConne
 		}
 	}
 	return out
-}
-
-// splitCSV splits a comma-separated input value into a trimmed slice.
-func splitCSV(s string) []string {
-	parts := []string{}
-	for _, p := range strings.Split(s, ",") {
-		p = strings.TrimSpace(p)
-		if p != "" {
-			parts = append(parts, p)
-		}
-	}
-	return parts
 }
 
 // loginFromProvider reads the page user's login via the shared

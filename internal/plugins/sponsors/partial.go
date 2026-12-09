@@ -62,7 +62,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	}
 	size := r.Size
 	if size == 0 {
-		size = 24
+		size = pluginutil.DefaultInt("plugin_sponsors_size")
 	}
 
 	sections := r.Sections

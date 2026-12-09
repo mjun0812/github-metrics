@@ -1,7 +1,15 @@
 package action
 
 import (
+	"maps"
+	"os"
+	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
+
+	"github.com/mjun0812/github-metrics/internal/metadata"
+	"github.com/mjun0812/github-metrics/internal/templates/chrome"
 )
 
 func TestParseInputs_FromInputUpper(t *testing.T) {
@@ -118,3 +126,163 @@ func TestWildcardFilename(t *testing.T) {
 		})
 	}
 }
+
+// The runner sets INPUT_<UPPER> for every base and chrome input with
+// its action.yml default. Those are dropped so plugin_base keeps
+// working as the master switch while no chrome_* input is set; values
+// other than the default, and the INPUTS layer, are kept.
+func TestParseInputs_DropsRunnerDefaults(t *testing.T) {
+	t.Parallel()
+	env := map[string]string{
+		"INPUT_PLUGIN_BASE":         "yes",
+		"INPUT_CHROME_HEADER":       "no",
+		"INPUT_CHROME_ACTIVITY":     "no",
+		"INPUT_CHROME_COMMUNITY":    "no",
+		"INPUT_CHROME_REPOSITORIES": "no",
+		"INPUT_CHROME_METADATA":     "no",
+		"INPUT_CHROME_INTRODUCTION": "no",
+		"INPUT_USER":                "octocat",
+	}
+	got, err := ParseInputs(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if chrome.AnyChromeInputPresent(got) {
+		t.Errorf("chrome_* defaults kept: %v", got)
+	}
+	if got["plugin_base"] != "yes" || got["user"] != "octocat" {
+		t.Errorf("plugin_base/user = %#v/%#v, want yes/octocat", got["plugin_base"], got["user"])
+	}
+
+	env["INPUT_CHROME_ACTIVITY"] = "yes"
+	env["INPUTS"] = `{"chrome_metadata": "no"}`
+	got, err = ParseInputs(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["chrome_activity"] != "yes" || got["chrome_metadata"] != "no" {
+		t.Errorf("chrome_activity/chrome_metadata = %#v/%#v, want yes/no", got["chrome_activity"], got["chrome_metadata"])
+	}
+	if _, ok := got["chrome_header"]; ok {
+		t.Error("chrome_header default kept")
+	}
+}
+
+// The dropped defaults must be the ones the runner sends: action.yml's.
+func TestRunnerDefaults_MatchActionYML(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../action.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var action struct {
+		Inputs map[string]struct {
+			Default *string `yaml:"default"`
+		} `yaml:"inputs"`
+	}
+	if err = yaml.Unmarshal(raw, &action); err != nil {
+		t.Fatal(err)
+	}
+	defaults := runnerDefaults()
+	if len(defaults) != 8 {
+		t.Errorf("got %d runner defaults, want plugin_base, repositories_forks and the six chrome_* inputs: %v", len(defaults), defaults)
+	}
+	for key, def := range defaults {
+		in, ok := action.Inputs[key]
+		if !ok || in.Default == nil || *in.Default != def {
+			t.Errorf("%s: metadata default %q, action.yml %+v", key, def, in.Default)
+		}
+	}
+}
+
+// assembleInputs fills in exactly the defaults action.yml gives the
+// runner, so a CLI run sees what an Actions run sees, except for the
+// base and chrome inputs, which stay unset.
+func TestInputDefaults_MatchActionYML(t *testing.T) {
+	t.Parallel()
+	raw, err := os.ReadFile("../../action.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var action struct {
+		Inputs map[string]struct {
+			Default string `yaml:"default"`
+		} `yaml:"inputs"`
+	}
+	if err = yaml.Unmarshal(raw, &action); err != nil {
+		t.Fatal(err)
+	}
+	presence := runnerDefaults()
+	want := map[string]string{}
+	for key, in := range action.Inputs {
+		if _, skip := presence[key]; !skip && in.Default != "" && in.Default != metadata.DefaultPlaceholder {
+			want[key] = oneLine(in.Default)
+		}
+	}
+	filled := inputDefaults()
+	// action.yml puts a multi-line default (a JSON object) on one line.
+	got := map[string]string{}
+	for k, v := range filled {
+		got[k] = oneLine(v)
+	}
+	if !maps.Equal(got, want) {
+		for k := range want {
+			if got[k] != want[k] {
+				t.Errorf("%s: filled %q, action.yml %q", k, got[k], want[k])
+			}
+		}
+		for k := range got {
+			if _, ok := want[k]; !ok {
+				t.Errorf("%s: filled %q, not an action.yml default", k, got[k])
+			}
+		}
+	}
+}
+
+func TestAssembleInputs_FillsDefaults(t *testing.T) {
+	t.Parallel()
+	cf := &CLIFlags{Plugins: map[string]string{"plugin_people_limit": "5"}}
+	inputs, sources, err := assembleInputs(cf, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inputs["plugin_people_size"] != "28" || sources["plugin_people_size"] != "default" {
+		t.Errorf("plugin_people_size = %#v from %q, want \"28\" from default", inputs["plugin_people_size"], sources["plugin_people_size"])
+	}
+	if inputs["plugin_people_limit"] != "5" {
+		t.Errorf("plugin_people_limit = %#v, want the flag's \"5\"", inputs["plugin_people_limit"])
+	}
+	for _, key := range []string{"plugin_base", "chrome_header"} {
+		if _, ok := inputs[key]; ok {
+			t.Errorf("%s filled in; base and chrome inputs must stay unset", key)
+		}
+	}
+}
+
+// An input whose action.yml default is the placeholder stays unset,
+// whether the runner sends the placeholder or a CLI run leaves it out,
+// so the plugin picks the default for its context.
+func TestAssembleInputs_PlaceholderStaysUnset(t *testing.T) {
+	t.Parallel()
+	for name, env := range map[string]map[string]string{
+		"runner": {"INPUT_PLUGIN_PEOPLE_TYPES": metadata.DefaultPlaceholder},
+		"cli":    {},
+	} {
+		inputs, _, err := assembleInputs(&CLIFlags{}, env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if v, ok := inputs["plugin_people_types"]; ok {
+			t.Errorf("%s: plugin_people_types = %#v, want unset", name, v)
+		}
+	}
+	inputs, _, err := assembleInputs(&CLIFlags{}, map[string]string{"INPUT_PLUGIN_PEOPLE_TYPES": "followers, following"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if inputs["plugin_people_types"] != "followers, following" {
+		t.Errorf("plugin_people_types = %#v, want the value the workflow set", inputs["plugin_people_types"])
+	}
+}
+
+func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }

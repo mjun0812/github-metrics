@@ -321,9 +321,52 @@ func TestRun_PagesUserPeople(t *testing.T) {
 	}
 }
 
-// TestRun_SizeInputClamped verifies plugin_people_size is honored and
-// clamped to the metadata.yml [min 8, max 64] range.
-func TestRun_SizeInputClamped(t *testing.T) {
+// vanishingMux serves a first page of three followers and one
+// following with another following page, and a null user after it.
+type vanishingMux struct{}
+
+func (vanishingMux) RoundTrip(req *http.Request) (*http.Response, error) {
+	raw, _ := io.ReadAll(req.Body)
+	var payload struct {
+		Variables map[string]any `json:"variables"`
+	}
+	_ = json.Unmarshal(raw, &payload)
+	body := `{"data":{"user":null}}`
+	if payload.Variables["followingAfter"] == nil {
+		body = `{"data":{"user":{` +
+			`"followers":{"totalCount":3,"pageInfo":{"hasNextPage":true,"endCursor":"f1"},"nodes":[{"login":"a"},{"login":"b"},{"login":"c"}]},` +
+			`"following":{"totalCount":2,"pageInfo":{"hasNextPage":true,"endCursor":"g1"},"nodes":[{"login":"x"}]}}}}`
+	}
+	header := http.Header{}
+	header.Set("Content-Type", "application/json")
+	return &http.Response{StatusCode: http.StatusOK, Header: header, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+}
+
+// TestRun_UserPeopleLimitAfterNullUser: a null user on a later page
+// still leaves each list cut to plugin_people_limit.
+func TestRun_UserPeopleLimitAfterNullUser(t *testing.T) {
+	t.Parallel()
+	gql, err := githubapi.NewGraphQL(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost/graphql",
+		httpx.Options{Transport: vanishingMux{}, DisableRetries: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pc := &plugins.PluginContext{Data: plugins.NewData(), GraphQL: gql, Inputs: map[string]any{
+		"user": "octocat", "plugin_people": true, "plugin_people_limit": 2,
+	}}
+	out, err := people.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*people.Result)
+	if len(r.Types["followers"]) != 2 || len(r.Types["following"]) != 1 {
+		t.Errorf("followers %d, following %d; want 2, 1", len(r.Types["followers"]), len(r.Types["following"]))
+	}
+}
+
+// TestRun_SizeInput verifies plugin_people_size is honored. The action
+// clamps it to its metadata.yml range (TestAssembleInputs_ClampsNumberInputs).
+func TestRun_SizeInput(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
 		name string
@@ -331,9 +374,8 @@ func TestRun_SizeInputClamped(t *testing.T) {
 		want int
 	}{
 		{"honored", 40, 40},
-		{"below min clamps to 8", 2, 8},
-		{"above max clamps to 64", 999, 64},
 		{"string parsed", "32", 32},
+		{"unset uses the default", nil, 28},
 	} {
 		tc := tc
 		t.Run(tc.name, func(t *testing.T) {

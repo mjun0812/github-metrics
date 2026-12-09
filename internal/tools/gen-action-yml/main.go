@@ -26,7 +26,7 @@ import (
 	"sort"
 	"strings"
 
-	"gopkg.in/yaml.v3"
+	"github.com/mjun0812/github-metrics/internal/metadata"
 )
 
 // adoptedSlugs is the canonical 21-採用 plugin directory set the
@@ -90,23 +90,6 @@ func main() {
 	fmt.Fprintf(os.Stderr, "gen-action-yml: wrote %s (%d bytes)\n", *output, len(body))
 }
 
-// pluginMetadata captures the slice of metadata.yml the action.yml
-// generator cares about. Other fields (examples, scopes, supports,
-// index, category, description) are ignored.
-type pluginMetadata struct {
-	Inputs yaml.Node `yaml:"inputs"`
-}
-
-// inputDef is the shape we project each metadata.yml `inputs:` entry
-// into for action.yml emission. We preserve `description`, `default`,
-// and `required`; the metadata-only fields (type / format / values /
-// preset) are dropped because action.yml does not use them.
-type inputDef struct {
-	Description string
-	Default     string
-	Required    bool
-}
-
 // generate walks the adopted plugin metadata + emits action.yml.
 // `version` toggles the `runs.image:` line:
 //   - empty / "dev" → relative path to Dockerfile
@@ -135,7 +118,7 @@ inputs:
 	// Walk every adopted slug and collect (name, def) pairs.
 	type entry struct {
 		name string
-		def  inputDef
+		def  metadata.Input
 	}
 	var entries []entry
 	seen := map[string]bool{} // dedup by input name across slugs
@@ -145,20 +128,20 @@ inputs:
 		if err != nil {
 			return "", fmt.Errorf("read %s: %w", path, err)
 		}
-		var meta pluginMetadata
-		if err := yaml.Unmarshal(body, &meta); err != nil {
+		meta, err := metadata.Parse(body, false)
+		if err != nil {
 			return "", fmt.Errorf("parse %s: %w", path, err)
 		}
-		for _, kv := range nodeMap(&meta.Inputs) {
-			if seen[kv.name] {
+		for _, name := range meta.InputOrder {
+			if seen[name] {
 				// Same input name declared by two plugins (rare; e.g.,
 				// `dryrun` could in principle appear in multiple); we
 				// keep the first-seen definition (core wins by listing
 				// order, then plugins in adoptedSlugs order).
 				continue
 			}
-			seen[kv.name] = true
-			entries = append(entries, entry{name: kv.name, def: parseInputDef(kv.node)})
+			seen[name] = true
+			entries = append(entries, entry{name: name, def: meta.Inputs[name]})
 		}
 	}
 
@@ -211,54 +194,8 @@ func imageDirective(version string) string {
 `
 }
 
-// nodeMap returns the (key, value) pairs of a yaml.Node mapping in
-// source order. Returns nil for non-mapping nodes.
-type nodeKV struct {
-	name string
-	node *yaml.Node
-}
-
-func nodeMap(n *yaml.Node) []nodeKV {
-	if n == nil || n.Kind != yaml.MappingNode {
-		return nil
-	}
-	var out []nodeKV
-	for i := 0; i+1 < len(n.Content); i += 2 {
-		k := n.Content[i]
-		v := n.Content[i+1]
-		if k.Kind == yaml.ScalarNode {
-			out = append(out, nodeKV{name: k.Value, node: v})
-		}
-	}
-	return out
-}
-
-// parseInputDef extracts description / default / required from a
-// metadata.yml input entry. Other fields (type / format / values /
-// preset) are ignored — action.yml does not use them.
-func parseInputDef(n *yaml.Node) inputDef {
-	var d inputDef
-	for _, kv := range nodeMap(n) {
-		switch kv.name {
-		case "description":
-			if kv.node.Kind == yaml.ScalarNode {
-				d.Description = strings.TrimSpace(kv.node.Value)
-			}
-		case "default":
-			if kv.node.Kind == yaml.ScalarNode {
-				d.Default = kv.node.Value
-			}
-		case "required":
-			if kv.node.Kind == yaml.ScalarNode && kv.node.Value == "true" {
-				d.Required = true
-			}
-		}
-	}
-	return d
-}
-
 // emitInput writes one action.yml input block.
-func emitInput(b *strings.Builder, name string, d inputDef) {
+func emitInput(b *strings.Builder, name string, d metadata.Input) {
 	// Use the first line of the description; action.yml inputs only
 	// support a single-line description in practical use.
 	desc := firstLine(d.Description)
@@ -267,8 +204,8 @@ func emitInput(b *strings.Builder, name string, d inputDef) {
 	}
 	fmt.Fprintf(b, "  %s:\n", name)
 	fmt.Fprintf(b, "    description: %s\n", yamlQuote(desc))
-	if d.Default != "" {
-		fmt.Fprintf(b, "    default: %s\n", yamlQuote(d.Default))
+	if def := metadata.ActionDefault(name, d); def != "" {
+		fmt.Fprintf(b, "    default: %s\n", yamlQuote(def))
 	}
 	fmt.Fprintf(b, "    required: %t\n", d.Required)
 	b.WriteString("\n")

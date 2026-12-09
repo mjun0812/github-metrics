@@ -89,8 +89,9 @@ func dispatchOutput(
 		// and writes the root `<svg height>` directly. There is no
 		// measurement pass, so the svg path skips the Renderer entirely
 		// and returns the decorated SVG verbatim.
+		pad := stringSliceInput(req.Inputs, "config_padding")
 		if format == "svg" {
-			return []byte(decorated), "image/svg+xml", nil
+			return []byte(render.PadSVG(decorated, pad, deps.Logger)), "image/svg+xml", nil
 		}
 
 		// Stage 5 (PNG/JPEG only): rasterize via the Renderer interface
@@ -107,15 +108,15 @@ func dispatchOutput(
 			return nil, "", nil
 		}
 
-		// #409 Phase D: the upstream `config.padding` default ("0, 8 + 11%")
+		// #409 Phase D: the upstream `config_padding` default ("0, 8 + 11%")
 		// dropped to 0. That 8px + 11% cushion existed only to absorb the
 		// browser's foreignObject height-measurement error; resvg
 		// rasterizes the SVG at its now-exact Go-computed height, so no
-		// cushion is needed. A caller-supplied `config.padding` is still
+		// cushion is needed. A caller-supplied `config_padding` is still
 		// honored (parsed by render.parsePadding, applied by applyPadding).
 		out, err := renderer.Resize(ctx, decorated, render.ResizeOpts{
 			Convert: format,
-			Padding: stringSliceInput(req.Inputs, "config.padding"),
+			Padding: pad,
 		})
 		if err != nil {
 			deps.Logger.Warn("engine: rasterize failed",

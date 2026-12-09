@@ -3,6 +3,7 @@ package githubapi
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Khan/genqlient/graphql"
@@ -28,7 +29,8 @@ type GraphQL struct {
 // NewGraphQL constructs the GraphQL client. The token is validated and
 // classified up front; for TokenMocked the transport is wrapped in
 // [newMockedGuard] so any request that escapes to a real GitHub host
-// fails loudly (FR-017).
+// fails loudly (FR-017). customBaseURL gets /graphql appended when it
+// does not end with it.
 func NewGraphQL(token config.Token, customBaseURL string, opts httpx.Options) (*GraphQL, error) {
 	if err := ValidateToken(token.Reveal()); err != nil {
 		return nil, err
@@ -38,10 +40,7 @@ func NewGraphQL(token config.Token, customBaseURL string, opts httpx.Options) (*
 		opts.Transport = newMockedGuard(opts.Transport)
 	}
 
-	base := customBaseURL
-	if base == "" {
-		base = DefaultGraphQLURL
-	}
+	base := graphQLEndpoint(customBaseURL)
 
 	// Wrap the project's retryable http.Client with a header-injecting
 	// RoundTripper so every outbound GraphQL request gets the standard
@@ -65,6 +64,20 @@ func NewGraphQL(token config.Token, customBaseURL string, opts httpx.Options) (*
 		baseURL:   base,
 		tokenKind: kind,
 	}, nil
+}
+
+// graphQLEndpoint returns the GraphQL endpoint for base, appending
+// /graphql when base does not already end with it, as upstream's
+// octokit does for github_api_graphql; "" gives DefaultGraphQLURL.
+func graphQLEndpoint(base string) string {
+	if base == "" {
+		return DefaultGraphQLURL
+	}
+	base = strings.TrimRight(base, "/")
+	if strings.HasSuffix(base, "/graphql") {
+		return base
+	}
+	return base + "/graphql"
 }
 
 // Client exposes the underlying genqlient client.
@@ -180,9 +193,10 @@ func (g *GraphQL) UserStarredRepositories(ctx context.Context, login string, fir
 // across the user's issues and issue comments. Consumed by the
 // "reactions" plugin. The reactions connection is paginated with
 // last: 100 because GitHub rejects a bare nodes selection on a
-// connection without a first/last argument (see #472).
+// connection without a first/last argument (see #472). A first of 0 or
+// less leaves that connection out of the query.
 func (g *GraphQL) UserReactions(ctx context.Context, login string, issuesFirst, commentsFirst int) (*UserReactionsResponse, error) {
-	return UserReactions(ctx, g.client, login, issuesFirst, commentsFirst)
+	return UserReactions(ctx, g.client, login, issuesFirst, commentsFirst, issuesFirst > 0, commentsFirst > 0)
 }
 
 // UserFollowers fetches a page of the user's followers and of whom they

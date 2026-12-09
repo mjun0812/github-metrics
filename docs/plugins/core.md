@@ -19,6 +19,8 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | <a id="committer_token"></a>`committer_token` | GitHub Token used to commit metrics (**not implemented**) | `${{ github.token }}` | no | token |
 | <a id="committer_branch"></a>`committer_branch` | Target branch | `` | no | string |
 | <a id="committer_message"></a>`committer_message` | Commit message | `Update ${filename} - [Skip GitHub Action]` | no | string |
+| <a id="committer_author"></a>`committer_author` | Commit author name | `metrics[bot]` | no | string |
+| <a id="committer_email"></a>`committer_email` | Commit author email | `metrics@noreply.localhost` | no | string |
 | <a id="committer_gist"></a>`committer_gist` | Gist id (**not implemented**) | `` | no | string |
 | <a id="filename"></a>`filename` | Output path | `github-metrics.*` | no | string |
 | <a id="output_dir"></a>`output_dir` | Per-plugin SVG output directory (default mode) | `./metrics-renders/` | no | string |
@@ -33,8 +35,8 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | <a id="query"></a>`query` | Query parameters | `{}` | no | json |
 | <a id="extras_css"></a>`extras_css` | Extra CSS (**not implemented**) | `` | no | string |
 | <a id="extras_js"></a>`extras_js` | Extra JavaScript (**not implemented**) | `` | no | string |
-| <a id="github_api_rest"></a>`github_api_rest` | GitHub REST API endpoint | `` | no | string |
-| <a id="github_api_graphql"></a>`github_api_graphql` | GitHub GraphQL API endpoint | `` | no | string |
+| <a id="github_api_rest"></a>`github_api_rest` | GitHub REST API endpoint | `https://api.github.com` | no | string |
+| <a id="github_api_graphql"></a>`github_api_graphql` | GitHub GraphQL API endpoint | `https://api.github.com` | no | string |
 | <a id="config_timezone"></a>`config_timezone` | Timezone for dates | `` | no | string |
 | <a id="config_order"></a>`config_order` | Plugin order (**not implemented**) | `` | no | array |
 | <a id="config_twemoji"></a>`config_twemoji` | Use twemojis (**not implemented**) | `no` | no | boolean |
@@ -43,18 +45,18 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | <a id="config_display"></a>`config_display` | Display width (for image output formats) | `regular` | no | string |
 | <a id="config_animations"></a>`config_animations` | Use CSS animations | `yes` | no | boolean |
 | <a id="config_base64"></a>`config_base64` | Base64-encoded images | `yes` | no | boolean |
-| <a id="config_padding"></a>`config_padding` | Output padding | `0, 8 + 11%` | no | string |
+| <a id="config_padding"></a>`config_padding` | Output padding | `0` | no | string |
 | <a id="config_rate_limit_guard"></a>`config_rate_limit_guard` | Startup rate-limit gate | `off` | no | string |
 | <a id="config_output"></a>`config_output` | Output format - `auto`: Template default (usually `svg` or `markdown`) - `svg`: SVG image - `png`: PNG image (animations not supported) - `jpeg`: JPEG image (animations and transparency not supported) - `json`: JSON data dump - `markdown`: Markdown rendered file - `markdown-pdf`: PDF from markdown rendered file - `insights`: Metrics Insights self-contained HTML file (not configurable) | `auto` | no | string |
-| <a id="retries"></a>`retries` | Retries in case of failures (for rendering) | `3` | no | number |
-| <a id="retries_delay"></a>`retries_delay` | Delay between each retry (in seconds, for rendering) | `300` | no | number |
-| <a id="retries_output_action"></a>`retries_output_action` | Retries in case of failures (for output action) | `5` | no | number |
-| <a id="retries_delay_output_action"></a>`retries_delay_output_action` | Delay between each retry (in seconds, for output action) | `120` | no | number |
+| <a id="retries"></a>`retries` | Retries in case of failures (for rendering) | `3` | no | number (1–10) |
+| <a id="retries_delay"></a>`retries_delay` | Delay between each retry (in seconds, for rendering) | `300` | no | number (0–3600) |
+| <a id="retries_output_action"></a>`retries_output_action` | Retries in case of failures (for output action) | `5` | no | number (1–10) |
+| <a id="retries_delay_output_action"></a>`retries_delay_output_action` | Delay between each retry (in seconds, for output action) | `120` | no | number (0–3600) |
 | <a id="clean_workflows"></a>`clean_workflows` | Clean previous workflows jobs (**not implemented**) | `` | no | array |
-| <a id="delay"></a>`delay` | Job delay (**not implemented**) | `0` | no | number |
-| <a id="quota_required_rest"></a>`quota_required_rest` | Minimum GitHub REST API requests quota required to run (**not implemented**) | `200` | no | number |
-| <a id="quota_required_graphql"></a>`quota_required_graphql` | Minimum GitHub GraphQL API requests quota required to run (**not implemented**) | `200` | no | number |
-| <a id="quota_required_search"></a>`quota_required_search` | Minimum GitHub Search API requests quota required to run (**not implemented**) | `0` | no | number |
+| <a id="delay"></a>`delay` | Job delay (**not implemented**) | `0` | no | number (0–3600) |
+| <a id="quota_required_rest"></a>`quota_required_rest` | Minimum GitHub REST API requests quota required to run (**not implemented**) | `200` | no | number (0–5000) |
+| <a id="quota_required_graphql"></a>`quota_required_graphql` | Minimum GitHub GraphQL API requests quota required to run (**not implemented**) | `200` | no | number (0–5000) |
+| <a id="quota_required_search"></a>`quota_required_search` | Minimum GitHub Search API requests quota required to run (**not implemented**) | `0` | no | number (0–30) |
 | <a id="notice_releases"></a>`notice_releases` | Notice about new releases of metrics | `yes` | no | boolean |
 | <a id="repositories_private"></a>`repositories_private` | How plugins treat private repositories: `show`, `hide` (count but do not name) or `exclude` (neither count nor name) | `hide` | no | string |
 | <a id="repositories_skipped"></a>`repositories_skipped` | Default skipped repositories | `` | no | array |
@@ -114,6 +116,10 @@ After the v3.0 mode unification ([#646](https://github.com/mjun0812/github-metri
 1. **Env layer**: `INPUT_<UPPER>` env vars (one per `with:` key set by the GitHub Actions runner) and the `INPUTS` env var (a single JSON object).
 2. **`--config <path>.yaml`**: nested `plugins:` / `config:` / `committer:` sub-maps flatten into the same `plugin_*` / `config_*` / `committer_*` namespace.
 3. **CLI flags**: `--user`, `--template`, `--plugin key=value`, ... (highest priority).
+
+Once the layers are merged, every input still unset gets the default its `metadata.yml` declares, which is what `action.yml` gives the runner, so a CLI run sees the same inputs as an Actions run. Then a number input outside the range shown in its plugin's input table is clamped to that range, as upstream does, with a warning in the log. `retries_delay`, `retries_delay_output_action` (seconds) and the languages analysis timeouts (minutes) also accept a duration with a unit, such as `90s`, `5m` or `1h`, which is clamped to the same range.
+
+The runner passes every input with a default as `INPUT_<UPPER>`, even when the workflow leaves it unset. For `plugin_base` and the `chrome_*` inputs, an `INPUT_<UPPER>` holding exactly the default is ignored, so `plugin_base: yes` still turns on the sections while no `chrome_*` input is set. Setting a `chrome_*` input to `no` in `with:` is therefore the same as leaving it unset; pass it through `INPUTS` or `--plugin` for it to count.
 
 The token is resolved from `inputs["token"]` (= `INPUT_TOKEN`) first, then falls back to the `GITHUB_TOKEN` env var. The pre-v3.0 `GITHUB_ACTIONS=true` dispatch marker is no longer consulted — the GitHub Actions runner still sets it, but the binary ignores it because the runner-supplied `INPUT_<UPPER>` env vars already feed the unified pipeline. Pass `--no-env` to skip the env layer entirely for local debug runs.
 

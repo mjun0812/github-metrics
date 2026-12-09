@@ -238,9 +238,9 @@ type inputs struct {
 func parseInputs(raw map[string]any) inputs {
 	return inputs{
 		base:          readString(raw, "plugin_contributors_base", ""),
-		head:          readString(raw, "plugin_contributors_head", "master"),
+		head:          readString(raw, "plugin_contributors_head", pluginutil.DefaultString("plugin_contributors_head")),
 		contributions: pluginutil.ReadBool(raw, "plugin_contributors_contributions"),
-		sections:      readStringSlice(raw, "plugin_contributors_sections", []string{"contributors"}),
+		sections:      readStringSlice(raw, "plugin_contributors_sections", pluginutil.DefaultCSV("plugin_contributors_sections")),
 		ignored:       pluginutil.ReadIgnoredUsers(raw, "plugin_contributors_ignored"),
 	}
 }

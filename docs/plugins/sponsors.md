@@ -18,7 +18,7 @@ This plugin displays sponsors and introduction text from [GitHub sponsors](https
 | <a id="plugin_sponsors"></a>`plugin_sponsors` | Enable sponsors plugin | `no` | no | boolean |
 | <a id="plugin_sponsors_sections"></a>`plugin_sponsors_sections` | Displayed sections | `goal, list, about` | no | array |
 | <a id="plugin_sponsors_past"></a>`plugin_sponsors_past` | Past sponsorships | `no` | no | boolean |
-| <a id="plugin_sponsors_size"></a>`plugin_sponsors_size` | Profile picture display size | `24` | no | number |
+| <a id="plugin_sponsors_size"></a>`plugin_sponsors_size` | Profile picture display size | `24` | no | number (8–64) |
 | <a id="plugin_sponsors_title"></a>`plugin_sponsors_title` | Title caption | `Sponsor Me!` | no | string |
 <!-- AUTOGEN_END: config-table -->
 

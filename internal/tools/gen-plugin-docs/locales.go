@@ -45,6 +45,12 @@ type localeStrings struct {
 	// %s is the warning, translated through Warnings when listed there.
 	WarningNote string
 	Warnings    map[string]string
+	// ZeroNote is shown in a number input's type when metadata
+	// declares a `zero` behaviour; %s is that behaviour, translated
+	// through ZeroBehaviours when listed there. Upstream's `disable`
+	// turns the limit or filter off, so it reads as no limit.
+	ZeroNote       string
+	ZeroBehaviours map[string]string
 
 	// Small labels inside the table body.
 	YesLabel                 string
@@ -86,6 +92,8 @@ var enStrings = localeStrings{
 	InputColType:             "Type",
 	InheritsNote:             " (inherits %s)",
 	WarningNote:              " (**%s**)",
+	ZeroNote:                 "0: %s",
+	ZeroBehaviours:           map[string]string{"disable": "no limit"},
 	YesLabel:                 "yes",
 	NoLabel:                  "no",
 	NoDescriptionPlaceholder: "(no description)",
@@ -123,6 +131,8 @@ var jaStrings = localeStrings{
 		"not implemented": "未実装",
 		"counts every file with a recognized language in each repository's default branch, not only the lines added by your own commits, so totals can differ widely from upstream; a file over 1 MiB adds its bytes but no lines": "自分のコミットで追加した行だけでなく、各リポジトリのデフォルトブランチで言語を判別できた全ファイルを数えるため、集計値がアップストリームと大きく異なることがあります。1 MiB を超えるファイルはバイト数のみ加算され、行数には含まれません",
 	},
+	ZeroNote:                 "0: %s",
+	ZeroBehaviours:           map[string]string{"disable": "制限なし", "see description": "説明を参照"},
 	YesLabel:                 "yes",
 	NoLabel:                  "no",
 	NoDescriptionPlaceholder: "(説明なし)",

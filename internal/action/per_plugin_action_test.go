@@ -30,10 +30,11 @@ func TestRunCLIWith_PerPlugin_DefaultMode(t *testing.T) {
 	// CLIFlags with no --filename and no --combined → per-plugin mode.
 	// We enable header and stars plugins.
 	cf := &CLIFlags{
-		User:     "octocat",
-		Template: "classic",
-		Output:   "svg",
-		Filename: "", // not set → per-plugin mode
+		User:      "octocat",
+		Template:  "classic",
+		Output:    "svg",
+		Filename:  "", // not set → per-plugin mode
+		OutputDir: outDir,
 		Plugins: map[string]string{
 			"plugin_header": "true",
 			"plugin_stars":  "true",

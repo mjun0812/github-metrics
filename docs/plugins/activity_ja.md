@@ -16,9 +16,9 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_activity"></a>`plugin_activity` | `activity` プラグインを有効化します。 | `no` | no | boolean |
-| <a id="plugin_activity_limit"></a>`plugin_activity_limit` | 表示する件数の上限。 | `5` | no | number |
-| <a id="plugin_activity_load"></a>`plugin_activity_load` | 読み込むイベント数。 | `300` | no | number |
-| <a id="plugin_activity_days"></a>`plugin_activity_days` | 対象とするイベントの最大日数。 | `14` | no | number |
+| <a id="plugin_activity_limit"></a>`plugin_activity_limit` | 表示する件数の上限。 | `5` | no | number (1–300) |
+| <a id="plugin_activity_load"></a>`plugin_activity_load` | 読み込むイベント数。 | `300` | no | number (100–300) |
+| <a id="plugin_activity_days"></a>`plugin_activity_days` | 対象とするイベントの最大日数。 | `14` | no | number (0–365; 0: 制限なし) |
 | <a id="plugin_activity_visibility"></a>`plugin_activity_visibility` | 表示するイベントの公開範囲。 | `all` | no | string |
 | <a id="plugin_activity_timestamps"></a>`plugin_activity_timestamps` | イベントごとのタイムスタンプ表示。(**未実装**) | `no` | no | boolean |
 | <a id="plugin_activity_skipped"></a>`plugin_activity_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md#repositories_skipped) を継承) | `` | no | array |

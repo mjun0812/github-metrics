@@ -16,12 +16,12 @@ This plugin displays stargazers evolution across affiliated repositories.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_stargazers"></a>`plugin_stargazers` | Enable stargazers plugin | `no` | no | boolean |
-| <a id="plugin_stargazers_days"></a>`plugin_stargazers_days` | Time range (**not implemented**) | `14` | no | number |
+| <a id="plugin_stargazers_days"></a>`plugin_stargazers_days` | Time range<br>If set to `0` the account registration date will be used. (**not implemented**) | `14` | no | number (≥ 0; 0: see description) |
 | <a id="plugin_stargazers_charts"></a>`plugin_stargazers_charts` | Charts (**not implemented**) | `yes` | no | boolean |
 | <a id="plugin_stargazers_charts_type"></a>`plugin_stargazers_charts_type` | Charts display type | `classic` | no | string |
 | <a id="plugin_stargazers_worldmap"></a>`plugin_stargazers_worldmap` | Stargazers worldmap | `no` | no | boolean |
 | <a id="plugin_stargazers_worldmap_token"></a>`plugin_stargazers_worldmap_token` | Stargazers worldmap token (**not implemented**) | `` | no | token |
-| <a id="plugin_stargazers_worldmap_sample"></a>`plugin_stargazers_worldmap_sample` | Stargazers worldmap sample (**not implemented**) | `0` | no | number |
+| <a id="plugin_stargazers_worldmap_sample"></a>`plugin_stargazers_worldmap_sample` | Stargazers worldmap sample (**not implemented**) | `0` | no | number (≥ 0; 0: no limit) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->
