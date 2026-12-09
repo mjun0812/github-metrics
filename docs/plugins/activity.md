@@ -21,8 +21,8 @@ This plugin displays recent activity on GitHub.
 | `plugin_activity_days` | Events maximum age | `14` | no | number |
 | `plugin_activity_visibility` | Events visibility | `all` | no | string |
 | `plugin_activity_timestamps` | Events timestamps | `no` | no | boolean |
-| `plugin_activity_skipped` | Skipped repositories | `` | no | array |
-| `plugin_activity_ignored` | Ignored users | `` | no | array |
+| `plugin_activity_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
+| `plugin_activity_ignored` | Ignored users (inherits [`users_ignored`](core.md)) | `` | no | array |
 | `plugin_activity_filter` | Events types | `all` | no | array |
 <!-- AUTOGEN_END: config-table -->
 

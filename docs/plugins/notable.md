@@ -17,7 +17,7 @@ This plugin displays badges for notable contributions on repositories.
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_notable` | Enable notable plugin | `no` | no | boolean |
 | `plugin_notable_filter` | Query filter | `` | no | string |
-| `plugin_notable_skipped` | Skipped repositories | `` | no | array |
+| `plugin_notable_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
 | `plugin_notable_from` | Repository owner account type filter | `organization` | no | string |
 | `plugin_notable_repositories` | Repository name | `no` | no | boolean |
 | `plugin_notable_indepth` | Indepth mode | `no` | no | boolean |

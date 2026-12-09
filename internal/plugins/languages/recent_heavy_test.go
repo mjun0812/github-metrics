@@ -26,6 +26,7 @@ import (
 type restMux struct {
 	mu    sync.Mutex
 	calls int
+	paths map[string]int
 	resp  map[string]restResp
 }
 
@@ -36,7 +37,7 @@ type restResp struct {
 }
 
 func newRESTMux() *restMux {
-	return &restMux{resp: map[string]restResp{}}
+	return &restMux{paths: map[string]int{}, resp: map[string]restResp{}}
 }
 
 func (m *restMux) on(path string, status int, body string) {
@@ -45,9 +46,17 @@ func (m *restMux) on(path string, status int, body string) {
 	m.resp[path] = restResp{status: status, body: body}
 }
 
+// pathCalls reports how many requests hit exactly path.
+func (m *restMux) pathCalls(path string) int {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.paths[path]
+}
+
 func (m *restMux) RoundTrip(req *http.Request) (*http.Response, error) {
 	m.mu.Lock()
 	m.calls++
+	m.paths[req.URL.Path]++
 	var hit *restResp
 	var bestLen int
 	for prefix, r := range m.resp {
@@ -266,6 +275,41 @@ func TestRecentRun_DaysFilter(t *testing.T) {
 		if f.Size > 30 {
 			t.Errorf("Size %d for %s indicates old commit leaked", f.Size, f.Name)
 		}
+	}
+}
+
+// TestRecentRun_SkippedRepositories asserts plugin_languages_skipped
+// drops push events before any of their commits are fetched, as
+// upstream's recent analyzer does.
+func TestRecentRun_SkippedRepositories(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	mux := newRESTMux()
+	mux.on(
+		"/users/octocat/events",
+		http.StatusOK,
+		"["+strings.Join([]string{
+			pushEvent("octocat/kept", now.Add(-1*time.Hour), "shaK"),
+			pushEvent("octocat/skipped", now.Add(-2*time.Hour), "shaS"),
+		}, ",")+"]",
+	)
+	mux.on("/repos/octocat/kept/commits/shaK", http.StatusOK, commitBody(file("kept.go", 30, 0)))
+	mux.on("/repos/octocat/skipped/commits/shaS", http.StatusOK, commitBody(file("skipped.py", 99, 0)))
+
+	pc := newPC(t, mux, map[string]any{"plugin_languages_skipped": "skipped"})
+	out, err := languages.RecentPlugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*languages.RecentResult)
+	if len(r.Repos) != 1 || r.Repos[0] != "octocat/kept" {
+		t.Errorf("Repos = %v, want [octocat/kept]", r.Repos)
+	}
+	if n := mux.pathCalls("/repos/octocat/skipped/commits/shaS"); n != 0 {
+		t.Errorf("skipped repository's commit fetched %d times, want 0", n)
+	}
+	if n := mux.pathCalls("/repos/octocat/kept/commits/shaK"); n != 1 {
+		t.Errorf("kept repository's commit fetched %d times, want 1", n)
 	}
 }
 

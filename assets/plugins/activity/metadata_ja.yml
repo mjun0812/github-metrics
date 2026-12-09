@@ -61,3 +61,4 @@ inputs:
       - `star`: リポジトリへの star
       - `public`: リポジトリの公開化
       - `member`: リポジトリへの collaborator 追加
+      - `other`: その他のイベント種別

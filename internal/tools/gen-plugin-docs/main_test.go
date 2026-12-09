@@ -409,3 +409,27 @@ func TestGeneratePluginPage_JAOverlay(t *testing.T) {
 }
 
 func ptr(s string) *string { return &s }
+
+func TestFormatInputRow_Inherits(t *testing.T) {
+	t.Parallel()
+	in := pluginInput{Description: "Skipped repositories\n\nMore detail.", Type: "array", Inherits: "repositories_skipped"}
+	ja := in
+	ja.Description = "集計から除外するリポジトリ。"
+	cases := []struct {
+		ls   localeStrings
+		in   pluginInput
+		want string
+	}{
+		{enStrings, in, "| `plugin_x_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |\n"},
+		{jaStrings, ja, "| `plugin_x_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md) を継承) | `` | no | array |\n"},
+	}
+	for _, tc := range cases {
+		if got := formatInputRow("plugin_x_skipped", tc.in, tc.ls); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.ls.Code, got, tc.want)
+		}
+	}
+	plain := pluginInput{Description: "Skipped repositories", Type: "array"}
+	if got := formatInputRow("plugin_x_skipped", plain, enStrings); strings.Contains(got, "inherits") {
+		t.Errorf("input without inherits mentions it: %q", got)
+	}
+}

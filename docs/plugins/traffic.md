@@ -16,7 +16,7 @@ This plugin displays the number of page views across affiliated repositories.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_traffic` | Enable traffic plugin | `no` | no | boolean |
-| `plugin_traffic_skipped` | Skipped repositories | `` | no | array |
+| `plugin_traffic_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
 | `plugin_traffic_hide_empty` | Hide repositories with zero views from the per-repo breakdown | `yes` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 

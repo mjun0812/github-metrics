@@ -460,6 +460,167 @@ func TestRun_VisibilityFilter(t *testing.T) {
 	}
 }
 
+// TestRun_SkippedRepositories asserts plugin_activity_skipped drops
+// repositories, and that an event type in it matches nothing.
+func TestRun_SkippedRepositories(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	got := runRepos(t, map[string]any{"plugin_activity_skipped": "beta, PushEvent"},
+		ev("PushEvent", "octocat/alpha", now.Add(-1*time.Hour), true),
+		ev("PushEvent", "octocat/beta", now.Add(-2*time.Hour), true),
+	)
+	if want := "octocat/alpha"; strings.Join(got, ",") != want {
+		t.Errorf("repos = %v, want %s", got, want)
+	}
+}
+
+func payloadEv(typ, repo string, when time.Time, payload string) string {
+	return `{"type":"` + typ + `","repo":{"name":"` + repo +
+		`"},"created_at":"` + when.UTC().Format(time.RFC3339) + `","public":true,"payload":` + payload + `}`
+}
+
+// runRepos runs the plugin over events with the given inputs and a limit
+// high enough to keep them all, returning the kept events' repositories.
+func runRepos(t *testing.T, inputs map[string]any, events ...string) []string {
+	t.Helper()
+	mux := newRESTMux()
+	mux.on("/users/octocat/events", http.StatusOK, eventsBody(events...))
+	in := map[string]any{"plugin_activity_limit": 50}
+	for k, v := range inputs {
+		in[k] = v
+	}
+	out, err := activity.Plugin.Run(context.Background(), newPC(t, mux, in))
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*activity.Result)
+	got := make([]string, 0, len(r.Events))
+	for _, e := range r.Events {
+		got = append(got, e.Repo)
+	}
+	return got
+}
+
+// TestRun_IgnoredUsers asserts plugin_activity_ignored drops events by
+// the user they are about, as upstream does, and not by repository.
+func TestRun_IgnoredUsers(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	at := func(i int) time.Time { return now.Add(-time.Duration(i) * time.Minute) }
+	got := runRepos(t,
+		map[string]any{"plugin_activity_ignored": "Bot, bot@example.com, octocat/kept-repo"},
+		payloadEv("PullRequestEvent", "o/pr-by-bot", at(1), `{"pull_request":{"user":{"login":"bot"}}}`),
+		payloadEv("PullRequestReviewEvent", "o/review-of-bot", at(2), `{"pull_request":{"user":{"login":"BOT"}}}`),
+		payloadEv("PullRequestReviewCommentEvent", "o/review-comment-on-bot", at(3), `{"pull_request":{"user":{"login":"bot"}}}`),
+		payloadEv("IssuesEvent", "o/issue-by-bot", at(4), `{"issue":{"user":{"login":"bot"}}}`),
+		payloadEv("IssueCommentEvent", "o/issue-comment-on-bot", at(5), `{"issue":{"user":{"login":"bot"}}}`),
+		payloadEv("CommitCommentEvent", "o/commit-comment-by-bot", at(6), `{"comment":{"user":{"login":"bot"}}}`),
+		payloadEv("MemberEvent", "o/member-bot", at(7), `{"member":{"login":"bot"}}`),
+		payloadEv("PushEvent", "o/push-all-bot", at(8), `{"commits":[{"author":{"email":"Bot@example.com"}}]}`),
+		payloadEv("PushEvent", "o/push-mixed", at(9),
+			`{"commits":[{"author":{"email":"bot@example.com"}},{"author":{"email":"me@example.com"}}]}`),
+		payloadEv("PushEvent", "o/push-no-commits", at(10), `{}`),
+		payloadEv("PullRequestEvent", "o/pr-by-me", at(11), `{"pull_request":{"user":{"login":"me"}}}`),
+		payloadEv("WatchEvent", "octocat/kept-repo", at(12), `{}`),
+	)
+	want := "o/push-mixed,o/push-no-commits,o/pr-by-me,octocat/kept-repo"
+	if strings.Join(got, ",") != want {
+		t.Errorf("repos = %v, want %s", got, want)
+	}
+}
+
+// TestRun_InheritsGlobalLists asserts the global repositories_skipped and
+// users_ignored lists, including the users_ignored bot defaults, extend
+// the plugin's own skipped and ignored inputs.
+func TestRun_InheritsGlobalLists(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	at := func(i int) time.Time { return now.Add(-time.Duration(i) * time.Minute) }
+	events := []string{
+		payloadEv("PullRequestEvent", "o/pr-by-dependabot", at(1), `{"pull_request":{"user":{"login":"dependabot[bot]"}}}`),
+		payloadEv("PullRequestEvent", "o/pr-by-renovate", at(2), `{"pull_request":{"user":{"login":"renovate[bot]"}}}`),
+		ev("WatchEvent", "o/globally-skipped", at(3), true),
+	}
+	cases := []struct {
+		name   string
+		inputs map[string]any
+		want   string
+	}{
+		{
+			"repositories_skipped",
+			map[string]any{"repositories_skipped": "globally-skipped", "users_ignored": ""},
+			"o/pr-by-dependabot,o/pr-by-renovate",
+		},
+		{"default users_ignored", map[string]any{}, "o/pr-by-renovate,o/globally-skipped"},
+		{
+			"explicit users_ignored replaces the default",
+			map[string]any{"users_ignored": "Renovate[bot]"},
+			"o/pr-by-dependabot,o/globally-skipped",
+		},
+		{
+			"plugin_activity_ignored adds to users_ignored",
+			map[string]any{"users_ignored": "renovate[bot]", "plugin_activity_ignored": "dependabot[bot]"},
+			"o/globally-skipped",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			if got := runRepos(t, tc.inputs, events...); strings.Join(got, ",") != tc.want {
+				t.Errorf("repos = %v, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRun_Filter asserts plugin_activity_filter keeps only the listed
+// upstream categories, accepts "other" for types without a category,
+// and that "all" keeps everything.
+func TestRun_Filter(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	events := []string{
+		ev("PushEvent", "o/push", now.Add(-1*time.Minute), true),
+		ev("PullRequestEvent", "o/pr", now.Add(-2*time.Minute), true),
+		ev("PullRequestReviewCommentEvent", "o/comment", now.Add(-3*time.Minute), true),
+		ev("DiscussionEvent", "o/other", now.Add(-4*time.Minute), true),
+		ev("WatchEvent", "o/star", now.Add(-5*time.Minute), true),
+	}
+	cases := []struct {
+		name   string
+		filter any
+		want   string
+	}{
+		{"categories and other", "PR, comment, Other", "o/pr,o/comment,o/other"},
+		{"list input", []any{"star"}, "o/star"},
+		{"all keeps everything", "push, all", "o/push,o/pr,o/comment,o/other,o/star"},
+		{"empty keeps everything", "", "o/push,o/pr,o/comment,o/other,o/star"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := runRepos(t, map[string]any{"plugin_activity_filter": tc.filter}, events...)
+			if strings.Join(got, ",") != tc.want {
+				t.Errorf("repos = %v, want %s", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestRun_FilterUnknownErrors(t *testing.T) {
+	t.Parallel()
+	mux := newRESTMux()
+	mux.on("/users/octocat/events", http.StatusOK, eventsBody())
+	pc := newPC(t, mux, map[string]any{"plugin_activity_filter": "push, PushEvent"})
+	_, err := activity.Plugin.Run(context.Background(), pc)
+	if err == nil || !strings.Contains(err.Error(), `"PushEvent"`) {
+		t.Fatalf("Run error = %v, want unknown filter \"PushEvent\"", err)
+	}
+	if n := mux.pathCalls("/users/octocat/events"); n != 0 {
+		t.Errorf("REST calls = %d, want 0 before input validation fails", n)
+	}
+}
+
 // TestRun_VisibilityDefaultIncludesPrivate pins the absent-input
 // default to "all" (assets/plugins/activity/metadata.yml): private
 // events the token can see must be surfaced without an explicit

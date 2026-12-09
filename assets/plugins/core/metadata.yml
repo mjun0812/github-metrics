@@ -543,6 +543,30 @@ inputs:
     type: boolean
     default: 'no'
 
+  repositories_skipped:
+    description: |
+      Default skipped repositories
+
+      Added to every plugin input that inherits `repositories_skipped`.
+    type: array
+    format:
+      - newline-separated
+      - comma-separated
+    default: ""
+    example: my-repo-1, my-repo-2, owner/repo-3, ...
+    global: yes
+
+  users_ignored:
+    description: |
+      Default ignored users
+
+      Added to every plugin input that inherits `users_ignored`.
+      Note that emails are only supported in commits-related elements.
+    type: array
+    format: comma-separated
+    default: github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com
+    global: yes
+
   # ====================================================================================
   # 🚧 Options below are mostly used for testing
 

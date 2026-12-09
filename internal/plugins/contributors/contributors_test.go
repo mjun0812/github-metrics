@@ -544,3 +544,50 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 		}
 	})
 }
+
+// TestRun_InheritsUsersIgnored asserts plugin_contributors_ignored is
+// extended by the global users_ignored, whose default ignores the usual
+// bots until users_ignored is set.
+func TestRun_InheritsUsersIgnored(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		name   string
+		inputs map[string]any
+		want   string
+	}{
+		{"default users_ignored", map[string]any{}, "octocat,hubot"},
+		{"explicit users_ignored", map[string]any{"users_ignored": "HUBOT"}, "octocat,dependabot[bot]"},
+		{"both lists", map[string]any{"users_ignored": "hubot", "plugin_contributors_ignored": "octocat"}, "dependabot[bot]"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			rest := mocks.NewRESTMux(t)
+			rest.OnBody("/repos/octocat/hello-world/stats/contributors", http.StatusOK, `[
+				{"total": 3, "weeks": [{"a": 1, "d": 0, "c": 3}], "author": {"login": "octocat"}},
+				{"total": 2, "weeks": [{"a": 1, "d": 0, "c": 2}], "author": {"login": "hubot"}},
+				{"total": 1, "weeks": [{"a": 1, "d": 0, "c": 1}], "author": {"login": "dependabot[bot]"}}
+			]`)
+			data := plugins.NewData()
+			data.Account = plugins.AccountRepository
+			data.SetRepo(&plugins.Repo{Owner: "octocat", Name: "hello-world", Contributors: 3, DefaultBranch: "main"})
+			inputs := map[string]any{"plugin_contributors": true}
+			for k, v := range tc.inputs {
+				inputs[k] = v
+			}
+			pc := mocks.NewPluginContext(t, mocks.WithREST(rest), mocks.WithData(data), mocks.WithInputs(inputs))
+			out, err := contributors.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			list := out.(*contributors.Result).List
+			logins := make([]string, 0, len(list))
+			for _, c := range list {
+				logins = append(logins, c.Login)
+			}
+			if got := strings.Join(logins, ","); got != tc.want {
+				t.Errorf("contributors = %s, want %s", got, tc.want)
+			}
+		})
+	}
+}

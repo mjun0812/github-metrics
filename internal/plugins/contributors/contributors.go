@@ -206,7 +206,7 @@ func parseInputs(raw map[string]any) inputs {
 		head:          readString(raw, "plugin_contributors_head", "master"),
 		contributions: pluginutil.ReadBool(raw, "plugin_contributors_contributions"),
 		sections:      readStringSlice(raw, "plugin_contributors_sections", []string{"contributors"}),
-		ignored:       readStringSet(raw, "plugin_contributors_ignored"),
+		ignored:       pluginutil.ReadIgnoredUsers(raw, "plugin_contributors_ignored"),
 	}
 }
 
@@ -380,15 +380,6 @@ func readStringSlice(in map[string]any, key string, def []string) []string {
 	default:
 		return append([]string(nil), def...)
 	}
-}
-
-func readStringSet(in map[string]any, key string) map[string]struct{} {
-	values := readStringSlice(in, key, nil)
-	out := make(map[string]struct{}, len(values))
-	for _, v := range values {
-		out[strings.ToLower(v)] = struct{}{}
-	}
-	return out
 }
 
 func cleanStrings(values, def []string) []string {

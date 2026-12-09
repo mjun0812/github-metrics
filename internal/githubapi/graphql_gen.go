@@ -2227,12 +2227,28 @@ func (v *UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWi
 
 // UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReaction includes the requested fields of the GraphQL type Reaction.
 type UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReaction struct {
-	Content ReactionContent `json:"content"`
+	Content ReactionContent                                                                                                                 `json:"content"`
+	User    *UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReactionUser `json:"user"`
 }
 
 // GetContent returns UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReaction.Content, and is useful for accessing the field via an interface.
 func (v *UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReaction) GetContent() ReactionContent {
 	return v.Content
+}
+
+// GetUser returns UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReaction.User, and is useful for accessing the field via an interface.
+func (v *UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReaction) GetUser() *UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReactionUser {
+	return v.User
+}
+
+// UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReactionUser includes the requested fields of the GraphQL type User.
+type UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReactionUser struct {
+	Login string `json:"login"`
+}
+
+// GetLogin returns UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReactionUser.Login, and is useful for accessing the field via an interface.
+func (v *UserReactionsUserIssueCommentsIssueCommentConnectionNodesIssueCommentWithReactionsReactionsReactionConnectionNodesReactionUser) GetLogin() string {
+	return v.Login
 }
 
 // UserReactionsUserIssuesIssueConnectionWithReactions includes the requested fields of the GraphQL type IssueConnectionWithReactions.
@@ -2279,12 +2295,28 @@ func (v *UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReacti
 
 // UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReaction includes the requested fields of the GraphQL type Reaction.
 type UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReaction struct {
-	Content ReactionContent `json:"content"`
+	Content ReactionContent                                                                                                         `json:"content"`
+	User    *UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReactionUser `json:"user"`
 }
 
 // GetContent returns UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReaction.Content, and is useful for accessing the field via an interface.
 func (v *UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReaction) GetContent() ReactionContent {
 	return v.Content
+}
+
+// GetUser returns UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReaction.User, and is useful for accessing the field via an interface.
+func (v *UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReaction) GetUser() *UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReactionUser {
+	return v.User
+}
+
+// UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReactionUser includes the requested fields of the GraphQL type User.
+type UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReactionUser struct {
+	Login string `json:"login"`
+}
+
+// GetLogin returns UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReactionUser.Login, and is useful for accessing the field via an interface.
+func (v *UserReactionsUserIssuesIssueConnectionWithReactionsNodesIssueWithReactionsReactionsReactionConnectionNodesReactionUser) GetLogin() string {
+	return v.Login
 }
 
 // UserRepositoriesContributedToResponse is returned by UserRepositoriesContributedTo on success.
@@ -5365,6 +5397,9 @@ query UserReactions ($login: String!, $issuesFirst: Int!, $commentsFirst: Int!) 
 					totalCount
 					nodes {
 						content
+						user {
+							login
+						}
 					}
 				}
 			}
@@ -5376,6 +5411,9 @@ query UserReactions ($login: String!, $issuesFirst: Int!, $commentsFirst: Int!) 
 					totalCount
 					nodes {
 						content
+						user {
+							login
+						}
 					}
 				}
 			}

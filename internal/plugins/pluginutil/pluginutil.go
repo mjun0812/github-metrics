@@ -5,6 +5,7 @@
 package pluginutil
 
 import (
+	"maps"
 	"strconv"
 	"strings"
 )
@@ -143,6 +144,77 @@ func ReadCSVValue(v any) []string {
 		return TrimEmpty(strings.Split(x, ","))
 	}
 	return nil
+}
+
+// ReadRepoSet reads in[key] as a set of repository names or "owner/repo"
+// handles, separated by commas or newlines. Entries are lowercased.
+func ReadRepoSet(in map[string]any, key string) map[string]struct{} {
+	set := make(map[string]struct{})
+	v, ok := in[key]
+	if !ok {
+		return set
+	}
+	if s, ok := v.(string); ok {
+		v = strings.FieldsFunc(s, func(r rune) bool {
+			return r == ',' || r == '\n' || r == '\r'
+		})
+	}
+	for _, s := range ReadCSVValue(v) {
+		set[strings.ToLower(s)] = struct{}{}
+	}
+	return set
+}
+
+// defaultIgnoredUsers is the users_ignored default, matching upstream's
+// base plugin metadata.
+var defaultIgnoredUsers = []string{
+	"github-actions[bot]",
+	"dependabot[bot]",
+	"dependabot-preview[bot]",
+	"actions-user",
+	"action@github.com",
+}
+
+// ReadSkippedRepos reads a plugin's skipped repositories from in[key] and
+// adds the global repositories_skipped list, as upstream does for every
+// input that inherits repositories_skipped.
+func ReadSkippedRepos(in map[string]any, key string) map[string]struct{} {
+	set := ReadRepoSet(in, key)
+	maps.Copy(set, ReadRepoSet(in, "repositories_skipped"))
+	return set
+}
+
+// ReadIgnoredUsers reads a plugin's ignored users (logins or commit
+// emails) from in[key], lowercased, and adds the global users_ignored
+// list, as upstream does for every input that inherits users_ignored.
+// users_ignored falls back to defaultIgnoredUsers only when it is absent.
+func ReadIgnoredUsers(in map[string]any, key string) map[string]struct{} {
+	global := defaultIgnoredUsers
+	if _, ok := in["users_ignored"]; ok {
+		global = ReadCSV(in, "users_ignored")
+	}
+	set := make(map[string]struct{})
+	for _, s := range append(ReadCSV(in, key), global...) {
+		set[strings.ToLower(s)] = struct{}{}
+	}
+	return set
+}
+
+// RepoInSet reports whether nameWithOwner is in a ReadRepoSet set, either
+// by its full "owner/repo" handle or by its bare repository name.
+func RepoInSet(nameWithOwner string, set map[string]struct{}) bool {
+	if len(set) == 0 {
+		return false
+	}
+	full := strings.ToLower(nameWithOwner)
+	if _, ok := set[full]; ok {
+		return true
+	}
+	if _, repo, ok := strings.Cut(full, "/"); ok {
+		_, ok = set[repo]
+		return ok
+	}
+	return false
 }
 
 // TrimEmpty strips leading/trailing whitespace from each entry and

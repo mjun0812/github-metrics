@@ -105,6 +105,45 @@ func TestRun_WithRepoScope_AggregatesViews(t *testing.T) {
 	}
 }
 
+// TestRun_SkippedRepositories asserts plugin_traffic_skipped and the
+// global repositories_skipped drop repositories before their views are
+// fetched, without changing the shared repository list.
+func TestRun_SkippedRepositories(t *testing.T) {
+	t.Parallel()
+	mux := scopeMux("repo")
+	mux.SetJSON("GET", "/repos/octocat/alpha/traffic/views", `{"count":100,"uniques":40}`)
+	mux.SetJSON("GET", "/repos/octocat/beta/traffic/views", `{"count":50,"uniques":20}`)
+	mux.SetJSON("GET", "/repos/octocat/gamma/traffic/views", `{"count":7,"uniques":3}`)
+
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{
+		{NameWithOwner: "octocat/alpha"},
+		{NameWithOwner: "octocat/Beta"},
+		{NameWithOwner: "octocat/gamma"},
+	}
+	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{
+		"plugin_traffic":         true,
+		"plugin_traffic_skipped": "beta",
+		"repositories_skipped":   "octocat/gamma",
+	}, REST: newREST(t, mux)}
+	out, err := traffic.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*traffic.Result)
+	if r.Total.Count != 100 || len(r.Views) != 1 {
+		t.Errorf("Total = %+v, Views = %v; want octocat/alpha only", r.Total, r.Views)
+	}
+	for _, c := range mux.Calls() {
+		if c.Path != "/repos/octocat/alpha/traffic/views" && strings.HasSuffix(c.Path, "/traffic/views") {
+			t.Errorf("fetched views for skipped repository: %s", c.Path)
+		}
+	}
+	if n := len(data.Computed.RepositoryList); n != 3 || data.Computed.RepositoryList[2].NameWithOwner != "octocat/gamma" {
+		t.Errorf("shared RepositoryList changed: %+v", data.Computed.RepositoryList)
+	}
+}
+
 func TestRun_NoRepositories_EmptyButNotSkipped(t *testing.T) {
 	t.Parallel()
 	mux := scopeMux("repo")

@@ -89,10 +89,29 @@ type rawRepo struct {
 	Name string `json:"name"`
 }
 
-// rawPayload covers the per-event-type `payload` object. Only the
-// PullRequestEvent's pull_request reference is consumed today.
+// rawPayload covers the per-event-type `payload` object: the
+// PullRequestEvent's pull_request reference, plus the users that
+// plugin_activity_ignored matches against.
 type rawPayload struct {
 	PullRequest *rawPullRequest `json:"pull_request"`
+	Issue       *rawAuthored    `json:"issue"`
+	Comment     *rawAuthored    `json:"comment"`
+	Member      *rawUser        `json:"member"`
+	Commits     []rawCommit     `json:"commits"`
+}
+
+type rawUser struct {
+	Login string `json:"login"`
+}
+
+type rawAuthored struct {
+	User rawUser `json:"user"`
+}
+
+type rawCommit struct {
+	Author struct {
+		Email string `json:"email"`
+	} `json:"author"`
 }
 
 // rawPullRequest carries the PR diff stats and PR number GitHub embeds
@@ -105,10 +124,11 @@ type rawPayload struct {
 // `Number` to fetch the full PR via `/repos/{owner}/{repo}/pulls/{num}`
 // when the embedded summary lacks the diff stats.
 type rawPullRequest struct {
-	Number       int `json:"number"`
-	Additions    int `json:"additions"`
-	Deletions    int `json:"deletions"`
-	ChangedFiles int `json:"changed_files"`
+	Number       int     `json:"number"`
+	Additions    int     `json:"additions"`
+	Deletions    int     `json:"deletions"`
+	ChangedFiles int     `json:"changed_files"`
+	User         rawUser `json:"user"`
 }
 
 type inputs struct {
@@ -116,8 +136,9 @@ type inputs struct {
 	load       int
 	days       int
 	visibility string
-	skipped    map[string]struct{} // event types to drop
-	ignored    map[string]struct{} // repo names to drop
+	skipped    map[string]struct{} // repositories to drop, see pluginutil.ReadRepoSet
+	ignored    map[string]struct{} // lowercased logins and commit emails to drop
+	filter     map[string]struct{} // event categories to keep; nil keeps all
 }
 
 func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
@@ -137,7 +158,10 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if login == "" {
 		return &Result{Skipped: true, SkippedReason: "no login"}, nil
 	}
-	in := parseInputs(pc.Inputs)
+	in, err := parseInputs(pc.Inputs)
+	if err != nil {
+		return nil, err
+	}
 	// repositories_skip_private (#656) is a cross-plugin filter, but the
 	// activity feed is event-based (not fed by the provider repo list),
 	// so the dataprovider-level filter cannot cover it. Forcing
@@ -170,10 +194,10 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	events := make([]ActivityEvent, 0, len(raws))
 	pending := make([]pendingPR, 0)
 	for _, raw := range raws {
-		if _, drop := in.skipped[raw.Type]; drop {
+		if pluginutil.RepoInSet(raw.Repo.Name, in.skipped) {
 			continue
 		}
-		if _, drop := in.ignored[raw.Repo.Name]; drop {
+		if !in.keepsCategory(raw.Type) || raw.ignoredBy(in.ignored) {
 			continue
 		}
 		vis := visibilityOf(raw.Public)
@@ -366,7 +390,7 @@ func fetchEvents(ctx context.Context, pc *plugins.PluginContext, login string, l
 	return out, nil
 }
 
-func parseInputs(in map[string]any) inputs {
+func parseInputs(in map[string]any) (inputs, error) {
 	out := inputs{
 		// Display limit. 5 matches upstream's metadata default
 		// (assets/plugins/activity/metadata.yml plugin_activity_limit)
@@ -380,8 +404,8 @@ func parseInputs(in map[string]any) inputs {
 		// plugin_activity_visibility) — private events are surfaced
 		// whenever the token can see them, like upstream.
 		visibility: "all",
-		skipped:    map[string]struct{}{},
-		ignored:    map[string]struct{}{},
+		skipped:    pluginutil.ReadSkippedRepos(in, "plugin_activity_skipped"),
+		ignored:    pluginutil.ReadIgnoredUsers(in, "plugin_activity_ignored"),
 	}
 	// Non-positive limit/load would panic downstream (events[:limit]
 	// slicing, make(..., 0, load)); keep the defaults instead.
@@ -399,13 +423,12 @@ func parseInputs(in map[string]any) inputs {
 			out.visibility = s
 		}
 	}
-	for _, s := range pluginutil.ReadCSV(in, "plugin_activity_skipped") {
-		out.skipped[s] = struct{}{}
+	filter, err := parseFilter(pluginutil.ReadCSV(in, "plugin_activity_filter"))
+	if err != nil {
+		return inputs{}, err
 	}
-	for _, s := range pluginutil.ReadCSV(in, "plugin_activity_ignored") {
-		out.ignored[s] = struct{}{}
-	}
-	return out
+	out.filter = filter
+	return out, nil
 }
 
 func visibilityOf(public bool) string {

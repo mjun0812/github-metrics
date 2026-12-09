@@ -172,6 +172,7 @@ type pluginInput struct {
 	Type        string `yaml:"type"`
 	Default     any    `yaml:"default"`
 	Required    bool   `yaml:"required"`
+	Inherits    string `yaml:"inherits"`
 }
 
 // loadMetadata parses assets/plugins/<slug>/metadata.yml. Inputs are
@@ -519,6 +520,9 @@ func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 	desc = strings.ReplaceAll(desc, "|", `\|`)
 	if desc == "" {
 		desc = ls.NoDescriptionPlaceholder
+	}
+	if in.Inherits != "" {
+		desc += fmt.Sprintf(ls.InheritsNote, "[`"+in.Inherits+"`](core.md)")
 	}
 
 	def := formatDefault(in.Default)
