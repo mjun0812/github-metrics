@@ -34,7 +34,6 @@ package visual
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"image/png"
 	"os"
 	"os/exec"
@@ -43,6 +42,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/render"
+	"github.com/mjun0812/github-metrics/internal/testutil/viewport"
 )
 
 // pixel-statistics bands. The floors/ceilings are intentionally wide:
@@ -174,22 +174,8 @@ func TestGoldenRasters(t *testing.T) {
 	}
 }
 
-// sectionViewportRe matches the nested viewport chrome.WrapSection
-// opens around every section. Its width="100%" resolves to the card
-// width; the viewBox carries the section's self-reported height.
-var sectionViewportRe = regexp.MustCompile(`(<g data-section="[^"]*"><svg xmlns="http://www.w3.org/2000/svg") width="100%"`)
-
-// overflowMargin is how far past the card's right and bottom edges the
-// canvas is extended so content escaping the card becomes visible.
-const overflowMargin = 200
-
-// TestGoldenSections_NotClipped fails when a section draws outside the
-// viewport it reported. A nested <svg> clips to its viewport, so content
-// past the card width or the section's reported height silently
-// disappears instead of overflowing as it would in HTML. Each golden is
-// rasterized twice on an enlarged canvas — once as generated, once with
-// every section viewport set to overflow="visible" — and the two rasters
-// must be identical.
+// TestGoldenSections_NotClipped fails when a section of a golden draws
+// outside the viewport it reported.
 func TestGoldenSections_NotClipped(t *testing.T) {
 	r := withResvg(t)
 
@@ -199,27 +185,7 @@ func TestGoldenSections_NotClipped(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read %s: %v", svgPath, err)
 			}
-			w, h := rootDims(t, body)
-			root := fmt.Sprintf(`width="%d" height="%d" viewBox="0 0 %d %d"`, w, h, w, h)
-			if !bytes.Contains(body, []byte(root)) || !sectionViewportRe.Match(body) {
-				t.Fatalf("golden does not have the expected root / section viewport markup")
-			}
-			enlarged := bytes.Replace(body, []byte(root), fmt.Appendf(nil, `width="%d" height="%d" viewBox="0 0 %d %d"`,
-				w+overflowMargin, h+overflowMargin, w+overflowMargin, h+overflowMargin), 1)
-
-			raster := func(viewport string) []byte {
-				svg := sectionViewportRe.ReplaceAll(enlarged, fmt.Appendf(nil, `$1 %s`, viewport))
-				res, err := r.Resize(context.Background(), string(svg), render.ResizeOpts{Convert: "png"})
-				if err != nil {
-					t.Fatalf("Resize(png): %v", err)
-				}
-				return res.Body
-			}
-			clipped := raster(fmt.Sprintf(`width="%d"`, w))
-			visible := raster(fmt.Sprintf(`width="%d" overflow="visible"`, w))
-			if !bytes.Equal(clipped, visible) {
-				t.Errorf("a section draws outside its viewport (card width %d or its reported height) and is clipped", w)
-			}
+			viewport.AssertNotClipped(t, r, body)
 		})
 	}
 }
