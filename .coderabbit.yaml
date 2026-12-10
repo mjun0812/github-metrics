@@ -1,0 +1,15 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+reviews:
+  # Goldens, doc samples and generated code produce large diffs that eat
+  # into the per-review file limit without being reviewable.
+  path_filters:
+    - "!tests/golden/**"
+    - "!docs/examples/**"
+    - "!docs/original_examples/**"
+    - "!docs/reference_examples/**"
+    - "!internal/githubapi/graphql_gen.go"
+    - "!go.sum"
+  auto_review:
+    # Keep the hourly review quota for human-authored pull requests.
+    ignore_usernames:
+      - "dependabot[bot]"
