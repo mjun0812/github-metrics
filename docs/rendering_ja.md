@@ -41,7 +41,7 @@ type PartialFunc func(ctx context.Context, pc *PartialContext) (markup string, h
 
 `internal/templates/chrome` の `StackSections` が各 partial の申告高さを積算し、`<g transform="translate(0,y)">` で縦に並べ、テンプレートがルート `<svg height>` に確定値を直接書き込む (`height="99999"` プレースホルダも計測パスも存在しない)。
 
-SVG プリミティブ (`WrapSection` / `SVGText` / `SVGField` 等) は `internal/templates/chrome/svg.go` にあり、新しい partial はこれを再利用する。テキスト幅は `internal/render/fontmetrics` (Liberation Sans 埋め込み) で計測する。閲覧ブラウザの fallback フォントは最大 ~13.5% 幅広なので、幅を固定する要素には ~14% のヘッドルームを取る。実装上の注意点は CLAUDE.md の "Rendering architecture" を参照。
+SVG プリミティブ (`WrapSection` / `SVGText` / `SVGField` 等) は `internal/templates/chrome/svg.go` にあり、新しい partial はこれを再利用する。テキスト幅は `internal/render/fontmetrics` (Liberation Sans 埋め込み) で計測する。閲覧ブラウザの fallback フォントは最大 ~13.5% 幅広なので、幅を固定する要素には ~14% のヘッドルームを取る。実装上の注意点は AGENTS.md の "Rendering" を参照。
 
 ## 3. 装飾パイプライン (`render.Apply`)
 
