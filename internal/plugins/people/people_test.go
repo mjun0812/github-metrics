@@ -139,9 +139,9 @@ func TestRun_DefaultTypes(t *testing.T) {
 
 // TestRun_GraphQLSizeAndLimit asserts the GraphQL `first` / `size`
 // arguments sent upstream. The defaults follow the upstream metadata.yml
-// (plugin_people_size: 28, plugin_people_limit: 24), and a limit above
-// 100 is clamped because GitHub rejects a connection `first` above 100
-// with EXCESSIVE_PAGINATION, which would blank the whole section.
+// (plugin_people_size: 28, plugin_people_limit: 24), and a limit outside
+// 0..100 is clamped because GitHub rejects such a connection `first`,
+// which would blank the whole section.
 func TestRun_GraphQLSizeAndLimit(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -152,6 +152,7 @@ func TestRun_GraphQLSizeAndLimit(t *testing.T) {
 	}{
 		{"defaults", map[string]any{}, 24, 28},
 		{"limit clamped to 100", map[string]any{"plugin_people_limit": 150}, 100, 28},
+		{"negative limit clamped to 0", map[string]any{"plugin_people_limit": -1}, 0, 28},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
