@@ -44,8 +44,8 @@ type User implements RepositoryOwner {
   ): RepositoryConnection
   contributionsCollection(from: DateTime, to: DateTime): ContributionsCollection
   starredRepositories(first: Int, orderBy: StarOrder): StarredRepositoryConnection
-  followers(first: Int): UserConnection
-  following(first: Int): UserConnection
+  followers(first: Int, after: String): UserConnection
+  following(first: Int, after: String): UserConnection
   # 429 Phase 1: watching connection. Only `totalCount` is read by the
   # base partial; the full node list is left unfetched.
   watching(first: Int): RepositoryConnection
@@ -139,6 +139,7 @@ union UserListItems = Repository
 
 type UserConnection {
   totalCount: Int!
+  pageInfo: PageInfo!
   nodes: [User!]
 }
 

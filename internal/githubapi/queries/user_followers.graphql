@@ -1,15 +1,31 @@
-query UserFollowers($login: String!, $first: Int!, $size: Int!) {
+query UserFollowers(
+  $login: String!
+  $first: Int!
+  $size: Int!
+  $followers: Boolean!
+  $followersAfter: String
+  $following: Boolean!
+  $followingAfter: String
+) {
   user(login: $login) {
-    followers(first: $first) {
+    followers(first: $first, after: $followersAfter) @include(if: $followers) {
       totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
         login
         name
         avatarUrl(size: $size)
       }
     }
-    following(first: $first) {
+    following(first: $first, after: $followingAfter) @include(if: $following) {
       totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
       nodes {
         login
         name

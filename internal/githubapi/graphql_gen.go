@@ -1512,11 +1512,17 @@ func (v *UserFollowersUser) GetFollowing() *UserFollowersUserFollowingUserConnec
 // UserFollowersUserFollowersUserConnection includes the requested fields of the GraphQL type UserConnection.
 type UserFollowersUserFollowersUserConnection struct {
 	TotalCount int                                                  `json:"totalCount"`
+	PageInfo   *UserFollowersUserFollowersUserConnectionPageInfo    `json:"pageInfo"`
 	Nodes      []*UserFollowersUserFollowersUserConnectionNodesUser `json:"nodes"`
 }
 
 // GetTotalCount returns UserFollowersUserFollowersUserConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *UserFollowersUserFollowersUserConnection) GetTotalCount() int { return v.TotalCount }
+
+// GetPageInfo returns UserFollowersUserFollowersUserConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *UserFollowersUserFollowersUserConnection) GetPageInfo() *UserFollowersUserFollowersUserConnectionPageInfo {
+	return v.PageInfo
+}
 
 // GetNodes returns UserFollowersUserFollowersUserConnection.Nodes, and is useful for accessing the field via an interface.
 func (v *UserFollowersUserFollowersUserConnection) GetNodes() []*UserFollowersUserFollowersUserConnectionNodesUser {
@@ -1539,14 +1545,34 @@ func (v *UserFollowersUserFollowersUserConnectionNodesUser) GetName() *string { 
 // GetAvatarUrl returns UserFollowersUserFollowersUserConnectionNodesUser.AvatarUrl, and is useful for accessing the field via an interface.
 func (v *UserFollowersUserFollowersUserConnectionNodesUser) GetAvatarUrl() string { return v.AvatarUrl }
 
+// UserFollowersUserFollowersUserConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type UserFollowersUserFollowersUserConnectionPageInfo struct {
+	HasNextPage bool    `json:"hasNextPage"`
+	EndCursor   *string `json:"endCursor"`
+}
+
+// GetHasNextPage returns UserFollowersUserFollowersUserConnectionPageInfo.HasNextPage, and is useful for accessing the field via an interface.
+func (v *UserFollowersUserFollowersUserConnectionPageInfo) GetHasNextPage() bool {
+	return v.HasNextPage
+}
+
+// GetEndCursor returns UserFollowersUserFollowersUserConnectionPageInfo.EndCursor, and is useful for accessing the field via an interface.
+func (v *UserFollowersUserFollowersUserConnectionPageInfo) GetEndCursor() *string { return v.EndCursor }
+
 // UserFollowersUserFollowingUserConnection includes the requested fields of the GraphQL type UserConnection.
 type UserFollowersUserFollowingUserConnection struct {
 	TotalCount int                                                  `json:"totalCount"`
+	PageInfo   *UserFollowersUserFollowingUserConnectionPageInfo    `json:"pageInfo"`
 	Nodes      []*UserFollowersUserFollowingUserConnectionNodesUser `json:"nodes"`
 }
 
 // GetTotalCount returns UserFollowersUserFollowingUserConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *UserFollowersUserFollowingUserConnection) GetTotalCount() int { return v.TotalCount }
+
+// GetPageInfo returns UserFollowersUserFollowingUserConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *UserFollowersUserFollowingUserConnection) GetPageInfo() *UserFollowersUserFollowingUserConnectionPageInfo {
+	return v.PageInfo
+}
 
 // GetNodes returns UserFollowersUserFollowingUserConnection.Nodes, and is useful for accessing the field via an interface.
 func (v *UserFollowersUserFollowingUserConnection) GetNodes() []*UserFollowersUserFollowingUserConnectionNodesUser {
@@ -1568,6 +1594,20 @@ func (v *UserFollowersUserFollowingUserConnectionNodesUser) GetName() *string { 
 
 // GetAvatarUrl returns UserFollowersUserFollowingUserConnectionNodesUser.AvatarUrl, and is useful for accessing the field via an interface.
 func (v *UserFollowersUserFollowingUserConnectionNodesUser) GetAvatarUrl() string { return v.AvatarUrl }
+
+// UserFollowersUserFollowingUserConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type UserFollowersUserFollowingUserConnectionPageInfo struct {
+	HasNextPage bool    `json:"hasNextPage"`
+	EndCursor   *string `json:"endCursor"`
+}
+
+// GetHasNextPage returns UserFollowersUserFollowingUserConnectionPageInfo.HasNextPage, and is useful for accessing the field via an interface.
+func (v *UserFollowersUserFollowingUserConnectionPageInfo) GetHasNextPage() bool {
+	return v.HasNextPage
+}
+
+// GetEndCursor returns UserFollowersUserFollowingUserConnectionPageInfo.EndCursor, and is useful for accessing the field via an interface.
+func (v *UserFollowersUserFollowingUserConnectionPageInfo) GetEndCursor() *string { return v.EndCursor }
 
 // UserIsocalendarResponse is returned by UserIsocalendar on success.
 type UserIsocalendarResponse struct {
@@ -4703,9 +4743,13 @@ func (v *__UserContributionPullRequestsInput) GetLogin() string { return v.Login
 
 // __UserFollowersInput is used internally by genqlient
 type __UserFollowersInput struct {
-	Login string `json:"login"`
-	First int    `json:"first"`
-	Size  int    `json:"size"`
+	Login          string  `json:"login"`
+	First          int     `json:"first"`
+	Size           int     `json:"size"`
+	Followers      bool    `json:"followers"`
+	FollowersAfter *string `json:"followersAfter"`
+	Following      bool    `json:"following"`
+	FollowingAfter *string `json:"followingAfter"`
 }
 
 // GetLogin returns __UserFollowersInput.Login, and is useful for accessing the field via an interface.
@@ -4716,6 +4760,18 @@ func (v *__UserFollowersInput) GetFirst() int { return v.First }
 
 // GetSize returns __UserFollowersInput.Size, and is useful for accessing the field via an interface.
 func (v *__UserFollowersInput) GetSize() int { return v.Size }
+
+// GetFollowers returns __UserFollowersInput.Followers, and is useful for accessing the field via an interface.
+func (v *__UserFollowersInput) GetFollowers() bool { return v.Followers }
+
+// GetFollowersAfter returns __UserFollowersInput.FollowersAfter, and is useful for accessing the field via an interface.
+func (v *__UserFollowersInput) GetFollowersAfter() *string { return v.FollowersAfter }
+
+// GetFollowing returns __UserFollowersInput.Following, and is useful for accessing the field via an interface.
+func (v *__UserFollowersInput) GetFollowing() bool { return v.Following }
+
+// GetFollowingAfter returns __UserFollowersInput.FollowingAfter, and is useful for accessing the field via an interface.
+func (v *__UserFollowersInput) GetFollowingAfter() *string { return v.FollowingAfter }
 
 // __UserInput is used internally by genqlient
 type __UserInput struct {
@@ -5481,18 +5537,26 @@ func UserContributionPullRequests(
 
 // The query executed by UserFollowers.
 const UserFollowers_Operation = `
-query UserFollowers ($login: String!, $first: Int!, $size: Int!) {
+query UserFollowers ($login: String!, $first: Int!, $size: Int!, $followers: Boolean!, $followersAfter: String, $following: Boolean!, $followingAfter: String) {
 	user(login: $login) {
-		followers(first: $first) {
+		followers(first: $first, after: $followersAfter) @include(if: $followers) {
 			totalCount
+			pageInfo {
+				hasNextPage
+				endCursor
+			}
 			nodes {
 				login
 				name
 				avatarUrl(size: $size)
 			}
 		}
-		following(first: $first) {
+		following(first: $first, after: $followingAfter) @include(if: $following) {
 			totalCount
+			pageInfo {
+				hasNextPage
+				endCursor
+			}
 			nodes {
 				login
 				name
@@ -5509,14 +5573,22 @@ func UserFollowers(
 	login string,
 	first int,
 	size int,
+	followers bool,
+	followersAfter *string,
+	following bool,
+	followingAfter *string,
 ) (data_ *UserFollowersResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "UserFollowers",
 		Query:  UserFollowers_Operation,
 		Variables: &__UserFollowersInput{
-			Login: login,
-			First: first,
-			Size:  size,
+			Login:          login,
+			First:          first,
+			Size:           size,
+			Followers:      followers,
+			FollowersAfter: followersAfter,
+			Following:      following,
+			FollowingAfter: followingAfter,
 		},
 	}
 
