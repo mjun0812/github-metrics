@@ -10,7 +10,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
-	"math/rand"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"strings"
@@ -25,13 +25,17 @@ import (
 const Name = "people"
 
 // Plugin is the singleton registered with the global plugin registry.
-var Plugin plugins.Plugin = &peoplePlugin{}
+var Plugin plugins.Plugin = &peoplePlugin{shuffle: rand.Shuffle}
 
 func init() {
 	plugins.Register(Plugin)
 }
 
-type peoplePlugin struct{}
+type peoplePlugin struct {
+	// shuffle reorders each list when plugin_people_shuffle is set;
+	// tests replace it to get a fixed order.
+	shuffle func(n int, swap func(i, j int))
+}
 
 func (p *peoplePlugin) Name() string { return Name }
 
@@ -201,15 +205,8 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	if shuffle {
-		seed := pluginutil.ReadIntDefault(pc.Inputs, "plugin_people_shuffle_seed", 1)
-		// #nosec G404 -- deterministic shuffle for tests
-		r := rand.New(rand.NewSource(int64(seed)))
-		for k, list := range out {
-			for i := len(list) - 1; i > 0; i-- {
-				j := r.Intn(i + 1)
-				list[i], list[j] = list[j], list[i]
-			}
-			out[k] = list
+		for _, list := range out {
+			p.shuffle(len(list), func(i, j int) { list[i], list[j] = list[j], list[i] })
 		}
 	}
 
