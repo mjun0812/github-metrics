@@ -34,6 +34,7 @@ package visual
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"image/png"
 	"os"
 	"os/exec"
@@ -112,19 +113,7 @@ func goldenDir(t *testing.T, rel string) string {
 func TestGoldenRasters(t *testing.T) {
 	r := withResvg(t)
 
-	var svgs []string
-	for _, rel := range []string{"tests/golden/classic", "tests/golden/repository"} {
-		matches, err := filepath.Glob(filepath.Join(goldenDir(t, rel), "*.svg"))
-		if err != nil {
-			t.Fatalf("glob %s: %v", rel, err)
-		}
-		svgs = append(svgs, matches...)
-	}
-	if len(svgs) == 0 {
-		t.Fatal("no golden SVGs found; expected classic/repository fixtures")
-	}
-
-	for _, svgPath := range svgs {
+	for _, svgPath := range goldenSVGs(t) {
 		name := filepath.Base(svgPath)
 		t.Run(name, func(t *testing.T) {
 			body, err := os.ReadFile(svgPath)
@@ -183,6 +172,74 @@ func TestGoldenRasters(t *testing.T) {
 			}
 		})
 	}
+}
+
+// sectionViewportRe matches the nested viewport chrome.WrapSection
+// opens around every section. Its width="100%" resolves to the card
+// width; the viewBox carries the section's self-reported height.
+var sectionViewportRe = regexp.MustCompile(`(<g data-section="[^"]*"><svg xmlns="http://www.w3.org/2000/svg") width="100%"`)
+
+// overflowMargin is how far past the card's right and bottom edges the
+// canvas is extended so content escaping the card becomes visible.
+const overflowMargin = 200
+
+// TestGoldenSections_NotClipped fails when a section draws outside the
+// viewport it reported. A nested <svg> clips to its viewport, so content
+// past the card width or the section's reported height silently
+// disappears instead of overflowing as it would in HTML. Each golden is
+// rasterized twice on an enlarged canvas — once as generated, once with
+// every section viewport set to overflow="visible" — and the two rasters
+// must be identical.
+func TestGoldenSections_NotClipped(t *testing.T) {
+	r := withResvg(t)
+
+	for _, svgPath := range goldenSVGs(t) {
+		t.Run(filepath.Base(svgPath), func(t *testing.T) {
+			body, err := os.ReadFile(svgPath)
+			if err != nil {
+				t.Fatalf("read %s: %v", svgPath, err)
+			}
+			w, h := rootDims(t, body)
+			root := fmt.Sprintf(`width="%d" height="%d" viewBox="0 0 %d %d"`, w, h, w, h)
+			if !bytes.Contains(body, []byte(root)) || !sectionViewportRe.Match(body) {
+				t.Fatalf("golden does not have the expected root / section viewport markup")
+			}
+			enlarged := bytes.Replace(body, []byte(root), fmt.Appendf(nil, `width="%d" height="%d" viewBox="0 0 %d %d"`,
+				w+overflowMargin, h+overflowMargin, w+overflowMargin, h+overflowMargin), 1)
+
+			raster := func(viewport string) []byte {
+				svg := sectionViewportRe.ReplaceAll(enlarged, fmt.Appendf(nil, `$1 %s`, viewport))
+				res, err := r.Resize(context.Background(), string(svg), render.ResizeOpts{Convert: "png"})
+				if err != nil {
+					t.Fatalf("Resize(png): %v", err)
+				}
+				return res.Body
+			}
+			clipped := raster(fmt.Sprintf(`width="%d"`, w))
+			visible := raster(fmt.Sprintf(`width="%d" overflow="visible"`, w))
+			if !bytes.Equal(clipped, visible) {
+				t.Errorf("a section draws outside its viewport (card width %d or its reported height) and is clipped", w)
+			}
+		})
+	}
+}
+
+// goldenSVGs lists every committed classic and repository golden SVG, so
+// a newly added golden is covered automatically.
+func goldenSVGs(t *testing.T) []string {
+	t.Helper()
+	var svgs []string
+	for _, rel := range []string{"tests/golden/classic", "tests/golden/repository"} {
+		matches, err := filepath.Glob(filepath.Join(goldenDir(t, rel), "*.svg"))
+		if err != nil {
+			t.Fatalf("glob %s: %v", rel, err)
+		}
+		svgs = append(svgs, matches...)
+	}
+	if len(svgs) == 0 {
+		t.Fatal("no golden SVGs found; expected classic/repository fixtures")
+	}
+	return svgs
 }
 
 // rootDims parses the declared width/height of the root <svg> element.
