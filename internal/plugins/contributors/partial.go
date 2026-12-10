@@ -3,6 +3,7 @@ package contributors
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/mjun0812/github-metrics/internal/render/fontmetrics"
@@ -57,7 +58,12 @@ const (
 	contribBadgeC    = "#0366D6"
 
 	contribChipPitch = contribChipH + 2*contribChipMarY
-	contribBaseline  = 0.32 // baseline offset ratio (mirrors chrome.baselineRatio)
+
+	// `.field.contributors-category { margin-left: 12px }` on an
+	// `h3 { font-size: 14px }`.
+	contribCategoryIndent = 12.0
+	contribCategoryF      = 14.0
+	contribBaseline       = 0.32 // baseline offset ratio (mirrors chrome.baselineRatio)
 )
 
 // Partial renders the classic SVG fragment for the contributors plugin.
@@ -101,10 +107,14 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	showDiff := r.Contributions && !r.StatsPending
 	maxRight := float64(chrome.CardWidth) - contribInset
 
+	list := r.List
+	if !slices.Contains(r.Sections, "contributors") {
+		list = nil
+	}
 	cx := contribInset + contribChipMarX
 	rowTop := y + contribChipMarY
 	rows := 1
-	for i, c := range r.List {
+	for i, c := range list {
 		w := chipWidth(c, r.Contributions, showDiff)
 		if cx+w > maxRight && cx > contribInset+contribChipMarX {
 			cx = contribInset + contribChipMarX
@@ -117,8 +127,43 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 		cx += w + 2*contribChipMarX
 	}
 
-	height := int(y) + rows*contribChipPitch + contribChipMarY
-	return chrome.WrapSection("contributors", height, body.String()), height, nil
+	height := y
+	if len(list) > 0 {
+		height += float64(rows*contribChipPitch + contribChipMarY)
+	}
+	height = categoriesMarkup(&body, r, height)
+	return chrome.WrapSection("contributors", int(height), body.String()), int(height), nil
+}
+
+// categoriesMarkup draws each non-empty category below top as an
+// indented `h3.field.contributors-category` heading over a wrapping row
+// of its contributors' avatars, and returns the new bottom.
+func categoriesMarkup(b *strings.Builder, r *Result, top float64) float64 {
+	avatars := make(map[string]string, len(r.List))
+	for _, c := range r.List {
+		avatars[c.Login] = c.AvatarURL
+	}
+	for i, cat := range r.Categories {
+		if len(cat.Logins) == 0 {
+			continue
+		}
+		x := contribInset + contribCategoryIndent
+		baseline := top + chrome.SubHeaderPitch/2 + contribCategoryF*contribBaseline
+		b.WriteString(chrome.SVGText(x, baseline, cat.Name, chrome.SVGTextOpts{
+			Size: contribCategoryF, Fill: contribLoginC, MaxWidth: float64(chrome.CardWidth) - x - contribInset,
+		}))
+		top += chrome.SubHeaderPitch
+		specs := make([]chrome.SVGAvatarSpec, 0, len(cat.Logins))
+		for _, login := range cat.Logins {
+			specs = append(specs, chrome.SVGAvatarSpec{URL: avatars[login]})
+		}
+		left := contribInset + contribAvGap
+		grid, h := chrome.SVGAvatarGrid(left, top, float64(chrome.CardWidth)-left-contribInset,
+			contribAvatar, contribAvGap, fmt.Sprintf("contributor-category-%d", i), specs)
+		b.WriteString(grid)
+		top += h + 2*contribChipMarY
+	}
+	return top
 }
 
 // badgeText returns the "++A --D" diff label for a contributor.
