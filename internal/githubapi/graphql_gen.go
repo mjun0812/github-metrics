@@ -1941,6 +1941,7 @@ type UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository
 	Owner            UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryOwner                              `json:"-"`
 	StargazerCount   int                                                                                                           `json:"stargazerCount"`
 	ForkCount        int                                                                                                           `json:"forkCount"`
+	Watchers         *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryWatchersWatcherConnection         `json:"watchers"`
 	IsFork           bool                                                                                                          `json:"isFork"`
 	IsPrivate        bool                                                                                                          `json:"isPrivate"`
 	DefaultBranchRef *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryDefaultBranchRef                  `json:"defaultBranchRef"`
@@ -1981,6 +1982,11 @@ func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesReposi
 // GetForkCount returns UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository.ForkCount, and is useful for accessing the field via an interface.
 func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetForkCount() int {
 	return v.ForkCount
+}
+
+// GetWatchers returns UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository.Watchers, and is useful for accessing the field via an interface.
+func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetWatchers() *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryWatchersWatcherConnection {
+	return v.Watchers
 }
 
 // GetIsFork returns UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository.IsFork, and is useful for accessing the field via an interface.
@@ -2056,6 +2062,8 @@ type __premarshalUserNotableUserRepositoriesContributedToRepositoryConnectionNod
 
 	ForkCount int `json:"forkCount"`
 
+	Watchers *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryWatchersWatcherConnection `json:"watchers"`
+
 	IsFork bool `json:"isFork"`
 
 	IsPrivate bool `json:"isPrivate"`
@@ -2096,6 +2104,7 @@ func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesReposi
 	}
 	retval.StargazerCount = v.StargazerCount
 	retval.ForkCount = v.ForkCount
+	retval.Watchers = v.Watchers
 	retval.IsFork = v.IsFork
 	retval.IsPrivate = v.IsPrivate
 	retval.DefaultBranchRef = v.DefaultBranchRef
@@ -2475,6 +2484,16 @@ type UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository
 
 // GetTotalCount returns UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryPullRequestsPullRequestConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryPullRequestsPullRequestConnection) GetTotalCount() int {
+	return v.TotalCount
+}
+
+// UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryWatchersWatcherConnection includes the requested fields of the GraphQL type WatcherConnection.
+type UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryWatchersWatcherConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryWatchersWatcherConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryWatchersWatcherConnection) GetTotalCount() int {
 	return v.TotalCount
 }
 
@@ -5642,6 +5661,9 @@ query UserNotable ($login: String!, $first: Int!, $after: String, $types: [Repos
 				}
 				stargazerCount
 				forkCount
+				watchers {
+					totalCount
+				}
 				isFork
 				isPrivate
 				defaultBranchRef {

@@ -126,6 +126,7 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	types := contributionTypes(pc.Inputs) // default [COMMIT]
 	useHandle := pluginutil.Truthy(pc.Inputs["plugin_notable_repositories"])
 	skipped := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_notable_skipped")
+	filter := stringInput(pc.Inputs, "plugin_notable_filter")
 	limit := notableLimit(pc.Inputs)
 	// repositories_skip_private (#656) is a cross-plugin filter;
 	// repositoriesContributedTo is fetched here (not via the provider
@@ -144,7 +145,7 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		// operators can distinguish a complete list from a page-capped one.
 		pc.Data.AppendError(fmt.Errorf("notable: contributions beyond %d repositories unavailable (page cap reached)", notableMaxPages*notablePageSize))
 	}
-	base.List = collectNotable(nodes, indepth, from, useHandle, skipped, limit, skipPrivate)
+	base.List = collectNotable(nodes, indepth, from, useHandle, skipped, filter, limit, skipPrivate)
 	return base, nil
 }
 
@@ -191,6 +192,7 @@ func collectNotable(
 	from string,
 	useHandle bool,
 	skipped map[string]struct{},
+	filter string,
 	limit int,
 	skipPrivate bool,
 ) []NotableContrib {
@@ -215,6 +217,15 @@ func collectNotable(
 		}
 		// skipped filter: drop repositories by name or owner/repo handle.
 		if pluginutil.RepoInSet(n.NameWithOwner, skipped) {
+			continue
+		}
+		if filter != "" && !matchFilter(filter, map[string]any{
+			"name":     n.NameWithOwner,
+			"user":     notableOwnerLogin(n),
+			"stars":    n.StargazerCount,
+			"watchers": watcherCount(n),
+			"forks":    n.ForkCount,
+		}) {
 			continue
 		}
 
@@ -402,6 +413,13 @@ func notableCommitCount(ref *githubapi.UserNotableUserRepositoriesContributedToR
 		return 0
 	}
 	return commit.History.TotalCount
+}
+
+func watcherCount(n *notableRepoNode) int {
+	if n == nil || n.Watchers == nil {
+		return 0
+	}
+	return n.Watchers.TotalCount
 }
 
 func issueCount(n *notableRepoNode) int {
