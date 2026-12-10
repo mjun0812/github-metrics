@@ -5,14 +5,17 @@ import (
 	"fmt"
 	"io/fs"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/mjun0812/github-metrics/assets"
 	"github.com/mjun0812/github-metrics/internal/engine"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 	"github.com/mjun0812/github-metrics/internal/testutil/viewport"
 )
 
@@ -75,8 +78,28 @@ func assertBounded(t *testing.T, svg []byte) bool {
 // the SVG to check.
 func forEachOutOfRangeInput(t *testing.T, check func(t *testing.T, svg []byte)) {
 	t.Helper()
-	for _, tc := range perPluginCases {
-		for _, key := range numericInputs(t, tc.slug) {
+	cases := map[string]perPluginCase{}
+	for _, tc := range slices.Concat(perPluginCases, numericOnlyCases) {
+		cases[tc.slug] = tc
+	}
+	entries, err := fs.ReadDir(assets.FS(), "plugins")
+	if err != nil {
+		t.Fatalf("read plugins: %v", err)
+	}
+	for _, entry := range entries {
+		slug := entry.Name()
+		keys := numericInputs(t, slug)
+		// core's numeric inputs (retries, delays, quotas) steer the action
+		// runner around engine.Compute and never reach a card.
+		if len(keys) == 0 || slug == "core" {
+			continue
+		}
+		tc, ok := cases[slug]
+		if !ok {
+			t.Errorf("plugin %s declares numeric inputs but has no render setup to stress them with", slug)
+			continue
+		}
+		for _, key := range keys {
 			for _, value := range []int{-1, 0, 1_000_000} {
 				t.Run(fmt.Sprintf("%s=%d", key, value), func(t *testing.T) {
 					fixtures := map[string]string{
@@ -129,6 +152,50 @@ func forEachOutOfRangeInput(t *testing.T, check func(t *testing.T, svg []byte)) 
 			}
 		}
 	}
+}
+
+// numericOnlyCases are the render setups of the plugins that declare a
+// numeric input but have no per-plugin SVG golden, so perPluginCases
+// does not list them.
+var numericOnlyCases = []perPluginCase{
+	{
+		slug:     "calendar",
+		fixtures: map[string]string{"UserIsocalendar": p1UserIsocalendar},
+	},
+	{
+		slug: "habits",
+		restSetup: func(m *mocks.RESTMux) {
+			// Push events inside the default 14-day window, so the
+			// charts render instead of the plugin skipping.
+			now := time.Now().UTC()
+			m.OnBody("/users/octocat/events", 200, fmt.Sprintf(
+				`[{"type":"PushEvent","created_at":%q},{"type":"PushEvent","created_at":%q}]`,
+				now.Add(-time.Hour).Format(time.RFC3339), now.Add(-26*time.Hour).Format(time.RFC3339)))
+		},
+	},
+	{
+		slug: "people",
+		fixtures: map[string]string{
+			"UserFollowers": `{"data":{"user":{
+				"followers":{"totalCount":2,"nodes":[
+					{"login":"alice","name":"Alice","avatarUrl":"https://avatars.githubusercontent.com/u/1?v=4"},
+					{"login":"bob","name":null,"avatarUrl":"https://avatars.githubusercontent.com/u/2?v=4"}
+				]},
+				"following":{"totalCount":1,"nodes":[
+					{"login":"carol","name":"Carol","avatarUrl":"https://avatars.githubusercontent.com/u/3?v=4"}
+				]}
+			}}}`,
+		},
+	},
+	{
+		slug: "stars",
+		fixtures: map[string]string{
+			"UserStarredRepositories": `{"data":{"user":{"starredRepositories":{"totalCount":2,"edges":[
+				{"starredAt":"2026-05-10T00:00:00Z","node":{"nameWithOwner":"alice/x","description":"hi","url":"https://github.com/alice/x","isFork":false,"stargazerCount":100,"forkCount":1,"primaryLanguage":{"name":"Go","color":"#00ADD8"},"licenseInfo":{"name":"MIT License","spdxId":"MIT"},"issues":{"totalCount":3},"pullRequests":{"totalCount":7}}},
+				{"starredAt":"2026-05-09T00:00:00Z","node":{"nameWithOwner":"bob/y","description":null,"url":"https://github.com/bob/y","isFork":true,"stargazerCount":50,"forkCount":2,"primaryLanguage":null,"licenseInfo":null,"issues":{"totalCount":0},"pullRequests":{"totalCount":0}}}
+			]}}}}`,
+		},
+	},
 }
 
 // populatedFixtures replaces the empty responses of perPluginCases for
