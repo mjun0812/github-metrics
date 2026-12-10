@@ -36,9 +36,22 @@ func Compare(t *testing.T, got []byte, goldenPath string) {
 // Used for SVG goldens that must tolerate Go-runtime / renderer drift
 // in non-semantic bytes (attribute order, whitespace inside text
 // nodes, dynamic footer fragments).
+//
+// Under -update the golden is rewritten only when it differs after
+// normalization: the footer timestamp changes on every render, and
+// rewriting for that alone would leave a diff with nothing to review.
 func CompareSVG(t *testing.T, got []byte, goldenPath string) {
 	t.Helper()
 	abs := resolveGoldenPath(t, goldenPath)
+	gotNorm, err := NormalizeSVG(got)
+	if err != nil {
+		t.Fatalf("normalize got: %v", err)
+	}
+	want, readErr := os.ReadFile(abs) //nolint:gosec // operator-controlled path under tests/golden/
+	wantNorm, normErr := NormalizeSVG(want)
+	if readErr == nil && normErr == nil && equalBytes(gotNorm, wantNorm) {
+		return
+	}
 	if updateFlag() {
 		// Persist the raw (un-normalized) SVG so the golden file
 		// stays human-reviewable. Normalization runs at comparison
@@ -46,21 +59,13 @@ func CompareSVG(t *testing.T, got []byte, goldenPath string) {
 		writeGolden(t, abs, got)
 		return
 	}
-	want, err := os.ReadFile(abs) //nolint:gosec // operator-controlled path under tests/golden/
-	if err != nil {
+	if readErr != nil {
 		t.Fatalf("golden not seeded: %s (run with -update)", goldenPath)
 	}
-	gotNorm, err := NormalizeSVG(got)
-	if err != nil {
-		t.Fatalf("normalize got: %v", err)
+	if normErr != nil {
+		t.Fatalf("normalize want: %v", normErr)
 	}
-	wantNorm, err := NormalizeSVG(want)
-	if err != nil {
-		t.Fatalf("normalize want: %v", err)
-	}
-	if !equalBytes(gotNorm, wantNorm) {
-		t.Errorf("%s", buildDriftMessage(goldenPath, gotNorm, wantNorm))
-	}
+	t.Errorf("%s", buildDriftMessage(goldenPath, gotNorm, wantNorm))
 }
 
 // CompareJSON re-marshals both sides through json.MarshalIndent with
