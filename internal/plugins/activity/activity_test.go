@@ -826,3 +826,26 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 		t.Errorf("REST calls = %d, want 0", n)
 	}
 }
+
+// TestRun_Days — plugin_activity_days drops older events, and 0 keeps
+// them all, as upstream.
+func TestRun_Days(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	for _, tc := range []struct {
+		days, want int
+	}{{1, 1}, {0, 2}} {
+		mux := newRESTMux()
+		mux.on("/users/octocat/events", http.StatusOK, eventsBody(
+			ev("PushEvent", "octocat/alpha", now.Add(-1*time.Hour), true),
+			ev("PushEvent", "octocat/beta", now.AddDate(0, 0, -400), true),
+		))
+		out, err := activity.Plugin.Run(context.Background(), newPC(t, mux, map[string]any{"plugin_activity_days": tc.days}))
+		if err != nil {
+			t.Fatalf("days %d: Run: %v", tc.days, err)
+		}
+		if got := len(out.(*activity.Result).Events); got != tc.want {
+			t.Errorf("days %d: %d events, want %d", tc.days, got, tc.want)
+		}
+	}
+}
