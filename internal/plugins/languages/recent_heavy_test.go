@@ -498,3 +498,23 @@ func TestRecentRun_NewBranchUsesHead(t *testing.T) {
 		t.Errorf("Commits/Files = %d/%d, want 1/1", r.Commits, r.Files)
 	}
 }
+
+// TestRecentRun_DaysZero — plugin_languages_recent_days 0 keeps every
+// fetched push, as upstream.
+func TestRecentRun_DaysZero(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	mux := newRESTMux()
+	mux.on("/users/octocat/events", http.StatusOK, "["+strings.Join([]string{
+		pushEvent("octocat/recent", now.Add(-12*time.Hour), "shaR"),
+		pushEvent("octocat/old", now.AddDate(0, 0, -400), "shaO"),
+	}, ",")+"]")
+	mux.on("/repos/octocat/recent/commits/shaR", http.StatusOK, commitBody(file("recent.go", 30, 0)))
+	mux.on("/repos/octocat/old/commits/shaO", http.StatusOK, commitBody(file("old.go", 99, 0)))
+
+	pc := newPC(t, mux, map[string]any{"plugin_languages_recent_days": 0})
+	out, _ := languages.RecentPlugin.Run(context.Background(), pc)
+	if result := out.(*languages.RecentResult); len(result.Repos) != 2 {
+		t.Errorf("Repos = %v, want both pushes", result.Repos)
+	}
+}

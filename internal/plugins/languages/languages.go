@@ -260,10 +260,7 @@ func rankLanguages(totals map[string]*acc, in inputs) ([]plugins.LanguageStat, p
 	})
 
 	limit := in.limit
-	if limit < 0 {
-		limit = 0
-	}
-	if limit > len(stats) {
+	if limit <= 0 || limit > len(stats) {
 		limit = len(stats)
 	}
 	favorites := append([]plugins.LanguageStat(nil), stats[:limit]...)

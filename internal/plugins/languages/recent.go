@@ -200,7 +200,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	for _, pe := range pushes {
-		if pe.CreatedAt.Before(cutoff) || pluginutil.RepoInSet(pe.Repo.Name, in.standard.skipped) {
+		if (in.days > 0 && pe.CreatedAt.Before(cutoff)) || pluginutil.RepoInSet(pe.Repo.Name, in.standard.skipped) {
 			continue
 		}
 		if _, seen := seenRepos[pe.Repo.Name]; !seen {

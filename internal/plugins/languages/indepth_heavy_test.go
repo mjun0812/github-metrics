@@ -226,6 +226,40 @@ func TestIndepth_RepoTimeout(t *testing.T) {
 	}
 }
 
+// TestIndepth_RepoTimeoutZero — 0 disables the per-repository timeout,
+// as upstream.
+func TestIndepth_RepoTimeoutZero(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	srcOK := makeRepo(t, filepath.Join(base, "ok"), map[string]string{
+		"ok.go": "package ok\n",
+	})
+	cln := &fakeCloner{
+		sources: map[string]string{
+			"https://github.com/octocat/slow.git": srcOK,
+			"https://github.com/octocat/fast.git": srcOK,
+		},
+		// Per-call delay distinguished by URL via callback.
+		cloneCallback: func(url string) {
+			if strings.Contains(url, "slow") {
+				time.Sleep(200 * time.Millisecond)
+			}
+		},
+	}
+	repos := []plugins.Repository{
+		{NameWithOwner: "octocat/slow"},
+		{NameWithOwner: "octocat/fast"},
+	}
+	pc := newIndepthPC(t, cln, repos, map[string]any{
+		"plugin_languages_analysis_timeout_repositories": 0,
+	})
+	out, _ := languages.IndepthPlugin.Run(context.Background(), pc)
+	result := out.(*languages.IndepthResult)
+	if !contains(result.Analyzed, "octocat/slow") {
+		t.Errorf("Analyzed = %v, want octocat/slow, as 0 disables the timeout", result.Analyzed)
+	}
+}
+
 // TestIndepth_CloneFailure — a clone-stage error lands in Errors but
 // does not break the other repos.
 func TestIndepth_CloneFailure(t *testing.T) {
