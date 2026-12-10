@@ -50,6 +50,10 @@ const (
 
 	chartPad = 8.0 // `.chart { padding: 0 8px }`
 
+	// Room under the day chart's x-axis labels: chrome.SVGVBars ends its
+	// block on their baseline, and glyphs reach below it.
+	chartLabelDescent = 3.0
+
 	// Language-activity horizontal-bar metrics (`.chart-bars.horizontal`):
 	// a right-aligned 34%-width name column, a 7px-tall share-scaled bar
 	// with 6px side margins, then the percentage value.
@@ -295,7 +299,7 @@ func writeDayChart(b *strings.Builder, days [7]int, colX, top, colW float64) flo
 	b.WriteString(m)
 	bars, bh := chrome.SVGVBars(colX+chartPad, top+hh, innerW, buildDayBars(days))
 	b.WriteString(bars)
-	return top + hh + bh
+	return top + hh + bh + chartLabelDescent
 }
 
 func buildDayBars(days [7]int) []chrome.VBar {

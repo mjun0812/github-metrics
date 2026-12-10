@@ -159,13 +159,10 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			return &Result{Skipped: true, SkippedReason: "no login", Types: map[string][]Person{}}, nil
 		}
 		// GitHub's GraphQL connections reject first > 100 with
-		// EXCESSIVE_PAGINATION, which fails the entire query and
-		// blanks the section, so clamp the connection size to the
-		// 100 ceiling (#472).
-		first := limit
-		if first > 100 {
-			first = 100
-		}
+		// EXCESSIVE_PAGINATION and a negative first outright, either of
+		// which fails the entire query and blanks the section, so clamp
+		// the connection size to the 0..100 range GitHub accepts (#472).
+		first := min(max(limit, 0), 100)
 		resp, err := pc.GraphQL.UserFollowers(ctx, login, first, size)
 		if err != nil {
 			return nil, xerrors.NewRetryableError(fmt.Errorf("people: %w", err))

@@ -489,6 +489,67 @@ func TestCompliance_M7_TemplateInvariant(t *testing.T) {
 	}
 }
 
+// forbiddenModules are dependencies that would bring back a decision
+// docs/scope.md records as not adopted: a headless browser in the
+// rendering path, or an HTTP router for a web instance.
+var forbiddenModules = []string{
+	"github.com/chromedp/",
+	"github.com/go-rod/",
+	"github.com/playwright-community/",
+	"github.com/go-chi/",
+	"github.com/gin-gonic/",
+	"github.com/labstack/echo",
+	"github.com/gorilla/mux",
+}
+
+// TestNoBrowserOrWebServerDependency keeps rendering browser-free and
+// the web instance out by rejecting the modules either would need.
+func TestNoBrowserOrWebServerDependency(t *testing.T) {
+	root := mustRepoRoot(t)
+	body, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	if err != nil {
+		t.Fatalf("read go.mod: %v", err)
+	}
+	for _, module := range forbiddenModules {
+		if bytes.Contains(body, []byte(module)) {
+			t.Errorf("go.mod requires %s: headless browsers and web servers are out of scope (docs/scope.md)", module)
+		}
+	}
+}
+
+// varInAttribute matches a CSS var() reference inside an attribute
+// value, i.e. anywhere except a <style> sheet.
+var varInAttribute = regexp.MustCompile(`="[^"<>]*\bvar\(`)
+
+// TestGoldenSVG_LiteralPaint asserts that rendered cards carry their
+// colors as literal attribute values. resvg does not resolve CSS custom
+// properties, so a fill / stroke / inline style that uses var() is
+// dropped from PNG and JPEG output.
+func TestGoldenSVG_LiteralPaint(t *testing.T) {
+	root := mustRepoRoot(t)
+	var svgs []string
+	for _, dir := range []string{"classic", "repository"} {
+		matches, err := filepath.Glob(filepath.Join(root, "tests", "golden", dir, "*.svg"))
+		if err != nil {
+			t.Fatalf("glob %s goldens: %v", dir, err)
+		}
+		svgs = append(svgs, matches...)
+	}
+	if len(svgs) == 0 {
+		t.Fatal("no golden SVGs found")
+	}
+	for _, path := range svgs {
+		body, err := os.ReadFile(path) //nolint:gosec // path comes from filepath.Glob under tests/golden.
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		rel, _ := filepath.Rel(root, path)
+		for _, m := range varInAttribute.FindAll(body, -1) {
+			t.Errorf("%s: attribute uses var(), which resvg does not resolve: %s", rel, m)
+		}
+	}
+}
+
 // TestOrgRepoIgnored asserts the constitution rule that ./org_repo
 // MUST stay out of git history. We check .gitignore declaratively.
 func TestOrgRepoIgnored(t *testing.T) {

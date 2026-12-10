@@ -8,6 +8,7 @@ package integration_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -94,13 +95,29 @@ func (g *graphQLFixture) RoundTrip(req *http.Request) (*http.Response, error) {
 	_ = req.Body.Close()
 
 	var payload struct {
-		OpName string `json:"operationName"`
-		Query  string `json:"query"`
+		OpName    string         `json:"operationName"`
+		Query     string         `json:"query"`
+		Variables map[string]any `json:"variables"`
 	}
 	_ = json.Unmarshal(body, &payload)
 	g.mu.Lock()
 	g.ops[payload.OpName]++
 	g.mu.Unlock()
+
+	// GitHub fails the whole query when a connection asks for more than
+	// 100 records (or a negative count), which blanks the card. Every
+	// query names its page-size variables `first` / `<x>First`.
+	for name, v := range payload.Variables {
+		n, isNumber := v.(float64)
+		if !isNumber || !strings.HasSuffix(strings.ToLower(name), "first") {
+			continue
+		}
+		if n < 0 || n > 100 {
+			return jsonResponse(req, http.StatusOK, fmt.Sprintf(
+				`{"errors":[{"type":"EXCESSIVE_PAGINATION","message":"%s: $%s=%v is outside the 0..100 range GitHub accepts for first"}]}`,
+				payload.OpName, name, n)), nil
+		}
+	}
 
 	resp, ok := g.responses[payload.OpName]
 	if !ok {

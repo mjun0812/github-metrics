@@ -42,6 +42,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/render"
+	"github.com/mjun0812/github-metrics/internal/testutil/viewport"
 )
 
 // pixel-statistics bands. The floors/ceilings are intentionally wide:
@@ -112,19 +113,7 @@ func goldenDir(t *testing.T, rel string) string {
 func TestGoldenRasters(t *testing.T) {
 	r := withResvg(t)
 
-	var svgs []string
-	for _, rel := range []string{"tests/golden/classic", "tests/golden/repository"} {
-		matches, err := filepath.Glob(filepath.Join(goldenDir(t, rel), "*.svg"))
-		if err != nil {
-			t.Fatalf("glob %s: %v", rel, err)
-		}
-		svgs = append(svgs, matches...)
-	}
-	if len(svgs) == 0 {
-		t.Fatal("no golden SVGs found; expected classic/repository fixtures")
-	}
-
-	for _, svgPath := range svgs {
+	for _, svgPath := range goldenSVGs(t) {
 		name := filepath.Base(svgPath)
 		t.Run(name, func(t *testing.T) {
 			body, err := os.ReadFile(svgPath)
@@ -183,6 +172,40 @@ func TestGoldenRasters(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestGoldenSections_NotClipped fails when a section of a golden draws
+// outside the viewport it reported.
+func TestGoldenSections_NotClipped(t *testing.T) {
+	r := withResvg(t)
+
+	for _, svgPath := range goldenSVGs(t) {
+		t.Run(filepath.Base(svgPath), func(t *testing.T) {
+			body, err := os.ReadFile(svgPath)
+			if err != nil {
+				t.Fatalf("read %s: %v", svgPath, err)
+			}
+			viewport.AssertNotClipped(t, r, body)
+		})
+	}
+}
+
+// goldenSVGs lists every committed classic and repository golden SVG, so
+// a newly added golden is covered automatically.
+func goldenSVGs(t *testing.T) []string {
+	t.Helper()
+	var svgs []string
+	for _, rel := range []string{"tests/golden/classic", "tests/golden/repository"} {
+		matches, err := filepath.Glob(filepath.Join(goldenDir(t, rel), "*.svg"))
+		if err != nil {
+			t.Fatalf("glob %s: %v", rel, err)
+		}
+		svgs = append(svgs, matches...)
+	}
+	if len(svgs) == 0 {
+		t.Fatal("no golden SVGs found; expected classic/repository fixtures")
+	}
+	return svgs
 }
 
 // rootDims parses the declared width/height of the root <svg> element.

@@ -147,9 +147,11 @@ func (p *sponsorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	}
 	// ReadInt handles the string / float64 shapes that INPUT_* env and
 	// INPUTS JSON deliver (#661) — a bare v.(int) only matched YAML.
+	// Clamped to the metadata.yml range: an unbounded size grows the card
+	// by that many pixels per avatar row.
 	size := 24
 	if n, ok := pluginutil.ReadInt(pc.Inputs, "plugin_sponsors_size"); ok && n > 0 {
-		size = n
+		size = min(max(n, 8), 64)
 	}
 	title := "Sponsor Me!"
 	user := loginFromProvider(ctx, pc)

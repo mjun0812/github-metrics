@@ -19,7 +19,7 @@ GOVULNCHECK_VERSION   := latest
 GOFUMPT_VERSION       := latest
 LEFTHOOK_VERSION      := latest
 
-.PHONY: all build build-cli test test-resvg test-heavy test-race lint vet gen \
+.PHONY: all build build-cli test test-resvg test-heavy test-race update-golden golden-png lint vet gen \
         gen-octicons verify-octicons gen-action-yml docker docker-build docker-run-cli \
         docker-smoke release-dry-run \
         tools hooks-install hooks-run hooks-uninstall \
@@ -41,6 +41,8 @@ help:
 	@echo "  test-resvg          Run resvg-dependent tests (requires resvg; set METRICS_RESVG_PATH)"
 	@echo "  test-heavy          Run heavy-tagged tests (M4 languages.recent / languages.indepth)"
 	@echo "  test-race           Run tests with the race detector"
+	@echo "  update-golden       Regenerate every golden file from the current output"
+	@echo "  golden-png          Rasterize the golden SVGs to bin/golden-png/ (requires resvg)"
 	@echo "  vet                 Run go vet ./..."
 	@echo "  lint                Run golangci-lint and govulncheck"
 	@echo "  gen                 Run code generation (go generate ./...)"
@@ -114,6 +116,21 @@ test-heavy:
 
 test-race:
 	$(GO) test -race ./...
+
+# Regenerates every golden: the integration SVG / JSON goldens, the
+# per-plugin partial goldens (every package that declares -update), and
+# the SVG hash golden. An SVG golden is rewritten only when it differs
+# beyond the footer timestamp, so `git status` afterwards lists exactly
+# the goldens whose content changed.
+update-golden:
+	$(GO) test ./tests/integration/... -update
+	$(GO) test $$(git grep -l 'flag.Bool("update"' -- 'internal/*_test.go' | xargs -n1 dirname | sort -u | sed 's|^|./|') -update
+	UPDATE_GOLDEN=1 $(GO) test ./internal/render -run TestHash_GoldenOctocat
+
+# Rasterizes the classic / repository golden SVGs to bin/golden-png/ for
+# visual inspection, through the same resvg renderer production uses.
+golden-png:
+	$(GO) run ./internal/tools/svg2png --out $(BIN_DIR)/golden-png tests/golden/classic/*.svg tests/golden/repository/*.svg
 
 vet:
 	$(GO) vet ./...

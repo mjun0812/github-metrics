@@ -41,7 +41,7 @@ type PartialFunc func(ctx context.Context, pc *PartialContext) (markup string, h
 
 `StackSections` in `internal/templates/chrome` accumulates each partial's reported height, arranges them vertically with `<g transform="translate(0,y)">`, and the template writes the finalized value directly into the root `<svg height>` (there is no `height="99999"` placeholder or measurement pass).
 
-The SVG primitives (`WrapSection` / `SVGText` / `SVGField`, etc.) live in `internal/templates/chrome/svg.go`, and new partials should reuse them. Text width is measured by `internal/render/fontmetrics` (embedded Liberation Sans). Since the fallback font in the viewing browser can be up to ~13.5% wider, elements with fixed widths should take ~14% of headroom. See the "Rendering architecture" section of CLAUDE.md for implementation notes.
+The SVG primitives (`WrapSection` / `SVGText` / `SVGField`, etc.) live in `internal/templates/chrome/svg.go`, and new partials should reuse them. Text width is measured by `internal/render/fontmetrics` (embedded Liberation Sans). Since the fallback font in the viewing browser can be up to ~13.5% wider, elements with fixed widths should take ~14% of headroom. See the "Rendering" section of AGENTS.md for implementation notes.
 
 ## 3. Decoration pipeline (`render.Apply`)
 
