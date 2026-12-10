@@ -83,7 +83,7 @@ func putResult(d *plugins.Data, r *header.Result) {
 // neither login nor name.
 func TestPartial_EmptyWithoutIdentity(t *testing.T) {
 	t.Parallel()
-	for name, r := range map[string]*header.Result{
+	for name, res := range map[string]*header.Result{
 		"missing plugin entry": nil,
 		"nil profile":          {},
 		"empty user": {Profile: &plugins.Profile{
@@ -97,8 +97,8 @@ func TestPartial_EmptyWithoutIdentity(t *testing.T) {
 		}},
 	} {
 		d := plugins.NewData()
-		if r != nil {
-			putResult(d, r)
+		if res != nil {
+			putResult(d, res)
 		}
 		got, _, err := header.Partial(context.Background(), newPC(d))
 		if err != nil || got != "" {

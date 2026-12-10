@@ -405,14 +405,14 @@ func TestPartial_Starlists_CJKDescriptionWraps(t *testing.T) {
 		t.Fatalf("Partial: %v", err)
 	}
 	lines := 0
-	for _, m := range regexp.MustCompile(`<text [^>]*>([^<]*)</text>`).FindAllStringSubmatch(got, -1) {
-		if !strings.ContainsAny(m[1], "垂Atajo") {
+	for _, match := range regexp.MustCompile(`<text [^>]*>([^<]*)</text>`).FindAllStringSubmatch(got, -1) {
+		if !strings.ContainsAny(match[1], "垂Atajo") {
 			continue
 		}
 		lines++
 		var latin strings.Builder
 		wide := 0
-		for _, c := range m[1] {
+		for _, c := range match[1] {
 			if c > 0x2E80 {
 				wide++
 			} else {
@@ -420,7 +420,7 @@ func TestPartial_Starlists_CJKDescriptionWraps(t *testing.T) {
 			}
 		}
 		if w := fontmetrics.Width(latin.String(), size) + float64(wide)*size; w > maxWidth {
-			t.Errorf("line %q is about %.0f px, exceeds %.0f", m[1], w, maxWidth)
+			t.Errorf("line %q is about %.0f px, exceeds %.0f", match[1], w, maxWidth)
 		}
 	}
 	if lines < 2 {

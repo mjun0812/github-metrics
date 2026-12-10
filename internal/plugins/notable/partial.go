@@ -99,13 +99,13 @@ func darken(hex string) string {
 	if len(hex) != 7 || hex[0] != '#' {
 		return hex
 	}
-	v, err := strconv.ParseUint(hex[1:], 16, 32)
+	rgb, err := strconv.ParseUint(hex[1:], 16, 32)
 	if err != nil {
 		return hex
 	}
-	r := (v >> 16) & 0xFF
-	g := (v >> 8) & 0xFF
-	b := v & 0xFF
+	r := (rgb >> 16) & 0xFF
+	g := (rgb >> 8) & 0xFF
+	b := rgb & 0xFF
 	return fmt.Sprintf("#%02X%02X%02X", r/2, g/2, b/2)
 }
 

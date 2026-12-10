@@ -134,13 +134,13 @@ var rankTable = []rankSpec{
 		icon:       "repo-forked",
 		thresholds: [4]int{1, 5, 10, 20},
 		value: func(d *plugins.Data) int {
-			n := 0
+			count := 0
 			for _, r := range d.Computed.RepositoryList {
 				if r.IsFork {
-					n++
+					count++
 				}
 			}
-			return n
+			return count
 		},
 		description: func(v int) string {
 			return fmt.Sprintf("Forked %d public %s", v, pluralY(v, "repositor"))
@@ -269,13 +269,13 @@ var rankTable = []rankSpec{
 		icon:       "tools",
 		thresholds: [4]int{1, 1000, 5000, 10000},
 		value: func(d *plugins.Data) int {
-			n := 0
+			count := 0
 			for _, r := range d.Computed.RepositoryList {
-				if r.Stars > n {
-					n = r.Stars
+				if r.Stars > count {
+					count = r.Stars
 				}
 			}
-			return n
+			return count
 		},
 		description: func(v int) string {
 			return fmt.Sprintf("Most popular repository has %d %s", v, plural(v, "star"))
@@ -287,13 +287,13 @@ var rankTable = []rankSpec{
 		icon:       "repo-forked",
 		thresholds: [4]int{1, 100, 500, 1000},
 		value: func(d *plugins.Data) int {
-			n := 0
+			count := 0
 			for _, r := range d.Computed.RepositoryList {
-				if r.Forks > n {
-					n = r.Forks
+				if r.Forks > count {
+					count = r.Forks
 				}
 			}
-			return n
+			return count
 		},
 		description: func(v int) string {
 			return fmt.Sprintf("Most forked repository has %d %s", v, plural(v, "fork"))

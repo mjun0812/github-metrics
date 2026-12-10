@@ -91,8 +91,8 @@ func (n *httpNavigator) Fetch(ctx context.Context, target string) ([]Topic, erro
 func extractTopics(doc *goquery.Document) []Topic {
 	seen := map[string]struct{}{}
 	out := make([]Topic, 0, 16)
-	doc.Find(`a[href^="/topics/"]`).Each(func(_ int, a *goquery.Selection) {
-		href, _ := a.Attr("href")
+	doc.Find(`a[href^="/topics/"]`).Each(func(_ int, link *goquery.Selection) {
+		href, _ := link.Attr("href")
 		slug := topicSlugFromHref(href)
 		if slug == "" {
 			return
@@ -107,7 +107,7 @@ func extractTopics(doc *goquery.Document) []Topic {
 		// the slug capitalised lightly. We trim aggressively because
 		// GitHub indents the HTML.
 		name := firstNonEmptyText(
-			a,
+			link,
 			"h3",
 			".topic-name",
 			"p.f3", "p.f4", "p.lh-condensed",
@@ -120,7 +120,7 @@ func extractTopics(doc *goquery.Document) []Topic {
 		// Description: a paragraph sibling of the heading inside the
 		// anchor. Fall back to empty when GitHub omits it.
 		desc := ""
-		a.Find("p").Each(func(_ int, p *goquery.Selection) {
+		link.Find("p").Each(func(_ int, p *goquery.Selection) {
 			t := strings.TrimSpace(p.Text())
 			if t == "" || t == name {
 				return
@@ -132,7 +132,7 @@ func extractTopics(doc *goquery.Document) []Topic {
 
 		// Icon: the first <img> inside the anchor.
 		icon := ""
-		if img := a.Find("img").First(); img.Length() > 0 {
+		if img := link.Find("img").First(); img.Length() > 0 {
 			if src, ok := img.Attr("src"); ok {
 				icon = src
 			}
@@ -143,7 +143,7 @@ func extractTopics(doc *goquery.Document) []Topic {
 		// production page does not expose it; tests can still use the
 		// attribute to seed a sort order.
 		starredAt := ""
-		for sel := a; sel.Length() > 0; sel = sel.Parent() {
+		for sel := link; sel.Length() > 0; sel = sel.Parent() {
 			if v, ok := sel.Attr("data-starred-at"); ok && v != "" {
 				starredAt = v
 				break

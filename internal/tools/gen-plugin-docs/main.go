@@ -184,8 +184,8 @@ func loadMetadata(root, slug string) (pluginMetadata, []string, error) {
 	if err != nil {
 		return pluginMetadata{}, nil, fmt.Errorf("read %s: %w", path, err)
 	}
-	var m pluginMetadata
-	if err := yaml.Unmarshal(raw, &m); err != nil {
+	var meta pluginMetadata
+	if err := yaml.Unmarshal(raw, &meta); err != nil {
 		return pluginMetadata{}, nil, fmt.Errorf("unmarshal %s: %w", path, err)
 	}
 
@@ -196,7 +196,7 @@ func loadMetadata(root, slug string) (pluginMetadata, []string, error) {
 		return pluginMetadata{}, nil, fmt.Errorf("yaml ast %s: %w", path, err)
 	}
 	keys := extractInputKeys(&doc)
-	return m, keys, nil
+	return meta, keys, nil
 }
 
 // loadJATranslation reads the optional Japanese translation overlay for
@@ -227,14 +227,14 @@ func loadJATranslation(root, slug string) (pluginMetadata, bool, error) {
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(raw))
 	dec.KnownFields(true)
-	var m pluginMetadata
-	if err := dec.Decode(&m); err != nil {
+	var meta pluginMetadata
+	if err := dec.Decode(&meta); err != nil {
 		if errors.Is(err, io.EOF) {
 			return pluginMetadata{}, false, nil
 		}
 		return pluginMetadata{}, false, fmt.Errorf("unmarshal %s: %w", path, err)
 	}
-	return m, true, nil
+	return meta, true, nil
 }
 
 // stripYAMLComments removes `#`-prefixed comment lines from a YAML
@@ -380,14 +380,14 @@ func renderPluginPage(slug string, m pluginMetadata, inputKeys []string, existin
 // use", "Requirements", "Notes") are pulled forward. Section headings
 // are drawn from `ls`, so the same preserve-around-AUTOGEN flow works
 // for both English and Japanese pages.
-func renderPluginPageLocale(slug string, m pluginMetadata, inputKeys []string, existing []byte, ls localeStrings) string {
+func renderPluginPageLocale(slug string, meta pluginMetadata, inputKeys []string, existing []byte, ls localeStrings) string {
 	whenSection, requirementsSection, pitfallsSection := extractHumanZonesLocale(string(existing), ls)
 
 	var b strings.Builder
 	// AUTOGEN: title + description
 	b.WriteString("<!-- AUTOGEN_START: title-and-description -->\n")
 	fmt.Fprintf(&b, "# %s: %s\n\n", ls.PluginHeading, slug)
-	desc := firstParagraph(m.Description)
+	desc := firstParagraph(meta.Description)
 	if desc == "" {
 		desc = defaultDescription(slug, ls)
 	}
@@ -425,7 +425,7 @@ func renderPluginPageLocale(slug string, m pluginMetadata, inputKeys []string, e
 			ls.InputColName, ls.InputColDesc, ls.InputColDefault, ls.InputColRequired, ls.InputColType)
 		b.WriteString("| ----- | ----------- | ------- | -------- | ---- |\n")
 		for _, k := range inputKeys {
-			in := m.Inputs[k]
+			in := meta.Inputs[k]
 			b.WriteString(formatInputRow(k, in, ls))
 		}
 	}
@@ -503,11 +503,11 @@ func renderPluginPageLocale(slug string, m pluginMetadata, inputKeys []string, e
 	fmt.Fprintf(&b, "## %s\n\n", ls.ReferencesHeading)
 	fmt.Fprintf(&b, "- [`action.yml`](../../action.yml) — %s\n", ls.RefActionYml)
 	fmt.Fprintf(&b, "- [`assets/plugins/%s/metadata.yml`](../../assets/plugins/%s/metadata.yml) — %s\n", slug, slug, ls.RefMetadataYml)
-	if len(m.Supports) > 0 {
-		fmt.Fprintf(&b, "- %s: %s\n", ls.RefSupports, strings.Join(m.Supports, ", "))
+	if len(meta.Supports) > 0 {
+		fmt.Fprintf(&b, "- %s: %s\n", ls.RefSupports, strings.Join(meta.Supports, ", "))
 	}
-	if len(m.Scopes) > 0 {
-		fmt.Fprintf(&b, "- %s: %s\n", ls.RefScopes, strings.Join(m.Scopes, ", "))
+	if len(meta.Scopes) > 0 {
+		fmt.Fprintf(&b, "- %s: %s\n", ls.RefScopes, strings.Join(meta.Scopes, ", "))
 	}
 
 	return b.String()

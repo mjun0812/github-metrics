@@ -59,7 +59,7 @@ func RunPlugins(ctx context.Context, pc *plugins.PluginContext, parallel int) er
 
 	for _, name := range names {
 		name := name
-		p, ok := plugins.Get(name)
+		plugin, ok := plugins.Get(name)
 		if !ok {
 			continue
 		}
@@ -73,7 +73,7 @@ func RunPlugins(ctx context.Context, pc *plugins.PluginContext, parallel int) er
 					err = nil
 				}
 			}()
-			result, runErr := p.Run(gctx, pc)
+			result, runErr := plugin.Run(gctx, pc)
 			if runErr != nil {
 				pc.Data.SetPlugin(name, runErr)
 				return nil

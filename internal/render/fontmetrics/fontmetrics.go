@@ -126,22 +126,22 @@ func WidthWeight(text string, sizePx float64, weight Weight) float64 {
 		return fallback
 	}
 
-	var w fixed.Int26_6
+	var width fixed.Int26_6
 	for _, r := range text {
 		idx, err := f.GlyphIndex(buf, r)
 		if err != nil || idx == 0 {
 			// idx == 0 is sfnt's .notdef / "rune not in cmap" result.
-			w += missing(r)
+			width += missing(r)
 			continue
 		}
 		adv, err := f.GlyphAdvance(buf, idx, ppem, font.HintingNone)
 		if err != nil {
-			w += missing(r)
+			width += missing(r)
 			continue
 		}
-		w += adv
+		width += adv
 	}
-	return float64(w) / 64
+	return float64(width) / 64
 }
 
 // Wrap greedily word-wraps text into lines no wider than maxWidth

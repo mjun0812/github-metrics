@@ -17,7 +17,7 @@ import (
 
 func newREST(t *testing.T, mux *githubapi.MockTransport) *githubapi.REST {
 	t.Helper()
-	r, err := githubapi.NewREST(
+	rest, err := githubapi.NewREST(
 		config.NewToken("MOCKED_TOKEN"),
 		"http://mock.localhost",
 		httpx.Options{Transport: mux, DisableRetries: true},
@@ -25,7 +25,7 @@ func newREST(t *testing.T, mux *githubapi.MockTransport) *githubapi.REST {
 	if err != nil {
 		t.Fatalf("NewREST: %v", err)
 	}
-	return r
+	return rest
 }
 
 func scopeMux(scopes string) *githubapi.MockTransport {
@@ -62,7 +62,6 @@ func TestRun_NoRepoScope_Skipped(t *testing.T) {
 func TestRun_HideEmpty_ExplicitFalse(t *testing.T) {
 	t.Parallel()
 	for _, v := range []any{"no", false} {
-		v := v
 		mux := scopeMux("repo")
 		pc := &plugins.PluginContext{
 			Data:   plugins.NewData(),
@@ -175,7 +174,7 @@ func TestRun_NilREST_Skipped(t *testing.T) {
 // seconds.
 func newRESTNoRetry(t *testing.T, mux *githubapi.MockTransport) *githubapi.REST {
 	t.Helper()
-	r, err := githubapi.NewREST(
+	rest, err := githubapi.NewREST(
 		config.NewToken("MOCKED_TOKEN"),
 		"http://mock.localhost",
 		httpx.Options{Transport: mux, DisableRetries: true},
@@ -183,7 +182,7 @@ func newRESTNoRetry(t *testing.T, mux *githubapi.MockTransport) *githubapi.REST 
 	if err != nil {
 		t.Fatalf("NewREST: %v", err)
 	}
-	return r
+	return rest
 }
 
 // TestRun_DropClassification verifies that a repo whose views cannot be
@@ -209,11 +208,11 @@ func TestRun_DropClassification(t *testing.T) {
 		{"server error", githubapi.MockResponse{Status: http.StatusInternalServerError, Body: []byte(`{"message":"internal server error"}`)}, "(failed)", "1/2", "forbidden"},
 		{"decode failure", githubapi.MockResponse{Status: http.StatusOK, Body: []byte(`not-json`)}, "(failed)", "1/2", "forbidden"},
 	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			mux := scopeMux("repo")
-			mux.Set("GET", "/repos/octocat/alpha/traffic/views", c.alpha)
+			mux.Set("GET", "/repos/octocat/alpha/traffic/views", tc.alpha)
 			mux.SetJSON("GET", "/repos/octocat/beta/traffic/views", `{"count":50,"uniques":20}`)
 			data := plugins.NewData()
 			data.Computed.RepositoryList = []plugins.Repository{
@@ -240,11 +239,11 @@ func TestRun_DropClassification(t *testing.T) {
 				t.Fatalf("SnapshotErrors len = %d, want 1; errors: %v", len(errs), errs)
 			}
 			msg := errs[0].Error()
-			if !strings.Contains(msg, c.want) || !strings.Contains(msg, c.wantCount) {
-				t.Errorf("error should contain %q and %q; got %q", c.want, c.wantCount, msg)
+			if !strings.Contains(msg, tc.want) || !strings.Contains(msg, tc.wantCount) {
+				t.Errorf("error should contain %q and %q; got %q", tc.want, tc.wantCount, msg)
 			}
-			if strings.Contains(msg, c.notWant) {
-				t.Errorf("error must not contain %q; got %q", c.notWant, msg)
+			if strings.Contains(msg, tc.notWant) {
+				t.Errorf("error must not contain %q; got %q", tc.notWant, msg)
 			}
 		})
 	}

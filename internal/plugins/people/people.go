@@ -290,30 +290,30 @@ func fetchRepositoryPeople(ctx context.Context, rest *githubapi.REST, owner, rep
 
 func followersToPeople(nodes []*githubapi.UserFollowersUserFollowersUserConnectionNodesUser) []Person {
 	out := make([]Person, 0, len(nodes))
-	for _, n := range nodes {
-		if n == nil {
+	for _, node := range nodes {
+		if node == nil {
 			continue
 		}
 		name := ""
-		if n.Name != nil {
-			name = *n.Name
+		if node.Name != nil {
+			name = *node.Name
 		}
-		out = append(out, Person{Login: n.Login, Name: name, AvatarURL: n.AvatarUrl})
+		out = append(out, Person{Login: node.Login, Name: name, AvatarURL: node.AvatarUrl})
 	}
 	return out
 }
 
 func followingToPeople(nodes []*githubapi.UserFollowersUserFollowingUserConnectionNodesUser) []Person {
 	out := make([]Person, 0, len(nodes))
-	for _, n := range nodes {
-		if n == nil {
+	for _, node := range nodes {
+		if node == nil {
 			continue
 		}
 		name := ""
-		if n.Name != nil {
-			name = *n.Name
+		if node.Name != nil {
+			name = *node.Name
 		}
-		out = append(out, Person{Login: n.Login, Name: name, AvatarURL: n.AvatarUrl})
+		out = append(out, Person{Login: node.Login, Name: name, AvatarURL: node.AvatarUrl})
 	}
 	return out
 }

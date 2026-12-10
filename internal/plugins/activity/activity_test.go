@@ -703,13 +703,13 @@ func TestRun_PullRequestStats_DedupAcrossEvents(t *testing.T) {
 	if len(r.Events) != 3 {
 		t.Fatalf("Events len = %d, want 3", len(r.Events))
 	}
-	for i, e := range r.Events {
-		if e.Files == nil || e.Lines == nil {
-			t.Errorf("event[%d] missing stats: %+v", i, e)
+	for i, event := range r.Events {
+		if event.Files == nil || event.Lines == nil {
+			t.Errorf("event[%d] missing stats: %+v", i, event)
 			continue
 		}
-		if e.Files.Changed != 2 || e.Lines.Added != 34 || e.Lines.Deleted != 5 {
-			t.Errorf("event[%d] wrong stats: %+v", i, e)
+		if event.Files.Changed != 2 || event.Lines.Added != 34 || event.Lines.Deleted != 5 {
+			t.Errorf("event[%d] wrong stats: %+v", i, event)
 		}
 	}
 	if n := mux.pathCalls("/repos/octocat/beta/pulls/42"); n != 1 {

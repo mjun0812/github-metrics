@@ -156,15 +156,15 @@ func TestRun_ChartsUseLast14DailyBuckets(t *testing.T) {
 
 func TestRun_ChartsType(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		input map[string]any
 		want  string
 	}{
 		{nil, "classic"},
 		{map[string]any{"plugin_stargazers_charts_type": "graph"}, "graph"},
 	} {
-		if r := runWith(t, c.input); r.Charts.Type != c.want {
-			t.Errorf("inputs %v: Charts.Type = %q, want %q", c.input, r.Charts.Type, c.want)
+		if r := runWith(t, tc.input); r.Charts.Type != tc.want {
+			t.Errorf("inputs %v: Charts.Type = %q, want %q", tc.input, r.Charts.Type, tc.want)
 		}
 	}
 }

@@ -237,19 +237,19 @@ func TestResolveOutputWriter_FilePath_MkdirP(t *testing.T) {
 
 // equalAny is a forgiving equality for map values that may differ in
 // integer width (yaml.v3 → int vs literal int).
-func equalAny(a, b any) bool {
-	switch av := a.(type) {
+func equalAny(got, want any) bool {
+	switch av := got.(type) {
 	case int:
-		if bv, ok := b.(int); ok {
+		if bv, ok := want.(int); ok {
 			return av == bv
 		}
-		if bv, ok := b.(int64); ok {
+		if bv, ok := want.(int64); ok {
 			return int64(av) == bv
 		}
 	case int64:
-		if bv, ok := b.(int); ok {
+		if bv, ok := want.(int); ok {
 			return av == int64(bv)
 		}
 	}
-	return a == b
+	return got == want
 }
