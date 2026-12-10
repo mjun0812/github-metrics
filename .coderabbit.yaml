@@ -1,5 +1,8 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
 reviews:
+  # Post the summary in CodeRabbit's own comment instead of appending it to
+  # the pull request description, which belongs to the author.
+  high_level_summary_in_walkthrough: true
   # Goldens, doc samples and generated code produce large diffs that eat
   # into the per-review file limit without being reviewable.
   path_filters:
