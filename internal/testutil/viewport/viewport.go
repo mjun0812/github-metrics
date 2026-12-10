@@ -18,9 +18,15 @@ var (
 
 	// sectionRe matches the nested viewport chrome.WrapSection opens
 	// around every section. Its width="100%" resolves to the card width;
-	// the viewBox carries the section's self-reported height.
-	sectionRe = regexp.MustCompile(`(<g data-section="[^"]*"><svg xmlns="http://www.w3.org/2000/svg") width="100%"`)
+	// the viewBox carries the section's self-reported height. The
+	// wrapping <g> may carry further attributes (the repository header
+	// adds data-template).
+	sectionRe = regexp.MustCompile(`(<g data-section="[^"]*"[^>]*><svg xmlns="http://www.w3.org/2000/svg") width="100%"`)
 )
+
+// viewportOpen is how every full-width nested viewport starts. Each one
+// must be a section sectionRe recognizes, or it would go unchecked.
+const viewportOpen = `<svg xmlns="http://www.w3.org/2000/svg" width="100%"`
 
 // margin is how far past the card's right and bottom edges the canvas
 // is extended so content escaping the card becomes visible.
@@ -36,7 +42,8 @@ const margin = 200
 func AssertNotClipped(t *testing.T, r *render.Resvg, svg []byte) {
 	t.Helper()
 	root := rootRe.FindSubmatch(svg)
-	if root == nil || !sectionRe.Match(svg) {
+	sections := len(sectionRe.FindAllIndex(svg, -1))
+	if root == nil || sections == 0 || sections != bytes.Count(svg, []byte(viewportOpen)) {
 		t.Fatalf("card does not have the expected root / section viewport markup")
 	}
 	var w, h int
