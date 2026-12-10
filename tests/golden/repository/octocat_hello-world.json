@@ -50,6 +50,7 @@
     },
     "contributors": {
       "base": "",
+      "categories": null,
       "contributions": false,
       "head": "",
       "list": [],

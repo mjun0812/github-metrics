@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -22,13 +23,15 @@ import (
 const Name = "contributors"
 
 // Plugin is the singleton registered with the global plugin registry.
-var Plugin plugins.Plugin = &contributorsPlugin{}
+var Plugin plugins.Plugin = &contributorsPlugin{clone: cloneHistory}
 
 func init() {
 	plugins.Register(Plugin)
 }
 
-type contributorsPlugin struct{}
+type contributorsPlugin struct {
+	clone cloneFunc
+}
 
 func (p *contributorsPlugin) Name() string { return Name }
 
@@ -47,6 +50,9 @@ type Result struct {
 	// render a "stats pending" indicator instead of misleading ++0 --0
 	// chips when contributions mode is enabled.
 	StatsPending bool `json:"stats_pending,omitempty"`
+	// Categories is the "categories" section, set only when Sections
+	// requests it.
+	Categories []Category `json:"categories,omitempty"`
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
@@ -104,6 +110,12 @@ func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 				pc.Data.AppendError(fmt.Errorf("contributors: /stats/contributors unavailable for %s/%s (stats fetch failed)", r.Owner, r.Name))
 			}
 		}
+		var categories []Category
+		if slices.Contains(in.sections, "categories") &&
+			pluginutil.ExtrasEnabled(pc.Inputs, "extras.metrics.run.tempdir") &&
+			pluginutil.ExtrasEnabled(pc.Inputs, "extras.metrics.run.git") {
+			categories = p.categories(ctx, pc, r, list)
+		}
 		return &Result{
 			Mode:          mode,
 			Contributions: in.contributions,
@@ -112,6 +124,7 @@ func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 			Base:          defaultString(in.base, r.DefaultBranch),
 			Head:          defaultString(in.head, "HEAD"),
 			StatsPending:  statsPending,
+			Categories:    categories,
 		}, nil
 	}
 	reason, _ := plugins.RequireRepoMode(pc, Name)
@@ -126,6 +139,28 @@ func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		List:          []Contributor{},
 		Sections:      []string{},
 	}, nil
+}
+
+// categories computes the "categories" section. It clones the
+// repository, which is why Run calls it only when that section is
+// requested.
+func (p *contributorsPlugin) categories(ctx context.Context, pc *plugins.PluginContext, r *plugins.Repo, list []Contributor) []Category {
+	specs, err := parseCategories(pc.Inputs["plugin_contributors_categories"])
+	if err != nil {
+		pc.Data.AppendError(fmt.Errorf("contributors: %w", err))
+		return nil
+	}
+	logins := make([]string, 0, len(list))
+	for _, c := range list {
+		logins = append(logins, c.Login)
+	}
+	url := "https://github.com/" + r.Owner + "/" + r.Name + ".git"
+	categories, err := categorize(ctx, p.clone, url, logins, specs)
+	if err != nil {
+		pc.Data.AppendError(fmt.Errorf("contributors: categories of %s/%s: %w", r.Owner, r.Name, err))
+		return nil
+	}
+	return categories
 }
 
 type rawContributor struct {
