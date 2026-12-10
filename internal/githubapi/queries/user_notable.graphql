@@ -36,6 +36,9 @@ query UserNotable(
         }
         stargazerCount
         forkCount
+        watchers {
+          totalCount
+        }
         isFork
         isPrivate
         defaultBranchRef {
