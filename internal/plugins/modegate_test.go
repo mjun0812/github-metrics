@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"strings"
 	"testing"
 )
 
@@ -51,29 +52,31 @@ func (stub profileProvider) Profile(context.Context) (*Profile, error) { return 
 
 func TestIsOrganization(t *testing.T) {
 	t.Parallel()
-	lookupErr := errors.New("lookup failed")
 	tests := map[string]struct {
-		pc      *PluginContext
-		want    bool
-		wantErr error
+		provider Provider
+		want     bool
+		warns    bool
 	}{
-		"user": {pc: &PluginContext{Provider: profileProvider{
+		"user": {provider: profileProvider{
 			profile: &Profile{Kind: ProfileKindUser, User: &User{Login: "octocat"}},
-		}}},
-		"organization": {pc: &PluginContext{Provider: profileProvider{
+		}},
+		"organization": {provider: profileProvider{
 			profile: &Profile{Kind: ProfileKindOrganization, Organization: &Organization{Login: "octo-org"}},
-		}}, want: true},
-		"lookup error": {pc: &PluginContext{Provider: profileProvider{err: lookupErr}}, wantErr: lookupErr},
+		}, want: true},
+		"lookup error": {provider: profileProvider{err: errors.New("lookup failed")}, warns: true},
+		"no provider":  {},
 	}
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			got, err := IsOrganization(context.Background(), tc.pc)
-			if !errors.Is(err, tc.wantErr) {
-				t.Fatalf("err = %v, want %v", err, tc.wantErr)
-			}
-			if got != tc.want {
+			var logs strings.Builder
+			logger := slog.New(slog.NewTextHandler(&logs, nil))
+			if got := IsOrganization(context.Background(), tc.provider, logger); got != tc.want {
 				t.Errorf("IsOrganization = %v, want %v", got, tc.want)
+			}
+			warned := strings.Contains(logs.String(), "level=WARN") && strings.Contains(logs.String(), "lookup failed")
+			if warned != tc.warns {
+				t.Errorf("warning logged = %v, want %v; logs: %s", warned, tc.warns, logs.String())
 			}
 		})
 	}

@@ -89,11 +89,7 @@ func (p *calendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		}, nil
 	}
 	// Calendars are user-only; an organization has no contribution calendar.
-	isOrg, err := plugins.IsOrganization(ctx, pc)
-	if err != nil {
-		return nil, fmt.Errorf("calendar: %w", err)
-	}
-	if isOrg {
+	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
 		return &Result{
 			Skipped:       true,
 			SkippedReason: "not applicable to organizations",

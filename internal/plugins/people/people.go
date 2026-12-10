@@ -135,13 +135,7 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	size := readPeopleSize(pc.Inputs)
 	shuffle := pluginutil.ReadBool(pc.Inputs, "plugin_people_shuffle")
 
-	isOrg := false
-	if repo == nil {
-		var err error
-		if isOrg, err = plugins.IsOrganization(ctx, pc); err != nil {
-			return nil, fmt.Errorf("people: %w", err)
-		}
-	}
+	isOrg := repo == nil && plugins.IsOrganization(ctx, pc.Provider, pc.Logger)
 
 	out := make(map[string][]Person, len(types))
 	counts := make(map[string]int)

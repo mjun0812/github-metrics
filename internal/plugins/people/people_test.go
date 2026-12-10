@@ -160,9 +160,10 @@ func TestRun_Shuffle(t *testing.T) {
 		{nil, []string{"alice", "bob"}},
 	} {
 		pc := &plugins.PluginContext{
-			Data:    plugins.NewData(),
-			Inputs:  map[string]any{"user": "octocat", "plugin_people": true, "plugin_people_shuffle": tc.shuffle},
-			GraphQL: newGQL(t, followersBody),
+			Data:     plugins.NewData(),
+			Inputs:   map[string]any{"user": "octocat", "plugin_people": true, "plugin_people_shuffle": tc.shuffle},
+			GraphQL:  newGQL(t, followersBody),
+			Provider: dataprovidertest.NewCountingMock(),
 		}
 		out, err := people.NewPluginWithShuffle(reverse).Run(context.Background(), pc)
 		if err != nil {
@@ -172,6 +173,30 @@ func TestRun_Shuffle(t *testing.T) {
 		if got[0] != tc.want[0] || got[1] != tc.want[1] {
 			t.Errorf("shuffle=%v: followers = %v, want %v", tc.shuffle, got, tc.want)
 		}
+	}
+}
+
+// TestRun_ProfileErrorRunsAsUser checks a failed profile lookup leaves
+// the login treated as a user, so followers and following still come
+// from their own query instead of the section failing.
+func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
+	t.Parallel()
+	provider := dataprovidertest.NewCountingMock()
+	provider.ProfileFn = func(context.Context) (*plugins.Profile, error) { return nil, errors.New("502 Bad Gateway") }
+	provider.UserFn = func(context.Context) (*plugins.User, error) { return nil, errors.New("502 Bad Gateway") }
+	pc := &plugins.PluginContext{
+		Data:     plugins.NewData(),
+		Inputs:   map[string]any{"user": "octocat", "plugin_people": true},
+		GraphQL:  newGQL(t, followersBody),
+		Provider: provider,
+	}
+	out, err := people.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*people.Result)
+	if len(r.Types["followers"]) != 2 || len(r.Types["following"]) != 1 {
+		t.Errorf("followers/following = %d/%d, want 2/1", len(r.Types["followers"]), len(r.Types["following"]))
 	}
 }
 
@@ -662,9 +687,10 @@ func orgProvider() *dataprovidertest.CountingMock {
 	return mock
 }
 
-// TestRun_ProfileErrorFails verifies a failed account-kind lookup fails
-// the plugin instead of silently treating the login as a user.
-func TestRun_ProfileErrorFails(t *testing.T) {
+// TestRun_ProfileErrorSkipsMembers verifies a failed account-kind lookup
+// treats the login as a user, so the organization-only members query is
+// not sent.
+func TestRun_ProfileErrorSkipsMembers(t *testing.T) {
 	t.Parallel()
 	mux := mocks.NewGraphQLMux(t)
 	mock := dataprovidertest.NewCountingMock()
@@ -681,8 +707,8 @@ func TestRun_ProfileErrorFails(t *testing.T) {
 	)
 	pc.Provider = mock
 
-	if _, err := people.Plugin.Run(context.Background(), pc); err == nil {
-		t.Fatal("Run: want error when the profile lookup fails")
+	if _, err := people.Plugin.Run(context.Background(), pc); err != nil {
+		t.Fatalf("Run: %v", err)
 	}
 	if calls := mux.Calls("OrganizationMembers"); calls != 0 {
 		t.Errorf("OrganizationMembers called %d times, want 0", calls)

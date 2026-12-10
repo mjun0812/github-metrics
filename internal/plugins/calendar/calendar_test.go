@@ -53,6 +53,32 @@ func run(t *testing.T, cal *plugins.ContributionCalendar, inputs map[string]any)
 	return out.(*calendar.Result)
 }
 
+// TestRun_ProfileErrorRunsAsUser checks a failed profile lookup leaves
+// the login treated as a user, so the calendar still renders.
+func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
+	t.Parallel()
+	provider := dataprovidertest.NewCountingMock()
+	provider.ProfileFn = func(context.Context) (*plugins.Profile, error) { return nil, errors.New("502 Bad Gateway") }
+	provider.UserFn = func(context.Context) (*plugins.User, error) { return nil, errors.New("502 Bad Gateway") }
+	provider.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
+		return &plugins.ContributionCalendar{TotalContributions: 1, Weeks: []plugins.ContributionWeek{
+			{Days: []plugins.ContributionDay{{Date: "2026-12-01", ContributionCount: 1}}},
+		}}, nil
+	}
+	pc := &plugins.PluginContext{
+		Data:     plugins.NewData(),
+		Inputs:   map[string]any{"user": "octocat", "plugin_calendar": true},
+		Provider: provider,
+	}
+	out, err := calendar.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r := out.(*calendar.Result); r.Skipped || len(r.Years) == 0 {
+		t.Errorf("Skipped = %v (%s), years = %d; want the calendar rendered", r.Skipped, r.SkippedReason, len(r.Years))
+	}
+}
+
 func TestRun_NoCalendar_Skipped(t *testing.T) {
 	t.Parallel()
 	r := run(t, nil, nil)
@@ -502,20 +528,18 @@ func TestRun_OrganizationSkipped(t *testing.T) {
 	}
 }
 
-// TestRun_ProfileErrorFails verifies a failed account-kind lookup fails
-// the plugin instead of rendering as if the login were a user.
-func TestRun_ProfileErrorFails(t *testing.T) {
+// TestRun_NoProviderUsesComputedCalendar verifies a context built
+// without a Provider renders from Data.Computed.ContributionCalendar.
+func TestRun_NoProviderUsesComputedCalendar(t *testing.T) {
 	t.Parallel()
-	mock := dataprovidertest.NewCountingMock()
-	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
-		return nil, errors.New("profile unavailable")
+	data := plugins.NewData()
+	data.Computed.ContributionCalendar = makeCal([]int{2025})
+	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{"plugin_calendar": true}}
+	out, err := calendar.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
 	}
-	pc := &plugins.PluginContext{
-		Inputs:   map[string]any{"plugin_calendar": true},
-		Data:     plugins.NewData(),
-		Provider: mock,
-	}
-	if _, err := calendar.Plugin.Run(context.Background(), pc); err == nil {
-		t.Fatal("Run: want error when the profile lookup fails")
+	if result := out.(*calendar.Result); result.Skipped || len(result.Years) == 0 {
+		t.Errorf("Result = %+v, want the computed calendar rendered", result)
 	}
 }

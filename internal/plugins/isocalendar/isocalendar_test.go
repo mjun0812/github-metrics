@@ -148,6 +148,30 @@ func TestRun_OrganizationSkipped(t *testing.T) {
 	}
 }
 
+// TestRun_ProfileErrorRunsAsUser checks a failed profile lookup leaves
+// the login treated as a user, so the isocalendar still renders.
+func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
+	t.Parallel()
+	mock := dataprovidertest.NewCountingMock()
+	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) { return nil, errors.New("502 Bad Gateway") }
+	mock.UserFn = func(context.Context) (*plugins.User, error) { return nil, errors.New("502 Bad Gateway") }
+	mock.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
+		return makeCalendar(26, func(w, d int) int { return 1 }), nil
+	}
+	pc := &plugins.PluginContext{
+		Inputs:   map[string]any{"user": "octocat", "plugin_isocalendar": true},
+		Data:     plugins.NewData(),
+		Provider: mock,
+	}
+	out, err := isocalendar.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r := out.(*isocalendar.Result); r.Skipped || r.Sum == 0 {
+		t.Errorf("Skipped = %v (%s), sum = %d; want the isocalendar rendered", r.Skipped, r.SkippedReason, r.Sum)
+	}
+}
+
 // TestRun_DurationVariantWindow pins the only difference between the two
 // documented variants (#467): the duration input selects the window
 // width — half-year keeps the most-recent 26 weeks, full-year keeps 53.
@@ -240,23 +264,5 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	}
 	if n := rest.TotalCalls(); n != 0 {
 		t.Errorf("REST calls = %d, want 0", n)
-	}
-}
-
-// TestRun_ProfileErrorFails verifies a failed account-kind lookup fails
-// the plugin instead of rendering as if the login were a user.
-func TestRun_ProfileErrorFails(t *testing.T) {
-	t.Parallel()
-	mock := dataprovidertest.NewCountingMock()
-	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
-		return nil, errors.New("profile unavailable")
-	}
-	pc := &plugins.PluginContext{
-		Inputs:   map[string]any{"plugin_isocalendar": true},
-		Data:     plugins.NewData(),
-		Provider: mock,
-	}
-	if _, err := isocalendar.Plugin.Run(context.Background(), pc); err == nil {
-		t.Fatal("Run: want error when the profile lookup fails")
 	}
 }
