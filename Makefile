@@ -132,6 +132,9 @@ update-golden:
 golden-png:
 	$(GO) run ./internal/tools/svg2png --out $(BIN_DIR)/golden-png tests/golden/classic/*.svg tests/golden/repository/*.svg
 
+vet:
+	$(GO) vet ./...
+
 lint:
 	golangci-lint run --timeout=10m
 	govulncheck ./...
