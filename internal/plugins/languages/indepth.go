@@ -82,12 +82,18 @@ type IndepthCloner interface {
 // gitCloner is the production cloner backed by go-git PlainCloneContext.
 type gitCloner struct{}
 
+// Clone makes a bare clone: analyzeRepository reads the HEAD tree from
+// the object store, so writing a working tree would be wasted I/O. It
+// also means no path is ever written, so names a filesystem would
+// refuse (aux.rs, docs/con.rst, which go-git rejects on every OS) do
+// not fail the clone.
 func (gitCloner) Clone(ctx context.Context, dst, url string) (string, error) {
-	_, err := gogit.PlainCloneContext(ctx, dst, false, &gogit.CloneOptions{
+	_, err := gogit.PlainCloneContext(ctx, dst, true, &gogit.CloneOptions{
 		URL:               url,
 		Depth:             1,
 		SingleBranch:      true,
 		ShallowSubmodules: true,
+		NoCheckout:        true,
 		Progress:          io.Discard,
 	})
 	if err != nil {
