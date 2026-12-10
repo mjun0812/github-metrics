@@ -90,15 +90,12 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	commentsLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_limit", 200)
 	issuesLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_limit_issues", 100)
 	// GitHub's GraphQL connections reject first > 100 with
-	// EXCESSIVE_PAGINATION, which fails the entire UserReactions query
-	// and blanks the card. The upstream plugin_reactions_limit default
-	// is 200, so clamp both connection sizes to GitHub's 100 ceiling. (#472)
-	if commentsLimit > 100 {
-		commentsLimit = 100
-	}
-	if issuesLimit > 100 {
-		issuesLimit = 100
-	}
+	// EXCESSIVE_PAGINATION and a negative first outright, either of
+	// which fails the entire UserReactions query and blanks the card.
+	// The upstream plugin_reactions_limit default is 200, so clamp both
+	// connection sizes to the 0..100 range GitHub accepts. (#472)
+	commentsLimit = min(max(commentsLimit, 0), 100)
+	issuesLimit = min(max(issuesLimit, 0), 100)
 	days := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_days", 0)
 	display := readDisplay(pc.Inputs)
 	details := readDetails(pc.Inputs)
