@@ -308,7 +308,9 @@ func resolveRepositories(ctx context.Context, pc *plugins.PluginContext) []plugi
 		return nil
 	}
 	if pc.Provider != nil {
-		if repos, err := pc.Provider.Repositories(ctx); err == nil && repos != nil {
+		// Upstream starlists does not read the base list, so forks stay in
+		// whatever repositories_forks says.
+		if repos, err := pc.Provider.AllRepositories(ctx); err == nil && repos != nil {
 			return repos
 		}
 	}

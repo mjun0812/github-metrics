@@ -517,7 +517,7 @@ func TestProvider_RepositorySummary_IncludesIssuesAndPullRequests(t *testing.T) 
 	tr := newCountingTransport()
 	tr.setResponse("User", userResponseBody)
 	tr.setResponse("UserRepositories", userRepositoriesResponseBody)
-	p := newProviderWith(t, tr)
+	p := newProviderWithOpts(t, tr, dataprovider.Options{IncludeForks: true})
 
 	summary, err := p.RepositorySummary(context.Background())
 	if err != nil {
@@ -532,6 +532,45 @@ func TestProvider_RepositorySummary_IncludesIssuesAndPullRequests(t *testing.T) 
 	}
 	if got, want := summary.Forked, 1; got != want {
 		t.Errorf("Forked: got %d, want %d (count of nodes with isFork=true)", got, want)
+	}
+}
+
+// TestProvider_Forks follows upstream's repositories_forks: forks stay
+// out of Repositories and every RepositorySummary total unless
+// IncludeForks is set, while AllRepositories always has them.
+func TestProvider_Forks(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		include                             bool
+		repos, count, stars, issues, forked int
+	}{
+		{false, 1, 1, 10, 5, 0},
+		{true, 2, 2, 30, 7, 1},
+	} {
+		tr := newCountingTransport()
+		tr.setResponse("User", userResponseBody)
+		tr.setResponse("UserRepositories", userRepositoriesResponseBody)
+		p := newProviderWithOpts(t, tr, dataprovider.Options{IncludeForks: tc.include})
+		ctx := context.Background()
+		repos, err := p.Repositories(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		all, err := p.AllRepositories(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		summary, err := p.RepositorySummary(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(repos) != tc.repos || len(all) != 2 {
+			t.Errorf("include=%v: %d repositories, %d in all; want %d and 2", tc.include, len(repos), len(all), tc.repos)
+		}
+		if summary.Count != tc.count || summary.Stargazers != tc.stars || summary.Issues != tc.issues || summary.Forked != tc.forked {
+			t.Errorf("include=%v: count %d stars %d issues %d forked %d; want %d %d %d %d",
+				tc.include, summary.Count, summary.Stargazers, summary.Issues, summary.Forked, tc.count, tc.stars, tc.issues, tc.forked)
+		}
 	}
 }
 
@@ -763,7 +802,7 @@ func newProviderNoHTTPRetry(t *testing.T, transport http.RoundTripper) *dataprov
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", "", gql, nil, nil, dataprovider.Options{})
+	return dataprovider.New("octocat", "", gql, nil, nil, dataprovider.Options{IncludeForks: true})
 }
 
 // TestProvider_RepoResult_BatchOneRecoversAfterHalvingPhase is the #748

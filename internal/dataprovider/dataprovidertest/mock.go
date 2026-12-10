@@ -27,6 +27,8 @@ type CountingMock struct {
 	CachedContribToFn   func() (int, bool)
 	OrganizationFn      func(ctx context.Context) (*plugins.Organization, error)
 	RepositoriesFn      func(ctx context.Context) ([]plugins.Repository, error)
+	// AllRepositoriesFn defaults to Repositories.
+	AllRepositoriesFn   func(ctx context.Context) ([]plugins.Repository, error)
 	RepositorySummaryFn func(ctx context.Context) (*plugins.ComputedRepositories, error)
 	CommitCalendarFn    func(ctx context.Context) (*plugins.ContributionCalendar, error)
 	CachedCalendarFn    func() (*plugins.ContributionCalendar, bool)
@@ -116,6 +118,14 @@ func (m *CountingMock) Repositories(ctx context.Context) ([]plugins.Repository, 
 		return m.RepositoriesFn(ctx)
 	}
 	return []plugins.Repository{}, nil
+}
+
+// AllRepositories implements plugins.Provider.
+func (m *CountingMock) AllRepositories(ctx context.Context) ([]plugins.Repository, error) {
+	if m.AllRepositoriesFn != nil {
+		return m.AllRepositoriesFn(ctx)
+	}
+	return m.Repositories(ctx)
 }
 
 // RepositorySummary implements plugins.Provider.

@@ -178,7 +178,8 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 			// repositories_skip_private (#656) is a cross-plugin filter
 			// honoured by the account-wide paging fetch in fetch.go.
 			// Repo-mode (synthesizeRepoResult) bypasses it.
-			SkipPrivate: pluginutil.TruthyInput(inputs, "repositories_skip_private"),
+			SkipPrivate:  pluginutil.TruthyInput(inputs, "repositories_skip_private"),
+			IncludeForks: pluginutil.TruthyInput(inputs, "repositories_forks"),
 		},
 	)
 

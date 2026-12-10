@@ -62,6 +62,10 @@ func (p *providerStub) Organization(context.Context) (*plugins.Organization, err
 
 func (p *providerStub) Repositories(context.Context) ([]plugins.Repository, error) { return nil, nil }
 
+func (p *providerStub) AllRepositories(context.Context) ([]plugins.Repository, error) {
+	return nil, nil
+}
+
 func (p *providerStub) RepositorySummary(context.Context) (*plugins.ComputedRepositories, error) {
 	return nil, nil
 }

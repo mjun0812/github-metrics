@@ -200,3 +200,50 @@ func TestComputeJSON_OrganizationAccount(t *testing.T) {
 // canonical -update flag (see comment above). Other golden tests
 // look it up via flag.Lookup.
 var _ = updateGolden
+
+// TestComputeJSON_RepositoriesForks checks repositories_forks reaches
+// the shared repository totals: forks stay out of computed.repositories
+// unless it is set, as upstream's base fetch.
+func TestComputeJSON_RepositoriesForks(t *testing.T) {
+	t.Parallel()
+	const repos = `{"data":{"user":{"repositories":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
+		{"databaseId":1,"id":"R1","name":"alpha","nameWithOwner":"octocat/alpha","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"stargazerCount":100,"forkCount":10,"watchers":{"totalCount":5}},
+		{"databaseId":2,"id":"R2","name":"beta","nameWithOwner":"octocat/beta","url":"https://github.com/octocat/beta","isPrivate":false,"isFork":true,"stargazerCount":50,"forkCount":3,"watchers":{"totalCount":2}}
+	]}}}}`
+	for _, tc := range []struct {
+		forks                     any
+		count, stargazers, forked float64
+	}{
+		{nil, 1, 100, 0},
+		{"no", 1, 100, 0},
+		{"yes", 2, 150, 1},
+	} {
+		deps, _ := newEngineDeps(t, map[string]string{"User": userOctocat, "UserRepositories": repos})
+		inputs := map[string]any{}
+		if tc.forks != nil {
+			inputs["repositories_forks"] = tc.forks
+		}
+		res, err := engine.Compute(context.Background(), engine.Request{
+			Login:   "octocat",
+			Format:  "json",
+			Account: plugins.AccountUser,
+			Inputs:  inputs,
+		}, deps)
+		if err != nil {
+			t.Fatalf("Compute: %v", err)
+		}
+		var out struct {
+			Computed struct {
+				Repositories map[string]any `json:"repositories"`
+			} `json:"computed"`
+		}
+		if err := json.Unmarshal(res.Output, &out); err != nil {
+			t.Fatalf("Unmarshal: %v", err)
+		}
+		r := out.Computed.Repositories
+		if r["count"] != tc.count || r["stargazers"] != tc.stargazers || r["forked"] != tc.forked {
+			t.Errorf("repositories_forks=%v: computed.repositories = %v, want count %v, stargazers %v, forked %v",
+				tc.forks, r, tc.count, tc.stargazers, tc.forked)
+		}
+	}
+}
