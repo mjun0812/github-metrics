@@ -69,12 +69,12 @@ type fakeCloner struct {
 	sources       map[string]string // URL -> source dir
 	failURLs      map[string]error
 	delay         time.Duration
-	cloneCallback func(url string)
+	cloneCallback func(ctx context.Context, url string)
 }
 
 func (f *fakeCloner) Clone(ctx context.Context, dst, url string) (string, error) {
 	if f.cloneCallback != nil {
-		f.cloneCallback(url)
+		f.cloneCallback(ctx, url)
 	}
 	if f.delay > 0 {
 		select {
@@ -201,10 +201,14 @@ func TestIndepth_RepoTimeout(t *testing.T) {
 			"https://github.com/octocat/slow.git": srcOK,
 			"https://github.com/octocat/fast.git": srcOK,
 		},
-		// Per-call delay distinguished by URL via callback.
-		cloneCallback: func(url string) {
+		// The slow clone outlasts its per-repo timeout: it waits until
+		// that timeout cancels it (or a fallback, should none apply).
+		cloneCallback: func(ctx context.Context, url string) {
 			if strings.Contains(url, "slow") {
-				time.Sleep(200 * time.Millisecond)
+				select {
+				case <-ctx.Done():
+				case <-time.After(10 * time.Second):
+				}
 			}
 		},
 	}
@@ -213,7 +217,8 @@ func TestIndepth_RepoTimeout(t *testing.T) {
 		{NameWithOwner: "octocat/fast"},
 	}
 	pc := newIndepthPC(t, cln, repos, map[string]any{
-		"plugin_languages_analysis_timeout_repositories": "50ms",
+		// Wide enough for the fast clone on a loaded CI runner.
+		"plugin_languages_analysis_timeout_repositories": "1s",
 	})
 	out, _ := languages.IndepthPlugin.Run(context.Background(), pc)
 	r := out.(*languages.IndepthResult)
