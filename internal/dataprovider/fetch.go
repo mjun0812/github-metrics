@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net"
-	"strings"
+	"net/http"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
@@ -69,10 +71,10 @@ func (p *Provider) fetchProfile(ctx context.Context) (*plugins.Profile, error) {
 		}, nil
 	}
 
-	// If the user lookup failed with a transient error, surface that
+	// If the user lookup failed transiently or timed out, surface that
 	// directly so callers see the real cause instead of a misleading
 	// "organization not found".
-	if userErr != nil && isTransient(userErr) {
+	if userErr != nil && (isTransient(userErr) || queryTooHeavy(userErr)) {
 		return nil, fmt.Errorf("dataprovider: user(%q): %w", p.login, userErr)
 	}
 
@@ -221,20 +223,44 @@ func totalCount[T any, C interface {
 	return c.GetTotalCount()
 }
 
-// fetchRepoResult drives the batch-halving repository paging loop and
-// folds the per-node accumulator + aggregated totals into a repoResult.
-// Mirrors the base plugin's prior populateRepositories: on full
-// completion it returns the accumulator with a nil error. On a
-// non-transient failure, or after batch=1 exhausts its retry budget of
-// maxConsecutiveAttempts consecutive transient failures, it returns the
-// partial result gathered so far together with a non-nil error.
+// fetchRepoResult drives the repository paging loop and folds the
+// per-node accumulator + aggregated totals into a repoResult. Mirrors
+// the base plugin's prior populateRepositories: on full completion it
+// returns the accumulator with a nil error. On any other failure it
+// returns the partial result gathered so far together with a non-nil
+// error.
 //
-// The transient batch-halving phase (100→50→25→…→1) does not draw on
-// that budget: each halving step is a distinct, self-terminating
-// recovery attempt, so the retry counter is spent only once batch has
-// bottomed out at 1. This gives batch=1 the full budget to ride out a
-// transient burst (e.g. a run of 503s) instead of being cut off after a
-// single failure by attempts consumed while halving.
+// A page that fails because the query is too heavy (queryTooHeavy) is
+// fetched again with the batch halved
+// (100→50→25→12→6→3→1). The batch never grows back: the size that
+// worked is kept for the rest of the walk, as later pages cost about
+// the same. A page that still fails at batch=1 ends the walk: by then
+// GitHub has failed a page at every batch size, so another round is
+// unlikely to succeed soon, and every remaining page would cost a
+// request per repository.
+//
+// Pages are fetched WithoutRetryOn 502 and 504, the statuses of
+// GitHub's GraphQL timeout, so the first one halves the batch at once
+// instead of repeating a query that cannot finish in time. Other
+// failures (500, 503, transport errors, rate limits) get the HTTP
+// client's retries with backoff, then end the walk: a smaller page does
+// not help while GitHub is unavailable.
+//
+// Observed 2026-12-10 against api.github.com, for a user with 1697
+// repositories:
+//   - Before WithoutRetryOn, a page of 100 hit GitHub's GraphQL
+//     timeout (502 Bad Gateway after ~10-11s) on all five HTTP-level
+//     attempts, spending about a minute repeating a query that could
+//     not succeed.
+//   - Every page cost ~150ms per repository whatever its size, so a
+//     page of ~65 or more crosses the ~10s limit and page size barely
+//     changes throughput; each timed-out page wastes ~11s instead.
+//   - Halving (100 failed, then 34 pages of 50 at ~7.6s each) took 270s
+//     of paging. Shrinking by 3/4 instead took 290s: 100, 75 and one of
+//     56 timed out before it settled at 42. Halving fails fewest pages.
+//   - In a later run both 100 and 50 timed out (502 after ~11s each), and
+//     68 pages of 25 took ~4.1s each (~165ms per repository): the cost
+//     varies between runs, so no fixed starting batch is always safe.
 func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 	prof, err := p.Profile(ctx)
 	if err != nil {
@@ -243,12 +269,14 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 	isUser := prof.Kind == plugins.ProfileKindUser
 	state := &repoPagingState{batch: defaultRepoBatch}
 
-	const maxConsecutiveAttempts = 6
-	batchOneAttempts := 0
 	for {
-		hasNext, endCursor, ferr := p.fetchOneRepoPage(ctx, isUser, state)
+		pageCtx := httpx.WithoutRetryOn(ctx, http.StatusBadGateway, http.StatusGatewayTimeout)
+		pageStart := time.Now()
+		hasNext, endCursor, ferr := p.fetchOneRepoPage(pageCtx, isUser, state)
+		elapsed := time.Since(pageStart).Round(time.Millisecond)
 		if ferr == nil {
-			batchOneAttempts = 0
+			p.logger.Debug("dataprovider: repositories page fetched",
+				"login", p.login, "batch", state.batch, "elapsed", elapsed, "fetched", len(state.acc))
 			if !hasNext || endCursor == nil || *endCursor == "" {
 				return state.result(), nil
 			}
@@ -256,20 +284,16 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 			state.cursor = &cursor
 			continue
 		}
-		if !isTransient(ferr) {
+		if !queryTooHeavy(ferr) {
 			return state.result(), fmt.Errorf("dataprovider: repositories(%q): %w", p.login, ferr)
 		}
-		if state.batch > 1 {
-			state.batch /= 2
-			if state.batch < 1 {
-				state.batch = 1
-			}
-			continue
+		if state.batch == 1 {
+			return state.result(), fmt.Errorf("dataprovider: repositories(%q): page failed at batch=1 after %v: %w", p.login, elapsed, ferr)
 		}
-		batchOneAttempts++
-		if batchOneAttempts >= maxConsecutiveAttempts {
-			return state.result(), fmt.Errorf("dataprovider: repositories(%q): batch=1 failed after %d retries: %w", p.login, batchOneAttempts, ferr)
-		}
+		next := max(state.batch/2, 1)
+		p.logger.Warn("dataprovider: repositories page failed; halving batch",
+			"login", p.login, "batch", state.batch, "next_batch", next, "elapsed", elapsed, "err", ferr)
+		state.batch = next
 	}
 }
 
@@ -293,7 +317,9 @@ func (p *Provider) synthesizeRepoResult(ctx context.Context) (*repoResult, error
 		return &repoResult{repos: nil, summary: &plugins.ComputedRepositories{}}, nil
 	}
 	syntheticRepo := plugins.Repository{
-		NameWithOwner: r.Owner + "/" + r.Name,
+		NameWithOwner: r.NameWithOwner(),
+		DatabaseID:    r.DatabaseID,
+		Visibility:    visibilityFromIsPrivate(r.IsPrivate),
 		Description:   r.Description,
 		Stars:         r.Stargazers,
 		Forks:         r.Forks,
@@ -408,7 +434,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			if p.skipPrivate && node.IsPrivate {
 				continue
 			}
-			repo := repositoryFromUserNode(node)
+			repo := p.redact(repositoryFromUserNode(node))
 			state.all = append(state.all, repo)
 			// repositories_forks: as upstream's base fetch, forks stay out
 			// of the list and every total unless the input is set.
@@ -478,7 +504,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 		if p.skipPrivate && node.IsPrivate {
 			continue
 		}
-		repo := repositoryFromOrgNode(node)
+		repo := p.redact(repositoryFromOrgNode(node))
 		state.all = append(state.all, repo)
 		// repositories_forks: as upstream's base fetch, forks stay out
 		// of the list and every total unless the input is set.
@@ -607,33 +633,48 @@ func previousSundayUTC(t time.Time) time.Time {
 	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
 }
 
-// isTransient mirrors base.isTransient so dataprovider can apply the
-// same batch-halving heuristic without depending on the base package.
+// isTransient reports whether err is a failure that repeating the same
+// GraphQL request later can succeed past: a 500 or 503
+// (httpx.StatusError.Transient). A query too heavy for GitHub's time
+// limit is not transient; see queryTooHeavy.
 //
-// Note: githubapi.ErrEmptyGraphQLResponse is deliberately excluded from
-// the transient set. GitHub emits the `{"data": null}` shape from its
-// secondary rate limit path (see #732); the block self-heals on the
-// server side and additional retries (batch-halving or otherwise) only
-// add load to the exact quota that just rejected us. Propagate the
-// error instead so the plugin can surface a real signal.
+// Note: githubapi.ErrEmptyGraphQLResponse is deliberately excluded. GitHub
+// emits the `{"data": null}` shape from its secondary rate limit path (see
+// #732); the block self-heals on the server side and additional retries
+// (batch-halving or otherwise) only add load to the exact quota that just
+// rejected us. Propagate the error instead so the plugin can surface a
+// real signal.
 func isTransient(err error) bool {
 	if err == nil {
 		return false
 	}
+	var serr *httpx.StatusError
+	return errors.As(err, &serr) && serr.Transient()
+}
+
+// queryTooHeavy reports whether err is GitHub giving up on a GraphQL
+// query that ran past its execution time limit (about 10s). Repeating
+// the query fails the same way; asking for less (a smaller page) can
+// succeed. GitHub reports it as a 502 Bad Gateway, or 504 Gateway
+// Timeout, after about 10s.
+//
+// A 200 response with an empty or cut-off body fails genqlient's JSON
+// decode with a bare io.EOF (or io.ErrUnexpectedEOF). Observed 2026-12-10
+// against api.github.com: after a page of 100 repositories hit the
+// timeout (502), the batch-50 request failed this way about 11s later,
+// which looks like the same limit.
+//
+// A network timeout, the HTTP client's own deadline expiring before
+// GitHub answered, is counted too: a query too slow to finish is its
+// likely cause.
+func queryTooHeavy(err error) bool {
 	var nerr net.Error
 	if errors.As(err, &nerr) && nerr.Timeout() {
 		return true
 	}
-	msg := err.Error()
-	for _, marker := range []string{
-		"500", "502", "503", "504",
-		"Internal Server Error", "Bad Gateway",
-		"Service Unavailable", "Gateway Timeout",
-		"i/o timeout", "context deadline exceeded",
-	} {
-		if strings.Contains(msg, marker) {
-			return true
-		}
+	var serr *httpx.StatusError
+	if errors.As(err, &serr) {
+		return serr.StatusCode == http.StatusBadGateway || serr.StatusCode == http.StatusGatewayTimeout
 	}
-	return false
+	return errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF)
 }

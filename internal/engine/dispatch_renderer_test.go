@@ -12,6 +12,7 @@ import (
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/render"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
@@ -168,5 +169,43 @@ func TestDispatch_UnknownFormat(t *testing.T) {
 	var ufe *xerrors.UnsupportedFormatError
 	if !errors.As(err, &ufe) {
 		t.Errorf("expected *UnsupportedFormatError, got %T: %v", err, err)
+	}
+}
+
+// namingTemplate is stubTemplate emitting a private repository's name.
+type namingTemplate struct{ stubTemplate }
+
+func (namingTemplate) Run(_ context.Context, _ *templates.PartialContext) (string, error) {
+	return `<svg id="metrics-end"><text>alice/payroll</text><a href="https://github.com/alice/payroll"/></svg>`, nil
+}
+
+// TestDispatch_SVG_RedactsPrivateRepositories verifies the SVG output
+// replaces the names of the run's private repositories by their
+// aliases, unless the mode is show.
+func TestDispatch_SVG_RedactsPrivateRepositories(t *testing.T) {
+	t.Parallel()
+	for mode, want := range map[privacy.Mode]string{
+		privacy.Redact: `<text>(private 42)</text><a href="https://github.com/(private 42)"/>`,
+		privacy.Show:   `<text>alice/payroll</text><a href="https://github.com/alice/payroll"/>`,
+	} {
+		data := plugins.NewData()
+		private := privacy.New(mode)
+		data.SetPrivateRepos(private)
+		private.Name("alice/payroll", "42", true)
+		out, _, err := dispatchOutput(
+			context.Background(),
+			Request{Format: "svg", Template: "naming"},
+			Deps{Logger: slog.Default()},
+			namingTemplate{},
+			data,
+			&templates.PartialContext{Logger: slog.Default()},
+			&Result{},
+		)
+		if err != nil {
+			t.Fatalf("%s: dispatchOutput(svg): %v", mode, err)
+		}
+		if !bytes.Contains(out, []byte(want)) {
+			t.Errorf("%s: SVG = %s, want %s", mode, out, want)
+		}
 	}
 }

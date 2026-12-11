@@ -29,6 +29,7 @@ import (
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // RecentName is the canonical plugin slug for the recent sub-mode.
@@ -64,7 +65,17 @@ type RecentResult struct {
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
-func (r *RecentResult) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *RecentResult) IsSkipped() bool { return result != nil && result.Skipped }
+
+// ForJSON leaves private repositories out of Repos under privacy.Omit.
+func (result *RecentResult) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.Repos = plugins.OmitPrivateNames(result.Repos)
+	return &shown
+}
 
 type recentInputs struct {
 	days       int
@@ -215,7 +226,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	for _, pe := range pushes {
-		if pe.CreatedAt.Before(cutoff) || in.standard.skipped.Has(pe.Repo.Name) {
+		if pe.CreatedAt.Before(cutoff) || pluginutil.RepoSkipped(pc.Data.PrivateRepos(), pe.Repo.Name, in.standard.skipped) {
 			continue
 		}
 		if _, seen := seenRepos[pe.Repo.Name]; !seen {
@@ -230,7 +241,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		// of upstream metrics.
 		if shas := pe.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
-				files, err := fetchCommitFiles(ctx, pc, pe.Repo.Name, sha)
+				files, err := fetchCommitFiles(ctx, pc, pe.Repo.RESTPath(), sha)
 				if err != nil {
 					// Best-effort: a single commit miss should not abort
 					// the whole walk. Record once on Data.Errors so
@@ -243,7 +254,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			}
 			continue
 		}
-		files, pushCommits, err := fetchPushFiles(ctx, pc, pe.Repo.Name, pe.BeforeSHA, pe.HeadSHA)
+		files, pushCommits, err := fetchPushFiles(ctx, pc, pe.Repo.RESTPath(), pe.BeforeSHA, pe.HeadSHA)
 		if err != nil {
 			// Best-effort: a single push miss should not abort the walk.
 			pc.Data.AppendError(fmt.Errorf("languages.recent: push %s (%s..%s): %w",
@@ -342,8 +353,11 @@ func pushEvents(ctx context.Context, pc *plugins.PluginContext, load int, cutoff
 	}), nil
 }
 
-func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repo, sha string) ([]rawCommitFile, error) {
-	path := fmt.Sprintf("/repos/%s/commits/%s", repo, sha)
+func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, base, sha string) ([]rawCommitFile, error) {
+	if base == "" {
+		return nil, fmt.Errorf("languages.recent: repository without REST path")
+	}
+	path := base + "/commits/" + sha
 	body, resp, err := pc.REST.Get(ctx, path, nil)
 	if err != nil {
 		return nil, err
@@ -382,15 +396,15 @@ type rawCompare struct {
 // the events feed. New-branch pushes carry an all-zero `before` with
 // nothing to diff from, so fall back to the head commit alone. The int
 // result is the number of commits the push covers.
-func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, repo, before, head string) ([]rawCommitFile, int, error) {
+func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, base, before, head string) ([]rawCommitFile, int, error) {
 	if head == "" {
 		return nil, 0, nil
 	}
-	if pluginutil.IsZeroSHA(before) {
-		files, err := fetchCommitFiles(ctx, pc, repo, head)
+	if pluginutil.IsZeroSHA(before) || base == "" {
+		files, err := fetchCommitFiles(ctx, pc, base, head)
 		return files, 1, err
 	}
-	path := fmt.Sprintf("/repos/%s/compare/%s...%s", repo, before, head)
+	path := fmt.Sprintf("%s/compare/%s...%s", base, before, head)
 	body, resp, err := pc.REST.Get(ctx, path, nil)
 	if err != nil {
 		return nil, 0, err

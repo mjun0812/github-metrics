@@ -13,6 +13,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -28,6 +29,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // IndepthName is the canonical plugin slug for the indepth sub-mode.
@@ -62,8 +64,21 @@ type IndepthResult struct {
 	Errors    []string               `json:"errors,omitempty"`
 }
 
+// ForJSON leaves the entries of private repositories out of
+// Repositories, Analyzed and Errors under privacy.Omit.
+func (result *IndepthResult) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.Repositories = plugins.OmitPrivateEntries(result.Repositories)
+	shown.Analyzed = plugins.OmitPrivateNames(result.Analyzed)
+	shown.Errors = plugins.OmitPrivateMessages(result.Errors)
+	return &shown
+}
+
 // IsSkipped lets the classic dispatcher detect the skipped path.
-func (r *IndepthResult) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *IndepthResult) IsSkipped() bool { return result != nil && result.Skipped }
 
 // LanguageBytes carries per-language byte and line totals.
 type LanguageBytes struct {
@@ -170,6 +185,15 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	overall, overallCancel := context.WithTimeout(ctx, in.timeoutTotal)
 	defer overallCancel()
 
+	logger := pc.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	start := time.Now()
+	logger.Info("languages.indepth: analyzing repositories",
+		"repositories", len(repos), "concurrency", in.concurrency,
+		"timeout_repository", in.timeoutRepo, "timeout_total", in.timeoutTotal)
+
 	var (
 		mu       sync.Mutex
 		bytesSum = map[string]int64{}
@@ -177,50 +201,91 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		perRepo  = map[string]LanguageBytes{}
 		errs     []string
 		analyzed []string
+		finished int
 	)
+	// Progress is logged at Info every progressStep finished
+	// repositories (about every 5%), so a long run shows it is moving.
+	progressStep := max(len(repos)/20, 1)
+	// finish records one repository's outcome and logs it. err is nil on
+	// success. It must be called with mu held. A private repository is
+	// named by its alias (privacy.Alias).
+	finish := func(repo plugins.Repository, stage string, repoStart time.Time, err error) {
+		finished++
+		name := repo.NameWithOwner
+		elapsed := time.Since(repoStart).Round(time.Millisecond)
+		logged := slog.String("repository", name)
+		if err != nil {
+			errs = append(errs, fmt.Sprintf("%s: %s: %v", name, stage, err))
+			logger.Warn("languages.indepth: repository failed",
+				logged, "stage", stage, "elapsed", elapsed,
+				"finished", finished, "repositories", len(repos), "err", err)
+		} else {
+			analyzed = append(analyzed, name)
+			logger.Debug("languages.indepth: repository analyzed",
+				logged, "elapsed", elapsed,
+				"finished", finished, "repositories", len(repos))
+		}
+		if finished%progressStep == 0 && finished < len(repos) {
+			logger.Info("languages.indepth: progress",
+				"finished", finished, "repositories", len(repos),
+				"analyzed", len(analyzed), "failed", len(errs),
+				"elapsed", time.Since(start).Round(time.Second))
+		}
+	}
 
-	g, gctx := errgroup.WithContext(overall)
-	g.SetLimit(in.concurrency)
+	var group errgroup.Group
+	group.SetLimit(in.concurrency)
 
 	for _, repo := range repos {
 		repo := repo
-		g.Go(func() error {
-			// Honor the overall deadline.
-			select {
-			case <-gctx.Done():
+		group.Go(func() error {
+			// The overall timeout stops new repositories from starting.
+			// One already started runs on under its own timeout instead
+			// of being cut off, so the work done on it is not lost.
+			if overall.Err() != nil {
 				return nil
-			default:
 			}
+			repoStart := time.Now()
 
 			tmp, err := os.MkdirTemp("", "metrics-indepth-")
 			if err != nil {
 				mu.Lock()
-				errs = append(errs, fmt.Sprintf("%s: mkdir: %v", repo.NameWithOwner, err))
+				finish(repo, "mkdir", repoStart, err)
 				mu.Unlock()
 				return nil
 			}
-			defer func() { _ = os.RemoveAll(tmp) }()
+			defer func() {
+				if rerr := os.RemoveAll(tmp); rerr != nil {
+					logger.Warn("languages.indepth: temporary clone not removed",
+						"repository", repo.NameWithOwner, "dir", tmp, "err", rerr)
+				}
+			}()
 
-			// 0 disables the per-repository timeout, as upstream.
-			repoCtx, cancel := gctx, context.CancelFunc(func() {})
+			// A repository timeout of 0 disables it, as upstream.
+			repoCtx, cancel := ctx, context.CancelFunc(func() {})
 			if in.timeoutRepo > 0 {
-				repoCtx, cancel = context.WithTimeout(gctx, in.timeoutRepo)
+				repoCtx, cancel = context.WithTimeout(ctx, in.timeoutRepo)
 			}
 			defer cancel()
 
 			cloneURL := repoCloneURL(repo)
+			// A private repository is named by its alias; the provider
+			// recorded where to clone it.
+			if privateURL := pc.Data.PrivateRepos().CloneURL(repo.NameWithOwner); privateURL != "" {
+				cloneURL = privateURL
+			}
 			cloneDir, err := cln.Clone(repoCtx, tmp, cloneURL)
 			if err != nil {
 				mu.Lock()
-				errs = append(errs, fmt.Sprintf("%s: clone: %v", repo.NameWithOwner, err))
+				finish(repo, "clone", repoStart, err)
 				mu.Unlock()
 				return nil
 			}
 
-			langs, err := analyzeRepository(repoCtx, cloneDir)
+			langs, err := analyzeRepository(repoCtx, cloneDir, logger.With("repository", repo.NameWithOwner))
 			if err != nil {
 				mu.Lock()
-				errs = append(errs, fmt.Sprintf("%s: analyze: %v", repo.NameWithOwner, err))
+				finish(repo, "analyze", repoStart, err)
 				mu.Unlock()
 				return nil
 			}
@@ -233,13 +298,30 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			for lang, n := range langs.Lines {
 				linesSum[lang] += n
 			}
-			analyzed = append(analyzed, repo.NameWithOwner)
+			finish(repo, "", repoStart, nil)
 			mu.Unlock()
 			return nil
 		})
 	}
 
-	_ = g.Wait()
+	_ = group.Wait()
+
+	// Repositories not started before the overall timeout, or before
+	// the caller canceled, are in neither analyzed nor errs; report them
+	// so the output and the log show the analysis was cut short.
+	done, failed := logger.Info, len(errs)
+	if notStarted := len(repos) - finished; notStarted > 0 {
+		done = logger.Warn
+		reason := fmt.Sprintf("analysis timeout (%v) reached", in.timeoutTotal)
+		if cause := context.Cause(ctx); cause != nil {
+			reason = cause.Error()
+		}
+		errs = append(errs, fmt.Sprintf("%d of %d repositories not analyzed: %s",
+			notStarted, len(repos), reason))
+	}
+	done("languages.indepth: finished",
+		"repositories", len(repos), "analyzed", len(analyzed), "failed", failed,
+		"not_started", len(repos)-finished, "elapsed", time.Since(start).Round(time.Second))
 
 	sort.Strings(analyzed)
 	if perRepo == nil {
@@ -302,9 +384,16 @@ func rankIndepth(totals map[string]int64, repos []plugins.Repository, in inputs)
 	return favorites, other
 }
 
+// largeFileSize is the size above which analyzeRepository counts a
+// file's bytes under the language of its extension, without reading it
+// for content detection or lines.
+const largeFileSize = 1 << 20
+
 // analyzeRepository walks HEAD's tree of the given clone directory and
-// returns language byte and line totals computed via go-enry over each blob.
-func analyzeRepository(ctx context.Context, dir string) (LanguageBytes, error) {
+// returns language byte and line totals computed via go-enry over each
+// blob. A blob it cannot read is skipped with a warning on logger, and
+// one warning tells how many large files were counted by extension.
+func analyzeRepository(ctx context.Context, dir string, logger *slog.Logger) (LanguageBytes, error) {
 	repo, err := gogit.PlainOpen(dir)
 	if err != nil {
 		return LanguageBytes{}, fmt.Errorf("open repo: %w", err)
@@ -323,6 +412,7 @@ func analyzeRepository(ctx context.Context, dir string) (LanguageBytes, error) {
 	}
 
 	langs := LanguageBytes{Bytes: map[string]int64{}, Lines: map[string]int64{}}
+	largeFiles, largeBytes := 0, int64(0)
 	err = tree.Files().ForEach(func(f *object.File) error {
 		select {
 		case <-ctx.Done():
@@ -332,7 +422,9 @@ func analyzeRepository(ctx context.Context, dir string) (LanguageBytes, error) {
 		// Skip enormous files; go-enry filename mode handles most
 		// signals cheaply, but reading multi-MB blobs into memory is
 		// wasted work.
-		if f.Size > 1<<20 {
+		if f.Size > largeFileSize {
+			largeFiles++
+			largeBytes += f.Size
 			lang, _ := enry.GetLanguageByExtension(f.Name)
 			if lang != "" {
 				langs.Bytes[lang] += f.Size
@@ -343,8 +435,11 @@ func analyzeRepository(ctx context.Context, dir string) (LanguageBytes, error) {
 		if readErr != nil {
 			// Unreadable blob (corrupt object, etc.) → skip this file
 			// but keep walking. The other blobs in the tree still
-			// contribute to the per-language totals.
-			return nil //nolint:nilerr // best-effort: skip unreadable blobs, keep walking.
+			// contribute to the per-language totals. The blob is logged
+			// by hash, as a private repository's file paths can say
+			// what it holds.
+			logger.Warn("languages.indepth: unreadable blob skipped", "blob", f.Hash.String(), "err", readErr)
+			return nil
 		}
 		lang := enry.GetLanguage(filepath.Base(f.Name), []byte(content))
 		if lang == "" {
@@ -356,6 +451,11 @@ func analyzeRepository(ctx context.Context, dir string) (LanguageBytes, error) {
 	})
 	if err != nil {
 		return LanguageBytes{}, err
+	}
+	// Once per repository, so one with many large files is not noisy.
+	if largeFiles > 0 {
+		logger.Warn("languages.indepth: large files counted by extension only, without lines",
+			"files", largeFiles, "bytes", largeBytes, "size_over", largeFileSize)
 	}
 	return langs, nil
 }

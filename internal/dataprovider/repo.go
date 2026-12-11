@@ -11,6 +11,7 @@ import (
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // fetchRepo populates a *plugins.Repo for the M7 repository template
@@ -53,12 +54,14 @@ func (p *Provider) fetchRepo(ctx context.Context) (*plugins.Repo, error) {
 	out := &plugins.Repo{
 		Owner:         login,
 		Name:          r.Name,
+		DatabaseID:    derefString(r.FullDatabaseId),
 		Description:   derefString(r.Description),
 		CreatedAt:     r.CreatedAt,
 		DiskUsageKB:   derefInt(r.DiskUsage),
 		Stargazers:    r.StargazerCount,
 		Forks:         r.ForkCount,
 		IsArchived:    r.IsArchived,
+		IsPrivate:     r.IsPrivate,
 		DefaultBranch: refName(r.DefaultBranchRef),
 	}
 	if r.Watchers != nil {
@@ -114,19 +117,28 @@ func (p *Provider) fetchRepo(ctx context.Context) (*plugins.Repo, error) {
 		out.Calendar = recentDaysFromWeeks(cal.Weeks, recentContributionDays)
 	}
 
+	// A private repository is named by its alias (privacy.Alias), with
+	// no description, so no plugin sees its name; its REST paths use its
+	// ID and its clone URL is recorded.
+	if alias := p.private.Name(out.Owner+"/"+r.Name, out.DatabaseID, r.IsPrivate); privacy.IsAlias(alias) {
+		p.private.SetCloneURL(alias, "https://github.com/"+out.Owner+"/"+r.Name+".git")
+		out.Name, out.Description = alias, ""
+	}
+	plugins.WarnMissingDatabaseID(p.logger, "dataprovider", out.NameWithOwner(), out.DatabaseID)
+
 	// REST fallbacks — best-effort.
-	if p.rest != nil {
-		if n, lerr := fetchContributorsCount(ctx, p.rest, out.Owner, r.Name); lerr == nil {
+	if base := out.RESTPath(); p.rest != nil && base != "" {
+		if n, lerr := fetchContributorsCount(ctx, p.rest, base); lerr == nil {
 			out.Contributors = n
 		} else {
 			p.logger.Warn("fetchRepo: contributors REST best-effort failure",
-				"owner", out.Owner, "repo", r.Name, "err", lerr)
+				"repo", out.NameWithOwner(), "err", lerr)
 		}
-		if n, lerr := fetchRecentCommitCount(ctx, p.rest, out.Owner, r.Name); lerr == nil {
+		if n, lerr := fetchRecentCommitCount(ctx, p.rest, base); lerr == nil {
 			out.Activity.RecentCommits = n
 		} else {
 			p.logger.Warn("fetchRepo: commits REST best-effort failure",
-				"owner", out.Owner, "repo", r.Name, "err", lerr)
+				"repo", out.NameWithOwner(), "err", lerr)
 		}
 	}
 
@@ -153,8 +165,8 @@ func refName(ref *githubapi.RepositoryRepositoryDefaultBranchRef) string {
 // `per_page=1&anon=true` and reading the total page count from the
 // `Link: ...; rel="last"` header. Falls back to length of the returned
 // JSON array when no Link header is present (single-page repos).
-func fetchContributorsCount(ctx context.Context, rest *githubapi.REST, owner, repo string) (int, error) {
-	path := fmt.Sprintf("/repos/%s/%s/contributors?per_page=1&anon=true", owner, repo)
+func fetchContributorsCount(ctx context.Context, rest *githubapi.REST, base string) (int, error) {
+	path := base + "/contributors?per_page=1&anon=true"
 	body, resp, err := rest.Get(ctx, path, nil)
 	if err != nil {
 		return 0, err
@@ -184,9 +196,9 @@ func fetchContributorsCount(ctx context.Context, rest *githubapi.REST, owner, re
 // fetchRecentCommitCount returns the number of commits on the
 // repository's default branch in the last 30 days, capped at 100 (one
 // REST page). A 409 means the repo is empty.
-func fetchRecentCommitCount(ctx context.Context, rest *githubapi.REST, owner, repo string) (int, error) {
+func fetchRecentCommitCount(ctx context.Context, rest *githubapi.REST, base string) (int, error) {
 	since := time.Now().UTC().AddDate(0, 0, -30).Format(time.RFC3339)
-	path := fmt.Sprintf("/repos/%s/%s/commits?per_page=100&since=%s", owner, repo, since)
+	path := base + "/commits?per_page=100&since=" + since
 	body, resp, err := rest.Get(ctx, path, nil)
 	if err != nil {
 		return 0, err

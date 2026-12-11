@@ -141,7 +141,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 	skippedRepos := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_habits_skipped")
 	events = slices.DeleteFunc(events, func(e plugins.Event) bool {
-		return skippedRepos.Has(e.Repo.Name)
+		return pluginutil.RepoSkipped(pc.Data.PrivateRepos(), e.Repo.Name, skippedRepos)
 	})
 	if len(events) == 0 {
 		return skipped("no recent commits"), nil
@@ -231,7 +231,7 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 		}
 		if shas := e.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
-				files, err := fetchCommitFiles(ctx, pc, e.Repo.Name, sha)
+				files, err := fetchCommitFiles(ctx, pc, e.Repo.RESTPath(), sha)
 				if err != nil {
 					pc.Data.AppendError(fmt.Errorf("habits: commit %s/%s: %w", e.Repo.Name, sha, err))
 					continue
@@ -240,7 +240,7 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 			}
 			continue
 		}
-		files, err := fetchPushFiles(ctx, pc, e.Repo.Name, e.BeforeSHA, e.HeadSHA)
+		files, err := fetchPushFiles(ctx, pc, e.Repo.RESTPath(), e.BeforeSHA, e.HeadSHA)
 		if err != nil {
 			pc.Data.AppendError(fmt.Errorf("habits: push %s: %w", e.Repo.Name, err))
 			continue
@@ -316,8 +316,11 @@ type rawCompare struct {
 }
 
 // fetchCommitFiles loads the per-file change list for a single commit.
-func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repo, sha string) ([]rawCommitFile, error) {
-	path := fmt.Sprintf("/repos/%s/commits/%s", repo, sha)
+func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, base, sha string) ([]rawCommitFile, error) {
+	if base == "" {
+		return nil, fmt.Errorf("habits: repository without REST path")
+	}
+	path := base + "/commits/" + sha
 	body, resp, err := pc.REST.Get(ctx, path, nil)
 	if err != nil {
 		return nil, err
@@ -341,14 +344,14 @@ func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repo, sha 
 // payload.commits (which GitHub frequently omits from the events feed).
 // New-branch pushes carry an all-zero `before`, so fall back to the head
 // commit alone. Mirrors languages.recent's fetchPushFiles.
-func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, repo, before, head string) ([]rawCommitFile, error) {
+func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, base, before, head string) ([]rawCommitFile, error) {
 	if head == "" {
 		return nil, nil
 	}
-	if pluginutil.IsZeroSHA(before) {
-		return fetchCommitFiles(ctx, pc, repo, head)
+	if pluginutil.IsZeroSHA(before) || base == "" {
+		return fetchCommitFiles(ctx, pc, base, head)
 	}
-	path := fmt.Sprintf("/repos/%s/compare/%s...%s", repo, before, head)
+	path := fmt.Sprintf("%s/compare/%s...%s", base, before, head)
 	body, resp, err := pc.REST.Get(ctx, path, nil)
 	if err != nil {
 		return nil, err

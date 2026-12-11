@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"net"
-	"net/url"
 	"sort"
 	"strings"
 	"time"
@@ -18,6 +17,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Name is the canonical plugin slug.
@@ -47,7 +47,17 @@ type Result struct {
 
 // IsSkipped lets the classic dispatcher detect the skipped path
 // uniformly across plugins.
-func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *Result) IsSkipped() bool { return result != nil && result.Skipped }
+
+// ForJSON leaves the events of private repositories out of Events under privacy.Omit.
+func (result *Result) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.Events = plugins.OmitPrivate(result.Events, func(event ActivityEvent) string { return event.Repo })
+	return &shown
+}
 
 // ActivityEvent mirrors one entry from the upstream events array.
 type ActivityEvent struct {
@@ -67,6 +77,9 @@ type ActivityEvent struct {
 	// request. It travels with the event because the feed is not ordered
 	// by created_at, so the sort moves events.
 	prNumber int
+	// prBase is the REST path of the pull request's repository, by ID
+	// when it is private, as its name is then an alias.
+	prBase string
 }
 
 // EventFiles mirrors upstream event.files (PR change counts).
@@ -164,7 +177,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	// budget on events that get dropped by limit.
 	events := make([]ActivityEvent, 0, len(raws))
 	for _, raw := range raws {
-		if in.skipped.Has(raw.Repo.Name) {
+		if pluginutil.RepoSkipped(pc.Data.PrivateRepos(), raw.Repo.Name, in.skipped) {
 			continue
 		}
 		if !in.keepsCategory(raw.Type) || in.ignored.ignores(raw) {
@@ -189,6 +202,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		if raw.Type == plugins.EventTypePullRequest && raw.PullRequest != nil {
 			pr := raw.PullRequest
 			ae.prNumber = pr.Number
+			ae.prBase = raw.Repo.RESTPath()
 			if pr.Additions != 0 || pr.Deletions != 0 || pr.ChangedFiles != 0 {
 				// Rare: GitHub did populate the embedded stats.
 				ae.Files = &EventFiles{Changed: pr.ChangedFiles}
@@ -233,7 +247,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		key := prKey{repo: events[i].Repo, number: events[i].prNumber}
 		stats, cached := cache[key]
 		if !cached {
-			additions, deletions, changedFiles, err := fetchPullRequestStats(ctx, pc, key.repo, key.number)
+			additions, deletions, changedFiles, err := fetchPullRequestStats(ctx, pc, events[i].prBase, key.number)
 			if err != nil {
 				var rle *httpx.RateLimitedError
 				if errors.As(err, &rle) {
@@ -276,19 +290,17 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 // raw transport / decode / status failure so callers can errors.As it
 // against *httpx.RateLimitedError to distinguish rate-limit drops from
 // other failures (#531 surface-degradation contract).
-func fetchPullRequestStats(ctx context.Context, pc *plugins.PluginContext, repo string, number int) (int, int, int, error) {
+func fetchPullRequestStats(ctx context.Context, pc *plugins.PluginContext, base string, number int) (int, int, int, error) {
 	if pc == nil || pc.REST == nil {
 		return 0, 0, 0, fmt.Errorf("nil REST client")
 	}
 	if number <= 0 {
 		return 0, 0, 0, fmt.Errorf("invalid PR number %d", number)
 	}
-	owner, name, ok := splitRepo(repo)
-	if !ok {
-		return 0, 0, 0, fmt.Errorf("invalid repo %q", repo)
+	if base == "" {
+		return 0, 0, 0, fmt.Errorf("repository without REST path")
 	}
-	path := fmt.Sprintf("/repos/%s/%s/pulls/%d",
-		url.PathEscape(owner), url.PathEscape(name), number)
+	path := fmt.Sprintf("%s/pulls/%d", base, number)
 	body, resp, err := pc.REST.Get(ctx, path, nil)
 	if err != nil {
 		return 0, 0, 0, err
@@ -310,16 +322,6 @@ func fetchPullRequestStats(ctx context.Context, pc *plugins.PluginContext, repo 
 		return 0, 0, 0, fmt.Errorf("decode PR: %w", err)
 	}
 	return pr.Additions, pr.Deletions, pr.ChangedFiles, nil
-}
-
-// splitRepo parses "owner/name" into its parts. Returns ok=false when
-// the input is not the canonical two-segment form.
-func splitRepo(repo string) (string, string, bool) {
-	i := strings.IndexByte(repo, '/')
-	if i <= 0 || i == len(repo)-1 {
-		return "", "", false
-	}
-	return repo[:i], repo[i+1:], true
 }
 
 func parseInputs(in map[string]any) (inputs, error) {

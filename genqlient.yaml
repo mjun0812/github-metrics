@@ -14,6 +14,8 @@ package: githubapi
 # downstream code does not have to parse strings. URI stays as a string
 # alias because GitHub also occasionally returns relative paths.
 bindings:
+  BigInt:
+    type: string
   DateTime:
     type: time.Time
   URI:

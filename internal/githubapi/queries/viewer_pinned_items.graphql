@@ -6,6 +6,7 @@ query ViewerPinnedItems($first: Int!) {
         __typename
         ... on Repository {
           nameWithOwner
+          fullDatabaseId
           description
           url
           isPrivate

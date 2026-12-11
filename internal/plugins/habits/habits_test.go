@@ -133,13 +133,13 @@ func TestRun_NonPushFiltered(t *testing.T) {
 }
 
 func repoEv(repo string, when time.Time) eventfeed.Event {
-	return eventfeed.Event{Type: "PushEvent", Repo: eventfeed.Repo{Name: repo}, CreatedAt: when.UTC()}
+	return eventfeed.Event{Type: "PushEvent", Repo: eventfeed.Repo{Name: repo}, CreatedAt: when.UTC(), Public: true}
 }
 
 // pushTo renders a PushEvent to octocat/repo carrying payload.
 func pushTo(when time.Time, payload eventfeed.Payload) string {
 	return eventfeed.Feed(eventfeed.Event{
-		Type: "PushEvent", Repo: eventfeed.Repo{Name: "octocat/repo"}, CreatedAt: when, Payload: &payload,
+		Type: "PushEvent", Repo: eventfeed.Repo{Name: "octocat/repo"}, CreatedAt: when, Public: true, Payload: &payload,
 	})
 }
 
@@ -548,6 +548,35 @@ func TestRun_FromBoundsEvents(t *testing.T) {
 		}
 		if !tc.skipped && r.Charts.Hours[14] != tc.pushes {
 			t.Errorf("from %d: Hours[14] = %d, want %d pushes", tc.from, r.Charts.Hours[14], tc.pushes)
+		}
+	}
+}
+
+// A failed commit fetch is recorded without the name of a private
+// repository; a public one is still named.
+func TestRun_LanguageActivity_ErrorHidesPrivateRepo(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC().Format(time.RFC3339)
+	events := `[{"type":"PushEvent","created_at":"` + now + `","public":false,` +
+		`"repo":{"name":"octocat/secret"},"payload":{"commits":[{"sha":"abc123"}]}},` +
+		`{"type":"PushEvent","created_at":"` + now + `","public":true,` +
+		`"repo":{"name":"octocat/open"},"payload":{"commits":[{"sha":"def456"}]}}]`
+	pc := pcWithRoutes(t, map[string]string{"/users/octocat/events*": events}, nil)
+	if _, err := habits.Plugin.Run(context.Background(), pc); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	errs := pc.Data.SnapshotErrors()
+	msgs := make([]string, 0, len(errs))
+	for _, err := range errs {
+		msgs = append(msgs, err.Error())
+	}
+	joined := strings.Join(msgs, "\n")
+	if strings.Contains(joined, "octocat/secret") {
+		t.Errorf("errors name the private repository:\n%s", joined)
+	}
+	for _, want := range []string{"habits: commit (private)/abc123", "habits: commit octocat/open/def456"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("errors missing %q:\n%s", want, joined)
 		}
 	}
 }
