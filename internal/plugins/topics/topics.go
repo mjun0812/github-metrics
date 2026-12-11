@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/url"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -144,9 +145,9 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	// page implements all three declared sort methods server-side, so we
 	// pass the mapped parameter and preserve the returned order, exactly
 	// like upstream's browser-based navigation did.
-	url := fmt.Sprintf("https://github.com/stars/%s/topics?direction=desc&sort=%s",
-		login, pageSortParam(in.sort))
-	list, err := nav.Fetch(ctx, url)
+	pageURL := fmt.Sprintf("https://github.com/stars/%s/topics?direction=desc&sort=%s",
+		url.PathEscape(login), pageSortParam(in.sort))
+	list, err := nav.Fetch(ctx, pageURL)
 	if err != nil {
 		wrapped := fmt.Errorf("topics: %w", err)
 		// Network errors (timeouts, transient 5xx, context cancellation)

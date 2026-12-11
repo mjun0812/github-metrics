@@ -311,3 +311,17 @@ func repoRoot(t *testing.T) string {
 	t.Fatalf("could not find repo root from %s", cwd)
 	return ""
 }
+
+// TestRun_EscapesLoginInPageURL verifies a login holding URL
+// metacharacters stays one path segment of the topics page URL.
+func TestRun_EscapesLoginInPageURL(t *testing.T) {
+	t.Parallel()
+	nav := &fakeNavigator{}
+	pc := newPC(t, nav, map[string]any{"user": "a b/c?d#e"})
+	if _, err := topics.Plugin.Run(context.Background(), pc); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if want := "https://github.com/stars/a%20b%2Fc%3Fd%23e/topics?"; !strings.HasPrefix(nav.gotURL, want) {
+		t.Errorf("fetched %q, want it to start with %q", nav.gotURL, want)
+	}
+}

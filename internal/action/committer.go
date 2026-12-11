@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -156,13 +157,35 @@ func (c *Committer) runCommit(ctx context.Context) error {
 	}
 
 	// Step 4: commit.
-	if err := c.Policy.Do(ctx, func() error { return c.putContents(ctx, c.commitBranch(), prevSHA) }); err != nil {
+	if err := c.Policy.Do(ctx, func() error {
+		var putErr error
+		c.MetricsURL, putErr = c.putContents(ctx, c.commitBranch(), prevSHA)
+		return putErr
+	}); err != nil {
 		return fmt.Errorf("committer: putContents: %w", err)
 	}
-
-	c.MetricsURL = fmt.Sprintf("https://github.com/%s/%s/blob/%s/%s",
-		c.RepoOwner, c.RepoName, c.commitBranch(), c.Filename)
 	return nil
+}
+
+// escapeSegments escapes each "/"-separated segment of a branch name or
+// file path for use in a URL path, keeping the separators, so that
+// characters such as "#", "?" and "%" stay part of the name.
+func escapeSegments(name string) string {
+	segments := strings.Split(name, "/")
+	for idx, segment := range segments {
+		segments[idx] = url.PathEscape(segment)
+	}
+	return strings.Join(segments, "/")
+}
+
+// contentsPath returns the contents API path of Filename, read at
+// branch when one is given ("" reads the default branch).
+func (c *Committer) contentsPath(branch string) string {
+	path := fmt.Sprintf("/repos/%s/%s/contents/%s", c.RepoOwner, c.RepoName, escapeSegments(c.Filename))
+	if branch != "" {
+		path += "?ref=" + url.QueryEscape(branch)
+	}
+	return path
 }
 
 // commitBranch returns Branch when set, otherwise an empty string —
@@ -180,7 +203,7 @@ func (c *Committer) ensureBranch(ctx context.Context) error {
 		// Empty branch means "use default" — nothing to ensure.
 		return nil
 	}
-	path := fmt.Sprintf("/repos/%s/%s/git/refs/heads/%s", c.RepoOwner, c.RepoName, c.Branch)
+	path := fmt.Sprintf("/repos/%s/%s/git/refs/heads/%s", c.RepoOwner, c.RepoName, escapeSegments(c.Branch))
 	_, resp, err := c.REST.Get(ctx, path, nil)
 	if err != nil {
 		return wrapRetryable(err, resp)
@@ -202,11 +225,7 @@ func (c *Committer) ensureBranch(ctx context.Context) error {
 // /contents can do conflict detection. Returns "" + nil when the file
 // does not exist (404).
 func (c *Committer) fetchPreviousSHA(ctx context.Context) (string, error) {
-	path := fmt.Sprintf("/repos/%s/%s/contents/%s", c.RepoOwner, c.RepoName, c.Filename)
-	if c.Branch != "" {
-		path += "?ref=" + c.Branch
-	}
-	body, resp, err := c.REST.Get(ctx, path, nil)
+	body, resp, err := c.REST.Get(ctx, c.contentsPath(c.Branch), nil)
 	if err != nil {
 		return "", wrapRetryable(err, resp)
 	}
@@ -227,9 +246,9 @@ func (c *Committer) fetchPreviousSHA(ctx context.Context) (string, error) {
 
 // putContents issues PUT /repos/.../contents/<filename> to create or
 // update the rendered file in the target branch. branch may be empty
-// to commit to the default branch.
-func (c *Committer) putContents(ctx context.Context, branch, prevSHA string) error {
-	path := fmt.Sprintf("/repos/%s/%s/contents/%s", c.RepoOwner, c.RepoName, c.Filename)
+// to commit to the default branch. It returns GitHub's html_url for
+// the committed file, or "" when the response gives none.
+func (c *Committer) putContents(ctx context.Context, branch, prevSHA string) (string, error) {
 	payload := map[string]any{
 		"message": c.Message,
 		"content": base64.StdEncoding.EncodeToString(c.Body),
@@ -246,16 +265,25 @@ func (c *Committer) putContents(ctx context.Context, branch, prevSHA string) err
 	}
 	body, err := json.Marshal(payload)
 	if err != nil {
-		return err
+		return "", err
 	}
-	_, resp, err := c.REST.Put(ctx, path, body, nil)
+	respBody, resp, err := c.REST.Put(ctx, c.contentsPath(""), body, nil)
 	if err != nil {
-		return wrapRetryable(err, resp)
+		return "", wrapRetryable(err, resp)
 	}
 	if resp == nil || (resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusCreated) {
-		return fmt.Errorf("unexpected status %d committing %s", statusOf(resp), c.Filename)
+		return "", fmt.Errorf("unexpected status %d committing %s", statusOf(resp), c.Filename)
 	}
-	return nil
+	// GitHub's own link to the committed file.
+	var doc struct {
+		Content struct {
+			HTMLURL string `json:"html_url"`
+		} `json:"content"`
+	}
+	if json.Unmarshal(respBody, &doc) == nil {
+		return doc.Content.HTMLURL, nil
+	}
+	return "", nil
 }
 
 // runPullRequest implements the pull-request path.
@@ -312,7 +340,10 @@ func (c *Committer) runPullRequest(ctx context.Context, mergeMethod string) erro
 	if prevErr != nil {
 		return fmt.Errorf("committer: fetch previous on head: %w", prevErr)
 	}
-	if err := c.Policy.Do(ctx, func() error { return c.putContents(ctx, headBranch, prevSHA) }); err != nil {
+	if err := c.Policy.Do(ctx, func() error {
+		_, putErr := c.putContents(ctx, headBranch, prevSHA)
+		return putErr
+	}); err != nil {
 		return fmt.Errorf("committer: putContents head: %w", err)
 	}
 
@@ -389,7 +420,7 @@ func (c *Committer) resolveBaseBranch(ctx context.Context, baseBranch string) (s
 
 // fetchBranchSHA returns the object SHA at the tip of branch.
 func (c *Committer) fetchBranchSHA(ctx context.Context, branch string) (string, error) {
-	path := fmt.Sprintf("/repos/%s/%s/git/refs/heads/%s", c.RepoOwner, c.RepoName, branch)
+	path := fmt.Sprintf("/repos/%s/%s/git/refs/heads/%s", c.RepoOwner, c.RepoName, escapeSegments(branch))
 	body, resp, err := c.REST.Get(ctx, path, nil)
 	if err != nil {
 		return "", wrapRetryable(err, resp)
@@ -416,9 +447,7 @@ func (c *Committer) fetchBranchSHA(ctx context.Context, branch string) (string, 
 // lookup must target the freshly-created head branch, not the
 // configured committer_branch).
 func (c *Committer) fetchPreviousSHAOnBranch(ctx context.Context, branch string) (string, error) {
-	path := fmt.Sprintf("/repos/%s/%s/contents/%s?ref=%s",
-		c.RepoOwner, c.RepoName, c.Filename, branch)
-	body, resp, err := c.REST.Get(ctx, path, nil)
+	body, resp, err := c.REST.Get(ctx, c.contentsPath(branch), nil)
 	if err != nil {
 		return "", wrapRetryable(err, resp)
 	}

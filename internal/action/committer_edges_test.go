@@ -173,7 +173,7 @@ func TestCommitter_PutContentsIncludesBranchAndSHA(t *testing.T) {
 		Author:    CommitterAuthor{Name: "m", Email: "m@x"},
 		Body:      []byte(`<svg></svg>`),
 	}
-	if err := c.putContents(context.Background(), "main", "prevsha"); err != nil {
+	if _, err := c.putContents(context.Background(), "main", "prevsha"); err != nil {
 		t.Fatalf("putContents: %v", err)
 	}
 	var payload map[string]any

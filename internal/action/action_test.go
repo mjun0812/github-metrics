@@ -113,7 +113,7 @@ func (m *fakeREST) RoundTrip(req *http.Request) (*http.Response, error) {
 		if req.Method == http.MethodPut {
 			body, _ := io.ReadAll(req.Body)
 			m.putBodies[path] = body
-			return mkRespAction(req, http.StatusCreated, nil, `{"content":{"sha":"deadbeef"}}`), nil
+			return mkRespAction(req, http.StatusCreated, nil, `{"content":{"sha":"deadbeef","html_url":"https://github.com/o/r/blob/main/github-metrics.svg"}}`), nil
 		}
 	}
 	return mkRespAction(req, http.StatusNotFound, nil, `{}`), nil
