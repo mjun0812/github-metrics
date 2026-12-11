@@ -28,6 +28,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // IndepthName is the canonical plugin slug for the indepth sub-mode.
@@ -62,8 +63,21 @@ type IndepthResult struct {
 	Errors    []string               `json:"errors,omitempty"`
 }
 
+// ForJSON leaves the entries of private repositories out of
+// Repositories, Analyzed and Errors under privacy.Omit.
+func (result *IndepthResult) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.Repositories = plugins.OmitPrivateEntries(result.Repositories)
+	shown.Analyzed = plugins.OmitPrivateNames(result.Analyzed)
+	shown.Errors = plugins.OmitPrivateMessages(result.Errors)
+	return &shown
+}
+
 // IsSkipped lets the classic dispatcher detect the skipped path.
-func (r *IndepthResult) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *IndepthResult) IsSkipped() bool { return result != nil && result.Skipped }
 
 // LanguageBytes carries per-language byte and line totals.
 type LanguageBytes struct {
@@ -209,6 +223,11 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			defer cancel()
 
 			cloneURL := repoCloneURL(repo)
+			// A private repository is named by its alias; the provider
+			// recorded where to clone it.
+			if privateURL := pc.Data.PrivateRepos().CloneURL(repo.NameWithOwner); privateURL != "" {
+				cloneURL = privateURL
+			}
 			cloneDir, err := cln.Clone(repoCtx, tmp, cloneURL)
 			if err != nil {
 				mu.Lock()

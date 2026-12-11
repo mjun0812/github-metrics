@@ -19,6 +19,8 @@ type Repo struct {
 	OwnerAvatar string
 	// Name is the repository name (the part after `/`).
 	Name string
+	// DatabaseID is `repository.fullDatabaseId`, GitHub's repository ID.
+	DatabaseID string
 	// Description is the repo's about/description text (may be empty).
 	Description string
 	// CreatedAt is `repository.createdAt` — backs the base.header
@@ -63,6 +65,9 @@ type Repo struct {
 	// IsArchived flips on for archived repos so partials can either
 	// surface a badge or quietly skip the activity section.
 	IsArchived bool
+	// IsPrivate is set for a private repository, whose name is kept out
+	// of the logs (httpx.WithPrivateRepo).
+	IsPrivate bool
 	// SponsorshipsAsMaintainer mirrors `template.mjs:21` —
 	// `data.repo.sponsorshipsAsMaintainer = data.user.sponsorshipsAsMaintainer`.
 	// Copied from the user payload by the base plugin.

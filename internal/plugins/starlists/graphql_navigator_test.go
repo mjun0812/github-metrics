@@ -3,10 +3,12 @@ package starlists_test
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins/starlists"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // fakeGQL implements the minimal graphqlClient surface used by
@@ -72,7 +74,7 @@ func sampleResponse() *githubapi.UserListsResponse {
 func TestGraphQLNavigator_FetchListsAndRepos(t *testing.T) {
 	t.Parallel()
 	gql := &fakeGQL{resp: sampleResponse()}
-	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50)
+	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50, nil)
 
 	lists, err := nav.FetchLists(context.Background(), "")
 	if err != nil {
@@ -115,7 +117,7 @@ func TestGraphQLNavigator_FetchListsAndRepos(t *testing.T) {
 func TestGraphQLNavigator_Error(t *testing.T) {
 	t.Parallel()
 	gql := &fakeGQL{err: errors.New("502 bad gateway")}
-	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50)
+	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50, nil)
 
 	_, err := nav.FetchLists(context.Background(), "")
 	if err == nil {
@@ -136,12 +138,44 @@ func TestGraphQLNavigator_Error(t *testing.T) {
 func TestGraphQLNavigator_NilUser(t *testing.T) {
 	t.Parallel()
 	gql := &fakeGQL{resp: &githubapi.UserListsResponse{}}
-	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50)
+	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50, nil)
 	lists, err := nav.FetchLists(context.Background(), "")
 	if err != nil {
 		t.Fatalf("FetchLists: %v", err)
 	}
 	if len(lists) != 0 {
 		t.Errorf("len(lists) = %d, want 0", len(lists))
+	}
+}
+
+// TestGraphQLNavigator_PrivateRepositoryNamedByAlias asserts a private
+// repository in a list is named by its alias, without its description,
+// in both the list's repositories and its repository names.
+func TestGraphQLNavigator_PrivateRepositoryNamedByAlias(t *testing.T) {
+	t.Parallel()
+	resp := sampleResponse()
+	secret := resp.User.Lists.Nodes[0].Items.Nodes[1].(*githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository)
+	secret.IsPrivate, secret.FullDatabaseId, secret.Description = true, strPtr("42"), strPtr("internal")
+	private := privacy.New(privacy.Redact)
+	nav := starlists.NewGraphQLNavigator(&fakeGQL{resp: resp}, "octocat", 10, 50, private)
+
+	lists, err := nav.FetchLists(context.Background(), "")
+	if err != nil {
+		t.Fatalf("FetchLists: %v", err)
+	}
+	got := lists[0].Repositories
+	if len(got) != 2 || got[0].Name != "octocat/repo-a" || got[1].Name != "(private 42)" || got[1].Description != "" {
+		t.Errorf("Repositories = %+v, want octocat/repo-a and (private 42) without description", got)
+	}
+	repos, err := nav.FetchRepos(context.Background(), lists[0].URL)
+	if err != nil {
+		t.Fatalf("FetchRepos: %v", err)
+	}
+	if want := []string{"octocat/repo-a", "(private 42)"}; !slices.Equal(repos, want) {
+		t.Errorf("FetchRepos = %q, want %q", repos, want)
+	}
+	shown := (&starlists.Result{List: lists}).ForJSON(privacy.Omit).(*starlists.Result)
+	if len(shown.List[0].Repositories) != 1 || len(lists[0].Repositories) != 2 {
+		t.Errorf("omit: Repositories = %+v, want only octocat/repo-a, leaving the result as it was", shown.List[0].Repositories)
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/languages"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
 
@@ -413,5 +415,59 @@ func TestIndepth_CategoriesFilterRankedLanguages(t *testing.T) {
 				t.Errorf("JSON in favorites = %v, want %v (favorites %+v)", gotJSON, tc.wantJSON, r.Favorites)
 			}
 		})
+	}
+}
+
+// TestIndepth_ForJSONHidesPrivateRepositories asserts a private
+// repository, which the provider names by its alias, is cloned from the
+// URL the provider recorded, and that the JSON output leaves its
+// entries in repositories, analyzed and errors out under omit, while
+// the totals keep counting it.
+func TestIndepth_ForJSONHidesPrivateRepositories(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	src := makeRepo(t, filepath.Join(base, "src"), map[string]string{"main.go": "package main\n"})
+	cln := &fakeCloner{
+		sources: map[string]string{
+			"https://github.com/octocat/public.git": src,
+			"https://github.com/octocat/secret.git": src,
+		},
+		failURLs: map[string]error{"https://github.com/octocat/hidden.git": errors.New("octocat/hidden: denied")},
+	}
+	private := privacy.New(privacy.Omit)
+	repos := []plugins.Repository{
+		{NameWithOwner: "octocat/public", Visibility: "public", DatabaseID: "1"},
+		plugins.Repository{NameWithOwner: "octocat/secret", URL: "https://github.com/octocat/secret", Visibility: "private", DatabaseID: "42"}.Redact(private),
+		plugins.Repository{NameWithOwner: "octocat/hidden", URL: "https://github.com/octocat/hidden", Visibility: "private", DatabaseID: "43"}.Redact(private),
+	}
+	pc := newIndepthPC(t, cln, repos, nil)
+	pc.Data.SetPrivateRepos(private)
+	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*languages.IndepthResult)
+	if want := []string{"(private 42)", "octocat/public"}; !slices.Equal(result.Analyzed, want) {
+		t.Errorf("Analyzed = %q, want %q", result.Analyzed, want)
+	}
+	if len(result.Errors) != 1 || !strings.HasPrefix(result.Errors[0], "(private 43): ") {
+		t.Errorf("Errors = %q, want one under (private 43)", result.Errors)
+	}
+	if got := private.Text(strings.Join(result.Errors, "\n")); strings.Contains(got, "octocat/hidden") {
+		t.Errorf("redacted Errors name the repository: %q", got)
+	}
+
+	omitted := result.ForJSON(privacy.Omit).(*languages.IndepthResult)
+	if want := []string{"octocat/public"}; !slices.Equal(omitted.Analyzed, want) || len(omitted.Repositories) != 1 {
+		t.Errorf("omit: Analyzed = %q, Repositories = %v; want only octocat/public", omitted.Analyzed, omitted.Repositories)
+	}
+	if len(omitted.Errors) != 0 {
+		t.Errorf("omit: Errors = %q, want none", omitted.Errors)
+	}
+	if omitted.Total.Bytes["Go"] != result.Total.Bytes["Go"] {
+		t.Errorf("omit: Total changed: %v, want %v", omitted.Total, result.Total)
+	}
+	if redacted := result.ForJSON(privacy.Redact); redacted != result {
+		t.Errorf("redact: ForJSON = %+v, want the result", redacted)
 	}
 }
