@@ -61,7 +61,7 @@ var recordings = []recording{
 		name:          "people followers (mjun0812)",
 		queryFile:     "user_followers.graphql",
 		operationName: "UserFollowers",
-		variables:     map[string]any{"login": "mjun0812", "first": 24, "size": 28},
+		variables:     map[string]any{"login": "mjun0812", "first": 24, "size": 28, "followers": true, "following": true},
 		out:           "github/recordings/user_followers_mjun0812.json",
 	},
 }
