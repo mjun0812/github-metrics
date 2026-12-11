@@ -21,6 +21,11 @@ type Query {
   repositoryOwner(login: String!): RepositoryOwner
   rateLimit: RateLimit
   viewer: User
+  node(id: ID!): Node
+}
+
+interface Node {
+  id: ID!
 }
 
 type User implements RepositoryOwner {
@@ -121,15 +126,17 @@ type UserListConnection {
   nodes: [UserList!]
 }
 
-type UserList {
+type UserList implements Node {
+  id: ID!
   name: String!
   description: String
   isPrivate: Boolean!
-  items(first: Int): UserListItemsConnection
+  items(first: Int, after: String): UserListItemsConnection
 }
 
 type UserListItemsConnection {
   totalCount: Int!
+  pageInfo: PageInfo!
   nodes: [UserListItems!]
 }
 
