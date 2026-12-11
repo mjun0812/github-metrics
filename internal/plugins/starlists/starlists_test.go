@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -168,9 +169,10 @@ func TestRun_LimitRepositories(t *testing.T) {
 		},
 	}}}
 
-	// Cap = 1, private repos kept: expect the first repo only.
+	// Cap = 1, private repos kept, unshuffled: expect the first repo only.
 	pc := newPC(t, nav, map[string]any{
-		"plugin_starlists_limit_repositories": "1",
+		"plugin_starlists_limit_repositories":   "1",
+		"plugin_starlists_shuffle_repositories": false,
 	})
 	out, err := starlists.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -425,5 +427,48 @@ func TestPartial_Starlists_CJKDescriptionWraps(t *testing.T) {
 	}
 	if lines < 2 {
 		t.Errorf("description rendered on %d line(s), want it wrapped", lines)
+	}
+}
+
+// TestRun_ShuffleRepositories checks plugin_starlists_shuffle_repositories
+// reorders each list's repositories with the plugin's shuffler, here one
+// that reverses them, before the limit applies; it is on by default, as
+// upstream, and the navigator's own list is left unchanged.
+func TestRun_ShuffleRepositories(t *testing.T) {
+	t.Parallel()
+	reverse := func(count int, swap func(i, j int)) {
+		for left, right := 0, count-1; left < right; left, right = left+1, right-1 {
+			swap(left, right)
+		}
+	}
+	repos := []starlists.Repository{{Name: "o/a"}, {Name: "o/b"}, {Name: "o/c"}}
+	for name, tc := range map[string]struct {
+		shuffle any
+		want    []string
+	}{
+		"default": {shuffle: nil, want: []string{"o/c", "o/b"}},
+		"on":      {shuffle: "true", want: []string{"o/c", "o/b"}},
+		"off":     {shuffle: false, want: []string{"o/a", "o/b"}},
+	} {
+		nav := &fakeNavigator{lists: []starlists.Starlist{{Name: "L", Repositories: slices.Clone(repos)}}}
+		inputs := map[string]any{"plugin_starlists_limit_repositories": 2}
+		if tc.shuffle != nil {
+			inputs["plugin_starlists_shuffle_repositories"] = tc.shuffle
+		}
+		out, err := starlists.NewPluginWithShuffle(reverse).Run(context.Background(), newPC(t, nav, inputs))
+		if err != nil {
+			t.Fatalf("%s: Run: %v", name, err)
+		}
+		result := out.(*starlists.Result).List[0].Repositories
+		got := make([]string, 0, len(result))
+		for _, repo := range result {
+			got = append(got, repo.Name)
+		}
+		if !slices.Equal(got, tc.want) {
+			t.Errorf("%s: repositories = %v, want %v", name, got, tc.want)
+		}
+		if !slices.Equal(nav.lists[0].Repositories, repos) {
+			t.Errorf("%s: navigator list changed to %v", name, nav.lists[0].Repositories)
+		}
 	}
 }
