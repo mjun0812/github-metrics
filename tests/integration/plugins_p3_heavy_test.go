@@ -37,10 +37,10 @@ func makeHeavyRepo(t *testing.T, dir string, files map[string]string) string {
 	}
 	for name, content := range files {
 		full := filepath.Join(dir, name)
-		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		if err = os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatalf("mkdir %s parent: %v", name, err)
 		}
-		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+		if err = os.WriteFile(full, []byte(content), 0o644); err != nil {
 			t.Fatalf("write %s: %v", name, err)
 		}
 	}
@@ -49,7 +49,7 @@ func makeHeavyRepo(t *testing.T, dir string, files map[string]string) string {
 		t.Fatalf("Worktree: %v", err)
 	}
 	for name := range files {
-		if _, err := wt.Add(name); err != nil {
+		if _, err = wt.Add(name); err != nil {
 			t.Fatalf("Add %s: %v", name, err)
 		}
 	}
