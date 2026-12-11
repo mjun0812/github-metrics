@@ -201,7 +201,11 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			}
 			defer func() { _ = os.RemoveAll(tmp) }()
 
-			repoCtx, cancel := context.WithTimeout(gctx, in.timeoutRepo)
+			// 0 disables the per-repository timeout, as upstream.
+			repoCtx, cancel := gctx, context.CancelFunc(func() {})
+			if in.timeoutRepo > 0 {
+				repoCtx, cancel = context.WithTimeout(gctx, in.timeoutRepo)
+			}
 			defer cancel()
 
 			cloneURL := repoCloneURL(repo)

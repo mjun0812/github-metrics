@@ -126,6 +126,17 @@ func TestRun_Normal(t *testing.T) {
 	}
 }
 
+// TestRun_LimitZero — plugin_languages_limit 0 lists every language, as
+// upstream, leaving nothing for "Other".
+func TestRun_LimitZero(t *testing.T) {
+	t.Parallel()
+	all := runWith(t, octocatRepos(), map[string]any{"plugin_languages": true, "plugin_languages_limit": 100})
+	result := runWith(t, octocatRepos(), map[string]any{"plugin_languages": true, "plugin_languages_limit": 0})
+	if len(result.Favorites) == 0 || len(result.Favorites) != len(all.Favorites) || result.Other.Size != 0 {
+		t.Errorf("Favorites len = %d, Other.Size = %d; want all %d languages and no Other", len(result.Favorites), result.Other.Size, len(all.Favorites))
+	}
+}
+
 // TestRun_LimitOtherAggregation forces limit=3 and asserts the 4th+
 // languages collapse into "Other" with the correct cumulative size.
 func TestRun_LimitOtherAggregation(t *testing.T) {

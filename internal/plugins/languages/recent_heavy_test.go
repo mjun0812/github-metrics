@@ -503,6 +503,26 @@ func TestRecentRun_NewBranchUsesHead(t *testing.T) {
 	}
 }
 
+// TestRecentRun_DaysZero — plugin_languages_recent_days 0 keeps every
+// fetched push, as upstream.
+func TestRecentRun_DaysZero(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	mux := newRESTMux()
+	mux.on("/users/octocat/events", http.StatusOK, "["+strings.Join([]string{
+		pushEvent("octocat/recent", now.Add(-12*time.Hour), "shaR"),
+		pushEvent("octocat/old", now.AddDate(0, 0, -400), "shaO"),
+	}, ",")+"]")
+	mux.on("/repos/octocat/recent/commits/shaR", http.StatusOK, commitBody(file("recent.go", 30, 0)))
+	mux.on("/repos/octocat/old/commits/shaO", http.StatusOK, commitBody(file("old.go", 99, 0)))
+
+	pc := newPC(t, mux, map[string]any{"plugin_languages_recent_days": 0})
+	out, _ := languages.RecentPlugin.Run(context.Background(), pc)
+	if result := out.(*languages.RecentResult); len(result.Repos) != 2 {
+		t.Errorf("Repos = %v, want both pushes", result.Repos)
+	}
+}
+
 // TestRecentRun_UsesProviderEvents verifies the plugin reads pushes from
 // the shared Provider.Events feed instead of fetching the events itself.
 func TestRecentRun_UsesProviderEvents(t *testing.T) {
@@ -539,7 +559,7 @@ func TestRecentRun_PartialEvents(t *testing.T) {
 	for _, tc := range []struct {
 		days int
 		ok   bool
-	}{{1, true}, {30, false}} {
+	}{{1, true}, {30, false}, {0, false}} {
 		mux := newRESTMux()
 		mux.on("/repos/octocat/a/commits/sha1", http.StatusOK, commitBody(file("main.go", 100, 0)))
 		pc := newPC(t, mux, map[string]any{"plugin_languages_recent_days": tc.days})

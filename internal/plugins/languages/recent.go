@@ -146,7 +146,13 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		}, nil
 	}
 
-	cutoff := time.Now().UTC().AddDate(0, 0, -in.days)
+	// plugin_languages_recent_days 0 keeps pushes of any age. The zero
+	// cutoff tells EventsCover that no window bounds the feed, so a feed
+	// that failed part way stays an error.
+	var cutoff time.Time
+	if in.days > 0 {
+		cutoff = time.Now().UTC().AddDate(0, 0, -in.days)
+	}
 
 	pushes, err := pushEvents(ctx, pc, in.load, cutoff)
 	if err != nil {
