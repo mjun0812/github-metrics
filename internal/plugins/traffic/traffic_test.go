@@ -2,7 +2,9 @@ package traffic_test
 
 import (
 	"context"
+	"maps"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +14,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/traffic"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
@@ -270,5 +273,38 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	}
 	if n := rest.TotalCalls(); n != 0 {
 		t.Errorf("REST calls = %d, want 0", n)
+	}
+}
+
+// TestRun_ForJSONHidesPrivateRepositories asserts a private repository,
+// which the provider names by its alias, has its views fetched by its
+// ID, and that the JSON output leaves them out under omit while the
+// total keeps counting them.
+func TestRun_ForJSONHidesPrivateRepositories(t *testing.T) {
+	t.Parallel()
+	mux := scopeMux("repo")
+	mux.SetJSON("GET", "/repos/octocat/alpha/traffic/views", `{"count":100,"uniques":40}`)
+	mux.SetJSON("GET", "/repositories/42/traffic/views", `{"count":50,"uniques":20}`)
+
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{
+		{NameWithOwner: "octocat/alpha", Visibility: "public", DatabaseID: "1"},
+		{NameWithOwner: "(private 42)", Visibility: "private", DatabaseID: "42"},
+	}
+	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{"plugin_traffic": true}, REST: newREST(t, mux)}
+	out, _ := traffic.Plugin.Run(context.Background(), pc)
+	result := out.(*traffic.Result)
+
+	for mode, want := range map[privacy.Mode][]string{
+		privacy.Redact: {"(private 42)", "octocat/alpha"},
+		privacy.Omit:   {"octocat/alpha"},
+	} {
+		shown := result.ForJSON(mode).(*traffic.Result)
+		if got := slices.Sorted(maps.Keys(shown.Views)); !slices.Equal(got, want) {
+			t.Errorf("%s: Views = %q, want %q", mode, got, want)
+		}
+		if shown.Total.Count != 150 {
+			t.Errorf("%s: Total.Count = %d, want 150 (private views still counted)", mode, shown.Total.Count)
+		}
 	}
 }

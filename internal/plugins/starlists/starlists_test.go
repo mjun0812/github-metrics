@@ -22,7 +22,7 @@ var updateGolden = flag.Bool("update", false, "update golden files in tests/gold
 
 type fakeNavigator struct {
 	lists []starlists.Starlist
-	repos map[string][]string
+	repos map[string][]starlists.ListedRepository
 	err   error
 	rErr  error
 }
@@ -36,7 +36,7 @@ func (f *fakeNavigator) FetchLists(_ context.Context, _ string) ([]starlists.Sta
 	return out, nil
 }
 
-func (f *fakeNavigator) FetchRepos(_ context.Context, listURL string) ([]string, error) {
+func (f *fakeNavigator) FetchRepos(_ context.Context, listURL string) ([]starlists.ListedRepository, error) {
 	if f.rErr != nil {
 		return nil, f.rErr
 	}
@@ -108,46 +108,69 @@ func TestRun_Skipped_PuppeteerDisabled(t *testing.T) {
 	}
 }
 
-// TestRun_Languages — _languages=true joins per-list repos with
-// base.Computed.RepositoryList to compute language totals.
+// TestRun_Languages — _languages=true counts each list's repositories
+// by primary language, as upstream does, whoever owns them; a
+// repository with no primary language is not counted.
 func TestRun_Languages(t *testing.T) {
 	t.Parallel()
 	nav := &fakeNavigator{
 		lists: []starlists.Starlist{
-			{Name: "Backend", Count: 2, URL: "/stars/octocat/lists/backend"},
+			{Name: "Backend", Count: 4, URL: "/stars/octocat/lists/backend"},
 		},
-		repos: map[string][]string{
-			"/stars/octocat/lists/backend": {"octocat/go-svc", "octocat/rust-svc"},
+		repos: map[string][]starlists.ListedRepository{
+			"/stars/octocat/lists/backend": {
+				{Name: "other/rust-svc", Language: "Rust", Color: "#dea584"},
+				{Name: "octocat/go-svc", Language: "Go", Color: "#00ADD8"},
+				{Name: "other/go-tool", Language: "Go", Color: "#00ADD8"},
+				{Name: "other/docs"},
+			},
 		},
 	}
 	pc := newPC(t, nav, map[string]any{
 		"plugin_starlists_languages": true,
 	})
-	pc.Data.Computed.RepositoryList = []plugins.Repository{
-		{
-			NameWithOwner: "octocat/go-svc",
-			Languages: []plugins.LanguageStat{
-				{Name: "Go", Color: "#00ADD8", Size: 5000},
-			},
-		},
-		{
-			NameWithOwner: "octocat/rust-svc",
-			Languages: []plugins.LanguageStat{
-				{Name: "Rust", Color: "#dea584", Size: 3000},
-			},
-		},
-	}
 	out, _ := starlists.Plugin.Run(context.Background(), pc)
 	r := out.(*starlists.Result)
 	if len(r.List) != 1 {
 		t.Fatalf("List len = %d, want 1", len(r.List))
 	}
-	langs := r.List[0].Languages
-	if len(langs) != 2 {
-		t.Fatalf("Languages len = %d, want 2; %+v", len(langs), langs)
+	want := []plugins.LanguageStat{
+		{Name: "Go", Color: "#00ADD8", Size: 2, Count: 2, Value: 2.0 / 3},
+		{Name: "Rust", Color: "#dea584", Size: 1, Count: 1, Value: 1.0 / 3},
 	}
-	if langs[0].Name != "Go" {
-		t.Errorf("Languages[0] = %q, want Go (larger size)", langs[0].Name)
+	if got := r.List[0].Languages; !slices.Equal(got, want) {
+		t.Errorf("Languages = %+v, want %+v", got, want)
+	}
+}
+
+// TestRun_LanguagesSkipPrivate — with repositories_skip_private, a
+// list's private repositories are not counted in its languages.
+func TestRun_LanguagesSkipPrivate(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		skip bool
+		want []plugins.LanguageStat
+	}{
+		{false, []plugins.LanguageStat{
+			{Name: "Go", Color: "#00ADD8", Size: 1, Count: 1, Value: 0.5},
+			{Name: "Rust", Color: "#dea584", Size: 1, Count: 1, Value: 0.5},
+		}},
+		{true, []plugins.LanguageStat{{Name: "Go", Color: "#00ADD8", Size: 1, Count: 1, Value: 1}}},
+	} {
+		nav := &fakeNavigator{
+			lists: []starlists.Starlist{{Name: "Backend", Count: 2, URL: "/stars/octocat/lists/backend"}},
+			repos: map[string][]starlists.ListedRepository{
+				"/stars/octocat/lists/backend": {
+					{Name: "other/go-tool", Language: "Go", Color: "#00ADD8"},
+					{Name: "(private 7)", Language: "Rust", Color: "#dea584", IsPrivate: true},
+				},
+			},
+		}
+		pc := newPC(t, nav, map[string]any{"plugin_starlists_languages": true, "repositories_skip_private": tc.skip})
+		out, _ := starlists.Plugin.Run(context.Background(), pc)
+		if got := out.(*starlists.Result).List[0].Languages; !slices.Equal(got, tc.want) {
+			t.Errorf("skip private %v: Languages = %+v, want %+v", tc.skip, got, tc.want)
+		}
 	}
 }
 

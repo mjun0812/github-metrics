@@ -16,6 +16,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/stars"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
 
@@ -292,5 +293,36 @@ func TestPartial_RelativeStarredDateBoundaries(t *testing.T) {
 	}
 	if strings.Contains(got, "0 hour ago") {
 		t.Fatalf("clamped future timestamp must read '0 hours ago' (plural), got %s", got)
+	}
+}
+
+// TestRun_PrivateStarNamedByAlias asserts a starred private repository
+// is named by its alias, without its description or URL, and that the
+// JSON leaves it out under omit.
+func TestRun_PrivateStarNamedByAlias(t *testing.T) {
+	t.Parallel()
+	mux := &graphqlMux{body: `{"data":{"user":{"starredRepositories":{"totalCount":2,"edges":[
+		{"starredAt":"2026-05-10T00:00:00Z","node":{"nameWithOwner":"alice/x","description":"hi","url":"https://github.com/alice/x","isPrivate":false}},
+		{"starredAt":"2026-05-09T00:00:00Z","node":{"fullDatabaseId":"42","nameWithOwner":"acme/secret","description":"internal","url":"https://github.com/acme/secret","isPrivate":true}}
+	]}}}}`}
+	pc := &plugins.PluginContext{
+		Data:    plugins.NewData(),
+		Inputs:  map[string]any{"user": "octocat", "plugin_stars": true},
+		GraphQL: newGQL(t, mux),
+	}
+	out, err := stars.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*stars.Result)
+	if len(result.List) != 2 || result.List[0].NameWithOwner != "alice/x" {
+		t.Fatalf("List = %+v", result.List)
+	}
+	secret := result.List[1]
+	if secret.NameWithOwner != "(private 42)" || secret.Description != "" || secret.URL != "" {
+		t.Errorf("private star = %+v, want (private 42) without description or URL", secret)
+	}
+	if omitted := result.ForJSON(privacy.Omit).(*stars.Result); len(omitted.List) != 1 {
+		t.Errorf("omit: List = %+v, want only alice/x", omitted.List)
 	}
 }

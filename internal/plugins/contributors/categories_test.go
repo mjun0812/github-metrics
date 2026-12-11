@@ -13,6 +13,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/contributors"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
@@ -235,5 +236,45 @@ func TestPartial_NoSectionsRendersHeaderOnly(t *testing.T) {
 	}
 	if h <= 0 {
 		t.Errorf("height = %d", h)
+	}
+}
+
+// TestRun_PrivateRepositoryUsesIDAndRecordedCloneURL asserts the
+// contributors of a private repository, which the provider names by its
+// alias, are fetched by its ID, that it is cloned from the URL the
+// provider recorded, and that errors name it by its alias.
+func TestRun_PrivateRepositoryUsesIDAndRecordedCloneURL(t *testing.T) {
+	t.Parallel()
+	rest := mocks.NewRESTMux(t)
+	rest.OnBody("/repositories/42/stats/contributors", http.StatusInternalServerError, `{"message":"oops"}`)
+	rest.OnBody("/repositories/42/contributors", http.StatusOK, `[
+		{"login":"alice","avatar_url":"https://avatars.example/alice.png","contributions":8}
+	]`)
+	private := privacy.New(privacy.Redact)
+	alias := private.Name("octocat/secret", "42", true)
+	private.SetCloneURL(alias, "https://github.com/octocat/secret.git")
+	data := plugins.NewData()
+	data.Account = plugins.AccountRepository
+	data.SetPrivateRepos(private)
+	data.SetRepo(&plugins.Repo{Owner: "octocat", Name: alias, DatabaseID: "42", DefaultBranch: "main"})
+	pc := mocks.NewPluginContext(t, mocks.WithREST(rest), mocks.WithData(data), mocks.WithInputs(map[string]any{
+		"plugin_contributors":          true,
+		"plugin_contributors_sections": "contributors, categories",
+	}))
+	cloner := &recordingClone{src: contributors.NewHistoryFixture(t)}
+	out, err := contributors.NewPluginWithClone(cloner.clone).Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*contributors.Result)
+	if len(result.List) != 1 || result.List[0].Login != "alice" {
+		t.Errorf("List = %+v, want alice from /repositories/42/contributors", result.List)
+	}
+	if want := []string{"https://github.com/octocat/secret.git"}; !slices.Equal(cloner.urls, want) {
+		t.Errorf("cloned %v, want %v", cloner.urls, want)
+	}
+	errs := data.SnapshotErrors()
+	if len(errs) != 1 || !strings.Contains(errs[0].Error(), "(private 42)") || strings.Contains(errs[0].Error(), "octocat/") {
+		t.Errorf("errors = %v, want one naming (private 42) only", errs)
 	}
 }

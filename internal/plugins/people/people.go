@@ -13,7 +13,6 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net/http"
-	"net/url"
 	"strings"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -236,7 +235,7 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		counts["stargazers"] = repo.Stargazers
 		counts["watchers"] = repo.Watchers
 		for _, typ := range repoTypes {
-			people, truncated, err := fetchRepositoryPeople(ctx, pc.REST, repo.Owner, repo.Name, typ, limit)
+			people, truncated, err := fetchRepositoryPeople(ctx, pc.REST, repo.RESTPath(), typ, limit)
 			if err != nil {
 				return nil, xerrors.NewRetryableError(err)
 			}
@@ -281,13 +280,13 @@ func typeApplies(typ string, repoMode, isOrg bool) bool {
 // until the limit is met or the API is exhausted, capped at
 // peopleMaxPages; truncated reports the cap-hit case (more pages
 // remained unfetched).
-func fetchRepositoryPeople(ctx context.Context, rest *githubapi.REST, owner, repo, typ string, limit int) (people []Person, truncated bool, err error) {
+func fetchRepositoryPeople(ctx context.Context, rest *githubapi.REST, base, typ string, limit int) (people []Person, truncated bool, err error) {
 	endpoint, ok := map[string]string{
 		"contributors": "contributors",
 		"stargazers":   "stargazers",
 		"watchers":     "subscribers",
 	}[typ]
-	if !ok {
+	if !ok || base == "" {
 		return nil, false, nil
 	}
 	perPage := limit
@@ -298,14 +297,7 @@ func fetchRepositoryPeople(ctx context.Context, rest *githubapi.REST, owner, rep
 	page := 1
 	morePages := false
 	for p := 0; p < peopleMaxPages; p++ {
-		path := fmt.Sprintf(
-			"/repos/%s/%s/%s?per_page=%d&page=%d",
-			url.PathEscape(owner),
-			url.PathEscape(repo),
-			endpoint,
-			perPage,
-			page,
-		)
+		path := fmt.Sprintf("%s/%s?per_page=%d&page=%d", base, endpoint, perPage, page)
 		body, resp, err := rest.Get(ctx, path, nil)
 		if err != nil {
 			return nil, false, fmt.Errorf("people: repository %s: %w", typ, err)

@@ -1,0 +1,25 @@
+query UserListItems($id: ID!, $first: Int!, $after: String) {
+  node(id: $id) {
+    __typename
+    ... on UserList {
+      items(first: $first, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        nodes {
+          __typename
+          ... on Repository {
+            nameWithOwner
+            fullDatabaseId
+            isPrivate
+            primaryLanguage {
+              name
+              color
+            }
+          }
+        }
+      }
+    }
+  }
+}

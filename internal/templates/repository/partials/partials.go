@@ -97,7 +97,7 @@ func BaseHeader(_ context.Context, pc *templates.PartialContext) (string, int, e
 
 	var body strings.Builder
 	body.WriteString(chrome.SVGIcon(iconX, iconY, repoHdrIconFill, ":octicon-repo:"))
-	body.WriteString(chrome.SVGText(repoHdrNameX, nameBaseline, r.Owner+"/"+r.Name, chrome.SVGTextOpts{
+	body.WriteString(chrome.SVGText(repoHdrNameX, nameBaseline, r.NameWithOwner(), chrome.SVGTextOpts{
 		Size:     repoHdrNameFont,
 		Weight:   fontmetrics.Bold,
 		Fill:     repoHdrNameFill,

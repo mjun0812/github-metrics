@@ -816,3 +816,27 @@ func TestRun_RepositoryDropsAccountTypes(t *testing.T) {
 		t.Errorf("Types = %+v, want no sections", types)
 	}
 }
+
+// TestRun_PrivateRepositoryFetchesByID asserts the people of a private
+// repository, which the provider names by its alias, are fetched by its
+// ID.
+func TestRun_PrivateRepositoryFetchesByID(t *testing.T) {
+	t.Parallel()
+	rest := mocks.NewRESTMux(t)
+	rest.OnBody("/repositories/42/stargazers", http.StatusOK, `[
+		{"login":"carol","avatar_url":"https://avatars.example/carol.png"}
+	]`)
+	data := plugins.NewData()
+	data.SetRepo(&plugins.Repo{Owner: "octocat", Name: "(private 42)", DatabaseID: "42", Stargazers: 1})
+	pc := mocks.NewPluginContext(t, mocks.WithREST(rest), mocks.WithData(data), mocks.WithInputs(map[string]any{
+		"plugin_people":       true,
+		"plugin_people_types": "stargazers",
+	}))
+	out, err := people.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := loginAt(out.(*people.Result), "stargazers", 0); got != "carol" {
+		t.Errorf("stargazers[0].Login = %q, want carol from /repositories/42/stargazers", got)
+	}
+}
