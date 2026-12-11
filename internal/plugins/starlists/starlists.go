@@ -19,6 +19,7 @@ import (
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Name is the canonical plugin slug.
@@ -50,7 +51,21 @@ type Result struct {
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
-func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *Result) IsSkipped() bool { return result != nil && result.Skipped }
+
+// ForJSON leaves private repositories out of each list under privacy.Omit.
+func (result *Result) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.List = make([]Starlist, len(result.List))
+	for index, list := range result.List {
+		list.Repositories = plugins.OmitPrivate(list.Repositories, func(repo Repository) string { return repo.Name })
+		shown.List[index] = list
+	}
+	return &shown
+}
 
 // Starlist is one starlist entry. When the user requested per-list
 // language analysis (_languages=true), Languages holds the aggregated
@@ -74,6 +89,8 @@ type Repository struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	IsPrivate   bool   `json:"-"`
+	// DatabaseID is GitHub's repository ID, "" when GitHub gives none.
+	DatabaseID string `json:"-"`
 }
 
 // Navigator abstracts the upstream-data fetch so non-network tests can
@@ -164,6 +181,11 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	list, err := nav.FetchLists(ctx, url)
 	if err != nil {
 		return nil, xerrors.NewRetryableError(fmt.Errorf("starlists: %w", err))
+	}
+	for _, starlist := range list {
+		for _, repo := range starlist.Repositories {
+			plugins.WarnMissingDatabaseID(pc.Logger, Name, repo.Name, repo.DatabaseID)
+		}
 	}
 
 	if in.limit > 0 && len(list) > in.limit {
@@ -306,7 +328,7 @@ func pickNavigator(pc *plugins.PluginContext, login string, in starlistsInputs) 
 	// GitHub's GraphQL caps `first` at 100; keep items capped at 50 to
 	// stay well inside the per-query node budget. Items rarely exceed
 	// that in real starlists.
-	return NewGraphQLNavigator(pc.GraphQL, login, listsFirst, 50)
+	return NewGraphQLNavigator(pc.GraphQL, login, listsFirst, 50, pc.Data.PrivateRepos())
 }
 
 // resolveRepositories reads the per-node accumulator via the shared

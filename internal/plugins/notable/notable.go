@@ -9,6 +9,7 @@ package notable
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strings"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Name is the canonical plugin slug.
@@ -49,7 +51,23 @@ type Result struct {
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
-func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *Result) IsSkipped() bool { return result != nil && result.Skipped }
+
+// ForJSON leaves the entries of owners the user contributed to only
+// in private repositories out of List under privacy.Omit.
+func (result *Result) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.List = make([]NotableContrib, 0, len(result.List))
+	for _, entry := range result.List {
+		if !entry.private {
+			shown.List = append(shown.List, entry)
+		}
+	}
+	return &shown
+}
 
 // NotableContrib mirrors one entry from the upstream notable
 // contributions list. Each entry renders an avatar + chip label and,
@@ -89,6 +107,11 @@ type NotableContrib struct {
 	Pulls      int     `json:"pulls,omitempty"`
 	Maintainer bool    `json:"maintainer,omitempty"`
 	Percentage float64 `json:"percentage,omitempty"`
+
+	// private is set while every repository of the entry is private;
+	// Repo, Title and Description are then those of a private
+	// repository, so Repo and Title are its alias (privacy.Alias).
+	private bool
 }
 
 // notableRepoNode is the generated GraphQL node type for one
@@ -145,7 +168,7 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		// operators can distinguish a complete list from a page-capped one.
 		pc.Data.AppendError(fmt.Errorf("notable: contributions beyond %d repositories unavailable (page cap reached)", notableMaxPages*notablePageSize))
 	}
-	base.List = collectNotable(nodes, indepth, from, useHandle, skipped, filter, limit, skipPrivate)
+	base.List = collectNotable(nodes, indepth, from, useHandle, skipped, filter, limit, skipPrivate, pc.Data.PrivateRepos(), pc.Logger)
 	return base, nil
 }
 
@@ -195,6 +218,8 @@ func collectNotable(
 	filter string,
 	limit int,
 	skipPrivate bool,
+	private *privacy.Repos,
+	logger *slog.Logger,
 ) []NotableContrib {
 	// Aggregate by chip key (owner segment by default, full handle when
 	// plugin_notable_repositories is enabled), mirroring upstream's
@@ -229,10 +254,20 @@ func collectNotable(
 			continue
 		}
 
+		// A private repository's name is redacted here, before it
+		// reaches the result; its description is left out.
+		repoName := private.Name(node.NameWithOwner, derefString(node.FullDatabaseId), node.IsPrivate)
+		plugins.WarnMissingDatabaseID(logger, "notable", repoName, derefString(node.FullDatabaseId))
+		desc := ""
+		if node.Description != nil && !privacy.IsAlias(repoName) {
+			desc = *node.Description
+		}
+		// Entries are grouped by owner, or by repository, whose real
+		// name keeps it apart from any other; it is shown as name.
 		owner := notableOwnerLogin(node)
-		key := owner
+		key, name := owner, owner
 		if useHandle {
-			key = node.NameWithOwner
+			key, name = node.NameWithOwner, repoName
 		}
 		if existing, ok := byKey[key]; ok {
 			if indepth {
@@ -240,25 +275,29 @@ func collectNotable(
 				existing.Issues += issueCount(node)
 				existing.Pulls += pullCount(node)
 			}
+			// An owner shown for a private repository is shown for its
+			// first public one instead, whatever their order.
+			if existing.private && !privacy.IsAlias(repoName) {
+				existing.Repo, existing.Title, existing.Description = repoName, repoName, desc
+				existing.StargazerCount, existing.ForkCount = node.StargazerCount, node.ForkCount
+				existing.private = false
+			}
 			continue
 		}
 
-		desc := ""
-		if node.Description != nil {
-			desc = *node.Description
-		}
 		contrib := NotableContrib{
-			Name:           key,
+			Name:           name,
 			AvatarURL:      notableOwnerAvatar(node),
 			Organization:   node.IsInOrganization,
 			Login:          owner,
-			Repo:           node.NameWithOwner,
-			Title:          node.NameWithOwner,
+			Repo:           repoName,
+			Title:          repoName,
 			Type:           "owner",
 			Indepth:        indepth,
 			Description:    desc,
 			StargazerCount: node.StargazerCount,
 			ForkCount:      node.ForkCount,
+			private:        privacy.IsAlias(repoName),
 		}
 		if indepth {
 			contrib.Commits = notableCommitCount(node.DefaultBranchRef)
@@ -434,4 +473,11 @@ func pullCount(n *notableRepoNode) int {
 		return 0
 	}
 	return n.PullRequests.TotalCount
+}
+
+func derefString(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }

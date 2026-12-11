@@ -240,6 +240,7 @@ func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnection) G
 // OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
 type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository struct {
 	DatabaseId      *int                                                                                                                  `json:"databaseId"`
+	FullDatabaseId  *string                                                                                                               `json:"fullDatabaseId"`
 	Id              string                                                                                                                `json:"id"`
 	Name            string                                                                                                                `json:"name"`
 	NameWithOwner   string                                                                                                                `json:"nameWithOwner"`
@@ -267,6 +268,11 @@ type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRe
 // GetDatabaseId returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository.DatabaseId, and is useful for accessing the field via an interface.
 func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository) GetDatabaseId() *int {
 	return v.DatabaseId
+}
+
+// GetFullDatabaseId returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
 }
 
 // GetId returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository.Id, and is useful for accessing the field via an interface.
@@ -881,6 +887,7 @@ var AllRepositoryContributionType = []RepositoryContributionType{
 // RepositoryRepository includes the requested fields of the GraphQL type Repository.
 type RepositoryRepository struct {
 	DatabaseId       *int                                                   `json:"databaseId"`
+	FullDatabaseId   *string                                                `json:"fullDatabaseId"`
 	Name             string                                                 `json:"name"`
 	NameWithOwner    string                                                 `json:"nameWithOwner"`
 	Description      *string                                                `json:"description"`
@@ -889,6 +896,7 @@ type RepositoryRepository struct {
 	StargazerCount   int                                                    `json:"stargazerCount"`
 	ForkCount        int                                                    `json:"forkCount"`
 	IsArchived       bool                                                   `json:"isArchived"`
+	IsPrivate        bool                                                   `json:"isPrivate"`
 	Watchers         *RepositoryRepositoryWatchersWatcherConnection         `json:"watchers"`
 	Languages        *RepositoryRepositoryLanguagesLanguageConnection       `json:"languages"`
 	Deployments      *RepositoryRepositoryDeploymentsDeploymentConnection   `json:"deployments"`
@@ -903,6 +911,9 @@ type RepositoryRepository struct {
 
 // GetDatabaseId returns RepositoryRepository.DatabaseId, and is useful for accessing the field via an interface.
 func (v *RepositoryRepository) GetDatabaseId() *int { return v.DatabaseId }
+
+// GetFullDatabaseId returns RepositoryRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *RepositoryRepository) GetFullDatabaseId() *string { return v.FullDatabaseId }
 
 // GetName returns RepositoryRepository.Name, and is useful for accessing the field via an interface.
 func (v *RepositoryRepository) GetName() string { return v.Name }
@@ -927,6 +938,9 @@ func (v *RepositoryRepository) GetForkCount() int { return v.ForkCount }
 
 // GetIsArchived returns RepositoryRepository.IsArchived, and is useful for accessing the field via an interface.
 func (v *RepositoryRepository) GetIsArchived() bool { return v.IsArchived }
+
+// GetIsPrivate returns RepositoryRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *RepositoryRepository) GetIsPrivate() bool { return v.IsPrivate }
 
 // GetWatchers returns RepositoryRepository.Watchers, and is useful for accessing the field via an interface.
 func (v *RepositoryRepository) GetWatchers() *RepositoryRepositoryWatchersWatcherConnection {
@@ -1012,6 +1026,8 @@ func (v *RepositoryRepository) UnmarshalJSON(b []byte) error {
 type __premarshalRepositoryRepository struct {
 	DatabaseId *int `json:"databaseId"`
 
+	FullDatabaseId *string `json:"fullDatabaseId"`
+
 	Name string `json:"name"`
 
 	NameWithOwner string `json:"nameWithOwner"`
@@ -1027,6 +1043,8 @@ type __premarshalRepositoryRepository struct {
 	ForkCount int `json:"forkCount"`
 
 	IsArchived bool `json:"isArchived"`
+
+	IsPrivate bool `json:"isPrivate"`
 
 	Watchers *RepositoryRepositoryWatchersWatcherConnection `json:"watchers"`
 
@@ -1061,6 +1079,7 @@ func (v *RepositoryRepository) __premarshalJSON() (*__premarshalRepositoryReposi
 	var retval __premarshalRepositoryRepository
 
 	retval.DatabaseId = v.DatabaseId
+	retval.FullDatabaseId = v.FullDatabaseId
 	retval.Name = v.Name
 	retval.NameWithOwner = v.NameWithOwner
 	retval.Description = v.Description
@@ -1069,6 +1088,7 @@ func (v *RepositoryRepository) __premarshalJSON() (*__premarshalRepositoryReposi
 	retval.StargazerCount = v.StargazerCount
 	retval.ForkCount = v.ForkCount
 	retval.IsArchived = v.IsArchived
+	retval.IsPrivate = v.IsPrivate
 	retval.Watchers = v.Watchers
 	retval.Languages = v.Languages
 	retval.Deployments = v.Deployments
@@ -1367,6 +1387,112 @@ type UserCommitContributionsUserContributionsCollection struct {
 // GetTotalCommitContributions returns UserCommitContributionsUserContributionsCollection.TotalCommitContributions, and is useful for accessing the field via an interface.
 func (v *UserCommitContributionsUserContributionsCollection) GetTotalCommitContributions() int {
 	return v.TotalCommitContributions
+}
+
+// UserContributedRepositoriesResponse is returned by UserContributedRepositories on success.
+type UserContributedRepositoriesResponse struct {
+	User *UserContributedRepositoriesUser `json:"user"`
+}
+
+// GetUser returns UserContributedRepositoriesResponse.User, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesResponse) GetUser() *UserContributedRepositoriesUser {
+	return v.User
+}
+
+// UserContributedRepositoriesUser includes the requested fields of the GraphQL type User.
+type UserContributedRepositoriesUser struct {
+	RepositoriesContributedTo *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection `json:"repositoriesContributedTo"`
+}
+
+// GetRepositoriesContributedTo returns UserContributedRepositoriesUser.RepositoriesContributedTo, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUser) GetRepositoriesContributedTo() *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection {
+	return v.RepositoriesContributedTo
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection includes the requested fields of the GraphQL type RepositoryConnection.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection struct {
+	Nodes []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository `json:"nodes"`
+}
+
+// GetNodes returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection) GetNodes() []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository {
+	return v.Nodes
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository struct {
+	FullDatabaseId *string                                                                                                                 `json:"fullDatabaseId"`
+	NameWithOwner  string                                                                                                                  `json:"nameWithOwner"`
+	Url            string                                                                                                                  `json:"url"`
+	IsPrivate      bool                                                                                                                    `json:"isPrivate"`
+	Languages      *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection `json:"languages"`
+}
+
+// GetFullDatabaseId returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
+}
+
+// GetNameWithOwner returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetNameWithOwner() string {
+	return v.NameWithOwner
+}
+
+// GetUrl returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.Url, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetUrl() string {
+	return v.Url
+}
+
+// GetIsPrivate returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetIsPrivate() bool {
+	return v.IsPrivate
+}
+
+// GetLanguages returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.Languages, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetLanguages() *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection {
+	return v.Languages
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection includes the requested fields of the GraphQL type LanguageConnection.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection struct {
+	Edges []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge `json:"edges"`
+}
+
+// GetEdges returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.Edges, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetEdges() []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge {
+	return v.Edges
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge includes the requested fields of the GraphQL type LanguageEdge.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge struct {
+	Size int                                                                                                                                                  `json:"size"`
+	Node *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage `json:"node"`
+}
+
+// GetSize returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Size, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetSize() int {
+	return v.Size
+}
+
+// GetNode returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Node, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetNode() *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage {
+	return v.Node
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage includes the requested fields of the GraphQL type Language.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage struct {
+	Name  string  `json:"name"`
+	Color *string `json:"color"`
+}
+
+// GetName returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Name, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetName() string {
+	return v.Name
+}
+
+// GetColor returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Color, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetColor() *string {
+	return v.Color
 }
 
 // UserContributionCommitsResponse is returned by UserContributionCommits on success.
@@ -1803,6 +1929,7 @@ func (v *UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConn
 type UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository struct {
 	Typename       *string `json:"__typename"`
 	NameWithOwner  string  `json:"nameWithOwner"`
+	FullDatabaseId *string `json:"fullDatabaseId"`
 	Description    *string `json:"description"`
 	IsPrivate      bool    `json:"isPrivate"`
 	StargazerCount int     `json:"stargazerCount"`
@@ -1816,6 +1943,11 @@ func (v *UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConn
 // GetNameWithOwner returns UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
 func (v *UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository) GetNameWithOwner() string {
 	return v.NameWithOwner
+}
+
+// GetFullDatabaseId returns UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
 }
 
 // GetDescription returns UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository.Description, and is useful for accessing the field via an interface.
@@ -1934,6 +2066,7 @@ func (v *UserNotableUserRepositoriesContributedToRepositoryConnection) GetNodes(
 
 // UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
 type UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository struct {
+	FullDatabaseId   *string                                                                                                       `json:"fullDatabaseId"`
 	NameWithOwner    string                                                                                                        `json:"nameWithOwner"`
 	Description      *string                                                                                                       `json:"description"`
 	Url              string                                                                                                        `json:"url"`
@@ -1947,6 +2080,11 @@ type UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository
 	DefaultBranchRef *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryDefaultBranchRef                  `json:"defaultBranchRef"`
 	Issues           *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryIssuesIssueConnection             `json:"issues"`
 	PullRequests     *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepositoryPullRequestsPullRequestConnection `json:"pullRequests"`
+}
+
+// GetFullDatabaseId returns UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
 }
 
 // GetNameWithOwner returns UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
@@ -2048,6 +2186,8 @@ func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesReposi
 }
 
 type __premarshalUserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository struct {
+	FullDatabaseId *string `json:"fullDatabaseId"`
+
 	NameWithOwner string `json:"nameWithOwner"`
 
 	Description *string `json:"description"`
@@ -2086,6 +2226,7 @@ func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesReposi
 func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository) __premarshalJSON() (*__premarshalUserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository, error) {
 	var retval __premarshalUserNotableUserRepositoriesContributedToRepositoryConnectionNodesRepository
 
+	retval.FullDatabaseId = v.FullDatabaseId
 	retval.NameWithOwner = v.NameWithOwner
 	retval.Description = v.Description
 	retval.Url = v.Url
@@ -2746,6 +2887,7 @@ func (v *UserRepositoriesUserRepositoriesRepositoryConnection) GetNodes() []*Use
 // UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
 type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository struct {
 	DatabaseId      *int                                                                                                  `json:"databaseId"`
+	FullDatabaseId  *string                                                                                               `json:"fullDatabaseId"`
 	Id              string                                                                                                `json:"id"`
 	Name            string                                                                                                `json:"name"`
 	NameWithOwner   string                                                                                                `json:"nameWithOwner"`
@@ -2773,6 +2915,11 @@ type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository struct 
 // GetDatabaseId returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository.DatabaseId, and is useful for accessing the field via an interface.
 func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository) GetDatabaseId() *int {
 	return v.DatabaseId
+}
+
+// GetFullDatabaseId returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
 }
 
 // GetId returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository.Id, and is useful for accessing the field via an interface.
@@ -3120,8 +3267,10 @@ func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnecti
 // UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository includes the requested fields of the GraphQL type Repository.
 type UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository struct {
 	NameWithOwner   string                                                                                                                                              `json:"nameWithOwner"`
+	FullDatabaseId  *string                                                                                                                                             `json:"fullDatabaseId"`
 	Description     *string                                                                                                                                             `json:"description"`
 	Url             string                                                                                                                                              `json:"url"`
+	IsPrivate       bool                                                                                                                                                `json:"isPrivate"`
 	IsFork          bool                                                                                                                                                `json:"isFork"`
 	StargazerCount  int                                                                                                                                                 `json:"stargazerCount"`
 	ForkCount       int                                                                                                                                                 `json:"forkCount"`
@@ -3136,6 +3285,11 @@ func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnecti
 	return v.NameWithOwner
 }
 
+// GetFullDatabaseId returns UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
+}
+
 // GetDescription returns UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository.Description, and is useful for accessing the field via an interface.
 func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository) GetDescription() *string {
 	return v.Description
@@ -3144,6 +3298,11 @@ func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnecti
 // GetUrl returns UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository.Url, and is useful for accessing the field via an interface.
 func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository) GetUrl() string {
 	return v.Url
+}
+
+// GetIsPrivate returns UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository) GetIsPrivate() bool {
+	return v.IsPrivate
 }
 
 // GetIsFork returns UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository.IsFork, and is useful for accessing the field via an interface.
@@ -3666,6 +3825,7 @@ func __marshalViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesP
 type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository struct {
 	Typename        *string                                                                                                       `json:"__typename"`
 	NameWithOwner   string                                                                                                        `json:"nameWithOwner"`
+	FullDatabaseId  *string                                                                                                       `json:"fullDatabaseId"`
 	Description     *string                                                                                                       `json:"description"`
 	Url             string                                                                                                        `json:"url"`
 	IsPrivate       bool                                                                                                          `json:"isPrivate"`
@@ -3687,6 +3847,11 @@ func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesReposi
 // GetNameWithOwner returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
 func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetNameWithOwner() string {
 	return v.NameWithOwner
+}
+
+// GetFullDatabaseId returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
 }
 
 // GetDescription returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.Description, and is useful for accessing the field via an interface.
@@ -4669,6 +4834,18 @@ func (v *__UserCommitContributionsInput) GetFrom() time.Time { return v.From }
 // GetTo returns __UserCommitContributionsInput.To, and is useful for accessing the field via an interface.
 func (v *__UserCommitContributionsInput) GetTo() time.Time { return v.To }
 
+// __UserContributedRepositoriesInput is used internally by genqlient
+type __UserContributedRepositoriesInput struct {
+	Login string `json:"login"`
+	First int    `json:"first"`
+}
+
+// GetLogin returns __UserContributedRepositoriesInput.Login, and is useful for accessing the field via an interface.
+func (v *__UserContributedRepositoriesInput) GetLogin() string { return v.Login }
+
+// GetFirst returns __UserContributedRepositoriesInput.First, and is useful for accessing the field via an interface.
+func (v *__UserContributedRepositoriesInput) GetFirst() int { return v.First }
+
 // __UserContributionCommitsInput is used internally by genqlient
 type __UserContributionCommitsInput struct {
 	Login string `json:"login"`
@@ -4979,6 +5156,7 @@ query OrganizationRepositories ($login: String!, $first: Int!, $after: String) {
 			}
 			nodes {
 				databaseId
+				fullDatabaseId
 				id
 				name
 				nameWithOwner
@@ -5126,6 +5304,7 @@ const Repository_Operation = `
 query Repository ($login: String!, $repo: String!) {
 	repository(owner: $login, name: $repo) {
 		databaseId
+		fullDatabaseId
 		name
 		nameWithOwner
 		description
@@ -5134,6 +5313,7 @@ query Repository ($login: String!, $repo: String!) {
 		stargazerCount
 		forkCount
 		isArchived
+		isPrivate
 		watchers {
 			totalCount
 		}
@@ -5324,6 +5504,63 @@ func UserCommitContributions(
 	}
 
 	data_ = &UserCommitContributionsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by UserContributedRepositories.
+const UserContributedRepositories_Operation = `
+query UserContributedRepositories ($login: String!, $first: Int!) {
+	user(login: $login) {
+		repositoriesContributedTo(first: $first, includeUserRepositories: false, contributionTypes: [COMMIT], orderBy: {field:UPDATED_AT,direction:DESC}) {
+			nodes {
+				fullDatabaseId
+				nameWithOwner
+				url
+				isPrivate
+				languages(first: 8) {
+					edges {
+						size
+						node {
+							name
+							color
+						}
+					}
+				}
+			}
+		}
+	}
+}
+`
+
+// UserContributedRepositories lists the repositories on other accounts
+// that the user committed to, most recently updated first, as upstream's
+// base plugin fetches repositoriesContributedTo
+// (includeUserRepositories: false, contributionTypes: COMMIT) for the
+// languages plugin's indepth analysis.
+func UserContributedRepositories(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	login string,
+	first int,
+) (data_ *UserContributedRepositoriesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UserContributedRepositories",
+		Query:  UserContributedRepositories_Operation,
+		Variables: &__UserContributedRepositoriesInput{
+			Login: login,
+			First: first,
+		},
+	}
+
+	data_ = &UserContributedRepositoriesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -5598,6 +5835,7 @@ query UserLists ($login: String!, $listsFirst: Int!, $itemsFirst: Int!) {
 						__typename
 						... on Repository {
 							nameWithOwner
+							fullDatabaseId
 							description
 							isPrivate
 							stargazerCount
@@ -5650,6 +5888,7 @@ query UserNotable ($login: String!, $first: Int!, $after: String, $types: [Repos
 				endCursor
 			}
 			nodes {
+				fullDatabaseId
 				nameWithOwner
 				description
 				url
@@ -5804,6 +6043,7 @@ query UserRepositories ($login: String!, $first: Int!, $after: String) {
 			}
 			nodes {
 				databaseId
+				fullDatabaseId
 				id
 				name
 				nameWithOwner
@@ -5941,8 +6181,10 @@ query UserStarredRepositories ($login: String!, $first: Int!) {
 				starredAt
 				node {
 					nameWithOwner
+					fullDatabaseId
 					description
 					url
+					isPrivate
 					isFork
 					stargazerCount
 					forkCount
@@ -6004,6 +6246,7 @@ query ViewerPinnedItems ($first: Int!) {
 				__typename
 				... on Repository {
 					nameWithOwner
+					fullDatabaseId
 					description
 					url
 					isPrivate

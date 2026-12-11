@@ -10,6 +10,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Marshal serializes the populated Data structure into the upstream-
@@ -32,9 +33,15 @@ func Marshal(data *plugins.Data) ([]byte, error) {
 // maps with non-string keys → [{key,value}] arrays, sets → sorted
 // slices). Cycles in Data.Plugins[*] are replaced with the literal
 // string "[Circular]" so the call never panics on pathological inputs.
+// Names of private repositories that reached it are replaced by their
+// aliases (privacy.Repos.JSON).
 func MarshalWithProvider(ctx context.Context, data *plugins.Data, provider plugins.Provider) ([]byte, error) {
 	out := buildEnvelope(ctx, data, provider)
-	return json.Marshal(out)
+	body, err := json.Marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(data.PrivateRepos().JSON(string(body))), nil
 }
 
 // buildEnvelope assembles the top-level JSON shape from Data. Each
@@ -141,12 +148,12 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 
 	plugins := map[string]any{}
 	for name, raw := range data.Plugins {
-		v := cd.normalize(raw)
+		normalized := cd.normalize(pluginForJSON(raw, data.PrivateRepos().Mode()))
 		// A plugin whose result has no published fields adds nothing.
-		if m, ok := v.(map[string]any); ok && len(m) == 0 {
+		if fields, ok := normalized.(map[string]any); ok && len(fields) == 0 {
 			continue
 		}
-		plugins[name] = v
+		plugins[name] = normalized
 	}
 	envelope["plugins"] = plugins
 
@@ -162,6 +169,15 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 	}
 	envelope["errors"] = errs
 	return envelope
+}
+
+// pluginForJSON returns the plugin result to write, its entries per
+// private repository shown as private says.
+func pluginForJSON(raw any, private privacy.Mode) any {
+	if result, ok := raw.(plugins.PrivateRepositoriesJSON); ok {
+		return result.ForJSON(private)
+	}
+	return raw
 }
 
 // userToMap renders the User in upstream's data.user shape: scalar
@@ -283,7 +299,7 @@ func repoToMap(r *plugins.Repo) map[string]any {
 		"owner":                      r.Owner,
 		"owner_avatar":               r.OwnerAvatar,
 		"name":                       r.Name,
-		"name_with_owner":            r.Owner + "/" + r.Name,
+		"name_with_owner":            r.NameWithOwner(),
 		"description":                r.Description,
 		"stargazers":                 r.Stargazers,
 		"forks":                      r.Forks,

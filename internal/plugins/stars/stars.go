@@ -11,6 +11,7 @@ import (
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Name is the canonical plugin slug.
@@ -36,7 +37,17 @@ type Result struct {
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
-func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *Result) IsSkipped() bool { return result != nil && result.Skipped }
+
+// ForJSON leaves private repositories out of List under privacy.Omit.
+func (result *Result) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.List = plugins.OmitPrivate(result.List, func(repo StarredRepo) string { return repo.NameWithOwner })
+	return &shown
+}
 
 // StarredRepo carries one entry from the upstream starred list.
 type StarredRepo struct {
@@ -105,10 +116,22 @@ func (p *starsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, 
 			continue
 		}
 		node := edge.Node
-		desc := ""
+		// A private repository is named by its alias, without its
+		// description or URL, so no output sees its name.
+		name, desc, link := node.NameWithOwner, "", node.Url
 		if node.Description != nil {
 			desc = *node.Description
 		}
+		databaseID := ""
+		if node.FullDatabaseId != nil {
+			databaseID = *node.FullDatabaseId
+		}
+		if node.IsPrivate {
+			if name = pc.Data.PrivateRepos().Name(name, databaseID, true); privacy.IsAlias(name) {
+				desc, link = "", ""
+			}
+		}
+		plugins.WarnMissingDatabaseID(pc.Logger, Name, name, databaseID)
 		var lang *Language
 		if node.PrimaryLanguage != nil && node.PrimaryLanguage.Name != "" {
 			color := ""
@@ -130,9 +153,9 @@ func (p *starsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, 
 			prs = node.PullRequests.TotalCount
 		}
 		list = append(list, StarredRepo{
-			NameWithOwner: node.NameWithOwner,
+			NameWithOwner: name,
 			Description:   desc,
-			URL:           node.Url,
+			URL:           link,
 			IsFork:        node.IsFork,
 			Stars:         node.StargazerCount,
 			Forks:         node.ForkCount,

@@ -11,6 +11,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // AccountKind is the high-level shape of the account the engine is
@@ -43,6 +45,10 @@ type Data struct {
 	Computed     Computed
 	Plugins      map[string]any
 	Errors       []error
+
+	// privateRepos records the run's private repositories; see
+	// SetPrivateRepos.
+	privateRepos *privacy.Repos
 }
 
 // RepoRef returns a goroutine-safe snapshot of d.Repo. nil when the
@@ -95,7 +101,28 @@ func (d *Data) AppendError(err error) {
 	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.Errors = append(d.Errors, err)
+	d.Errors = append(d.Errors, d.privateRepos.Error(err))
+}
+
+// SetPrivateRepos sets the record of the run's private repositories,
+// which redacts their names where repository data is fetched and in
+// AppendError's errors.
+func (d *Data) SetPrivateRepos(repos *privacy.Repos) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.privateRepos = repos
+}
+
+// PrivateRepos returns the record SetPrivateRepos set. A nil record, as
+// for a nil Data, still redacts private repositories' names, without
+// recording them.
+func (d *Data) PrivateRepos() *privacy.Repos {
+	if d == nil {
+		return nil
+	}
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return d.privateRepos
 }
 
 // SnapshotErrors returns a copy of the currently recorded non-fatal
@@ -307,13 +334,16 @@ type LicenseShare struct {
 // paging loop. Field set mirrors the M4 plugin data model.
 type Repository struct {
 	NameWithOwner string
-	Description   string
-	URL           string
-	Visibility    string
-	IsFork        bool
-	Stars         int
-	Forks         int
-	Watchers      int
+	// DatabaseID is GitHub's repository ID (`fullDatabaseId`), "" when
+	// GitHub gives none.
+	DatabaseID  string
+	Description string
+	URL         string
+	Visibility  string
+	IsFork      bool
+	Stars       int
+	Forks       int
+	Watchers    int
 	// CreatedAt is the repository creation timestamp. The repositories
 	// plugin renders it as the humanised "created <date>" card label
 	// (#466). Zero value means the field was not fetched (e.g. starred
@@ -485,6 +515,8 @@ func ParseEventType(s string) (EventType, bool) {
 
 // EventRepo identifies the repository an Event happened in.
 type EventRepo struct {
+	// ID is GitHub's ID of the repository, 0 when the feed gave none.
+	ID   int64
 	Name string
 }
 

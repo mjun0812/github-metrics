@@ -20,6 +20,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // countingTransport is a tiny http.RoundTripper that tallies hits
@@ -403,6 +404,7 @@ const userRepositoriesResponseBody = `{
         "nodes": [
           {
             "databaseId": 1,
+            "fullDatabaseId": "1",
             "id": "R1",
             "name": "alpha",
             "nameWithOwner": "octocat/alpha",
@@ -428,6 +430,7 @@ const userRepositoriesResponseBody = `{
           },
           {
             "databaseId": 2,
+            "fullDatabaseId": "2",
             "id": "R2",
             "name": "beta",
             "nameWithOwner": "octocat/beta",
@@ -571,6 +574,40 @@ func TestProvider_Forks(t *testing.T) {
 			t.Errorf("include=%v: count %d stars %d issues %d forked %d; want %d %d %d %d",
 				tc.include, summary.Count, summary.Stargazers, summary.Issues, summary.Forked, tc.count, tc.stars, tc.issues, tc.forked)
 		}
+	}
+}
+
+// TestProvider_Repositories_CarriesDatabaseID asserts each repository,
+// forks included, keeps its GitHub ID, which the JSON output names a
+// private repository by.
+func TestProvider_Repositories_CarriesDatabaseID(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", userRepositoriesResponseBody)
+	repos, err := newProviderWith(t, tr).AllRepositories(context.Background())
+	if err != nil {
+		t.Fatalf("AllRepositories: %v", err)
+	}
+	if len(repos) != 2 || repos[0].DatabaseID != "1" || repos[1].DatabaseID != "2" {
+		t.Errorf("Repositories = %+v, want DatabaseID 1 and 2", repos)
+	}
+}
+
+// TestProvider_Repositories_WithoutFullDatabaseID asserts a repository
+// GitHub returns no fullDatabaseId for has an empty DatabaseID, which the
+// JSON output leaves out under redact.
+func TestProvider_Repositories_WithoutFullDatabaseID(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", strings.ReplaceAll(userRepositoriesResponseBody, `"fullDatabaseId": "1",`, `"fullDatabaseId": null,`))
+	repos, err := newProviderWith(t, tr).AllRepositories(context.Background())
+	if err != nil {
+		t.Fatalf("AllRepositories: %v", err)
+	}
+	if len(repos) != 2 || repos[0].DatabaseID != "" || repos[1].DatabaseID != "2" {
+		t.Errorf("Repositories = %+v, want DatabaseID \"\" and 2", repos)
 	}
 }
 
@@ -734,6 +771,7 @@ const repositorySecretResponseBody = `{
   "data": {
     "repository": {
       "databaseId": 9001,
+      "fullDatabaseId": "9001",
       "name": "secret",
       "nameWithOwner": "octocat/secret",
       "description": "private repo, explicitly requested",
@@ -742,6 +780,7 @@ const repositorySecretResponseBody = `{
       "stargazerCount": 7,
       "forkCount": 0,
       "isArchived": false,
+      "isPrivate": true,
       "watchers": {"totalCount": 0},
       "languages": null,
       "deployments": {"totalCount": 0},
@@ -757,11 +796,11 @@ const repositorySecretResponseBody = `{
 }`
 
 // flakyRepoTransport fails the first `fails` UserRepositories round-trips
-// with a transient (503) error, then delegates to inner. fails < 0 fails
-// every UserRepositories call. Non-repository operations (e.g. the User
-// profile lookup) always pass through to inner so Profile resolves. It
-// backs the batch=1 degraded-path retry regression tests (#748): the
-// transient error must reach fetchRepoResult's batch-halving loop, which
+// with a real 502 Bad Gateway response, then delegates to inner.
+// fails < 0 fails every UserRepositories call. Non-repository operations
+// (e.g. the User profile lookup) always pass through to inner so Profile
+// resolves. It backs the batch=1 degraded-path test: the 502 must reach
+// fetchRepoResult's batch-halving loop, which
 // requires the HTTP layer to NOT swallow it via its own retries — hence
 // newProviderNoHTTPRetry below disables the retryablehttp loop.
 type flakyRepoTransport struct {
@@ -781,7 +820,13 @@ func (f *flakyRepoTransport) RoundTrip(req *http.Request) (*http.Response, error
 				f.fails--
 			}
 			f.mu.Unlock()
-			return nil, errors.New("503 Service Unavailable")
+			return &http.Response{
+				StatusCode: http.StatusBadGateway,
+				Status:     "502 Bad Gateway",
+				Header:     http.Header{},
+				Body:       io.NopCloser(strings.NewReader("")),
+				Request:    req,
+			}, nil
 		}
 		f.mu.Unlock()
 	}
@@ -802,54 +847,34 @@ func newProviderNoHTTPRetry(t *testing.T, transport http.RoundTripper) *dataprov
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", "", gql, nil, nil, dataprovider.Options{IncludeForks: true})
+	return dataprovider.New("octocat", "", gql, nil, slog.New(slog.DiscardHandler), dataprovider.Options{IncludeForks: true})
 }
 
-// TestProvider_RepoResult_BatchOneRecoversAfterHalvingPhase is the #748
-// regression: transient failures run continuously through the entire
-// batch-halving phase (100→50→25→12→6→3→1 = 6 failures) and then one
-// more at batch=1 before the fetch finally succeeds. Before the fix the
-// halving phase and the batch=1 phase shared one counter, so the six
-// halving failures alone exhausted maxConsecutiveAttempts and the first
-// batch=1 failure errored out — the batch=1 success below was never
-// reached. With batch=1 owning its own retry budget the loop rides out
-// the transient burst and returns the repositories.
-func TestProvider_RepoResult_BatchOneRecoversAfterHalvingPhase(t *testing.T) {
+// TestProvider_RepoResult_BatchOneFailureEndsWalk asserts that once
+// query-too-heavy failures have run through the whole halving phase
+// (100→50→25→12→6→3→1 = 6 failures), a failure at batch=1 ends the walk
+// instead of retrying the page: GitHub has then failed a page at every
+// batch size, so it is unlikely to recover soon.
+func TestProvider_RepoResult_BatchOneFailureEndsWalk(t *testing.T) {
 	t.Parallel()
 	inner := newCountingTransport()
 	inner.setResponse("User", userResponseBody)
 	inner.setResponse("UserRepositories", userRepositoriesResponseBody)
-	// 6 halving failures + 1 batch=1 failure, then success.
+	// 6 halving failures + 1 batch=1 failure; the next call would succeed.
 	tr := &flakyRepoTransport{inner: inner, fails: 7}
 	p := newProviderNoHTTPRetry(t, tr)
 
-	repos, err := p.Repositories(context.Background())
-	if err != nil {
-		t.Fatalf("Repositories: expected recovery after transient burst, got %v", err)
-	}
-	if got, want := len(repos), 2; got != want {
-		t.Fatalf("len(Repositories) = %d, want %d (both nodes accumulated on the successful batch=1 page)", got, want)
-	}
-}
-
-// TestProvider_RepoResult_BatchOneExhaustsBudget locks the error contract
-// when batch=1 never recovers: the message must report the actual number
-// of batch=1 retries (6), not the shared counter's inflated total.
-func TestProvider_RepoResult_BatchOneExhaustsBudget(t *testing.T) {
-	t.Parallel()
-	inner := newCountingTransport()
-	inner.setResponse("User", userResponseBody)
-	inner.setResponse("UserRepositories", userRepositoriesResponseBody)
-	// fails < 0: every UserRepositories call fails transiently forever.
-	tr := &flakyRepoTransport{inner: inner, fails: -1}
-	p := newProviderNoHTTPRetry(t, tr)
-
 	_, err := p.Repositories(context.Background())
-	if err == nil {
-		t.Fatal("Repositories: expected error when batch=1 never recovers")
+	if err == nil || !strings.Contains(err.Error(), "page failed at batch=1") {
+		t.Fatalf("Repositories error = %v, want the batch=1 failure", err)
 	}
-	if !strings.Contains(err.Error(), "batch=1 failed after 6 retries") {
-		t.Fatalf("error = %q, want it to report 6 batch=1 retries", err.Error())
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	if tr.fails != 0 {
+		t.Errorf("failures left = %d, want 0: the walk must stop after the first batch=1 failure", tr.fails)
+	}
+	if calls := inner.count("UserRepositories"); calls != 0 {
+		t.Errorf("successful UserRepositories requests = %d, want 0", calls)
 	}
 }
 
@@ -873,8 +898,11 @@ func TestProvider_SkipPrivate_RepoModeBypassesFilter(t *testing.T) {
 	if got, want := len(repos), 1; got != want {
 		t.Fatalf("len(Repositories) = %d, want %d (repo-mode must bypass skipPrivate)", got, want)
 	}
-	if got, want := repos[0].NameWithOwner, "octocat/secret"; got != want {
+	if got, want := repos[0].NameWithOwner, "(private 9001)"; got != want {
 		t.Errorf("NameWithOwner = %q, want %q", got, want)
+	}
+	if got, want := repos[0].Visibility, "private"; got != want {
+		t.Errorf("Visibility = %q, want %q", got, want)
 	}
 
 	summary, err := p.RepositorySummary(context.Background())
@@ -886,6 +914,22 @@ func TestProvider_SkipPrivate_RepoModeBypassesFilter(t *testing.T) {
 	}
 	if got, want := summary.Count, 1; got != want {
 		t.Errorf("Count = %d, want %d (single synthesized repo)", got, want)
+	}
+}
+
+// TestProvider_RepoMode_CarriesDatabaseID asserts the repository-mode
+// target keeps its GitHub ID, which the JSON output names a private
+// repository by.
+func TestProvider_RepoMode_CarriesDatabaseID(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("Repository", repositorySecretResponseBody)
+	repos, err := newProviderWithRepo(t, "secret", tr).Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	if len(repos) != 1 || repos[0].DatabaseID != "9001" {
+		t.Errorf("Repositories = %+v, want one with DatabaseID 9001", repos)
 	}
 }
 
@@ -1083,5 +1127,183 @@ func TestProvider_CommitCalendar_MergesWindows(t *testing.T) {
 	}
 	if cal.TotalContributions != 5*calls {
 		t.Errorf("TotalContributions = %d, want %d (sum of per-day counts)", cal.TotalContributions, 5*calls)
+	}
+}
+
+// TestProvider_PrivateRepositoriesNamedByAlias asserts the account-wide
+// paging fetch names each private repository by its alias, without its
+// URL or description, and records it so its name is redacted elsewhere.
+func TestProvider_PrivateRepositoriesNamedByAlias(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", strings.Replace(userRepositoriesSkipPrivateFixture,
+		`"databaseId": 2,`, `"databaseId": 2, "fullDatabaseId": "2",`, 1))
+	private := privacy.New(privacy.Redact)
+	repos, err := newProviderWithOpts(t, tr, dataprovider.Options{PrivateRepos: private}).Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	var aliased *plugins.Repository
+	for idx := range repos {
+		if strings.Contains(repos[idx].NameWithOwner, "octocat/priv") {
+			t.Errorf("private repository named: %+v", repos[idx])
+		}
+		if repos[idx].NameWithOwner == "(private 2)" {
+			aliased = &repos[idx]
+		}
+	}
+	if aliased == nil {
+		t.Fatalf("Repositories = %+v, want one under (private 2)", repos)
+	}
+	if aliased.URL != "" || aliased.Description != "" {
+		t.Errorf("aliased repository keeps URL %q, description %q", aliased.URL, aliased.Description)
+	}
+	if got := private.CloneURL("(private 2)"); got != "https://example.invalid/priv-a.git" {
+		t.Errorf("CloneURL = %q", got)
+	}
+	if got := private.Text("octocat/priv-a failed"); got != "(private 2) failed" {
+		t.Errorf("Text = %q, want the name recorded", got)
+	}
+}
+
+// restPathTransport answers GraphQL through graphql and records the
+// path of each REST request, answering it with an empty list.
+type restPathTransport struct {
+	graphql *countingTransport
+	mu      sync.Mutex
+	paths   []string
+}
+
+func (transport *restPathTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Method == http.MethodPost {
+		return transport.graphql.RoundTrip(req)
+	}
+	transport.mu.Lock()
+	transport.paths = append(transport.paths, req.URL.Path)
+	transport.mu.Unlock()
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`[]`)),
+		Request:    req,
+	}, nil
+}
+
+// TestProvider_RepoModePrivateUsesID asserts the repository template's
+// private repository is named by its alias and its REST calls use its
+// ID, not its name.
+func TestProvider_RepoModePrivateUsesID(t *testing.T) {
+	t.Parallel()
+	transport := &restPathTransport{graphql: newCountingTransport()}
+	transport.graphql.setResponse("Repository", repositorySecretResponseBody)
+	opts := httpx.Options{Transport: transport, DisableRetries: true}
+	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", opts)
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	rest, err := githubapi.NewREST(config.NewToken("ghp_test"), "", opts)
+	if err != nil {
+		t.Fatalf("NewREST: %v", err)
+	}
+	private := privacy.New(privacy.Redact)
+	repo, err := dataprovider.New("octocat", "secret", gql, rest, nil, dataprovider.Options{PrivateRepos: private}).Repo(context.Background())
+	if err != nil {
+		t.Fatalf("Repo: %v", err)
+	}
+	if repo.NameWithOwner() != "(private 9001)" || repo.Description != "" {
+		t.Errorf("Repo = %q, description %q; want (private 9001) without description", repo.NameWithOwner(), repo.Description)
+	}
+	if len(transport.paths) == 0 {
+		t.Fatal("no REST requests")
+	}
+	for _, path := range transport.paths {
+		if !strings.HasPrefix(path, "/repositories/9001/") {
+			t.Errorf("REST path %q, want it under /repositories/9001/", path)
+		}
+	}
+}
+
+// TestProvider_WarnsOnMissingDatabaseID asserts the provider warns for
+// each repository GitHub gave no ID for, naming a private one only by
+// its alias.
+func TestProvider_WarnsOnMissingDatabaseID(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", userRepositoriesSkipPrivateFixture)
+	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{Transport: tr, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	var out bytes.Buffer
+	private := privacy.New(privacy.Redact)
+	logger := private.Logger(slog.New(slog.NewTextHandler(&out, nil)))
+	provider := dataprovider.New("octocat", "", gql, nil, logger, dataprovider.Options{PrivateRepos: private})
+	repos, err := provider.Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	warnings := strings.Count(out.String(), "GitHub gave no repository ID")
+	if warnings != len(repos) {
+		t.Errorf("warnings = %d, want one per repository (%d): %s", warnings, len(repos), out.String())
+	}
+	if !strings.Contains(out.String(), `repo="(private #1)"`) || strings.Contains(out.String(), "octocat/priv") {
+		t.Errorf("warnings name a private repository: %s", out.String())
+	}
+}
+
+// failFirstRESTTransport fails the first request with a transport
+// error, so the httpx client logs it and its retry at Warn.
+type failFirstRESTTransport struct {
+	failed atomic.Bool
+	inner  http.RoundTripper
+}
+
+func (transport *failFirstRESTTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if transport.failed.CompareAndSwap(false, true) {
+		return nil, errors.New("connection reset by peer")
+	}
+	return transport.inner.RoundTrip(req)
+}
+
+// TestProvider_Repo_PrivateRepoHiddenInRetryLog verifies a private
+// repository resolves with IsPrivate set, and that a retried REST
+// request for it is logged at Warn under its ID, without its name.
+func TestProvider_Repo_PrivateRepoHiddenInRetryLog(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("Repository", repositorySecretResponseBody)
+	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{Transport: tr, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	mux := githubapi.NewMockTransport()
+	mux.SetJSON("GET", "/repositories/9001/contributors", `[]`)
+	mux.SetJSON("GET", "/repositories/9001/commits", `[]`)
+	var buf bytes.Buffer
+	rest, err := githubapi.NewREST(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost", httpx.Options{
+		Transport:  &failFirstRESTTransport{inner: mux},
+		Logger:     slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn})),
+		MaxRetries: 2, MinBackoff: time.Millisecond, MaxBackoff: time.Millisecond,
+	})
+	if err != nil {
+		t.Fatalf("NewREST: %v", err)
+	}
+	provider := dataprovider.New("octocat", "secret", gql, rest, slog.New(slog.DiscardHandler), dataprovider.Options{})
+
+	repo, err := provider.Repo(context.Background())
+	if err != nil {
+		t.Fatalf("Repo: %v", err)
+	}
+	if !repo.IsPrivate {
+		t.Error("IsPrivate = false, want true")
+	}
+	logs := buf.String()
+	if !strings.Contains(logs, "/repositories/9001/contributors") {
+		t.Errorf("no Warn record with the hidden contributors path:\n%s", logs)
+	}
+	if strings.Contains(logs, "octocat/secret") {
+		t.Errorf("Warn records name the private repository:\n%s", logs)
 	}
 }

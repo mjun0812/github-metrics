@@ -391,6 +391,28 @@ inputs:
       - wait
     global: yes
 
+  config_private_repositories:
+    description: |
+      Private repositories
+
+      How every output shows private repositories: the JSON, the images
+      and the logs.
+
+      It only has an effect when private repositories reach the plugins:
+      the token must be a classic token with the `repo` scope, and
+      [`repositories_skip_private`](/source/plugins/core/README.md#repositories_skip_private)
+      must be `no` (default), except for the repository template, which
+      shows the repository it is given.
+      - `redact`: show each private repository as `(private <id>)`, its GitHub ID, or `(private #<n>)` when GitHub gives no ID, without its name, description or URL (default)
+      - `show`: show private repositories as they are
+      - `omit`: as `redact`, and leave the JSON entries of private repositories out
+    type: string
+    default: redact
+    values:
+      - redact
+      - show
+      - omit
+
   config_output:
     description: |
       Output format
@@ -565,6 +587,17 @@ inputs:
     type: array
     format: comma-separated
     default: github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com
+    global: yes
+
+  commits_authoring:
+    description: |
+      Identifiers that has been used for authoring commits
+
+      Specify names, surnames, username, email addresses that has been used in the past that can be used to detect commits ownerships in some plugins
+    type: array
+    format: comma-separated
+    default: .user.login
+    example: lowlighter, lowlighter@users.noreply.github.com
     global: yes
 
   # ====================================================================================

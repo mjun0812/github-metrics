@@ -45,6 +45,7 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | `config_base64` | Base64-encoded images | `yes` | no | boolean |
 | `config_padding` | Output padding | `0, 8 + 11%` | no | string |
 | `config_rate_limit_guard` | Startup rate-limit gate | `off` | no | string |
+| `config_private_repositories` | Private repositories | `redact` | no | string |
 | `config_output` | Output format - `auto`: Template default (usually `svg` or `markdown`) - `svg`: SVG image - `png`: PNG image (animations not supported) - `jpeg`: JPEG image (animations and transparency not supported) - `json`: JSON data dump - `markdown`: Markdown rendered file - `markdown-pdf`: PDF from markdown rendered file - `insights`: Metrics Insights self-contained HTML file (not configurable) | `auto` | no | string |
 | `retries` | Retries in case of failures (for rendering) | `3` | no | number |
 | `retries_delay` | Delay between each retry (in seconds, for rendering) | `300` | no | number |
@@ -59,6 +60,7 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | `repositories_skip_private` | Exclude private repositories from every plugin's view (cross-plugin filter). | `no` | no | boolean |
 | `repositories_skipped` | Default skipped repositories | `` | no | array |
 | `users_ignored` | Default ignored users | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
+| `commits_authoring` | Identifiers that has been used for authoring commits | `.user.login` | no | array |
 | `use_prebuilt_image` | Use pre-built docker image from [GitHub container registry](https://github.com/lowlighter/metrics/pkgs/container/metrics) | `yes` | no | boolean |
 | `plugins_errors_fatal` | Fatal plugin errors | `no` | no | boolean |
 | `debug` | Debug mode | `no` | no | boolean |
@@ -116,6 +118,21 @@ After the v3.0 mode unification ([#646](https://github.com/mjun0812/github-metri
 3. **CLI flags**: `--user`, `--template`, `--plugin key=value`, ... (highest priority).
 
 The token is resolved from `inputs["token"]` (= `INPUT_TOKEN`) first, then falls back to the `GITHUB_TOKEN` env var. The pre-v3.0 `GITHUB_ACTIONS=true` dispatch marker is no longer consulted — the GitHub Actions runner still sets it, but the binary ignores it because the runner-supplied `INPUT_<UPPER>` env vars already feed the unified pipeline. Pass `--no-env` to skip the env layer entirely for local debug runs.
+
+## Private repositories
+
+`config_private_repositories` sets how every output shows private repositories: the JSON, SVG, PNG and the other formats, and the logs.
+
+- `redact` (default): each private repository is shown as `(private <id>)`, its GitHub ID, without its name, description or URL. Its name is replaced where repository data is fetched, so no plugin sees it, and API calls about it use its ID. When GitHub gives no ID for a repository, a warning is logged and it is shown as `(private #<n>)`, numbered in the order the run meets it; API calls that need its ID are skipped. Inputs that name repositories, such as skip and featured lists, still match a private repository by its name.
+- `show`: private repositories are shown as they are.
+- `omit`: as `redact`, and the JSON leaves out the entries of private repositories (`languages` indepth and recent, `traffic`, `notable`, `repositories`, `activity`, `stars`, `starlists`).
+
+Totals always count private repositories.
+
+The input only has an effect when private repositories reach the plugins:
+
+- the token must be a classic token with the `repo` scope. The default `GITHUB_TOKEN` of a workflow cannot read other private repositories;
+- `repositories_skip_private` must be `no` (default). With `yes`, private repositories are dropped before any plugin sees them. The repository template does not apply `repositories_skip_private`: it always shows the repository it is given, so a private one is shown under `config_private_repositories`.
 
 ## References
 

@@ -14,9 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 
@@ -25,6 +23,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Name is the canonical plugin slug.
@@ -53,16 +52,27 @@ type Result struct {
 	HideEmpty bool `json:"hide_empty"`
 }
 
+// ForJSON leaves the entries of private repositories out of Views under
+// privacy.Omit.
+func (result *Result) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.Views = plugins.OmitPrivateEntries(result.Views)
+	return &shown
+}
+
 // IsSkipped lets the classic dispatcher detect the skipped path.
-func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *Result) IsSkipped() bool { return result != nil && result.Skipped }
 
 // TotalViews exposes the aggregate view count without forcing base
 // partials to import this package and create an init-time cycle.
-func (r *Result) TotalViews() int {
-	if r == nil {
+func (result *Result) TotalViews() int {
+	if result == nil {
 		return 0
 	}
-	return r.Total.Count
+	return result.Total.Count
 }
 
 // TrafficView mirrors the upstream {count, uniques} pair.
@@ -124,7 +134,7 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 
 	skipped := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_traffic_skipped")
 	repos := slices.DeleteFunc(slices.Clone(resolveRepositories(ctx, pc)), func(r plugins.Repository) bool {
-		return skipped.Has(r.NameWithOwner)
+		return pluginutil.RepoSkipped(pc.Data.PrivateRepos(), r.NameWithOwner, skipped)
 	})
 	views := make(map[string]TrafficView, len(repos))
 	var total TrafficView
@@ -151,8 +161,12 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	for _, repo := range repos {
 		repo := repo
 		g.Go(func() error {
-			path := fmt.Sprintf("/repos/%s/traffic/views", urlPath(repo.NameWithOwner))
-			body, resp, err := pc.REST.Get(gctx, path, nil)
+			base := repo.RESTPath()
+			if base == "" {
+				droppedFailed.Add(1)
+				return nil
+			}
+			body, resp, err := pc.REST.Get(gctx, base+"/traffic/views", nil)
 			if err != nil {
 				// Transport error or rate-limit retry exhaustion.
 				// Use errors.As to detect *httpx.RateLimitedError (set by the
@@ -217,16 +231,6 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		Total:     total,
 		HideEmpty: hideEmpty,
 	}, nil
-}
-
-// urlPath splits "owner/name" into url.PathEscape("owner")/url.PathEscape("name")
-// so that names with slashes (forks etc.) do not corrupt the path.
-func urlPath(nameWithOwner string) string {
-	parts := strings.SplitN(nameWithOwner, "/", 2)
-	if len(parts) != 2 {
-		return url.PathEscape(nameWithOwner)
-	}
-	return url.PathEscape(parts[0]) + "/" + url.PathEscape(parts[1])
 }
 
 // resolveRepositories reads the per-node accumulator via the shared

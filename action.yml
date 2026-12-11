@@ -53,6 +53,11 @@ inputs:
     default: 'no'
     required: false
 
+  commits_authoring:
+    description: 'Identifiers that has been used for authoring commits'
+    default: '.user.login'
+    required: false
+
   committer_branch:
     description: 'Target branch'
     required: false
@@ -108,6 +113,11 @@ inputs:
   config_padding:
     description: 'Output padding'
     default: '0, 8 + 11%'
+    required: false
+
+  config_private_repositories:
+    description: 'Private repositories'
+    default: 'redact'
     required: false
 
   config_rate_limit_guard:

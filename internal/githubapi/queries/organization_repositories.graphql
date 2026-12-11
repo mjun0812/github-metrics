@@ -12,6 +12,7 @@ query OrganizationRepositories($login: String!, $first: Int!, $after: String) {
       }
       nodes {
         databaseId
+        fullDatabaseId
         id
         name
         nameWithOwner

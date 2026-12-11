@@ -723,7 +723,7 @@ func defaultBuildDeps(_ context.Context, inv *Invocation) (engine.Deps, error) {
 	rest, err := githubapi.NewREST(
 		inv.Token,
 		inv.GitHubAPIRest,
-		httpx.Options{DisableRetries: true},
+		httpx.Options{DisableRetries: true, Logger: slog.Default()},
 	)
 	if err != nil {
 		return engine.Deps{}, fmt.Errorf("new REST: %w", err)
@@ -737,7 +737,7 @@ func defaultBuildDeps(_ context.Context, inv *Invocation) (engine.Deps, error) {
 	gql, err := githubapi.NewGraphQL(
 		inv.Token,
 		inv.GitHubAPIGraphQL,
-		httpx.Options{},
+		httpx.Options{Logger: slog.Default()},
 	)
 	if err != nil {
 		return engine.Deps{}, fmt.Errorf("new GraphQL: %w", err)
@@ -760,7 +760,7 @@ func defaultBuildDeps(_ context.Context, inv *Invocation) (engine.Deps, error) {
 	// network; the stage is then skipped.
 	var imgClient *httpx.Client
 	if !inv.UseMockedData {
-		imgClient = httpx.New(httpx.Options{})
+		imgClient = httpx.New(httpx.Options{Logger: slog.Default()})
 	}
 	return engine.Deps{
 		REST:       rest,
