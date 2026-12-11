@@ -316,8 +316,7 @@ type Repository struct {
 	Watchers      int
 	// CreatedAt is the repository creation timestamp. The repositories
 	// plugin renders it as the humanised "created <date>" card label
-	// (#466). Zero value means the field was not fetched (e.g. starred
-	// repos sourced via REST).
+	// (#466). Zero value means the field was not fetched.
 	CreatedAt time.Time
 	// Issues / PullRequests are the per-repository totalCount values the
 	// repositories card info row surfaces (#466). They mirror upstream

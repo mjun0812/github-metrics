@@ -676,6 +676,15 @@ func TestProvider_SkipPrivate_FiltersFromList(t *testing.T) {
 			t.Errorf("private repo %q leaked into Repositories()", r.NameWithOwner)
 		}
 	}
+	// AllRepositories is the list the repositories plugin's starred and
+	// random sections draw from.
+	all, err := p.AllRepositories(context.Background())
+	if err != nil {
+		t.Fatalf("AllRepositories: %v", err)
+	}
+	if got, want := len(all), 2; got != want {
+		t.Errorf("len(AllRepositories) = %d, want %d (private nodes must be dropped)", got, want)
+	}
 
 	summary, err := p.RepositorySummary(context.Background())
 	if err != nil {
