@@ -74,7 +74,7 @@ type inputs struct {
 	starred      bool
 	random       bool
 	includeForks bool
-	skipped      map[string]struct{}
+	skipped      pluginutil.RepoSet
 	affiliations map[string]struct{}
 	// featured pins specific repositories to the Featured set, matching
 	// upstream's `plugin_repositories_featured` (comma-separated
@@ -122,7 +122,7 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		if !in.includeForks && r.IsFork {
 			continue
 		}
-		if pluginutil.RepoInSet(r.NameWithOwner, in.skipped) {
+		if in.skipped.Has(r.NameWithOwner) {
 			continue
 		}
 		filtered = append(filtered, r)

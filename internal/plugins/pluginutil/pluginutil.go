@@ -146,10 +146,14 @@ func ReadCSVValue(v any) []string {
 	return nil
 }
 
+// RepoSet is a set of lowercased repository names and "owner/repo"
+// handles, as ReadRepoSet reads them.
+type RepoSet map[string]struct{}
+
 // ReadRepoSet reads in[key] as a set of repository names or "owner/repo"
 // handles, separated by commas or newlines. Entries are lowercased.
-func ReadRepoSet(in map[string]any, key string) map[string]struct{} {
-	set := make(map[string]struct{})
+func ReadRepoSet(in map[string]any, key string) RepoSet {
+	set := make(RepoSet)
 	v, ok := in[key]
 	if !ok {
 		return set
@@ -178,7 +182,7 @@ var defaultIgnoredUsers = []string{
 // ReadSkippedRepos reads a plugin's skipped repositories from in[key] and
 // adds the global repositories_skipped list, as upstream does for every
 // input that inherits repositories_skipped.
-func ReadSkippedRepos(in map[string]any, key string) map[string]struct{} {
+func ReadSkippedRepos(in map[string]any, key string) RepoSet {
 	set := ReadRepoSet(in, key)
 	maps.Copy(set, ReadRepoSet(in, "repositories_skipped"))
 	return set
@@ -200,18 +204,18 @@ func ReadIgnoredUsers(in map[string]any, key string) map[string]struct{} {
 	return set
 }
 
-// RepoInSet reports whether nameWithOwner is in a ReadRepoSet set, either
-// by its full "owner/repo" handle or by its bare repository name.
-func RepoInSet(nameWithOwner string, set map[string]struct{}) bool {
-	if len(set) == 0 {
+// Has reports whether nameWithOwner is in the set, either by its full
+// "owner/repo" handle or by its bare repository name.
+func (s RepoSet) Has(nameWithOwner string) bool {
+	if len(s) == 0 {
 		return false
 	}
 	full := strings.ToLower(nameWithOwner)
-	if _, ok := set[full]; ok {
+	if _, ok := s[full]; ok {
 		return true
 	}
 	if _, repo, ok := strings.Cut(full, "/"); ok {
-		_, ok = set[repo]
+		_, ok = s[repo]
 		return ok
 	}
 	return false

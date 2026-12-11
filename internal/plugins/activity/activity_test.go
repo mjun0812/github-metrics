@@ -4,115 +4,24 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/activity"
+	"github.com/mjun0812/github-metrics/internal/testutil/eventfeed"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
-
-// restMux is a tiny HTTP transport that returns canned responses keyed
-// by URL path prefix. Tests register `(status, body)` per prefix and
-// the mux serves the first matching entry.
-type restMux struct {
-	mu     sync.Mutex
-	calls  int
-	resp   map[string]restResp
-	byPath map[string]int
-}
-
-type restResp struct {
-	status int
-	body   string
-	err    error
-	header http.Header
-}
-
-func newRESTMux() *restMux {
-	return &restMux{resp: map[string]restResp{}, byPath: map[string]int{}}
-}
-
-func (m *restMux) on(path string, status int, body string) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.resp[path] = restResp{status: status, body: body}
-}
-
-// onWithHeader registers a response carrying custom headers — used to
-// inject Retry-After so httpx.ClassifyRateLimit produces a
-// *httpx.RateLimitedError.
-func (m *restMux) onWithHeader(path string, status int, body string, header http.Header) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	m.resp[path] = restResp{status: status, body: body, header: header}
-}
-
-// pathCalls is a per-path call counter used to assert dedup / fetch
-// budget bounds.
-func (m *restMux) pathCalls(prefix string) int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.byPath[prefix]
-}
-
-func (m *restMux) RoundTrip(req *http.Request) (*http.Response, error) {
-	m.mu.Lock()
-	m.calls++
-	var hit *restResp
-	var hitPrefix string
-	for prefix, r := range m.resp {
-		if strings.HasPrefix(req.URL.RequestURI(), prefix) {
-			rr := r
-			hit = &rr
-			hitPrefix = prefix
-			break
-		}
-	}
-	if hit != nil {
-		m.byPath[hitPrefix]++
-	}
-	m.mu.Unlock()
-	if hit == nil {
-		return jsonResp(req, http.StatusNotFound, `{"message":"no fixture"}`), nil
-	}
-	if hit.err != nil {
-		return nil, hit.err
-	}
-	resp := jsonResp(req, hit.status, hit.body)
-	for k, vs := range hit.header {
-		for _, v := range vs {
-			resp.Header.Add(k, v)
-		}
-	}
-	return resp, nil
-}
-
-func jsonResp(req *http.Request, status int, body string) *http.Response {
-	if body == "" {
-		body = "{}"
-	}
-	h := http.Header{}
-	h.Set("Content-Type", "application/json")
-	return &http.Response{
-		StatusCode:    status,
-		Status:        http.StatusText(status),
-		Header:        h,
-		Body:          io.NopCloser(strings.NewReader(body)),
-		ContentLength: int64(len(body)),
-		Request:       req,
-	}
-}
 
 func newREST(t *testing.T, mux http.RoundTripper) *githubapi.REST {
 	t.Helper()
@@ -138,53 +47,44 @@ func newPC(t *testing.T, mux http.RoundTripper, inputs map[string]any) *plugins.
 	for k, v := range inputs {
 		pc.Inputs[k] = v
 	}
+	login, _ := pc.Inputs["user"].(string)
+	logger := slog.New(slog.DiscardHandler)
+	pc.Provider = dataprovider.New(login, "", nil, pc.REST, logger, dataprovider.Options{})
 	return pc
 }
 
-// eventsBody renders a JSON body for /users/octocat/events with the
-// supplied (type, repo, created_at, public) tuples.
-func eventsBody(events ...string) string {
-	if len(events) == 0 {
-		return "[]"
-	}
-	return "[" + strings.Join(events, ",") + "]"
+// eventsBody renders an events feed page.
+func eventsBody(events ...eventfeed.Event) string {
+	return eventfeed.Feed(events...)
 }
 
-func ev(typ, repo string, when time.Time, public bool) string {
-	return `{"type":"` + typ + `","repo":{"name":"` + repo +
-		`"},"created_at":"` + when.UTC().Format(time.RFC3339) + `","public":` + boolStr(public) + `}`
+func ev(typ, repo string, when time.Time, public bool) eventfeed.Event {
+	return eventfeed.Event{Type: typ, Repo: eventfeed.Repo{Name: repo}, CreatedAt: when.UTC(), Public: public}
 }
 
-func boolStr(b bool) string {
-	if b {
-		return "true"
-	}
-	return "false"
-}
-
-// prEv renders a PullRequestEvent JSON entry carrying the diff-stat
-// payload (additions/deletions/changed_files) GitHub embeds under
+// prEv renders a PullRequestEvent carrying the diff-stat payload
+// (additions/deletions/changed_files) GitHub embeds under
 // payload.pull_request.
-func prEv(repo string, when time.Time, public bool, additions, deletions, changed int) string {
-	return `{"type":"PullRequestEvent","repo":{"name":"` + repo +
-		`"},"created_at":"` + when.UTC().Format(time.RFC3339) +
-		`","public":` + boolStr(public) +
-		`,"payload":{"pull_request":{"number":1,"additions":` + strconv.Itoa(additions) +
-		`,"deletions":` + strconv.Itoa(deletions) +
-		`,"changed_files":` + strconv.Itoa(changed) + `}}}`
+func prEv(repo string, when time.Time, public bool, additions, deletions, changed int) eventfeed.Event {
+	e := ev("PullRequestEvent", repo, when, public)
+	e.Payload = &eventfeed.Payload{PullRequest: &eventfeed.PullRequest{
+		Number: 1, Additions: additions, Deletions: deletions, ChangedFiles: changed,
+	}}
+	return e
 }
 
-// prEvSummaryOnly renders a PullRequestEvent JSON entry shaped like the
-// real events API payload: the embedded pull_request carries only the
+// prEvSummaryOnly renders a PullRequestEvent shaped like the real
+// events API payload: the embedded pull_request carries only the
 // summary fields (number/url/...) and NO additions/deletions/
 // changed_files. This is what GitHub actually returns from
 // `/users/{login}/events` — see the curl-driven discovery in #553.
-func prEvSummaryOnly(repo string, when time.Time, public bool, number int) string {
-	return `{"type":"PullRequestEvent","repo":{"name":"` + repo +
-		`"},"created_at":"` + when.UTC().Format(time.RFC3339) +
-		`","public":` + boolStr(public) +
-		`,"payload":{"pull_request":{"number":` + strconv.Itoa(number) +
-		`,"url":"https://api.github.com/repos/` + repo + `/pulls/` + strconv.Itoa(number) + `"}}}`
+func prEvSummaryOnly(repo string, when time.Time, public bool, number int) eventfeed.Event {
+	e := ev("PullRequestEvent", repo, when, public)
+	e.Payload = &eventfeed.Payload{PullRequest: &eventfeed.PullRequest{
+		Number: number,
+		URL:    "https://api.github.com/repos/" + repo + "/pulls/" + strconv.Itoa(number),
+	}}
+	return e
 }
 
 // prDetail renders the `/repos/{owner}/{name}/pulls/{number}` JSON body
@@ -199,8 +99,8 @@ func prDetail(additions, deletions, changed int) string {
 func TestRun_Normal(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(
@@ -235,12 +135,12 @@ func TestRun_Normal(t *testing.T) {
 func TestRun_DefaultLimit(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	evs := make([]string, 0, 7)
+	mux := mocks.NewRESTMux(t)
+	evs := make([]eventfeed.Event, 0, 7)
 	for i := range 7 {
 		evs = append(evs, ev("PushEvent", "octocat/a", now.Add(-time.Duration(i+1)*time.Hour), true))
 	}
-	mux.on("/users/octocat/events", http.StatusOK, eventsBody(evs...))
+	mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(evs...))
 	pc := newPC(t, mux, nil) // no plugin_activity_limit → default
 	out, _ := activity.Plugin.Run(context.Background(), pc)
 	r := out.(*activity.Result)
@@ -256,8 +156,8 @@ func TestRun_DefaultLimit(t *testing.T) {
 func TestRun_NegativeLimitAndLoad_NoPanic(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(ev("PushEvent", "octocat/a", now.Add(-1*time.Hour), true)),
@@ -280,8 +180,8 @@ func TestRun_NegativeLimitAndLoad_NoPanic(t *testing.T) {
 // *RetryableError so the engine can record it on Result.Errors.
 func TestRun_5xxRetryable(t *testing.T) {
 	t.Parallel()
-	mux := newRESTMux()
-	mux.on("/users/octocat/events", http.StatusInternalServerError, `{"message":"boom"}`)
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody("/users/octocat/events", http.StatusInternalServerError, `{"message":"boom"}`)
 	pc := newPC(t, mux, nil)
 	_, err := activity.Plugin.Run(context.Background(), pc)
 	if err == nil {
@@ -299,8 +199,8 @@ func TestRun_5xxRetryable(t *testing.T) {
 // is reserved for transient transport failures.
 func TestRun_4xxNotRetryable(t *testing.T) {
 	t.Parallel()
-	mux := newRESTMux()
-	mux.on("/users/octocat/events", http.StatusNotFound, `{"message":"nope"}`)
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody("/users/octocat/events", http.StatusNotFound, `{"message":"nope"}`)
 	pc := newPC(t, mux, nil)
 	_, err := activity.Plugin.Run(context.Background(), pc)
 	if err == nil {
@@ -314,12 +214,13 @@ func TestRun_4xxNotRetryable(t *testing.T) {
 
 // TestRun_PullRequestStats asserts a PullRequestEvent surfaces the diff
 // stats (files changed / additions / deletions) from
-// payload.pull_request, while non-PR events leave Files/Lines nil.
+// payload.pull_request without fetching /pulls/{number}, while non-PR
+// events leave Files/Lines nil.
 func TestRun_PullRequestStats(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(
@@ -361,6 +262,9 @@ func TestRun_PullRequestStats(t *testing.T) {
 	if push.Files != nil || push.Lines != nil {
 		t.Errorf("non-PR event should have nil Files/Lines; got Files=%+v Lines=%+v", push.Files, push.Lines)
 	}
+	if n := mux.Calls("/repos/octocat/beta/pulls/1"); n != 0 {
+		t.Errorf("/pulls/1 calls = %d, want 0 when the payload embeds the stats", n)
+	}
 }
 
 // TestRun_PullRequestStats_FallbackToPRDetail asserts the plugin
@@ -372,13 +276,13 @@ func TestRun_PullRequestStats(t *testing.T) {
 func TestRun_PullRequestStats_FallbackToPRDetail(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(prEvSummaryOnly("octocat/beta", now.Add(-1*time.Hour), true, 42)),
 	)
-	mux.on("/repos/octocat/beta/pulls/42", http.StatusOK, prDetail(34, 5, 2))
+	mux.OnBody("/repos/octocat/beta/pulls/42", http.StatusOK, prDetail(34, 5, 2))
 	pc := newPC(t, mux, nil)
 	out, err := activity.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -400,6 +304,55 @@ func TestRun_PullRequestStats_FallbackToPRDetail(t *testing.T) {
 	}
 }
 
+// TestRun_PullRequestStats_OutOfOrderFeed asserts PR diff stats stay
+// with their own event when the date sort reorders the feed. GitHub's
+// events feed is not ordered by created_at: an event can arrive hours
+// late and sit among newer ones.
+func TestRun_PullRequestStats_OutOfOrderFeed(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(
+		prEvSummaryOnly("octocat/older", now.Add(-3*time.Hour), true, 7),
+		ev("PushEvent", "octocat/push", now.Add(-2*time.Hour), true),
+		prEvSummaryOnly("octocat/newer", now.Add(-1*time.Hour), true, 8),
+	))
+	mux.OnBody("/repos/octocat/older/pulls/7", http.StatusOK, prDetail(70, 7, 1))
+	mux.OnBody("/repos/octocat/newer/pulls/8", http.StatusOK, prDetail(80, 8, 2))
+	pc := newPC(t, mux, nil)
+	out, err := activity.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if errs := pc.Data.SnapshotErrors(); len(errs) != 0 {
+		t.Errorf("Data errors = %v, want none", errs)
+	}
+	want := []struct {
+		repo           string
+		added, changed int
+	}{{"octocat/newer", 80, 2}, {"octocat/push", 0, 0}, {"octocat/older", 70, 1}}
+	r := out.(*activity.Result)
+	if len(r.Events) != len(want) {
+		t.Fatalf("Events len = %d, want %d: %+v", len(r.Events), len(want), r.Events)
+	}
+	for i, w := range want {
+		event := r.Events[i]
+		if event.Repo != w.repo {
+			t.Errorf("Events[%d].Repo = %q, want %q", i, event.Repo, w.repo)
+			continue
+		}
+		if w.added == 0 {
+			if event.Lines != nil || event.Files != nil {
+				t.Errorf("%s: unexpected diff stats %+v %+v", event.Repo, event.Files, event.Lines)
+			}
+			continue
+		}
+		if event.Lines == nil || event.Files == nil || event.Lines.Added != w.added || event.Files.Changed != w.changed {
+			t.Errorf("%s: stats = %+v %+v, want added %d, changed %d", event.Repo, event.Files, event.Lines, w.added, w.changed)
+		}
+	}
+}
+
 // TestRun_PullRequestStats_FallbackFailsGracefully asserts a failing PR
 // detail fetch (4xx, 5xx, transport error) does not break the whole
 // plugin — the PR event is still surfaced, but with Files/Lines left
@@ -409,13 +362,13 @@ func TestRun_PullRequestStats_FallbackToPRDetail(t *testing.T) {
 func TestRun_PullRequestStats_FallbackFailsGracefully(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(prEvSummaryOnly("octocat/beta", now.Add(-1*time.Hour), true, 42)),
 	)
-	mux.on("/repos/octocat/beta/pulls/42", http.StatusNotFound, `{"message":"not found"}`)
+	mux.OnBody("/repos/octocat/beta/pulls/42", http.StatusNotFound, `{"message":"not found"}`)
 	pc := newPC(t, mux, nil)
 	out, err := activity.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -438,8 +391,8 @@ func TestRun_PullRequestStats_FallbackFailsGracefully(t *testing.T) {
 func TestRun_VisibilityFilter(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(
@@ -458,6 +411,47 @@ func TestRun_VisibilityFilter(t *testing.T) {
 	if r.Events[0].Repo != "octocat/priv" {
 		t.Errorf("expected private repo only; got %s", r.Events[0].Repo)
 	}
+	if r.Events[0].Visibility != activity.VisibilityPrivate {
+		t.Errorf("Visibility = %q, want %q", r.Events[0].Visibility, activity.VisibilityPrivate)
+	}
+}
+
+// TestRun_VisibilityIgnoresCase asserts plugin_activity_visibility
+// matches its values case-insensitively, like plugin_activity_filter.
+func TestRun_VisibilityIgnoresCase(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	got := runRepos(t, map[string]any{"plugin_activity_visibility": " Public "},
+		ev("PushEvent", "octocat/pub", now.Add(-1*time.Hour), true),
+		ev("PushEvent", "octocat/priv", now.Add(-2*time.Hour), false),
+	)
+	if want := "octocat/pub"; strings.Join(got, ",") != want {
+		t.Errorf("repos = %v, want %s", got, want)
+	}
+}
+
+// TestRun_VisibilityInvalidErrors asserts an unknown or non-string
+// plugin_activity_visibility fails before the events feed is fetched,
+// instead of silently showing private activity.
+func TestRun_VisibilityInvalidErrors(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		value any
+		want  string
+	}{
+		{"pubic", `unknown value "pubic"`},
+		{true, "want a string, got bool"},
+	} {
+		mux := mocks.NewRESTMux(t)
+		pc := newPC(t, mux, map[string]any{"plugin_activity_visibility": tc.value})
+		_, err := activity.Plugin.Run(context.Background(), pc)
+		if err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("visibility %v: Run error = %v, want %q", tc.value, err, tc.want)
+		}
+		if n := mux.TotalCalls(); n != 0 {
+			t.Errorf("visibility %v: REST calls = %d, want 0 before input validation fails", tc.value, n)
+		}
+	}
 }
 
 // TestRun_SkippedRepositories asserts plugin_activity_skipped drops
@@ -474,17 +468,34 @@ func TestRun_SkippedRepositories(t *testing.T) {
 	}
 }
 
-func payloadEv(typ, repo string, when time.Time, payload string) string {
-	return `{"type":"` + typ + `","repo":{"name":"` + repo +
-		`"},"created_at":"` + when.UTC().Format(time.RFC3339) + `","public":true,"payload":` + payload + `}`
+func payloadEv(typ, repo string, when time.Time, payload eventfeed.Payload) eventfeed.Event {
+	e := ev(typ, repo, when, true)
+	e.Payload = &payload
+	return e
+}
+
+func prBy(login string) eventfeed.Payload {
+	return eventfeed.Payload{PullRequest: &eventfeed.PullRequest{User: &eventfeed.User{Login: login}}}
+}
+
+func issueBy(login string) eventfeed.Payload {
+	return eventfeed.Payload{Issue: &eventfeed.Authored{User: eventfeed.User{Login: login}}}
+}
+
+func commitsBy(emails ...string) eventfeed.Payload {
+	commits := make([]eventfeed.Commit, 0, len(emails))
+	for _, email := range emails {
+		commits = append(commits, eventfeed.Commit{Author: &eventfeed.CommitAuthor{Email: email}})
+	}
+	return eventfeed.Payload{Commits: commits}
 }
 
 // runRepos runs the plugin over events with the given inputs and a limit
 // high enough to keep them all, returning the kept events' repositories.
-func runRepos(t *testing.T, inputs map[string]any, events ...string) []string {
+func runRepos(t *testing.T, inputs map[string]any, events ...eventfeed.Event) []string {
 	t.Helper()
-	mux := newRESTMux()
-	mux.on("/users/octocat/events", http.StatusOK, eventsBody(events...))
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(events...))
 	in := map[string]any{"plugin_activity_limit": 50}
 	for k, v := range inputs {
 		in[k] = v
@@ -509,19 +520,19 @@ func TestRun_IgnoredUsers(t *testing.T) {
 	at := func(i int) time.Time { return now.Add(-time.Duration(i) * time.Minute) }
 	got := runRepos(t,
 		map[string]any{"plugin_activity_ignored": "Bot, bot@example.com, octocat/kept-repo"},
-		payloadEv("PullRequestEvent", "o/pr-by-bot", at(1), `{"pull_request":{"user":{"login":"bot"}}}`),
-		payloadEv("PullRequestReviewEvent", "o/review-of-bot", at(2), `{"pull_request":{"user":{"login":"BOT"}}}`),
-		payloadEv("PullRequestReviewCommentEvent", "o/review-comment-on-bot", at(3), `{"pull_request":{"user":{"login":"bot"}}}`),
-		payloadEv("IssuesEvent", "o/issue-by-bot", at(4), `{"issue":{"user":{"login":"bot"}}}`),
-		payloadEv("IssueCommentEvent", "o/issue-comment-on-bot", at(5), `{"issue":{"user":{"login":"bot"}}}`),
-		payloadEv("CommitCommentEvent", "o/commit-comment-by-bot", at(6), `{"comment":{"user":{"login":"bot"}}}`),
-		payloadEv("MemberEvent", "o/member-bot", at(7), `{"member":{"login":"bot"}}`),
-		payloadEv("PushEvent", "o/push-all-bot", at(8), `{"commits":[{"author":{"email":"Bot@example.com"}}]}`),
+		payloadEv("PullRequestEvent", "o/pr-by-bot", at(1), prBy("bot")),
+		payloadEv("PullRequestReviewEvent", "o/review-of-bot", at(2), prBy("BOT")),
+		payloadEv("PullRequestReviewCommentEvent", "o/review-comment-on-bot", at(3), prBy("bot")),
+		payloadEv("IssuesEvent", "o/issue-by-bot", at(4), issueBy("bot")),
+		payloadEv("IssueCommentEvent", "o/issue-comment-on-bot", at(5), issueBy("bot")),
+		payloadEv("CommitCommentEvent", "o/commit-comment-by-bot", at(6), eventfeed.Payload{Comment: &eventfeed.Authored{User: eventfeed.User{Login: "bot"}}}),
+		payloadEv("MemberEvent", "o/member-bot", at(7), eventfeed.Payload{Member: &eventfeed.User{Login: "bot"}}),
+		payloadEv("PushEvent", "o/push-all-bot", at(8), commitsBy("Bot@example.com")),
 		payloadEv("PushEvent", "o/push-mixed", at(9),
-			`{"commits":[{"author":{"email":"bot@example.com"}},{"author":{"email":"me@example.com"}}]}`),
-		payloadEv("PushEvent", "o/push-no-commits", at(10), `{}`),
-		payloadEv("PullRequestEvent", "o/pr-by-me", at(11), `{"pull_request":{"user":{"login":"me"}}}`),
-		payloadEv("WatchEvent", "octocat/kept-repo", at(12), `{}`),
+			commitsBy("bot@example.com", "me@example.com")),
+		payloadEv("PushEvent", "o/push-no-commits", at(10), eventfeed.Payload{}),
+		payloadEv("PullRequestEvent", "o/pr-by-me", at(11), prBy("me")),
+		payloadEv("WatchEvent", "octocat/kept-repo", at(12), eventfeed.Payload{}),
 	)
 	want := "o/push-mixed,o/push-no-commits,o/pr-by-me,octocat/kept-repo"
 	if strings.Join(got, ",") != want {
@@ -536,9 +547,9 @@ func TestRun_InheritsGlobalLists(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
 	at := func(i int) time.Time { return now.Add(-time.Duration(i) * time.Minute) }
-	events := []string{
-		payloadEv("PullRequestEvent", "o/pr-by-dependabot", at(1), `{"pull_request":{"user":{"login":"dependabot[bot]"}}}`),
-		payloadEv("PullRequestEvent", "o/pr-by-renovate", at(2), `{"pull_request":{"user":{"login":"renovate[bot]"}}}`),
+	events := []eventfeed.Event{
+		payloadEv("PullRequestEvent", "o/pr-by-dependabot", at(1), prBy("dependabot[bot]")),
+		payloadEv("PullRequestEvent", "o/pr-by-renovate", at(2), prBy("renovate[bot]")),
 		ev("WatchEvent", "o/globally-skipped", at(3), true),
 	}
 	cases := []struct {
@@ -579,22 +590,23 @@ func TestRun_InheritsGlobalLists(t *testing.T) {
 func TestRun_Filter(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	events := []string{
+	events := []eventfeed.Event{
 		ev("PushEvent", "o/push", now.Add(-1*time.Minute), true),
 		ev("PullRequestEvent", "o/pr", now.Add(-2*time.Minute), true),
 		ev("PullRequestReviewCommentEvent", "o/comment", now.Add(-3*time.Minute), true),
 		ev("DiscussionEvent", "o/other", now.Add(-4*time.Minute), true),
 		ev("WatchEvent", "o/star", now.Add(-5*time.Minute), true),
+		ev("SponsorshipEvent", "o/undocumented", now.Add(-6*time.Minute), true),
 	}
 	cases := []struct {
 		name   string
 		filter any
 		want   string
 	}{
-		{"categories and other", "PR, comment, Other", "o/pr,o/comment,o/other"},
+		{"categories and other", "PR, comment, Other", "o/pr,o/comment,o/other,o/undocumented"},
 		{"list input", []any{"star"}, "o/star"},
-		{"all keeps everything", "push, all", "o/push,o/pr,o/comment,o/other,o/star"},
-		{"empty keeps everything", "", "o/push,o/pr,o/comment,o/other,o/star"},
+		{"all keeps everything", "push, all", "o/push,o/pr,o/comment,o/other,o/star,o/undocumented"},
+		{"empty keeps everything", "", "o/push,o/pr,o/comment,o/other,o/star,o/undocumented"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -607,17 +619,21 @@ func TestRun_Filter(t *testing.T) {
 	}
 }
 
+// TestRun_FilterUnknownErrors asserts an unknown plugin_activity_filter
+// value fails before the feed is fetched, even alongside "all".
 func TestRun_FilterUnknownErrors(t *testing.T) {
 	t.Parallel()
-	mux := newRESTMux()
-	mux.on("/users/octocat/events", http.StatusOK, eventsBody())
-	pc := newPC(t, mux, map[string]any{"plugin_activity_filter": "push, PushEvent"})
-	_, err := activity.Plugin.Run(context.Background(), pc)
-	if err == nil || !strings.Contains(err.Error(), `"PushEvent"`) {
-		t.Fatalf("Run error = %v, want unknown filter \"PushEvent\"", err)
-	}
-	if n := mux.pathCalls("/users/octocat/events"); n != 0 {
-		t.Errorf("REST calls = %d, want 0 before input validation fails", n)
+	for _, filter := range []string{"push, PushEvent", "all, PushEvent", "PushEvent, all"} {
+		mux := mocks.NewRESTMux(t)
+		mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody())
+		pc := newPC(t, mux, map[string]any{"plugin_activity_filter": filter})
+		_, err := activity.Plugin.Run(context.Background(), pc)
+		if err == nil || !strings.Contains(err.Error(), `"PushEvent"`) {
+			t.Errorf("filter %q: Run error = %v, want unknown filter \"PushEvent\"", filter, err)
+		}
+		if n := mux.Calls("/users/octocat/events"); n != 0 {
+			t.Errorf("filter %q: REST calls = %d, want 0 before input validation fails", filter, n)
+		}
 	}
 }
 
@@ -630,8 +646,8 @@ func TestRun_FilterUnknownErrors(t *testing.T) {
 func TestRun_VisibilityDefaultIncludesPrivate(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(
@@ -653,8 +669,8 @@ func TestRun_VisibilityDefaultIncludesPrivate(t *testing.T) {
 func TestRun_SkipPrivateForcesPublicVisibility(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(
@@ -683,8 +699,8 @@ func TestRun_SkipPrivateForcesPublicVisibility(t *testing.T) {
 func TestRun_PullRequestStats_DedupAcrossEvents(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(
@@ -693,7 +709,7 @@ func TestRun_PullRequestStats_DedupAcrossEvents(t *testing.T) {
 			prEvSummaryOnly("octocat/beta", now.Add(-3*time.Hour), true, 42),
 		),
 	)
-	mux.on("/repos/octocat/beta/pulls/42", http.StatusOK, prDetail(34, 5, 2))
+	mux.OnBody("/repos/octocat/beta/pulls/42", http.StatusOK, prDetail(34, 5, 2))
 	pc := newPC(t, mux, nil)
 	out, err := activity.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -712,7 +728,7 @@ func TestRun_PullRequestStats_DedupAcrossEvents(t *testing.T) {
 			t.Errorf("event[%d] wrong stats: %+v", i, event)
 		}
 	}
-	if n := mux.pathCalls("/repos/octocat/beta/pulls/42"); n != 1 {
+	if n := mux.Calls("/repos/octocat/beta/pulls/42"); n != 1 {
 		t.Errorf("PR detail fetched %d times for PR #42, want 1 (dedup)", n)
 	}
 }
@@ -724,19 +740,19 @@ func TestRun_PullRequestStats_DedupAcrossEvents(t *testing.T) {
 func TestRun_PullRequestStats_LimitCapsFetchBudget(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
+	mux := mocks.NewRESTMux(t)
 	// 10 distinct PR events, all eligible — limit=3 must keep the
 	// fallback fetch at 3 calls, not 10.
-	evs := make([]string, 0, 10)
+	evs := make([]eventfeed.Event, 0, 10)
 	for i := 0; i < 10; i++ {
 		evs = append(evs,
 			prEvSummaryOnly("octocat/beta", now.Add(-time.Duration(i+1)*time.Hour), true, 100+i))
 	}
-	mux.on("/users/octocat/events", http.StatusOK, eventsBody(evs...))
+	mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(evs...))
 	// Register a detail fixture for every PR so an over-fetch surfaces
 	// as a higher pathCalls total, not as 404s.
 	for i := 0; i < 10; i++ {
-		mux.on(fmt.Sprintf("/repos/octocat/beta/pulls/%d", 100+i),
+		mux.OnBody(fmt.Sprintf("/repos/octocat/beta/pulls/%d", 100+i),
 			http.StatusOK, prDetail(1, 1, 1))
 	}
 	pc := newPC(t, mux, map[string]any{"plugin_activity_limit": 3})
@@ -751,7 +767,7 @@ func TestRun_PullRequestStats_LimitCapsFetchBudget(t *testing.T) {
 	// Count total /pulls/ fetches across all PR numbers.
 	var total int
 	for i := 0; i < 10; i++ {
-		total += mux.pathCalls(fmt.Sprintf("/repos/octocat/beta/pulls/%d", 100+i))
+		total += mux.Calls(fmt.Sprintf("/repos/octocat/beta/pulls/%d", 100+i))
 	}
 	if total != 3 {
 		t.Errorf("PR detail fetched %d times total, want 3 (one per kept event)", total)
@@ -766,8 +782,8 @@ func TestRun_PullRequestStats_LimitCapsFetchBudget(t *testing.T) {
 func TestRun_PullRequestStats_RateLimitedSurfacesAsAppendError(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on(
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
 		eventsBody(prEvSummaryOnly("octocat/beta", now.Add(-1*time.Hour), true, 42)),
@@ -779,7 +795,7 @@ func TestRun_PullRequestStats_RateLimitedSurfacesAsAppendError(t *testing.T) {
 	h.Set("Retry-After", "1")
 	h.Set("X-RateLimit-Remaining", "0")
 	h.Set("X-RateLimit-Reset", strconv.FormatInt(time.Now().Add(time.Hour).Unix(), 10))
-	mux.onWithHeader("/repos/octocat/beta/pulls/42",
+	mux.OnHeader("/repos/octocat/beta/pulls/42",
 		http.StatusForbidden, `{"message":"rate limited"}`, h)
 
 	pc := newPC(t, mux, nil)
@@ -827,6 +843,79 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	}
 }
 
+// TestRun_UsesProviderEvents verifies the plugin reads the shared
+// Provider.Events feed instead of fetching the events itself.
+func TestRun_UsesProviderEvents(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	mux := mocks.NewRESTMux(t)
+	pc := newPC(t, mux, map[string]any{"user": "octo-org"})
+	provider := dataprovidertest.NewCountingMock()
+	provider.EventsFn = func(context.Context, int) ([]plugins.Event, error) {
+		return []plugins.Event{
+			{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octo-org/tool"}, CreatedAt: now.Add(-1 * time.Hour), Public: true},
+		}, nil
+	}
+	pc.Provider = provider
+
+	out, err := activity.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*activity.Result)
+	if len(r.Events) != 1 || r.Events[0].Repo != "octo-org/tool" {
+		t.Fatalf("Events = %+v, want the single provider event", r.Events)
+	}
+	if n := mux.TotalCalls(); n != 0 {
+		t.Errorf("events feed fetched %d times by the plugin, want 0", n)
+	}
+}
+
+// TestRun_PartialEvents — activity asks the provider for its load, and a
+// feed that failed part way still serves when it reaches back past the
+// days window, and is still an error when it does not.
+func TestRun_PartialEvents(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	feed := []plugins.Event{
+		{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octocat/a"}, CreatedAt: now.Add(-time.Hour), Public: true},
+		{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octocat/b"}, CreatedAt: now.AddDate(0, 0, -2), Public: true},
+	}
+	for _, tc := range []struct {
+		name   string
+		inputs map[string]any
+		events int
+	}{
+		{"days reached", map[string]any{"plugin_activity_load": 100, "plugin_activity_days": 1}, 1},
+		{"incomplete", map[string]any{"plugin_activity_load": 100, "plugin_activity_days": 365}, -1},
+		{"no day limit", map[string]any{"plugin_activity_load": 100, "plugin_activity_days": 0}, -1},
+	} {
+		pc := newPC(t, mocks.NewRESTMux(t), tc.inputs)
+		provider := dataprovidertest.NewCountingMock()
+		provider.EventsFn = func(_ context.Context, limit int) ([]plugins.Event, error) {
+			if limit != 100 {
+				t.Errorf("%s: Events(limit = %d), want the load 100", tc.name, limit)
+			}
+			return feed, &plugins.EventsPartialError{Err: &plugins.EventsStatusError{Status: 502}}
+		}
+		pc.Provider = provider
+		out, err := activity.Plugin.Run(context.Background(), pc)
+		if tc.events < 0 {
+			var retry *xerrors.RetryableError
+			if !errors.As(err, &retry) {
+				t.Errorf("%s: err = %v, want a retryable error", tc.name, err)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("%s: Run: %v", tc.name, err)
+		}
+		if got := len(out.(*activity.Result).Events); got != tc.events {
+			t.Errorf("%s: %d events, want %d", tc.name, got, tc.events)
+		}
+	}
+}
+
 // TestRun_Days — plugin_activity_days drops older events, and 0 keeps
 // them all, as upstream.
 func TestRun_Days(t *testing.T) {
@@ -835,8 +924,8 @@ func TestRun_Days(t *testing.T) {
 	for _, tc := range []struct {
 		days, want int
 	}{{1, 1}, {0, 2}} {
-		mux := newRESTMux()
-		mux.on("/users/octocat/events", http.StatusOK, eventsBody(
+		mux := mocks.NewRESTMux(t)
+		mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(
 			ev("PushEvent", "octocat/alpha", now.Add(-1*time.Hour), true),
 			ev("PushEvent", "octocat/beta", now.AddDate(0, 0, -400), true),
 		))

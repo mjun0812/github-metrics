@@ -191,7 +191,7 @@ func collectNotable(
 	indepth bool,
 	from string,
 	useHandle bool,
-	skipped map[string]struct{},
+	skipped pluginutil.RepoSet,
 	filter string,
 	limit int,
 	skipPrivate bool,
@@ -216,7 +216,7 @@ func collectNotable(
 			continue
 		}
 		// skipped filter: drop repositories by name or owner/repo handle.
-		if pluginutil.RepoInSet(node.NameWithOwner, skipped) {
+		if skipped.Has(node.NameWithOwner) {
 			continue
 		}
 		if filter != "" && !matchFilter(filter, map[string]any{

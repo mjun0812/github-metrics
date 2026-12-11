@@ -4,73 +4,109 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
+// category is an event category upstream uses for
+// plugin_activity_filter (source/plugins/activity/index.mjs) and for
+// choosing how classic/partials/activity.ejs renders an event.
+type category string
+
+// Event categories, the values of plugin_activity_filter besides
+// filterAll.
 const (
-	filterAll   = "all"
-	filterOther = "other"
+	categoryComment   category = "comment"
+	categoryFork      category = "fork"
+	categoryIssue     category = "issue"
+	categoryMember    category = "member"
+	categoryOther     category = "other"
+	categoryPR        category = "pr"
+	categoryPublic    category = "public"
+	categoryPush      category = "push"
+	categoryRefCreate category = "ref/create"
+	categoryRefDelete category = "ref/delete"
+	categoryRelease   category = "release"
+	categoryReview    category = "review"
+	categoryStar      category = "star"
+	categoryWiki      category = "wiki"
 )
 
-// eventCategories maps GitHub event types to the plugin_activity_filter
-// categories upstream uses (source/plugins/activity/index.mjs). Event
-// types missing here fall into filterOther.
-var eventCategories = map[string]string{
-	"CommitCommentEvent":            "comment",
-	"CreateEvent":                   "ref/create",
-	"DeleteEvent":                   "ref/delete",
-	"ForkEvent":                     "fork",
-	"GollumEvent":                   "wiki",
-	"IssueCommentEvent":             "comment",
-	"IssuesEvent":                   "issue",
-	"MemberEvent":                   "member",
-	"PublicEvent":                   "public",
-	"PullRequestEvent":              "pr",
-	"PullRequestReviewCommentEvent": "comment",
-	"PullRequestReviewEvent":        "review",
-	"PushEvent":                     "push",
-	"ReleaseEvent":                  "release",
-	"WatchEvent":                    "star",
+// categories lists every category, sorted.
+var categories = []category{
+	categoryComment, categoryFork, categoryIssue, categoryMember,
+	categoryOther, categoryPR, categoryPublic, categoryPush,
+	categoryRefCreate, categoryRefDelete, categoryRelease,
+	categoryReview, categoryStar, categoryWiki,
 }
 
-func eventCategory(eventType string) string {
+// filterAll is the plugin_activity_filter value that keeps every
+// category.
+const filterAll = "all"
+
+// eventCategories maps GitHub event types to their category. Event
+// types missing here, such as plugins.EventTypeDiscussion and
+// plugins.EventTypeOther, fall into categoryOther.
+var eventCategories = map[plugins.EventType]category{
+	plugins.EventTypeCommitComment:            categoryComment,
+	plugins.EventTypeCreate:                   categoryRefCreate,
+	plugins.EventTypeDelete:                   categoryRefDelete,
+	plugins.EventTypeFork:                     categoryFork,
+	plugins.EventTypeGollum:                   categoryWiki,
+	plugins.EventTypeIssueComment:             categoryComment,
+	plugins.EventTypeIssues:                   categoryIssue,
+	plugins.EventTypeMember:                   categoryMember,
+	plugins.EventTypePublic:                   categoryPublic,
+	plugins.EventTypePullRequest:              categoryPR,
+	plugins.EventTypePullRequestReviewComment: categoryComment,
+	plugins.EventTypePullRequestReview:        categoryReview,
+	plugins.EventTypePush:                     categoryPush,
+	plugins.EventTypeRelease:                  categoryRelease,
+	plugins.EventTypeWatch:                    categoryStar,
+}
+
+func eventCategory(eventType plugins.EventType) category {
 	if c, ok := eventCategories[eventType]; ok {
 		return c
 	}
-	return filterOther
+	return categoryOther
 }
 
 // filterValues lists every value plugin_activity_filter accepts.
 func filterValues() []string {
-	out := []string{filterAll, filterOther}
-	for _, c := range eventCategories {
-		if !slices.Contains(out, c) {
-			out = append(out, c)
-		}
+	out := make([]string, 0, 1+len(categories))
+	out = append(out, filterAll)
+	for _, c := range categories {
+		out = append(out, string(c))
 	}
-	slices.Sort(out)
 	return out
 }
 
 // parseFilter validates plugin_activity_filter. It returns nil, keeping
 // every event, when the list is empty or contains "all".
-func parseFilter(values []string) (map[string]struct{}, error) {
-	valid := filterValues()
-	out := make(map[string]struct{}, len(values))
+func parseFilter(values []string) (map[category]struct{}, error) {
+	out := make(map[category]struct{}, len(values))
+	all := false
 	for _, v := range values {
-		c := strings.ToLower(v)
-		if !slices.Contains(valid, c) {
+		s := strings.ToLower(v)
+		if s == filterAll {
+			all = true
+			continue
+		}
+		c := category(s)
+		if !slices.Contains(categories, c) {
 			return nil, fmt.Errorf("activity: plugin_activity_filter: unknown filter %q (want one of %s)",
-				v, strings.Join(valid, ", "))
+				v, strings.Join(filterValues(), ", "))
 		}
 		out[c] = struct{}{}
 	}
-	if _, all := out[filterAll]; all || len(out) == 0 {
+	if all || len(out) == 0 {
 		return nil, nil
 	}
 	return out, nil
 }
 
-func (in inputs) keepsCategory(eventType string) bool {
+func (in inputs) keepsCategory(eventType plugins.EventType) bool {
 	if in.filter == nil {
 		return true
 	}
@@ -78,34 +114,37 @@ func (in inputs) keepsCategory(eventType string) bool {
 	return ok
 }
 
-// ignoredBy reports whether plugin_activity_ignored drops the event. Like
+// ignoreSet holds the lowercased logins and commit emails whose events
+// plugin_activity_ignored drops.
+type ignoreSet map[string]struct{}
+
+// ignores reports whether plugin_activity_ignored drops the event. Like
 // upstream it matches the author of the issue or pull request the event
 // is about, the commenter on a commit, or the added member; a push is
 // dropped when every one of its commits has an ignored author email.
-func (e rawEvent) ignoredBy(ignored map[string]struct{}) bool {
-	if len(ignored) == 0 {
+func (s ignoreSet) ignores(event plugins.Event) bool {
+	if len(s) == 0 {
 		return false
 	}
-	has := func(s string) bool {
-		_, ok := ignored[strings.ToLower(s)]
-		return s != "" && ok
+	has := func(v string) bool {
+		_, ok := s[strings.ToLower(v)]
+		return v != "" && ok
 	}
-	payload := e.Payload
-	switch e.Type {
-	case "CommitCommentEvent":
-		return payload.Comment != nil && has(payload.Comment.User.Login)
-	case "IssueCommentEvent", "IssuesEvent":
-		return payload.Issue != nil && has(payload.Issue.User.Login)
-	case "MemberEvent":
-		return payload.Member != nil && has(payload.Member.Login)
-	case "PullRequestEvent", "PullRequestReviewEvent", "PullRequestReviewCommentEvent":
-		return payload.PullRequest != nil && has(payload.PullRequest.User.Login)
-	case "PushEvent":
-		if len(payload.Commits) == 0 {
+	switch event.Type {
+	case plugins.EventTypeCommitComment:
+		return has(event.CommentAuthor)
+	case plugins.EventTypeIssueComment, plugins.EventTypeIssues:
+		return has(event.IssueAuthor)
+	case plugins.EventTypeMember:
+		return has(event.Member)
+	case plugins.EventTypePullRequest, plugins.EventTypePullRequestReview, plugins.EventTypePullRequestReviewComment:
+		return event.PullRequest != nil && has(event.PullRequest.Author)
+	case plugins.EventTypePush:
+		if len(event.CommitEmails) == 0 {
 			return false
 		}
-		for _, c := range payload.Commits {
-			if !has(c.Author.Email) {
+		for _, email := range event.CommitEmails {
+			if !has(email) {
 				return false
 			}
 		}

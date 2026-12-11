@@ -39,6 +39,7 @@ GraphQL に相当するエンドポイントが存在しないため REST を使
 | エンドポイント                                                        | 取得情報                                                                                                         | 使用プラグイン                                   |
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `GET /users/{login}/events?per_page=100&page={n}`                     | ユーザーの公開イベント一覧 (PushEvent / IssueEvent 等)                                                           | activity, habits, languages(recent)              |
+| `GET /orgs/{org}/events?per_page=100&page={n}`                        | 組織の公開イベント一覧 (組織アカウントではユーザーのフィードの代わりに使用)                                      | activity, habits, languages(recent)              |
 | `GET /repos/{owner}/{repo}/commits/{sha}`                             | 単一コミットの変更ファイル一覧                                                                                   | habits, languages(recent)                        |
 | `GET /repos/{owner}/{repo}/compare/{before}...{head}`                 | コミット範囲の差分ファイル一覧                                                                                   | habits, languages(recent)                        |
 | `GET /repos/{owner}/{repo}/stats/contributors`                        | コントリビューター別コミット数、追加/削除行数 (202 ポーリング)                                                   | contributors                                     |
@@ -149,6 +150,7 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 - `GET /users/{login}/events` は最大 **6 時間の遅延**が発生する場合がある
 - 「This API is not built to serve real-time use cases」と GitHub ドキュメントに明記
 - activity / habits / languages(recent) プラグインで影響を受ける可能性がある
+- データプロバイダーはフィードを実行ごとに 1 回だけ取得し、これらのプラグインで共有する。GitHub が返すイベントは最大 300 件 (4 ページ目は HTTP 422)
 
 ### HTML スクレイピング: topics のクラス名が変化している
 

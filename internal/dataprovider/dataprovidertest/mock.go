@@ -33,6 +33,7 @@ type CountingMock struct {
 	CommitCalendarFn    func(ctx context.Context) (*plugins.ContributionCalendar, error)
 	CachedCalendarFn    func() (*plugins.ContributionCalendar, bool)
 	RepoFn              func(ctx context.Context) (*plugins.Repo, error)
+	EventsFn            func(ctx context.Context, limit int) ([]plugins.Event, error)
 }
 
 // NewCountingMock returns a CountingMock with all optional overrides unset.
@@ -159,6 +160,14 @@ func (m *CountingMock) Repo(ctx context.Context) (*plugins.Repo, error) {
 		return m.RepoFn(ctx)
 	}
 	return nil, nil
+}
+
+// Events implements plugins.Provider.
+func (m *CountingMock) Events(ctx context.Context, limit int) ([]plugins.Event, error) {
+	if m.EventsFn != nil {
+		return m.EventsFn(ctx, limit)
+	}
+	return []plugins.Event{}, nil
 }
 
 // FromData returns a CountingMock that answers from data, read at call
