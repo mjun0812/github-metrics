@@ -90,21 +90,21 @@ func (e rawEvent) ignoredBy(ignored map[string]struct{}) bool {
 		_, ok := ignored[strings.ToLower(s)]
 		return s != "" && ok
 	}
-	p := e.Payload
+	payload := e.Payload
 	switch e.Type {
 	case "CommitCommentEvent":
-		return p.Comment != nil && has(p.Comment.User.Login)
+		return payload.Comment != nil && has(payload.Comment.User.Login)
 	case "IssueCommentEvent", "IssuesEvent":
-		return p.Issue != nil && has(p.Issue.User.Login)
+		return payload.Issue != nil && has(payload.Issue.User.Login)
 	case "MemberEvent":
-		return p.Member != nil && has(p.Member.Login)
+		return payload.Member != nil && has(payload.Member.Login)
 	case "PullRequestEvent", "PullRequestReviewEvent", "PullRequestReviewCommentEvent":
-		return p.PullRequest != nil && has(p.PullRequest.User.Login)
+		return payload.PullRequest != nil && has(payload.PullRequest.User.Login)
 	case "PushEvent":
-		if len(p.Commits) == 0 {
+		if len(payload.Commits) == 0 {
 			return false
 		}
-		for _, c := range p.Commits {
+		for _, c := range payload.Commits {
 			if !has(c.Author.Email) {
 				return false
 			}

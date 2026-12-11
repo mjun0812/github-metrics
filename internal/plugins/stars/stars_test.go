@@ -117,22 +117,22 @@ func TestRun_Normal(t *testing.T) {
 // plugin_stars_limit above 100 must clamp.
 func TestRun_Limit(t *testing.T) {
 	t.Parallel()
-	for _, c := range []struct{ in, want int }{
+	for _, tc := range []struct{ in, want int }{
 		{8, 8},
 		{150, 100},
 	} {
 		mux := &graphqlMux{body: `{"data":{"user":{"starredRepositories":{"totalCount":0,"edges":[]}}}}`}
 		pc := &plugins.PluginContext{
 			Data:    plugins.NewData(),
-			Inputs:  map[string]any{"user": "octocat", "plugin_stars": true, "plugin_stars_limit": c.in},
+			Inputs:  map[string]any{"user": "octocat", "plugin_stars": true, "plugin_stars_limit": tc.in},
 			GraphQL: newGQL(t, mux),
 		}
 		out, err := stars.Plugin.Run(context.Background(), pc)
 		if err != nil {
 			t.Fatalf("Run: %v", err)
 		}
-		if r := out.(*stars.Result); r.Limit != c.want {
-			t.Errorf("plugin_stars_limit=%d: Limit = %d, want %d", c.in, r.Limit, c.want)
+		if r := out.(*stars.Result); r.Limit != tc.want {
+			t.Errorf("plugin_stars_limit=%d: Limit = %d, want %d", tc.in, r.Limit, tc.want)
 		}
 	}
 }

@@ -40,15 +40,15 @@ func repoRoot(t *testing.T) string {
 // the contribution count per (weekIndex, dayIndex).
 func makeCalendar(weeks int, dayFn func(w, d int) int) *plugins.ContributionCalendar {
 	cal := &plugins.ContributionCalendar{}
-	for w := 0; w < weeks; w++ {
-		week := plugins.ContributionWeek{FirstDay: fmt.Sprintf("2026-W%02d", w+1)}
-		for d := 0; d < 7; d++ {
-			c := dayFn(w, d)
+	for weekIndex := 0; weekIndex < weeks; weekIndex++ {
+		week := plugins.ContributionWeek{FirstDay: fmt.Sprintf("2026-W%02d", weekIndex+1)}
+		for dayIndex := 0; dayIndex < 7; dayIndex++ {
+			c := dayFn(weekIndex, dayIndex)
 			cal.TotalContributions += c
 			week.Days = append(week.Days, plugins.ContributionDay{
-				Date:              fmt.Sprintf("2026-W%02d-%d", w+1, d+1),
+				Date:              fmt.Sprintf("2026-W%02d-%d", weekIndex+1, dayIndex+1),
 				ContributionCount: c,
-				Weekday:           d,
+				Weekday:           dayIndex,
 			})
 		}
 		cal.Weeks = append(cal.Weeks, week)

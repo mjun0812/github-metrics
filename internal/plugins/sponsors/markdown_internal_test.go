@@ -28,13 +28,13 @@ var mdTextRe = regexp.MustCompile(`<text x="([0-9.]+)"[^>]*>([^<]*)</text>`)
 // mdTexts returns the x and content of each emitted `<text>`.
 func mdTexts(t *testing.T, markup string) (xs []float64, texts []string) {
 	t.Helper()
-	for _, m := range mdTextRe.FindAllStringSubmatch(markup, -1) {
-		x, err := strconv.ParseFloat(m[1], 64)
+	for _, match := range mdTextRe.FindAllStringSubmatch(markup, -1) {
+		x, err := strconv.ParseFloat(match[1], 64)
 		if err != nil {
 			t.Fatal(err)
 		}
 		xs = append(xs, x)
-		texts = append(texts, m[2])
+		texts = append(texts, match[2])
 	}
 	return xs, texts
 }

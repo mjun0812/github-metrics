@@ -43,7 +43,7 @@ func newREST(t *testing.T, body string) *githubapi.REST {
 	t.Helper()
 	mux := githubapi.NewMockTransport()
 	mux.SetJSON("GET", "/users/octocat/events*", body)
-	r, err := githubapi.NewREST(
+	rest, err := githubapi.NewREST(
 		config.NewToken("MOCKED_TOKEN"),
 		"http://mock.localhost",
 		httpx.Options{Transport: mux, DisableRetries: true},
@@ -51,7 +51,7 @@ func newREST(t *testing.T, body string) *githubapi.REST {
 	if err != nil {
 		t.Fatalf("NewREST: %v", err)
 	}
-	return r
+	return rest
 }
 
 // newRESTWithRoutes builds a REST client whose mock transport serves the
@@ -64,7 +64,7 @@ func newRESTWithRoutes(t *testing.T, routes map[string]string) *githubapi.REST {
 	for path, body := range routes {
 		mux.SetJSON("GET", path, body)
 	}
-	r, err := githubapi.NewREST(
+	rest, err := githubapi.NewREST(
 		config.NewToken("MOCKED_TOKEN"),
 		"http://mock.localhost",
 		httpx.Options{Transport: mux, DisableRetries: true},
@@ -72,7 +72,7 @@ func newRESTWithRoutes(t *testing.T, routes map[string]string) *githubapi.REST {
 	if err != nil {
 		t.Fatalf("NewREST: %v", err)
 	}
-	return r
+	return rest
 }
 
 func pcWith(t *testing.T, body string, inputs map[string]any) *plugins.PluginContext {

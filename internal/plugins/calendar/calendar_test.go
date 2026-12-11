@@ -283,10 +283,10 @@ func sundayWeeksJSON(t *testing.T, fromDate, toDate string) string {
 	}
 	weekStart := from.AddDate(0, 0, -int(from.Weekday())) // back to Sunday
 	var weeks []string
-	for w := weekStart; !w.After(to); w = w.AddDate(0, 0, 7) {
+	for week := weekStart; !week.After(to); week = week.AddDate(0, 0, 7) {
 		var days []string
 		for i := 0; i < 7; i++ {
-			day := w.AddDate(0, 0, i)
+			day := week.AddDate(0, 0, i)
 			if day.Before(from) || day.After(to) {
 				continue
 			}
@@ -298,7 +298,7 @@ func sundayWeeksJSON(t *testing.T, fromDate, toDate string) string {
 			continue
 		}
 		weeks = append(weeks, fmt.Sprintf(`{"firstDay":"%s","contributionDays":[%s]}`,
-			w.Format("2006-01-02"), strings.Join(days, ",")))
+			week.Format("2006-01-02"), strings.Join(days, ",")))
 	}
 	return fmt.Sprintf(`{"data":{"user":{"contributionsCollection":{"contributionCalendar":{"weeks":[%s]}}}}}`,
 		strings.Join(weeks, ","))
@@ -312,15 +312,15 @@ func assertWholeWeek(t *testing.T, weeks []calendar.CalendarWeek, wantSunday str
 	if err != nil {
 		t.Fatalf("parse %q: %v", wantSunday, err)
 	}
-	for _, w := range weeks {
-		if len(w.ContributionDays) == 0 || w.ContributionDays[0].Date != wantSunday {
+	for _, week := range weeks {
+		if len(week.ContributionDays) == 0 || week.ContributionDays[0].Date != wantSunday {
 			continue
 		}
-		if len(w.ContributionDays) != 7 {
+		if len(week.ContributionDays) != 7 {
 			t.Fatalf("week of %s has %d cells, want a whole 7-cell column: %+v",
-				wantSunday, len(w.ContributionDays), w.ContributionDays)
+				wantSunday, len(week.ContributionDays), week.ContributionDays)
 		}
-		for i, d := range w.ContributionDays {
+		for i, d := range week.ContributionDays {
 			want := sunday.AddDate(0, 0, i).Format("2006-01-02")
 			if d.Date != want {
 				t.Fatalf("week of %s cell %d = %s, want %s", wantSunday, i, d.Date, want)

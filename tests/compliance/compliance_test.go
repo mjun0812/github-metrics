@@ -346,16 +346,16 @@ func TestCompliance_DocsPluginPagesMatchAdoptedSet(t *testing.T) {
 	}
 
 	have := map[string]struct{}{}
-	for _, e := range entries {
-		if e.IsDir() || !strings.HasSuffix(e.Name(), ".md") {
+	for _, entry := range entries {
+		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
 			continue
 		}
 		// Japanese translations use the `_ja.md` suffix; they are
 		// hand-maintained companions, not generated slug pages.
-		if strings.HasSuffix(e.Name(), "_ja.md") {
+		if strings.HasSuffix(entry.Name(), "_ja.md") {
 			continue
 		}
-		slug := strings.TrimSuffix(e.Name(), ".md")
+		slug := strings.TrimSuffix(entry.Name(), ".md")
 		have[slug] = struct{}{}
 	}
 

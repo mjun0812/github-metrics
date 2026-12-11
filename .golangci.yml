@@ -26,6 +26,7 @@ linters:
     - prealloc
     - unparam
     - gosec
+    - varnamelen
 
   settings:
     govet:
@@ -90,6 +91,36 @@ linters:
         - name: receiver-naming
         - name: unused-parameter
           disabled: true
+    varnamelen:
+      min-name-length: 2
+      max-distance: 5
+      check-return: true
+      check-type-param: true
+      ignore-names:
+        - i
+        - j
+        - k
+      ignore-type-assert-ok: true
+      ignore-map-index-ok: true
+      ignore-chan-recv-ok: true
+      ignore-decls:
+        - t testing.TB
+        - w http.ResponseWriter
+        - h http.Header
+        - b strings.Builder
+        - b *strings.Builder
+        - b []byte
+        - x float64
+        - y float64
+        - w float64
+        - h int
+        - d *plugins.Data
+        - d os.DirEntry
+        - r *plugins.Repo
+        - r plugins.Repository
+        - r *Result
+        - r *IndepthResult
+        - r *RecentResult
 
   exclusions:
     rules:
@@ -103,6 +134,180 @@ linters:
           - gocritic
           - gosec
           - unparam
+      - path: (internal/testutil/|testhelper\.go$)
+        linters:
+          - varnamelen
+      - path: _test\.go$
+        linters:
+          - varnamelen
+        source: '^\s*r(, \w+)? := (out|got)\.\(\*\w+\.\w*Result\)'
+      - path: _test\.go$
+        linters:
+          - varnamelen
+        source: '^\s*r(, \w+)? := run\w*\('
+      - path: _test\.go$
+        linters:
+          - varnamelen
+        source: '^\s*r := &\w+\.Result\{'
+      - path: _test\.go$
+        linters:
+          - varnamelen
+        source: '^\s*c := &Committer\{'
+      - path: _test\.go$
+        linters:
+          - varnamelen
+        source: '^\s*p := (newProvider\w*|dataprovider\.New)\('
+      - path: _test\.go$
+        linters:
+          - varnamelen
+        source: '^\s*\w := (newFake\w*\(|&recordingClone\{|dataprovidertest\.NewCountingMock\()'
+      - linters:
+          - varnamelen
+        source: '^\s*(if |for )?(v, ok|k, v|_, v) :='
+      - linters:
+          - varnamelen
+        source: '^\s*switch \w := .*\.\(type\)'
+      - linters:
+          - varnamelen
+        source: '^func \w+\(s(, \w+)? string\b'
+      - linters:
+          - varnamelen
+        source: '^func \w+\(t(, \w+)? time\.Time\b'
+      - linters:
+          - varnamelen
+        source: '^func \w+\(\w [^,()]+\) '
+      - linters:
+          - varnamelen
+        source: '^\s*for \w+, (a := range (\w+\.)*a|b := range (\w+\.)*b|c := range (\w+\.)*c|d := range (\w+\.)*d|e := range (\w+\.)*e|f := range (\w+\.)*f|g := range (\w+\.)*g|h := range (\w+\.)*h|l := range (\w+\.)*l|m := range (\w+\.)*m|n := range (\w+\.)*n|o := range (\w+\.)*o|p := range (\w+\.)*p|q := range (\w+\.)*q|r := range (\w+\.)*r|s := range (\w+\.)*s|t := range (\w+\.)*t|u := range (\w+\.)*u|v := range (\w+\.)*v|w := range (\w+\.)*w|x := range (\w+\.)*x|y := range (\w+\.)*y|z := range (\w+\.)*z)'
+      - linters:
+          - varnamelen
+        source: '^func \w+ForTest\(t TB\b'
+      - path: internal/dataprovider/provider\.go$
+        linters:
+          - varnamelen
+        source: '^\s*v, err(, _)? := p\.(memoize|group\.Do)\('
+      - linters:
+          - varnamelen
+        source: '^func FormatPercentage\(n float64\b'
+      - path: internal/(dataprovider/convert|plugins/calendar/(calendar|fetch)|plugins/isocalendar/(isocalendar|fetch))\.go$
+        linters:
+          - varnamelen
+        source: '^\s*for _, (w|d) := range (\w+\.)*(Weeks|Days|ContributionDays)\b'
+      - path: internal/plugins/(reactions/reactions|sponsorships/sponsorships)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*for _, n := range (\w+\.)+Nodes\b'
+      - path: internal/plugins/languages/(indepth|languages|recent)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*(a, ok := totals\[|for name, (a|n) := range totals\b)'
+      - path: internal/engine/json\.go$
+        linters:
+          - varnamelen
+        source: '^(func userToMap\(u |func \(c \*cycleDetector\) normalize\(v |\s*t := rv\.Type\(\)$|\s*m := map\[string\]any\{$|\s*r := c\.Repositories$)'
+      - path: internal/tools/(gen-action-yml|gen-octicons)/main\.go$
+        linters:
+          - varnamelen
+      - path: internal/plugins/achievements/partial\.go$
+        linters:
+          - varnamelen
+        source: '(for (_|i), a := range list\b|, a Achievement,)'
+      - path: internal/plugins/contributors/partial\.go$
+        linters:
+          - varnamelen
+        source: '(for i, c := range list\b|^func chip(Width|Markup)\(c Contributor,)'
+      - path: internal/plugins/notable/partial\.go$
+        linters:
+          - varnamelen
+        source: '(\bc NotableContrib\b|for i, c := range r\.List\b)'
+      - path: internal/plugins/(core/run_plugins|languages/indepth|traffic/traffic)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*g, gctx := errgroup\.WithContext\('
+      - path: internal/render/(padding|renderer|resvg)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*((var )?w, h\b|h, okH := attrFloat\()'
+      - path: internal/render/css\.go$
+        linters:
+          - varnamelen
+        source: '(p := css\.NewParser\(|\bp \*css\.Parser\b)'
+      - path: internal/render/xml_format\.go$
+        linters:
+          - varnamelen
+        source: '(\bt xml\.StartElement\b|a := range t\.Attr\b)'
+      - path: internal/render/fontmetrics/fontmetrics\.go$
+        linters:
+          - varnamelen
+        source: '^\s*(f := fonts\[|for _, r := range text\b)'
+      - path: internal/plugins/stargazers/partial\.go$
+        linters:
+          - varnamelen
+        source: '^\s*(v := values\[i\]|p := points\[i\])$'
+      - path: internal/plugins/activity/partial\.go$
+        linters:
+          - varnamelen
+        source: '^\s*(for _, e := range r\.Events\b|var g strings\.Builder$)'
+      - path: internal/plugins/(contributors/categories|languages/indepth)\.go$
+        linters:
+          - varnamelen
+        source: '\.ForEach\(func\((c \*object\.Commit|f \*object\.File)\)'
+      - path: internal/plugins/(base|header)/render\.go$
+        linters:
+          - varnamelen
+        source: '^\s*u := (\w+\.)+User$'
+      - path: internal/(dataprovider/repo|plugins/sponsors/sponsors)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*(r := resp\.Repository|v := resp\.Viewer)$'
+      - path: internal/(action/committer|geo/geocoder|plugins/contributors/contributors)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*(c := &Committer|g := &Geocoder|c := Contributor)\{$'
+      - path: internal/(plugins/isocalendar/isocalendar|plugins/sponsorships/sponsorships|githubapi/rest)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*var (s Streak|s Sponsored|a alias)$'
+      - path: internal/(engine/engine|templates/classic/partials/text)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*(t, err := templates\.MustGet\(|r := strings\.NewReplacer\()'
+      - path: internal/plugins/(stargazers/worldmap|starlists/partial)\.go$
+        linters:
+          - varnamelen
+        source: '(, w \*StargazersWorldmap,|^func renderStarlist\(s Starlist,)'
+      - path: internal/templates/chrome/(chrome|svg)\.go$
+        linters:
+          - varnamelen
+        source: '(^\s*y := 0$|, o SVGTextOpts\))'
+      - path: internal/plugins/(habits/habits|languages/languages)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*(s, ok := v\.\(string\)|v, err := strconv\.ParseFloat\()'
+      - path: internal/(geo/worldmap/worldmap|plugins/sponsorships/partial|plugins/stars/partial)\.go$
+        linters:
+          - varnamelen
+        source: '^\s*for (_|i), (p := range sorted|w := range row|s := range r\.List)\b'
+      - path: internal/(format/format|plugins/notable/filter|plugins/stargazers/stargazers)\.go$
+        linters:
+          - varnamelen
+        source: '^func (Format\(n int64|matchNumber\(v int|worldmapLess\(a, b)\b'
+      - path: cmd/metrics-cli/main\.go$
+        linters:
+          - varnamelen
+        source: '^\s*a := args\[i\]$'
+      - path: internal/action/banner\.go$
+        linters:
+          - varnamelen
+        source: '^func PrintBanner\(w io\.Writer,'
+      - path: internal/plugins/people/partial\.go$
+        linters:
+          - varnamelen
+        source: '^func labelForType\(kind string, n int\)'
+      - path: internal/plugins/repositories/repositories\.go$
+        linters:
+          - varnamelen
+        source: '(^func sortRepositories\(s \[\]|^\s*r, ok := node\.\(\*githubapi\.)'
 
 formatters:
   enable:
