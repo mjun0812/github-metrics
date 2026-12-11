@@ -627,6 +627,56 @@ func TestRun_OrganizationMembers(t *testing.T) {
 	}
 }
 
+// TestRun_OrganizationMembersPaged verifies members are paged until the
+// limit is met, and through every page when the limit is 0.
+func TestRun_OrganizationMembersPaged(t *testing.T) {
+	t.Parallel()
+	pages := map[string]string{
+		"":   `{"data":{"organization":{"membersWithRole":{"totalCount":3,"pageInfo":{"hasNextPage":true,"endCursor":"p2"},"nodes":[{"login":"alice"},{"login":"bob"}]}}}}`,
+		"p2": `{"data":{"organization":{"membersWithRole":{"totalCount":3,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"login":"carol"}]}}}}`,
+	}
+	for _, tc := range []struct {
+		name  string
+		limit int
+		want  []string
+	}{
+		{"zero fetches everyone", 0, []string{"alice", "bob", "carol"}},
+		{"limit past the first page", 3, []string{"alice", "bob", "carol"}},
+		{"limit within the first page", 1, []string{"alice"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux := mocks.NewGraphQLMux(t)
+			mux.OnFunc("OrganizationMembers", func(variables map[string]any) (int, string) {
+				after, _ := variables["after"].(string)
+				return http.StatusOK, pages[after]
+			})
+			pc := mocks.NewPluginContext(t,
+				mocks.WithGraphQL(mux),
+				mocks.WithInputs(map[string]any{
+					"user":                "octo-org",
+					"plugin_people":       true,
+					"plugin_people_types": "members",
+					"plugin_people_limit": tc.limit,
+				}),
+			)
+			pc.Provider = orgProvider()
+			out, err := people.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			members := out.(*people.Result).Types["members"]
+			got := make([]string, 0, len(members))
+			for _, member := range members {
+				got = append(got, member.Login)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("members = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // TestRun_MembersSkippedForUsers verifies a user account requesting the
 // members type gets neither an organization query nor a section.
 func TestRun_MembersSkippedForUsers(t *testing.T) {
