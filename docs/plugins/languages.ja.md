@@ -25,8 +25,8 @@
 | <a id="plugin_languages_aliases"></a>`plugin_languages_aliases` | 言語表示名のカスタマイズ。 | `` | no | string |
 | <a id="plugin_languages_sections"></a>`plugin_languages_sections` | 表示するセクション。 | `most-used` | no | array |
 | <a id="plugin_languages_details"></a>`plugin_languages_details` | 表示する追加情報。 | `` | no | array |
-| <a id="plugin_languages_indepth"></a>`plugin_languages_indepth` | Indepth モードを有効化します。(**自分のコミットで追加した行だけでなく、各リポジトリのデフォルトブランチで言語を判別できた全ファイルを数えるため、集計値がアップストリームと大きく異なることがあります。1 MiB を超えるファイルはバイト数のみ加算され、行数には含まれません**) | `no` | no | boolean |
-| <a id="plugin_languages_indepth_custom"></a>`plugin_languages_indepth_custom` | Indepth モード — 追加で解析するリポジトリ。(**未実装**) | `` | no | array |
+| <a id="plugin_languages_indepth"></a>`plugin_languages_indepth` | Indepth モードを有効化します。(**アップストリームと異なり、プライベートリポジトリは認証なしでクローンするため、クローンに失敗し、集計されずにエラーとして報告されます**) | `no` | no | boolean |
+| <a id="plugin_languages_indepth_custom"></a>`plugin_languages_indepth_custom` | Indepth モード — 追加で解析するリポジトリ。 | `` | no | array |
 | <a id="plugin_languages_analysis_timeout"></a>`plugin_languages_analysis_timeout` | Indepth モード — 解析のタイムアウト。 | `15` | no | number (1–60) |
 | <a id="plugin_languages_analysis_timeout_repositories"></a>`plugin_languages_analysis_timeout_repositories` | Indepth モード — 解析のタイムアウト (リポジトリ単位)。 | `7.5` | no | number (0–15; 0: 制限なし) |
 | <a id="plugin_languages_categories"></a>`plugin_languages_categories` | Indepth モード — `most-used` セクションで表示するカテゴリ。 | `markup, programming` | no | array |
@@ -61,6 +61,10 @@ metrics-cli --user <your-login> \
 ## 備考
 
 `plugin_languages_analysis_timeout` と `plugin_languages_analysis_timeout_repositories` の単位は分です (`90s` や `1h` のように単位付きの時間も指定できます)。表の範囲外の値は範囲内に丸められ、ログに警告が出力されます。
+
+`plugin_languages_analysis_timeout_repositories` はリポジトリごとの一つの持ち時間で、クローンの開始から数えます。アップストリームではクローンの後、解析の開始から数えます。
+
+`plugin_languages_indepth_custom` の `:commits` の範囲では、コミット、タグ、リポジトリの任意のブランチを指定できます (例: `release..HEAD`)。`HEAD^3` のような 2 を超える親番号には対応していないため、その親のコミットハッシュを指定してください。
 
 ## 参考
 

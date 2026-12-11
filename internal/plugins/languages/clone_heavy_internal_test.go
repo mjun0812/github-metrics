@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -27,7 +28,8 @@ import (
 // con), as real ones do (surge-rs's src/aux.rs, i3ipc-python's
 // docs/con.rst), which a go-git checkout rejects as "invalid path" on
 // every OS. The clone is bare, so no file is written and every file is
-// still analyzed.
+// still analyzed. The fixture keeps con.rst out of docs/, which is left
+// out as documentation.
 func TestIndepth_GitClonerWindowsDeviceNames(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS == "windows" {
@@ -53,7 +55,7 @@ func TestIndepth_GitClonerWindowsDeviceNames(t *testing.T) {
 	}
 	files := map[string]string{
 		"src/aux.rs":   "fn main() {}\n",
-		"docs/con.rst": "Title\n=====\n",
+		"text/con.rst": "Title\n=====\n",
 		"main.go":      "package main\n",
 	}
 	for name, content := range files {
@@ -68,22 +70,22 @@ func TestIndepth_GitClonerWindowsDeviceNames(t *testing.T) {
 			t.Fatalf("Add %s: %v", name, err)
 		}
 	}
-	sig := &object.Signature{Name: "Test", Email: "test@example.com", When: time.Now()}
+	sig := &object.Signature{Name: "The Octocat", Email: "octocat@example.com", When: time.Now()}
 	if _, err = wt.Commit("seed", &gogit.CommitOptions{Author: sig}); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
 
 	dst := filepath.Join(t.TempDir(), "clone")
-	dir, err := gitCloner{}.Clone(context.Background(), dst, "file://"+src)
+	dir, err := gitCloner{}.Clone(context.Background(), dst, "file://"+src, false)
 	if err != nil {
 		t.Fatalf("Clone: %v", err)
 	}
-	for _, name := range []string{"src", "docs", "main.go"} {
+	for _, name := range []string{"src", "text", "main.go"} {
 		if _, serr := os.Stat(filepath.Join(dir, name)); serr == nil {
 			t.Errorf("%s written: the clone must not check out a working tree", name)
 		}
 	}
-	langs, err := analyzeRepository(context.Background(), dir, slog.New(slog.DiscardHandler))
+	langs, _, err := analyzeRepository(context.Background(), context.Background(), dir, repositoryAnalysis{authoring: fixtureAuthoring}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("analyzeRepository: %v", err)
 	}
@@ -105,31 +107,7 @@ func TestAnalyzeRepository_UnreadableBlobWarns(t *testing.T) {
 	for line := range 4000 {
 		fmt.Fprintf(&big, "x%d = %q\n", line, strconv.FormatInt(int64(line)*7919, 36))
 	}
-	src := t.TempDir()
-	repo, err := gogit.PlainInit(src, false)
-	if err != nil {
-		t.Fatalf("PlainInit: %v", err)
-	}
-	wt, err := repo.Worktree()
-	if err != nil {
-		t.Fatalf("Worktree: %v", err)
-	}
-	for name, content := range map[string]string{"secret_plan.py": big.String(), "main.go": "package main\n"} {
-		if err = os.WriteFile(filepath.Join(src, name), []byte(content), 0o644); err != nil {
-			t.Fatal(err)
-		}
-		if _, err = wt.Add(name); err != nil {
-			t.Fatalf("Add %s: %v", name, err)
-		}
-	}
-	sig := &object.Signature{Name: "Test", Email: "test@example.com", When: time.Now()}
-	if _, err = wt.Commit("seed", &gogit.CommitOptions{Author: sig}); err != nil {
-		t.Fatalf("Commit: %v", err)
-	}
-	dir, err := gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src)
-	if err != nil {
-		t.Fatalf("Clone: %v", err)
-	}
+	dir := cloneFixture(t, map[string]string{"secret_plan.py": big.String(), "main.go": "package main\n"})
 
 	blob := plumbing.ComputeHash(plumbing.BlobObject, []byte(big.String()))
 	idxPaths, err := filepath.Glob(filepath.Join(dir, "objects", "pack", "*.idx"))
@@ -167,7 +145,7 @@ func TestAnalyzeRepository_UnreadableBlobWarns(t *testing.T) {
 	}
 
 	var logs bytes.Buffer
-	langs, err := analyzeRepository(context.Background(), dir, slog.New(slog.NewTextHandler(&logs, nil)))
+	langs, _, err := analyzeRepository(context.Background(), context.Background(), dir, repositoryAnalysis{authoring: fixtureAuthoring}, slog.New(slog.NewTextHandler(&logs, nil)))
 	if err != nil {
 		t.Fatalf("analyzeRepository: %v", err)
 	}
@@ -183,12 +161,35 @@ func TestAnalyzeRepository_UnreadableBlobWarns(t *testing.T) {
 	}
 }
 
-// TestAnalyzeRepository_LargeFilesWarnOnce asserts files over
-// largeFileSize are counted under their extension's language without
-// lines, with one warning for the repository however many there are.
-func TestAnalyzeRepository_LargeFilesWarnOnce(t *testing.T) {
+// TestAnalyzeRepository_LargeFilesCountedFromPatch asserts a file over
+// largeFileSize takes its extension's language and is still counted
+// line by line from the commit's patch.
+func TestAnalyzeRepository_LargeFilesCountedFromPatch(t *testing.T) {
 	t.Parallel()
-	large := strings.Repeat("x = 1\n", largeFileSize/6+1)
+	lineCount := largeFileSize/6 + 1
+	large := strings.Repeat("x = 1\n", lineCount)
+	dir := cloneFixture(t, map[string]string{"a.py": large, "main.go": "package main\n"})
+
+	langs, _, err := analyzeRepository(context.Background(), context.Background(), dir, repositoryAnalysis{authoring: fixtureAuthoring}, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("analyzeRepository: %v", err)
+	}
+	if langs.Bytes["Python"] != int64(5*lineCount) || langs.Lines["Python"] != int64(lineCount) {
+		t.Errorf("Python bytes, lines = %d, %d; want %d, %d", langs.Bytes["Python"], langs.Lines["Python"], 5*lineCount, lineCount)
+	}
+	if langs.Lines["Go"] != 1 {
+		t.Errorf("Go lines = %d, want 1", langs.Lines["Go"])
+	}
+}
+
+// fixtureAuthoring is the commits_authoring the fixtures' commits match.
+var fixtureAuthoring = []string{"octocat"}
+
+// cloneFixture commits files to a new repository, as a commit
+// fixtureAuthoring matches, and returns a bare clone of it made by the
+// production cloner.
+func cloneFixture(t *testing.T, files map[string]string) string {
+	t.Helper()
 	src := t.TempDir()
 	repo, err := gogit.PlainInit(src, false)
 	if err != nil {
@@ -198,39 +199,126 @@ func TestAnalyzeRepository_LargeFilesWarnOnce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Worktree: %v", err)
 	}
-	for name, content := range map[string]string{"a.py": large, "b.py": large + "y = 2\n", "main.go": "package main\n"} {
-		if err = os.WriteFile(filepath.Join(src, name), []byte(content), 0o644); err != nil {
+	for name, content := range files {
+		full := filepath.Join(src, name)
+		if err = os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err = os.WriteFile(full, []byte(content), 0o644); err != nil {
 			t.Fatal(err)
 		}
 		if _, err = wt.Add(name); err != nil {
 			t.Fatalf("Add %s: %v", name, err)
 		}
 	}
-	sig := &object.Signature{Name: "Test", Email: "test@example.com", When: time.Now()}
+	sig := &object.Signature{Name: "The Octocat", Email: "octocat@example.com", When: time.Now()}
 	if _, err = wt.Commit("seed", &gogit.CommitOptions{Author: sig}); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
-	dir, err := gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src)
+	dir, err := gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, false)
 	if err != nil {
 		t.Fatalf("Clone: %v", err)
 	}
+	return dir
+}
 
-	var logs bytes.Buffer
-	langs, err := analyzeRepository(context.Background(), dir, slog.New(slog.NewTextHandler(&logs, nil)))
+// TestAnalyzeRepository_SkipsVendoredDocumentationGenerated asserts
+// vendored, documentation, generated and unrecognized files are left out
+// of the languages, as upstream's linguist-js places none of them, a
+// large generated file included, and that their lines are missed.
+func TestAnalyzeRepository_SkipsVendoredDocumentationGenerated(t *testing.T) {
+	t.Parallel()
+	mainGo := "package main\n\nfunc main() {}\n"
+	dir := cloneFixture(t, map[string]string{
+		"main.go":           mainGo,
+		"vendor/lib/lib.go": "package lib\n",
+		"docs/guide.py":     "print(1)\n",
+		"gen.go":            "// Code generated by tool. DO NOT EDIT.\n\npackage main\n",
+		"package-lock.json": `{"x": "` + strings.Repeat("y", largeFileSize) + `"}` + "\n",
+		"notes.unknownext":  "  some notes\n",
+	})
+	langs, _, err := analyzeRepository(context.Background(), context.Background(), dir, repositoryAnalysis{authoring: fixtureAuthoring}, slog.New(slog.DiscardHandler))
 	if err != nil {
 		t.Fatalf("analyzeRepository: %v", err)
 	}
-	if want := int64(2*len(large) + len("y = 2\n")); langs.Bytes["Python"] != want || langs.Lines["Python"] != 0 {
-		t.Errorf("Python bytes, lines = %d, %d; want %d, 0", langs.Bytes["Python"], langs.Lines["Python"], want)
+	// "package main" and "func main() {}"; the empty line is not counted.
+	if want := map[string]int64{"Go": 26}; !maps.Equal(langs.Bytes, want) {
+		t.Errorf("Bytes = %v, want %v", langs.Bytes, want)
 	}
-	if langs.Lines["Go"] != 1 {
-		t.Errorf("Go lines = %d, want 1", langs.Lines["Go"])
+	// "package lib"; "print(1)"; the generated comment and "package
+	// main"; the lock file's one line; "some notes".
+	wantMissed := Missed{Bytes: int64(11 + 8 + 39 + 12 + largeFileSize + 9 + 10), Lines: 6}
+	if langs.Missed != wantMissed {
+		t.Errorf("Missed = %+v, want %+v", langs.Missed, wantMissed)
 	}
-	got := logs.String()
-	if count := strings.Count(got, "large files counted by extension only"); count != 1 {
-		t.Errorf("large file warnings = %d, want 1:\n%s", count, got)
+}
+
+// TestIndepth_GitClonerRangeNamesBranch asserts a clone made for a
+// :commits range lets the range name a branch other than the default
+// one, while the default branch is still the one analyzed: a commit only
+// on another branch is not counted. Without the range's refs, the
+// branch cannot be resolved.
+func TestIndepth_GitClonerRangeNamesBranch(t *testing.T) {
+	t.Parallel()
+	src := t.TempDir()
+	repo, err := gogit.PlainInit(src, false)
+	if err != nil {
+		t.Fatalf("PlainInit: %v", err)
 	}
-	if !strings.Contains(got, "level=WARN") || !strings.Contains(got, "files=2") {
-		t.Errorf("no Warn record for 2 large files:\n%s", got)
+	wt, err := repo.Worktree()
+	if err != nil {
+		t.Fatalf("Worktree: %v", err)
+	}
+	commit := func(name, content string) plumbing.Hash {
+		t.Helper()
+		if writeErr := os.WriteFile(filepath.Join(src, name), []byte(content), 0o644); writeErr != nil {
+			t.Fatal(writeErr)
+		}
+		if _, addErr := wt.Add(name); addErr != nil {
+			t.Fatalf("Add %s: %v", name, addErr)
+		}
+		sig := &object.Signature{Name: "The Octocat", Email: "octocat@example.com", When: time.Now()}
+		hash, commitErr := wt.Commit(name, &gogit.CommitOptions{Author: sig})
+		if commitErr != nil {
+			t.Fatalf("Commit %s: %v", name, commitErr)
+		}
+		return hash
+	}
+	seed := commit("a.go", "package a\n")
+	if err = repo.Storer.SetReference(plumbing.NewHashReference("refs/heads/release", seed)); err != nil {
+		t.Fatal(err)
+	}
+	commit("b.go", "package b\n")
+	head, err := repo.Head()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = wt.Checkout(&gogit.CheckoutOptions{Branch: "refs/heads/feature", Create: true, Hash: seed}); err != nil {
+		t.Fatalf("Checkout feature: %v", err)
+	}
+	commit("c.rs", "fn main() {}\n")
+	if err = wt.Checkout(&gogit.CheckoutOptions{Branch: head.Name()}); err != nil {
+		t.Fatalf("Checkout %s: %v", head.Name(), err)
+	}
+
+	analysis := repositoryAnalysis{authoring: fixtureAuthoring, commits: "release..HEAD"}
+	dir, err := gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, true)
+	if err != nil {
+		t.Fatalf("Clone: %v", err)
+	}
+	langs, _, err := analyzeRepository(context.Background(), context.Background(), dir, analysis, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatalf("analyzeRepository: %v", err)
+	}
+	if langs.Bytes["Go"] == 0 || langs.Bytes["Rust"] != 0 {
+		t.Errorf("bytes = %v, want Go from the default branch and no Rust from feature", langs.Bytes)
+	}
+
+	dir, err = gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, false)
+	if err != nil {
+		t.Fatalf("Clone: %v", err)
+	}
+	if _, _, err = analyzeRepository(context.Background(), context.Background(), dir, analysis, slog.New(slog.DiscardHandler)); err == nil {
+		t.Error("release resolved in a clone made without the range's refs")
 	}
 }

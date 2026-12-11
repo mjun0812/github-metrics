@@ -25,8 +25,8 @@ This plugin can display which languages you use across all repositories you cont
 | <a id="plugin_languages_aliases"></a>`plugin_languages_aliases` | Custom languages names | `` | no | string |
 | <a id="plugin_languages_sections"></a>`plugin_languages_sections` | Displayed sections | `most-used` | no | array |
 | <a id="plugin_languages_details"></a>`plugin_languages_details` | Additional details | `` | no | array |
-| <a id="plugin_languages_indepth"></a>`plugin_languages_indepth` | Indepth mode (**counts every file with a recognized language in each repository's default branch, not only the lines added by your own commits, so totals can differ widely from upstream; a file over 1 MiB adds its bytes but no lines**) | `no` | no | boolean |
-| <a id="plugin_languages_indepth_custom"></a>`plugin_languages_indepth_custom` | Indepth mode - Custom repositories (**not implemented**) | `` | no | array |
+| <a id="plugin_languages_indepth"></a>`plugin_languages_indepth` | Indepth mode (**private repositories are cloned anonymously, unlike upstream, so their clone fails and they are reported as errors instead of counted**) | `no` | no | boolean |
+| <a id="plugin_languages_indepth_custom"></a>`plugin_languages_indepth_custom` | Indepth mode - Custom repositories | `` | no | array |
 | <a id="plugin_languages_analysis_timeout"></a>`plugin_languages_analysis_timeout` | Indepth mode - Analysis timeout | `15` | no | number (1–60) |
 | <a id="plugin_languages_analysis_timeout_repositories"></a>`plugin_languages_analysis_timeout_repositories` | Indepth mode - Analysis timeout (repositories) | `7.5` | no | number (0–15; 0: no limit) |
 | <a id="plugin_languages_categories"></a>`plugin_languages_categories` | Indepth mode - Displayed categories (most-used section) | `markup, programming` | no | array |
@@ -61,6 +61,10 @@ metrics-cli --user <your-login> \
 ## Notes
 
 `plugin_languages_analysis_timeout` and `plugin_languages_analysis_timeout_repositories` are in minutes, or a duration with a unit such as `90s` or `1h`. A value outside the range shown in the table is clamped to it, with a warning in the log.
+
+`plugin_languages_analysis_timeout_repositories` is one budget for each repository, from the start of its clone; upstream starts it with the analysis, after the clone.
+
+A `:commits` range in `plugin_languages_indepth_custom` can name a commit, a tag or any branch of the repository, such as `release..HEAD`. A parent number above 2, such as `HEAD^3`, is not supported: give that parent's commit hash instead.
 
 ## References
 

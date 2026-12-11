@@ -108,7 +108,7 @@ inputs:
     example: bytes-size, percentage
 
   plugin_languages_indepth:
-    warning: counts every file with a recognized language in each repository's default branch, not only the lines added by your own commits, so totals can differ widely from upstream; a file over 1 MiB adds its bytes but no lines
+    warning: private repositories are cloned anonymously, unlike upstream, so their clone fails and they are reported as errors instead of counted
     description: |
       Indepth mode
 
@@ -121,7 +121,6 @@ inputs:
       - metrics.run.git
 
   plugin_languages_indepth_custom:
-    warning: not implemented
     description: |
       Indepth mode - Custom repositories
 
@@ -129,9 +128,14 @@ inputs:
 
       Below are the supported syntax formats:
       - `owner/repo` (e.g. `lowlighter/metrics`)
-      - `owner/repo@branch` (e.g. `lowlighter/metrics@main`)
-      - `owner/repo@branch:commits` (e.g. `lowlighter/metrics@main:v1.0..v1.1`)
-        - See [`git rev-list`](https://git-scm.com/docs/git-rev-list#_description) documentation for more information about `commits` syntax
+      - `owner/repo@branch` (e.g. `lowlighter/metrics@master`)
+      - `owner/repo@branch:commits` (e.g. `lowlighter/metrics@master:v3.33..v3.34`)
+        - See [`git rev-list`](https://git-scm.com/docs/git-rev-list#_description) documentation for more information about `commits` syntax: revisions, `^revision`, `from..to` and `from...to`, separated by spaces
+        - Commits on the boundary of the range are analyzed too, as `git rev-list --boundary` lists them
+        - Revisions can name a commit, a tag or any branch of the repository, such as `release..HEAD`
+        - A parent number above 2, such as `HEAD^3`, is not supported: give that parent's commit hash instead
+
+      The default branch is always analyzed: as upstream, `branch` is not checked out, so `commits` only selects commits from the default branch's history.
 
       It is possible to specify repositories that are not hosted on [github.com](https://github.com) by passing a full url instead.
       In this case the repository must be accessible directly.
@@ -140,7 +144,7 @@ inputs:
     type: array
     format: comma-separated
     default: ""
-    example: lowlighter/metrics, lowlighter/metrics@main, lowlighter/metrics@latest:v1.0..v1.1
+    example: lowlighter/metrics, lowlighter/metrics@master:v3.33..v3.34, https://gitlab.com/owner/repo
 
   plugin_languages_analysis_timeout:
     description: |
@@ -153,6 +157,9 @@ inputs:
   plugin_languages_analysis_timeout_repositories:
     description: |
       Indepth mode - Analysis timeout (repositories)
+
+      Minutes each repository may take, from the start of its clone: when reached, the commits not yet analyzed are left out and the repository is listed as partial.
+      Upstream starts it with the analysis, after the clone.
     type: number
     default: 7.5
     min: 0

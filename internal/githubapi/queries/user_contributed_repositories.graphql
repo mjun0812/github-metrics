@@ -1,0 +1,31 @@
+# UserContributedRepositories lists the repositories on other accounts
+# that the user committed to, most recently updated first, as upstream's
+# base plugin fetches repositoriesContributedTo
+# (includeUserRepositories: false, contributionTypes: COMMIT) for the
+# languages plugin's indepth analysis.
+query UserContributedRepositories($login: String!, $first: Int!) {
+  user(login: $login) {
+    repositoriesContributedTo(
+      first: $first
+      includeUserRepositories: false
+      contributionTypes: [COMMIT]
+      orderBy: { field: UPDATED_AT, direction: DESC }
+    ) {
+      nodes {
+        fullDatabaseId
+        nameWithOwner
+        url
+        isPrivate
+        languages(first: 8) {
+          edges {
+            size
+            node {
+              name
+              color
+            }
+          }
+        }
+      }
+    }
+  }
+}

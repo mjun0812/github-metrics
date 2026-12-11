@@ -158,6 +158,9 @@ inputs:
   users_ignored:
     description: |
       各プラグインで共通して除外するユーザーを指定します。
+  commits_authoring:
+    description: |
+      コミットの作成に使った識別子です。過去に使った名前、姓、ユーザー名、メールアドレスを指定すると、一部のプラグインでコミットの所有者を判定できます。
   use_prebuilt_image:
     description: |
       ビルド済みのDockerイメージを使います。

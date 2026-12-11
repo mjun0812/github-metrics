@@ -202,14 +202,15 @@ func privateNamesDeps(t *testing.T, logs *bytes.Buffer) engine.Deps {
 	t.Helper()
 	gqlFix := newGraphQLFixture()
 	for op, body := range map[string]string{
-		"User":                    userOctocat,
-		"UserRepositories":        privateNamesRepositories,
-		"UserStarredRepositories": privateNamesStarred,
-		"UserNotable":             privateNamesNotable,
-		"UserLists":               privateNamesLists,
-		"UserPinnedItems":         privateNamesPinned,
-		"RepositoryStargazers":    privateNamesStargazers,
-		"Repository":              repositorySecret,
+		"User":                        userOctocat,
+		"UserRepositories":            privateNamesRepositories,
+		"UserStarredRepositories":     privateNamesStarred,
+		"UserNotable":                 privateNamesNotable,
+		"UserContributedRepositories": privateNamesContributed,
+		"UserLists":                   privateNamesLists,
+		"UserPinnedItems":             privateNamesPinned,
+		"RepositoryStargazers":        privateNamesStargazers,
+		"Repository":                  repositorySecret,
 	} {
 		gqlFix.On(op, body)
 	}
@@ -329,7 +330,7 @@ func privateNamesEvents() string {
 // quotes the clone URL, as go-git's does when the server fails.
 type privateNamesCloner struct{}
 
-func (privateNamesCloner) Clone(ctx context.Context, dst, url string) (string, error) {
+func (privateNamesCloner) Clone(ctx context.Context, dst, url string, _ bool) (string, error) {
 	files := map[string]map[string]string{
 		"https://github.com/octocat/alpha.git":        {"main.go": "package main\n\nfunc main() {}\n"},
 		"https://github.com/octocat/hushhush-web.git": {"app.ts": "export const hushhush = 1;\n"},
@@ -379,6 +380,14 @@ const privateNamesStarred = `{"data":{"user":{"starredRepositories":{"totalCount
 const privateNamesNotable = `{"data":{"user":{"repositoriesContributedTo":{"totalCount": 2, "pageInfo": {"hasNextPage": false, "endCursor": null}, "nodes": [
 	{"nameWithOwner": "hushhush-corp/engine", "description": "hushhush engine", "url": "https://github.com/hushhush-corp/engine", "isInOrganization": true, "owner": {"__typename": "Organization", "login": "hushhush-corp", "avatarUrl": "https://avatars.githubusercontent.com/hushhush-corp"}, "stargazerCount": 900, "forkCount": 20, "watchers": {"totalCount": 4}, "isFork": false, "isPrivate": true, "defaultBranchRef": {"target": {"__typename": "Commit", "history": {"totalCount": 50}}}, "issues": {"totalCount": 3}, "pullRequests": {"totalCount": 2}},
 	{"nameWithOwner": "kubernetes/kubernetes", "description": "Production-Grade Container Orchestration", "url": "https://github.com/kubernetes/kubernetes", "isInOrganization": true, "owner": {"__typename": "Organization", "login": "kubernetes", "avatarUrl": "https://avatars.githubusercontent.com/kubernetes"}, "stargazerCount": 100000, "forkCount": 38000, "watchers": {"totalCount": 3000}, "isFork": false, "isPrivate": false, "defaultBranchRef": {"target": {"__typename": "Commit", "history": {"totalCount": 120000}}}, "issues": {"totalCount": 50}, "pullRequests": {"totalCount": 40}}
+]}}}}`
+
+// privateNamesContributed is what languages.indepth lists of the
+// repositories octocat committed to: a public one and a private one,
+// whose clone fails with an error quoting its URL.
+const privateNamesContributed = `{"data":{"user":{"repositoriesContributedTo":{"nodes": [
+	{"fullDatabaseId": "4294967400", "nameWithOwner": "hushhush-corp/engine", "url": "https://github.com/hushhush-corp/engine", "isPrivate": true, "languages": {"edges": [{"size": 100, "node": {"name": "C", "color": "#555555"}}]}},
+	{"fullDatabaseId": "9003", "nameWithOwner": "kubernetes/kubernetes", "url": "https://github.com/kubernetes/kubernetes", "isPrivate": false, "languages": {"edges": [{"size": 100, "node": {"name": "Go", "color": "#00ADD8"}}]}}
 ]}}}}`
 
 const privateNamesLists = `{"data":{"user":{"lists":{"totalCount": 1, "nodes": [
