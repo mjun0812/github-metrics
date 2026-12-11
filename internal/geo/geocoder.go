@@ -194,14 +194,14 @@ func (g *Geocoder) lookupFragment(fragment string) (Location, bool) {
 // splitLocationParts breaks a raw location on commas / slashes / pipes
 // and returns trimmed non-empty fragments in original order.
 func splitLocationParts(loc string) []string {
-	f := func(r rune) bool {
+	isSeparator := func(r rune) bool {
 		switch r {
 		case ',', '/', '|', ';':
 			return true
 		}
 		return false
 	}
-	raw := strings.FieldsFunc(loc, f)
+	raw := strings.FieldsFunc(loc, isSeparator)
 	out := make([]string, 0, len(raw))
 	for _, p := range raw {
 		p = strings.TrimSpace(p)

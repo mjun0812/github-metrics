@@ -229,17 +229,17 @@ func equal(a, b []string) bool {
 // failures before HTTP status handling.
 func TestTokenValidator_FetchRateLimitTransportError(t *testing.T) {
 	t.Parallel()
-	v := &TokenValidator{
+	validator := &TokenValidator{
 		REST: newREST(t, staticRoundTripper{
 			status: http.StatusInternalServerError,
 			err:    errors.New("transport"),
 		}),
 		Token: config.NewToken("ghp_mock_pat_valid"),
 	}
-	if _, err := v.fetchRateLimit(context.Background()); err == nil {
+	if _, err := validator.fetchRateLimit(context.Background()); err == nil {
 		t.Fatalf("expected transport error")
 	}
-	_, err := v.Validate(context.Background())
+	_, err := validator.Validate(context.Background())
 	var retryable *xerrors.RetryableError
 	if !errors.As(err, &retryable) {
 		t.Fatalf("Validate err = %T, want RetryableError", err)

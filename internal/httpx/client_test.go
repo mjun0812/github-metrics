@@ -371,13 +371,13 @@ func TestClient_RateLimited403ExhaustedReturnsRateLimitedError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := httpx.New(httpx.Options{
+	client := httpx.New(httpx.Options{
 		MaxRetries: 2,
 		MinBackoff: time.Millisecond,
 		MaxBackoff: 5 * time.Millisecond,
 	})
 
-	_, resp, err := c.Get(context.Background(), srv.URL, nil)
+	_, resp, err := client.Get(context.Background(), srv.URL, nil)
 	if resp != nil {
 		t.Fatalf("expected nil response on exhausted retries, got status %d", resp.StatusCode)
 	}
@@ -415,13 +415,13 @@ func TestClient_Non403ExhaustedReturnsGivingUpError(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := httpx.New(httpx.Options{
+	client := httpx.New(httpx.Options{
 		MaxRetries: 2,
 		MinBackoff: time.Millisecond,
 		MaxBackoff: 5 * time.Millisecond,
 	})
 
-	_, resp, err := c.Get(context.Background(), srv.URL, nil)
+	_, resp, err := client.Get(context.Background(), srv.URL, nil)
 	if resp != nil {
 		t.Fatalf("expected nil response on exhausted 500 retries, got status %d", resp.StatusCode)
 	}
@@ -457,13 +457,13 @@ func TestClient_403RetryAfterBeyondCapNotRetried(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	c := httpx.New(httpx.Options{
+	client := httpx.New(httpx.Options{
 		MaxRetries: 3,
 		MinBackoff: time.Millisecond,
 		MaxBackoff: 5 * time.Millisecond,
 	})
 
-	_, resp, err := c.Get(context.Background(), srv.URL, nil)
+	_, resp, err := client.Get(context.Background(), srv.URL, nil)
 	if resp != nil {
 		t.Fatalf("expected nil response, got status %d", resp.StatusCode)
 	}

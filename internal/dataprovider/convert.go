@@ -164,7 +164,7 @@ func connTotalDiscussionAnswers(u *githubapi.UserUser) int {
 // recentDaysFromWeeks flattens the merged contribution-calendar weeks
 // into a chronological day list and returns the trailing n days (mirrors
 // upstream `core/index.mjs` `slice(-14)`).
-func recentDaysFromWeeks(weeks []plugins.ContributionWeek, n int) []plugins.ContributionDay {
+func recentDaysFromWeeks(weeks []plugins.ContributionWeek, count int) []plugins.ContributionDay {
 	if len(weeks) == 0 {
 		return nil
 	}
@@ -175,8 +175,8 @@ func recentDaysFromWeeks(weeks []plugins.ContributionWeek, n int) []plugins.Cont
 	if len(days) == 0 {
 		return nil
 	}
-	if n > 0 && len(days) > n {
-		days = days[len(days)-n:]
+	if count > 0 && len(days) > count {
+		days = days[len(days)-count:]
 	}
 	return days
 }
@@ -250,14 +250,14 @@ func repositoryFromUserNode(n *userRepoNode) plugins.Repository {
 		}
 	}
 	if n.Languages != nil {
-		for _, e := range n.Languages.Edges {
-			if e == nil || e.Node == nil {
+		for _, edge := range n.Languages.Edges {
+			if edge == nil || edge.Node == nil {
 				continue
 			}
 			r.Languages = append(r.Languages, plugins.LanguageStat{
-				Name:  e.Node.Name,
-				Color: derefString(e.Node.Color),
-				Size:  e.Size,
+				Name:  edge.Node.Name,
+				Color: derefString(edge.Node.Color),
+				Size:  edge.Size,
 			})
 		}
 	}
@@ -298,14 +298,14 @@ func repositoryFromOrgNode(n *orgRepoNode) plugins.Repository {
 		}
 	}
 	if n.Languages != nil {
-		for _, e := range n.Languages.Edges {
-			if e == nil || e.Node == nil {
+		for _, edge := range n.Languages.Edges {
+			if edge == nil || edge.Node == nil {
 				continue
 			}
 			r.Languages = append(r.Languages, plugins.LanguageStat{
-				Name:  e.Node.Name,
-				Color: derefString(e.Node.Color),
-				Size:  e.Size,
+				Name:  edge.Node.Name,
+				Color: derefString(edge.Node.Color),
+				Size:  edge.Size,
 			})
 		}
 	}

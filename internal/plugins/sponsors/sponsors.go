@@ -216,19 +216,19 @@ func populateFromGraphQL(out *Result, resp *githubapi.ViewerSponsorsResponse, pa
 		if v.SponsorsListing.FullDescription != "" {
 			out.About = v.SponsorsListing.FullDescription
 		}
-		if g := v.SponsorsListing.ActiveGoal; g != nil {
+		if goal := v.SponsorsListing.ActiveGoal; goal != nil {
 			goalTitle := ""
-			if g.Title != nil {
-				goalTitle = *g.Title
+			if goal.Title != nil {
+				goalTitle = *goal.Title
 			}
 			goalDesc := ""
-			if g.Description != nil {
-				goalDesc = *g.Description
+			if goal.Description != nil {
+				goalDesc = *goal.Description
 			}
 			out.Goal = &Goal{
 				Title:       goalTitle,
 				Description: goalDesc,
-				Progress:    g.PercentComplete,
+				Progress:    goal.PercentComplete,
 			}
 		}
 	}
@@ -253,15 +253,15 @@ func populateFromGraphQL(out *Result, resp *githubapi.ViewerSponsorsResponse, pa
 
 func collectActive(nodes []*githubapi.ViewerSponsorsViewerUserActiveSponsorshipConnectionNodesSponsorship) []Sponsor {
 	out := make([]Sponsor, 0, len(nodes))
-	for _, n := range nodes {
-		if n == nil || n.SponsorEntity == nil {
+	for _, node := range nodes {
+		if node == nil || node.SponsorEntity == nil {
 			continue
 		}
-		switch x := (*n.SponsorEntity).(type) {
+		switch x := (*node.SponsorEntity).(type) {
 		case *githubapi.ViewerSponsorsViewerUserActiveSponsorshipConnectionNodesSponsorshipSponsorEntityUser:
-			out = append(out, Sponsor{Login: x.Login, Avatar: x.AvatarUrl, Type: "user", Since: n.CreatedAt})
+			out = append(out, Sponsor{Login: x.Login, Avatar: x.AvatarUrl, Type: "user", Since: node.CreatedAt})
 		case *githubapi.ViewerSponsorsViewerUserActiveSponsorshipConnectionNodesSponsorshipSponsorEntityOrganization:
-			out = append(out, Sponsor{Login: x.Login, Avatar: x.AvatarUrl, Type: "organization", Since: n.CreatedAt})
+			out = append(out, Sponsor{Login: x.Login, Avatar: x.AvatarUrl, Type: "organization", Since: node.CreatedAt})
 		}
 	}
 	return out
@@ -269,15 +269,15 @@ func collectActive(nodes []*githubapi.ViewerSponsorsViewerUserActiveSponsorshipC
 
 func collectPast(nodes []*githubapi.ViewerSponsorsViewerUserPastSponsorshipConnectionNodesSponsorship) []Sponsor {
 	out := make([]Sponsor, 0, len(nodes))
-	for _, n := range nodes {
-		if n == nil || n.SponsorEntity == nil || n.IsActive {
+	for _, node := range nodes {
+		if node == nil || node.SponsorEntity == nil || node.IsActive {
 			continue
 		}
-		switch x := (*n.SponsorEntity).(type) {
+		switch x := (*node.SponsorEntity).(type) {
 		case *githubapi.ViewerSponsorsViewerUserPastSponsorshipConnectionNodesSponsorshipSponsorEntityUser:
-			out = append(out, Sponsor{Login: x.Login, Avatar: x.AvatarUrl, Type: "user", Since: n.CreatedAt})
+			out = append(out, Sponsor{Login: x.Login, Avatar: x.AvatarUrl, Type: "user", Since: node.CreatedAt})
 		case *githubapi.ViewerSponsorsViewerUserPastSponsorshipConnectionNodesSponsorshipSponsorEntityOrganization:
-			out = append(out, Sponsor{Login: x.Login, Avatar: x.AvatarUrl, Type: "organization", Since: n.CreatedAt})
+			out = append(out, Sponsor{Login: x.Login, Avatar: x.AvatarUrl, Type: "organization", Since: node.CreatedAt})
 		}
 	}
 	return out

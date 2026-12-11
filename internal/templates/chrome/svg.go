@@ -573,13 +573,13 @@ const (
 // consumed (SubHeaderPitch).
 func SVGSubHeader(centerX, top, maxWidth float64, label string) (string, float64) {
 	baseline := top + svgSubHeaderTop + svgSubHeaderBand/2 + svgBodyFont*baselineRatio
-	m := SVGText(centerX, baseline, label, SVGTextOpts{
+	markup := SVGText(centerX, baseline, label, SVGTextOpts{
 		Size:     svgBodyFont,
 		Fill:     svgHeaderFill,
 		Anchor:   "middle",
 		MaxWidth: maxWidth,
 	})
-	return m, SubHeaderPitch
+	return markup, SubHeaderPitch
 }
 
 const (

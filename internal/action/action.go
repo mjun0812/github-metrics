@@ -241,8 +241,8 @@ func runWith(ctx context.Context, opts runOptions) error {
 
 	var res *engine.Result
 	cerr := inv.RetryPolicy.Do(ctx, func() error {
-		var e error
-		res, e = engine.Compute(ctx, engine.Request{
+		var computeErr error
+		res, computeErr = engine.Compute(ctx, engine.Request{
 			Login:    inv.Login,
 			Repo:     stringInput(inv.Inputs, "repo", ""),
 			Account:  accountForTemplate(inv.Template),
@@ -251,7 +251,7 @@ func runWith(ctx context.Context, opts runOptions) error {
 			Inputs:   inv.Inputs,
 			Die:      errorsFatal,
 		}, deps)
-		return e
+		return computeErr
 	})
 	if cerr != nil {
 		return fmt.Errorf("action: engine.Compute: %w", cerr)

@@ -50,7 +50,7 @@ func TestGenerate_VersionedImageRef(t *testing.T) {
 func TestGenerate_Deterministic(t *testing.T) {
 	t.Parallel()
 	for _, version := range []string{"", "v1.0.0"} {
-		a, err := generate("../../../assets", version)
+		generated, err := generate("../../../assets", version)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -58,7 +58,7 @@ func TestGenerate_Deterministic(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if a != b {
+		if generated != b {
 			t.Errorf("two runs with version=%q produced different output", version)
 		}
 	}

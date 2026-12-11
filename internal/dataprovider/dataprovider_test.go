@@ -901,34 +901,34 @@ func TestProvider_UserContributions_FromSplitQueries(t *testing.T) {
 		t.Error("CachedUserContributions reported a result before UserContributions ran")
 	}
 
-	u, err := p.UserContributions(context.Background())
+	contributions, err := p.UserContributions(context.Background())
 	if err != nil {
 		t.Fatalf("UserContributions: %v", err)
 	}
 	if n := tr.count("UserRepositoriesContributedTo"); n != 0 {
 		t.Errorf("UserContributions queried repositoriesContributedTo %d times, want 0", n)
 	}
-	if cached, ok := p.CachedUserContributions(); !ok || cached != u {
+	if cached, ok := p.CachedUserContributions(); !ok || cached != contributions {
 		t.Errorf("CachedUserContributions = %p, %v; want the UserContributions result", cached, ok)
 	}
-	if u.Commits != 7293 {
-		t.Errorf("Commits = %d, want 7293", u.Commits)
+	if contributions.Commits != 7293 {
+		t.Errorf("Commits = %d, want 7293", contributions.Commits)
 	}
-	if u.PullRequestsReviewed != 68 {
-		t.Errorf("PullRequestsReviewed = %d, want 68", u.PullRequestsReviewed)
+	if contributions.PullRequestsReviewed != 68 {
+		t.Errorf("PullRequestsReviewed = %d, want 68", contributions.PullRequestsReviewed)
 	}
-	if u.PullRequestsOpened != 290 {
-		t.Errorf("PullRequestsOpened = %d, want 290", u.PullRequestsOpened)
+	if contributions.PullRequestsOpened != 290 {
+		t.Errorf("PullRequestsOpened = %d, want 290", contributions.PullRequestsOpened)
 	}
-	if u.IssuesOpened != 443 {
-		t.Errorf("IssuesOpened = %d, want 443", u.IssuesOpened)
+	if contributions.IssuesOpened != 443 {
+		t.Errorf("IssuesOpened = %d, want 443", contributions.IssuesOpened)
 	}
 	// The trailing year is fetched as multiple week-aligned calendar
 	// windows (not one full-year request that would trip the limit).
 	if got := tr.count("UserIsocalendar"); got < 2 {
 		t.Errorf("UserIsocalendar windows = %d, want the trailing year split into >=2 windows", got)
 	}
-	if len(u.RecentContributions) == 0 {
+	if len(contributions.RecentContributions) == 0 {
 		t.Errorf("RecentContributions empty; want the trailing calendar days")
 	}
 }
@@ -1035,14 +1035,14 @@ func TestProvider_CommitCalendar_MergesWindows(t *testing.T) {
 	// mock returns one week (one day, count 5) per window, so the merged
 	// calendar concatenates one week per window and the total is the sum
 	// of the per-day counts.
-	n := int(tr.count("UserIsocalendar"))
-	if n < 2 {
-		t.Fatalf("UserIsocalendar windows = %d, want the trailing year split into >=2 windows", n)
+	calls := int(tr.count("UserIsocalendar"))
+	if calls < 2 {
+		t.Fatalf("UserIsocalendar windows = %d, want the trailing year split into >=2 windows", calls)
 	}
-	if len(cal.Weeks) != n {
-		t.Errorf("merged weeks = %d, want %d (one per window)", len(cal.Weeks), n)
+	if len(cal.Weeks) != calls {
+		t.Errorf("merged weeks = %d, want %d (one per window)", len(cal.Weeks), calls)
 	}
-	if cal.TotalContributions != 5*n {
-		t.Errorf("TotalContributions = %d, want %d (sum of per-day counts)", cal.TotalContributions, 5*n)
+	if cal.TotalContributions != 5*calls {
+		t.Errorf("TotalContributions = %d, want %d (sum of per-day counts)", cal.TotalContributions, 5*calls)
 	}
 }
