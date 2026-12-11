@@ -14,6 +14,8 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
+	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
@@ -120,6 +122,8 @@ func newPC(t *testing.T, mux http.RoundTripper, inputs map[string]any) *plugins.
 	for k, v := range inputs {
 		pc.Inputs[k] = v
 	}
+	login, _ := pc.Inputs["user"].(string)
+	pc.Provider = dataprovider.New(login, "", nil, pc.REST, nil, dataprovider.Options{})
 	return pc
 }
 
@@ -516,5 +520,69 @@ func TestRecentRun_DaysZero(t *testing.T) {
 	out, _ := languages.RecentPlugin.Run(context.Background(), pc)
 	if result := out.(*languages.RecentResult); len(result.Repos) != 2 {
 		t.Errorf("Repos = %v, want both pushes", result.Repos)
+	}
+}
+
+// TestRecentRun_UsesProviderEvents verifies the plugin reads pushes from
+// the shared Provider.Events feed instead of fetching the events itself.
+func TestRecentRun_UsesProviderEvents(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	mux := newRESTMux()
+	mux.on("/repos/octo-org/tool/commits/sha1", http.StatusOK,
+		commitBody(file("main.go", 100, 0)))
+
+	pc := newPC(t, mux, map[string]any{"user": "octo-org"})
+	provider := dataprovidertest.NewCountingMock()
+	provider.EventsFn = func(context.Context, int) ([]plugins.Event, error) {
+		return []plugins.Event{
+			{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octo-org/tool"}, CreatedAt: now.Add(-1 * time.Hour), CommitSHAs: []string{"sha1"}},
+		}, nil
+	}
+	pc.Provider = provider
+
+	out, err := languages.RecentPlugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*languages.RecentResult)
+	if r.Commits != 1 || len(r.Repos) != 1 || r.Repos[0] != "octo-org/tool" {
+		t.Fatalf("Commits/Repos = %d/%v, want 1/[octo-org/tool]", r.Commits, r.Repos)
+	}
+}
+
+// TestRecentRun_PartialEvents — a feed that failed part way still serves
+// when it reaches back past the days window, and is an error otherwise.
+func TestRecentRun_PartialEvents(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	for _, tc := range []struct {
+		days int
+		ok   bool
+	}{{1, true}, {30, false}} {
+		mux := newRESTMux()
+		mux.on("/repos/octocat/a/commits/sha1", http.StatusOK, commitBody(file("main.go", 100, 0)))
+		pc := newPC(t, mux, map[string]any{"plugin_languages_recent_days": tc.days})
+		provider := dataprovidertest.NewCountingMock()
+		provider.EventsFn = func(context.Context, int) ([]plugins.Event, error) {
+			return []plugins.Event{
+				{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octocat/a"}, CreatedAt: now.Add(-time.Hour), CommitSHAs: []string{"sha1"}},
+				{Type: "WatchEvent", Repo: plugins.EventRepo{Name: "octocat/b"}, CreatedAt: now.AddDate(0, 0, -3)},
+			}, &plugins.EventsPartialError{Err: errors.New("502")}
+		}
+		pc.Provider = provider
+		out, err := languages.RecentPlugin.Run(context.Background(), pc)
+		if !tc.ok {
+			if err == nil {
+				t.Errorf("days %d: err = nil, want the incomplete feed reported", tc.days)
+			}
+			continue
+		}
+		if err != nil {
+			t.Fatalf("days %d: Run: %v", tc.days, err)
+		}
+		if r := out.(*languages.RecentResult); r.Commits != 1 {
+			t.Errorf("days %d: Commits = %d, want 1", tc.days, r.Commits)
+		}
 	}
 }

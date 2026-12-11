@@ -11,6 +11,8 @@ package starlists
 import (
 	"context"
 	"fmt"
+	"math/rand/v2"
+	"slices"
 	"sort"
 	"strings"
 
@@ -23,13 +25,18 @@ import (
 const Name = "starlists"
 
 // Plugin is the singleton registered with the global plugin registry.
-var Plugin plugins.Plugin = &starlistsPlugin{}
+var Plugin plugins.Plugin = &starlistsPlugin{shuffle: rand.Shuffle}
 
 func init() {
 	plugins.Register(Plugin)
 }
 
-type starlistsPlugin struct{}
+type starlistsPlugin struct {
+	// shuffle reorders each list's repositories when
+	// plugin_starlists_shuffle_repositories is set; tests replace it to
+	// get a fixed order.
+	shuffle func(n int, swap func(i, j int))
+}
 
 func (p *starlistsPlugin) Name() string { return Name }
 
@@ -89,6 +96,7 @@ type starlistsInputs struct {
 	limitRepositories int
 	languages         bool
 	skipPrivate       bool
+	shuffle           bool
 }
 
 func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
@@ -163,7 +171,14 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	}
 
 	for i := range list {
-		list[i].Repositories = limitRepositories(list[i].Repositories, in.limitRepositories, in.skipPrivate)
+		repos := list[i].Repositories
+		if in.shuffle {
+			// Upstream shuffles the whole list before the limit, so each
+			// run can show different repositories.
+			repos = slices.Clone(repos)
+			p.shuffle(len(repos), func(left, right int) { repos[left], repos[right] = repos[right], repos[left] })
+		}
+		list[i].Repositories = limitRepositories(repos, in.limitRepositories, in.skipPrivate)
 	}
 
 	if in.languages {
@@ -308,7 +323,9 @@ func resolveRepositories(ctx context.Context, pc *plugins.PluginContext) []plugi
 		return nil
 	}
 	if pc.Provider != nil {
-		if repos, err := pc.Provider.Repositories(ctx); err == nil && repos != nil {
+		// Upstream starlists does not read the base list, so forks stay in
+		// whatever repositories_forks says.
+		if repos, err := pc.Provider.AllRepositories(ctx); err == nil && repos != nil {
 			return repos
 		}
 	}
@@ -323,6 +340,7 @@ func parseInputs(in map[string]any) starlistsInputs {
 		limit:             4,
 		limitRepositories: 2,
 		languages:         false,
+		shuffle:           true,
 	}
 	if v, ok := pluginutil.ReadInt(in, "plugin_starlists_limit"); ok {
 		out.limit = v
@@ -335,6 +353,9 @@ func parseInputs(in map[string]any) starlistsInputs {
 	}
 	if v, ok := in["plugin_starlists_languages"]; ok {
 		out.languages = pluginutil.Truthy(v)
+	}
+	if v, ok := in["plugin_starlists_shuffle_repositories"]; ok {
+		out.shuffle = pluginutil.Truthy(v)
 	}
 	out.skipPrivate = pluginutil.Truthy(in["repositories_skip_private"])
 	return out

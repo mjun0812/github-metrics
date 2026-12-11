@@ -96,23 +96,22 @@ All product and company names are trademarks™ or registered® trademarks of th
   <tr>
     <td nowrap="nowrap"><h4><code>plugin_people_types</code></h4></td>
     <td rowspan="2"><p>Displayed sections</p>
-<p>User and organization accounts support the following values:</p>
+<p>User accounts support the following values:</p>
 <ul>
 <li><code>followers</code></li>
 <li><code>following</code>/<code>followed</code></li>
-<li><code>sponsoring</code>/<code>sponsored</code></li>
-<li><code>sponsors</code></li>
-<li><code>members</code> (organization only)</li>
-<li><code>thanks</code>(to be configured with <a href="/source/plugins/people/README.md#plugin_people_thanks"><code>plugin_people_thanks</code></a>)</li>
+</ul>
+<p>Organization accounts support the following values:</p>
+<ul>
+<li><code>members</code></li>
 </ul>
 <p>Repositories support the following values:</p>
 <ul>
-<li><code>sponsors</code> (same as owner sponsors)</li>
 <li><code>contributors</code></li>
 <li><code>stargazers</code></li>
 <li><code>watchers</code></li>
-<li><code>thanks</code>(to be configured with <a href="/source/plugins/people/README.md#plugin_people_thanks"><code>plugin_people_thanks</code></a>)</li>
 </ul>
+<p><code>sponsors</code>, <code>sponsoring</code>/<code>sponsored</code> and <code>thanks</code> are not supported yet and are ignored.</p>
 <p>Specified order is honored</p>
 <img width="900" height="1" alt=""></td>
   </tr>
@@ -178,7 +177,7 @@ with:
 
 ```
 ```yaml
-name: Contributors and sponsors
+name: Contributors
 uses: lowlighter/metrics@latest
 with:
   filename: metrics.plugin.people.repository.svg
@@ -187,7 +186,7 @@ with:
   template: repository
   repo: metrics
   plugin_people: yes
-  plugin_people_types: contributors, stargazers, watchers, sponsors
+  plugin_people_types: contributors, stargazers, watchers
 
 ```
 <!--/examples-->

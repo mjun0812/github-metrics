@@ -191,7 +191,7 @@ func collectNotable(
 	indepth bool,
 	from string,
 	useHandle bool,
-	skipped map[string]struct{},
+	skipped pluginutil.RepoSet,
 	filter string,
 	limit int,
 	skipPrivate bool,
@@ -203,67 +203,67 @@ func collectNotable(
 	order := make([]string, 0, len(nodes))
 	byKey := make(map[string]*NotableContrib, len(nodes))
 
-	for _, n := range nodes {
-		if n == nil {
+	for _, node := range nodes {
+		if node == nil {
 			continue
 		}
 		// repositories_skip_private: drop private contributions entirely.
-		if skipPrivate && n.IsPrivate {
+		if skipPrivate && node.IsPrivate {
 			continue
 		}
 		// from filter: all / organization / user via isInOrganization.
-		if !ownerTypeMatches(from, n.IsInOrganization) {
+		if !ownerTypeMatches(from, node.IsInOrganization) {
 			continue
 		}
 		// skipped filter: drop repositories by name or owner/repo handle.
-		if pluginutil.RepoInSet(n.NameWithOwner, skipped) {
+		if skipped.Has(node.NameWithOwner) {
 			continue
 		}
 		if filter != "" && !matchFilter(filter, map[string]any{
-			"name":     n.NameWithOwner,
-			"user":     notableOwnerLogin(n),
-			"stars":    n.StargazerCount,
-			"watchers": watcherCount(n),
-			"forks":    n.ForkCount,
+			"name":     node.NameWithOwner,
+			"user":     notableOwnerLogin(node),
+			"stars":    node.StargazerCount,
+			"watchers": watcherCount(node),
+			"forks":    node.ForkCount,
 		}) {
 			continue
 		}
 
-		owner := notableOwnerLogin(n)
+		owner := notableOwnerLogin(node)
 		key := owner
 		if useHandle {
-			key = n.NameWithOwner
+			key = node.NameWithOwner
 		}
 		if existing, ok := byKey[key]; ok {
 			if indepth {
-				existing.Commits += notableCommitCount(n.DefaultBranchRef)
-				existing.Issues += issueCount(n)
-				existing.Pulls += pullCount(n)
+				existing.Commits += notableCommitCount(node.DefaultBranchRef)
+				existing.Issues += issueCount(node)
+				existing.Pulls += pullCount(node)
 			}
 			continue
 		}
 
 		desc := ""
-		if n.Description != nil {
-			desc = *n.Description
+		if node.Description != nil {
+			desc = *node.Description
 		}
 		contrib := NotableContrib{
 			Name:           key,
-			AvatarURL:      notableOwnerAvatar(n),
-			Organization:   n.IsInOrganization,
+			AvatarURL:      notableOwnerAvatar(node),
+			Organization:   node.IsInOrganization,
 			Login:          owner,
-			Repo:           n.NameWithOwner,
-			Title:          n.NameWithOwner,
+			Repo:           node.NameWithOwner,
+			Title:          node.NameWithOwner,
 			Type:           "owner",
 			Indepth:        indepth,
 			Description:    desc,
-			StargazerCount: n.StargazerCount,
-			ForkCount:      n.ForkCount,
+			StargazerCount: node.StargazerCount,
+			ForkCount:      node.ForkCount,
 		}
 		if indepth {
-			contrib.Commits = notableCommitCount(n.DefaultBranchRef)
-			contrib.Issues = issueCount(n)
-			contrib.Pulls = pullCount(n)
+			contrib.Commits = notableCommitCount(node.DefaultBranchRef)
+			contrib.Issues = issueCount(node)
+			contrib.Pulls = pullCount(node)
 		}
 		byKey[key] = &contrib
 		order = append(order, key)
@@ -335,22 +335,22 @@ func contributionTypes(in map[string]any) []githubapi.RepositoryContributionType
 	out := make([]githubapi.RepositoryContributionType, 0, 3)
 	seen := make(map[githubapi.RepositoryContributionType]struct{}, 3)
 	for _, tok := range strings.Split(raw, ",") {
-		var t githubapi.RepositoryContributionType
+		var contribType githubapi.RepositoryContributionType
 		switch strings.ToLower(strings.TrimSpace(tok)) {
 		case "commit":
-			t = githubapi.RepositoryContributionTypeCommit
+			contribType = githubapi.RepositoryContributionTypeCommit
 		case "pull_request":
-			t = githubapi.RepositoryContributionTypePullRequest
+			contribType = githubapi.RepositoryContributionTypePullRequest
 		case "issue":
-			t = githubapi.RepositoryContributionTypeIssue
+			contribType = githubapi.RepositoryContributionTypeIssue
 		default:
 			continue
 		}
-		if _, dup := seen[t]; dup {
+		if _, dup := seen[contribType]; dup {
 			continue
 		}
-		seen[t] = struct{}{}
-		out = append(out, t)
+		seen[contribType] = struct{}{}
+		out = append(out, contribType)
 	}
 	if len(out) == 0 {
 		out = append(out, githubapi.RepositoryContributionTypeCommit)

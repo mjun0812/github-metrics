@@ -59,8 +59,8 @@ func TestRunWith_CommitterSuccess(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReadFile github_output: %v", err)
 	}
-	if !strings.Contains(string(outBody), "metrics_url=") {
-		t.Fatalf("metrics_url output missing: %q", outBody)
+	if !strings.Contains(string(outBody), "metrics_url=https://github.com/o/r/blob/main/github-metrics.svg") {
+		t.Fatalf("metrics_url output is not GitHub's html_url: %q", outBody)
 	}
 }
 

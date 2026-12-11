@@ -55,9 +55,13 @@ type Provider struct {
 	// they reach the accumulator. Repo-mode (synthesizeRepoResult)
 	// bypasses the filter — the user explicitly named the repo.
 	skipPrivate bool
+	// includeForks keeps forks in Repositories and RepositorySummary.
+	includeForks bool
 
 	group singleflight.Group
 	cache sync.Map // string -> *result
+
+	events eventsFeed
 }
 
 // Options carries optional Provider configuration. Use the zero value
@@ -67,6 +71,9 @@ type Options struct {
 	// account-wide paging fetch so every consumer plugin sees only the
 	// public subset. Has no effect in repository-template mode.
 	SkipPrivate bool
+	// IncludeForks keeps forks in the account-wide repository list and
+	// totals (repositories_forks); AllRepositories has them either way.
+	IncludeForks bool
 }
 
 // result is the cached value behind a cache key. Both Value and Err are
@@ -88,12 +95,13 @@ func New(login, repo string, gql *githubapi.GraphQL, rest *githubapi.REST, logge
 		logger = slog.Default()
 	}
 	return &Provider{
-		login:       login,
-		repo:        repo,
-		gql:         gql,
-		rest:        rest,
-		logger:      logger,
-		skipPrivate: opts.SkipPrivate,
+		login:        login,
+		repo:         repo,
+		gql:          gql,
+		rest:         rest,
+		logger:       logger,
+		skipPrivate:  opts.SkipPrivate,
+		includeForks: opts.IncludeForks,
 	}
 }
 
@@ -238,6 +246,16 @@ func (p *Provider) Repositories(ctx context.Context) ([]plugins.Repository, erro
 		return nil, err
 	}
 	return res.repos, nil
+}
+
+// AllRepositories returns Repositories with the forks that
+// repositories_forks leaves out, for plugins with their own fork input.
+func (p *Provider) AllRepositories(ctx context.Context) ([]plugins.Repository, error) {
+	res, err := p.repoResult(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return res.all, nil
 }
 
 // RepositorySummary returns the aggregated repository totals (count,

@@ -107,11 +107,8 @@ func TestLoginFromInputs(t *testing.T) {
 	if got := pluginutil.LoginFromInputs(map[string]any{"user": "octocat"}); got != "octocat" {
 		t.Errorf("user wins: got %q", got)
 	}
-	if got := pluginutil.LoginFromInputs(map[string]any{"login": "fallback"}); got != "fallback" {
-		t.Errorf("login fallback: got %q", got)
-	}
-	if got := pluginutil.LoginFromInputs(map[string]any{"user": "", "login": "fallback"}); got != "fallback" {
-		t.Errorf("empty user falls through: got %q", got)
+	if got := pluginutil.LoginFromInputs(map[string]any{"user": "", "login": "octocat"}); got != "" {
+		t.Errorf("login is not an input: got %q", got)
 	}
 }
 
@@ -157,12 +154,12 @@ func TestReadRepoSet(t *testing.T) {
 	cases := []struct {
 		name string
 		in   any
-		want map[string]struct{}
+		want pluginutil.RepoSet
 	}{
-		{"absent", nil, map[string]struct{}{}},
-		{"comma-and-newline", " A, owner/B \r\nc\n\n", map[string]struct{}{"a": {}, "owner/b": {}, "c": {}}},
-		{"slice", []string{"X", " "}, map[string]struct{}{"x": {}}},
-		{"any-slice", []any{"Owner/Y"}, map[string]struct{}{"owner/y": {}}},
+		{"absent", nil, pluginutil.RepoSet{}},
+		{"comma-and-newline", " A, owner/B \r\nc\n\n", pluginutil.RepoSet{"a": {}, "owner/b": {}, "c": {}}},
+		{"slice", []string{"X", " "}, pluginutil.RepoSet{"x": {}}},
+		{"any-slice", []any{"Owner/Y"}, pluginutil.RepoSet{"owner/y": {}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -177,7 +174,7 @@ func TestReadRepoSet(t *testing.T) {
 	}
 }
 
-func TestRepoInSet(t *testing.T) {
+func TestRepoSet_Has(t *testing.T) {
 	set := pluginutil.ReadRepoSet(map[string]any{"k": "alpha, owner/beta"}, "k")
 	cases := []struct {
 		repo string
@@ -190,18 +187,18 @@ func TestRepoInSet(t *testing.T) {
 		{"gamma", false},
 	}
 	for _, tc := range cases {
-		if got := pluginutil.RepoInSet(tc.repo, set); got != tc.want {
-			t.Errorf("RepoInSet(%q) = %v, want %v", tc.repo, got, tc.want)
+		if got := set.Has(tc.repo); got != tc.want {
+			t.Errorf("Has(%q) = %v, want %v", tc.repo, got, tc.want)
 		}
 	}
-	if pluginutil.RepoInSet("any/repo", nil) {
-		t.Error("RepoInSet with an empty set = true, want false")
+	if pluginutil.RepoSet(nil).Has("any/repo") {
+		t.Error("Has on an empty set = true, want false")
 	}
 }
 
 func TestReadSkippedRepos(t *testing.T) {
 	in := map[string]any{"k": "alpha", "repositories_skipped": "Owner/Beta\ngamma"}
-	want := map[string]struct{}{"alpha": {}, "owner/beta": {}, "gamma": {}}
+	want := pluginutil.RepoSet{"alpha": {}, "owner/beta": {}, "gamma": {}}
 	if got := pluginutil.ReadSkippedRepos(in, "k"); !reflect.DeepEqual(got, want) {
 		t.Errorf("ReadSkippedRepos = %v, want %v", got, want)
 	}

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -41,9 +42,9 @@ func (c *HashComparator) Equal(ctx context.Context) (bool, error) {
 	if c.REST == nil {
 		return false, fmt.Errorf("data-changed: nil REST client")
 	}
-	path := fmt.Sprintf("/repos/%s/%s/contents/%s", c.RepoOwner, c.RepoName, c.Filename)
+	path := fmt.Sprintf("/repos/%s/%s/contents/%s", c.RepoOwner, c.RepoName, escapeSegments(c.Filename))
 	if c.Branch != "" {
-		path += "?ref=" + c.Branch
+		path += "?ref=" + url.QueryEscape(c.Branch)
 	}
 	body, resp, err := c.REST.Get(ctx, path, nil)
 	if err != nil {

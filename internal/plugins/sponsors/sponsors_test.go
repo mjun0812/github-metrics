@@ -22,7 +22,7 @@ func newREST(t *testing.T, scopes string) *githubapi.REST {
 		h.Set("X-OAuth-Scopes", scopes)
 	}
 	mux.Set("GET", "/", githubapi.MockResponse{Status: http.StatusOK, Header: h, Body: []byte(`{}`)})
-	r, err := githubapi.NewREST(
+	rest, err := githubapi.NewREST(
 		config.NewToken("MOCKED_TOKEN"),
 		"http://mock.localhost",
 		httpx.Options{Transport: mux, DisableRetries: true},
@@ -30,7 +30,7 @@ func newREST(t *testing.T, scopes string) *githubapi.REST {
 	if err != nil {
 		t.Fatalf("NewREST: %v", err)
 	}
-	return r
+	return rest
 }
 
 func run(t *testing.T, scopes string) *sponsors.Result {

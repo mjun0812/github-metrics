@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"slices"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
@@ -279,5 +280,29 @@ func TestRun_SkippedRepositories(t *testing.T) {
 				t.Errorf("favorites = %v, want %v (octocat/alpha only)", got, want)
 			}
 		})
+	}
+}
+
+// TestRun_CountsForksInList — languages uses the repository list as the
+// provider leaves it, which keeps forks only when repositories_forks is
+// set; plugin_repositories_forks does not change it.
+func TestRun_CountsForksInList(t *testing.T) {
+	t.Parallel()
+	repos := []plugins.Repository{
+		{NameWithOwner: "octocat/own", Languages: []plugins.LanguageStat{{Name: "Go", Size: 100}}},
+		{NameWithOwner: "octocat/fork", IsFork: true, Languages: []plugins.LanguageStat{{Name: "Rust", Size: 50}}},
+	}
+	for _, in := range []map[string]any{
+		{"plugin_languages": true},
+		{"plugin_languages": true, "plugin_repositories_forks": false},
+	} {
+		r := runWith(t, repos, in)
+		names := make([]string, 0, len(r.Favorites))
+		for _, f := range r.Favorites {
+			names = append(names, f.Name)
+		}
+		if !slices.Contains(names, "Rust") {
+			t.Errorf("inputs %v: favorites %v, want the fork's Rust counted", in, names)
+		}
 	}
 }

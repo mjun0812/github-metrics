@@ -1,6 +1,6 @@
 // Package languages — recent.go implements the "languages.recent"
-// sub-mode of the M4 languages plugin. It walks PushEvents from
-// /users/<login>/events, fetches the changed file lists from
+// sub-mode of the M4 languages plugin. It walks PushEvents from the
+// account's events feed (plugins.Provider.Events), fetches the changed file lists from
 // /repos/<owner>/<name>/commits/<sha> (or the compare API for pushes
 // without payload.commits), runs each filename through
 // go-enry, and aggregates byte counts per language using the same
@@ -18,7 +18,6 @@ import (
 	"fmt"
 	"math"
 	"net"
-	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -36,7 +35,8 @@ import (
 const RecentName = "languages.recent"
 
 // RecentPlugin is the singleton registered with the global plugin
-// registry. It runs the recent-mode aggregation against /users/X/events.
+// registry. It runs the recent-mode aggregation against the account's
+// events feed.
 var RecentPlugin plugins.Plugin = &recentPlugin{}
 
 func init() {
@@ -125,8 +125,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			Repos:         []string{},
 		}, nil
 	}
-	login := recentLoginFromInputs(pc.Inputs)
-	if login == "" {
+	if recentLoginFromInputs(pc.Inputs) == "" {
 		return &RecentResult{
 			Skipped:       true,
 			SkippedReason: "no login",
@@ -136,10 +135,20 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			Repos:         []string{},
 		}, nil
 	}
+	if pc.Provider == nil {
+		return &RecentResult{
+			Skipped:       true,
+			SkippedReason: "data provider unavailable",
+			Favorites:     []plugins.LanguageStat{},
+			Days:          in.days,
+			Load:          in.load,
+			Repos:         []string{},
+		}, nil
+	}
 
 	cutoff := time.Now().UTC().AddDate(0, 0, -in.days)
 
-	pushes, err := fetchPushEvents(ctx, pc, login, in.load)
+	pushes, err := pushEvents(ctx, pc, in.load, cutoff)
 	if err != nil {
 		wrapped := fmt.Errorf("languages.recent: %w", err)
 		if isTransientFetchError(err) {
@@ -200,7 +209,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	for _, pe := range pushes {
-		if (in.days > 0 && pe.CreatedAt.Before(cutoff)) || pluginutil.RepoInSet(pe.Repo.Name, in.standard.skipped) {
+		if (in.days > 0 && pe.CreatedAt.Before(cutoff)) || in.standard.skipped.Has(pe.Repo.Name) {
 			continue
 		}
 		if _, seen := seenRepos[pe.Repo.Name]; !seen {
@@ -213,7 +222,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		// (leaving only before/head); in that case resolve the pushed
 		// range through the compare API, mirroring the gh-metrics fork
 		// of upstream metrics.
-		if shas := pe.Payload.commitSHAs(); len(shas) > 0 {
+		if shas := pe.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
 				files, err := fetchCommitFiles(ctx, pc, pe.Repo.Name, sha)
 				if err != nil {
@@ -228,11 +237,11 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			}
 			continue
 		}
-		files, pushCommits, err := fetchPushFiles(ctx, pc, pe.Repo.Name, pe.Payload.Before, pe.Payload.Head)
+		files, pushCommits, err := fetchPushFiles(ctx, pc, pe.Repo.Name, pe.BeforeSHA, pe.HeadSHA)
 		if err != nil {
 			// Best-effort: a single push miss should not abort the walk.
 			pc.Data.AppendError(fmt.Errorf("languages.recent: push %s (%s..%s): %w",
-				pe.Repo.Name, shortSHA(pe.Payload.Before), shortSHA(pe.Payload.Head), err))
+				pe.Repo.Name, shortSHA(pe.BeforeSHA), shortSHA(pe.HeadSHA), err))
 			continue
 		}
 		commitCount += pushCommits
@@ -304,40 +313,6 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 
 // --- REST plumbing ---------------------------------------------------
 
-type rawPushEvent struct {
-	Type      string         `json:"type"`
-	Repo      rawPushRepo    `json:"repo"`
-	CreatedAt time.Time      `json:"created_at"`
-	Payload   rawPushPayload `json:"payload"`
-}
-
-type rawPushRepo struct {
-	Name string `json:"name"`
-}
-
-type rawPushPayload struct {
-	// Commits is the legacy per-commit list. GitHub increasingly omits it
-	// from the events feed, so recent analysis falls back to Before/Head
-	// plus the compare API when it is absent.
-	Commits []rawPushCommit `json:"commits"`
-	Before  string          `json:"before"`
-	Head    string          `json:"head"`
-}
-
-func (p rawPushPayload) commitSHAs() []string {
-	out := make([]string, 0, len(p.Commits))
-	for _, c := range p.Commits {
-		if c.SHA != "" {
-			out = append(out, c.SHA)
-		}
-	}
-	return out
-}
-
-type rawPushCommit struct {
-	SHA string `json:"sha"`
-}
-
 type rawCommitFile struct {
 	Filename  string `json:"filename"`
 	Additions int    `json:"additions"`
@@ -348,54 +323,17 @@ type rawCommit struct {
 	Files []rawCommitFile `json:"files"`
 }
 
-func fetchPushEvents(ctx context.Context, pc *plugins.PluginContext, login string, load int) ([]rawPushEvent, error) {
-	const perPage = 100
-	out := make([]rawPushEvent, 0, load)
-	for page := 1; len(out) < load; page++ {
-		path := fmt.Sprintf("/users/%s/events?per_page=%d&page=%d",
-			url.PathEscape(login), perPage, page)
-		body, resp, err := pc.REST.Get(ctx, path, nil)
-		if err != nil {
-			return nil, err
-		}
-		if resp == nil {
-			return nil, errors.New("languages.recent: nil response")
-		}
-		// GitHub's user events feed only paginates ~300 events deep
-		// (per_page=100 × 3 pages); requesting page 4+ returns HTTP 422
-		// (Unprocessable Entity). Upstream metrics (languages
-		// analyzer/recent.mjs) swallows that page-limit error and
-		// proceeds with the events already fetched ("no more page to
-		// load"). Mirror that: stop paginating on 422 and analyse
-		// whatever we gathered so far instead of failing the whole
-		// plugin. Other non-2xx (e.g. 5xx) still surface as errors so the
-		// retryable path keeps working.
-		if resp.StatusCode == 422 {
-			break
-		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, &recentFetchStatusError{status: resp.StatusCode}
-		}
-		var batch []rawPushEvent
-		if err := json.Unmarshal(body, &batch); err != nil {
-			return nil, fmt.Errorf("languages.recent: decode events: %w", err)
-		}
-		if len(batch) == 0 {
-			break
-		}
-		for _, e := range batch {
-			if e.Type == "PushEvent" {
-				out = append(out, e)
-				if len(out) >= load {
-					break
-				}
-			}
-		}
-		if len(batch) < perPage {
-			break
-		}
+// pushEvents returns the PushEvents among the first load events of the
+// account's events feed (plugins.Provider.Events), as upstream. A feed
+// that failed part way still serves when it reaches back past cutoff.
+func pushEvents(ctx context.Context, pc *plugins.PluginContext, load int, cutoff time.Time) ([]plugins.Event, error) {
+	events, err := pc.Provider.Events(ctx, load)
+	if err != nil && !plugins.EventsCover(events, err, cutoff) {
+		return nil, err
 	}
-	return out, nil
+	return slices.DeleteFunc(slices.Clone(events), func(e plugins.Event) bool {
+		return e.Type != plugins.EventTypePush
+	}), nil
 }
 
 func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repo, sha string) ([]rawCommitFile, error) {
@@ -477,7 +415,7 @@ func parseRecentInputs(in map[string]any) recentInputs {
 	if v, ok := pluginutil.ReadInt(in, "plugin_languages_recent_days"); ok {
 		out.days = v
 	}
-	// Non-positive load would panic in fetchPushEvents
+	// Non-positive load would panic in pushEvents
 	// (make(..., 0, load)); keep the default instead.
 	if v, ok := pluginutil.ReadInt(in, "plugin_languages_recent_load"); ok && v > 0 {
 		out.load = v
@@ -554,6 +492,10 @@ func isTransientFetchError(err error) bool {
 	var statusErr *recentFetchStatusError
 	if errors.As(err, &statusErr) {
 		return statusErr.status >= 500
+	}
+	var eventsErr *plugins.EventsStatusError
+	if errors.As(err, &eventsErr) {
+		return eventsErr.Status >= 500
 	}
 	var netErr net.Error
 	if errors.As(err, &netErr) && netErr.Timeout() {

@@ -22,3 +22,9 @@ inputs:
     description: 'Enable base plugin (compat master switch; prefer the per-section `chrome_*` booleans).'
     type: boolean
     default: no
+
+  repositories_forks:
+    description: |
+      Include forks
+    type: boolean
+    default: no

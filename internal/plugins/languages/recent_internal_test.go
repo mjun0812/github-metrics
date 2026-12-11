@@ -22,35 +22,6 @@ func TestShortSHA(t *testing.T) {
 	}
 }
 
-func TestCommitSHAs(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name string
-		in   rawPushPayload
-		want []string
-	}{
-		{
-			"skips empty SHAs",
-			rawPushPayload{Commits: []rawPushCommit{{SHA: ""}, {SHA: "a"}, {SHA: ""}, {SHA: "b"}}},
-			[]string{"a", "b"},
-		},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			got := tc.in.commitSHAs()
-			if len(got) != len(tc.want) {
-				t.Fatalf("len=%d want %d (%v)", len(got), len(tc.want), got)
-			}
-			for i := range got {
-				if got[i] != tc.want[i] {
-					t.Errorf("[%d]: got %q, want %q", i, got[i], tc.want[i])
-				}
-			}
-		})
-	}
-}
-
 // TestCategoryAllowed covers the "no filter ⇒ accept everything" guard
 // and the rejection of unknown languages under a populated filter.
 func TestCategoryAllowed(t *testing.T) {
@@ -121,7 +92,7 @@ func TestIsTransientFetchError(t *testing.T) {
 
 // TestParseRecentInputsNegativeLoadFallsBack asserts a non-positive
 // plugin_languages_recent_load keeps the default instead of reaching
-// fetchPushEvents, where make(..., 0, load) would panic.
+// pushEvents, where make(..., 0, load) would panic.
 func TestParseRecentInputsNegativeLoadFallsBack(t *testing.T) {
 	t.Parallel()
 	in := parseRecentInputs(map[string]any{

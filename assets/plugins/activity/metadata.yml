@@ -25,7 +25,7 @@ inputs:
     type: number
     default: 5
     min: 1
-    max: 1000
+    max: 300
 
   plugin_activity_load:
     description: |
@@ -33,7 +33,7 @@ inputs:
     type: number
     default: 300
     min: 100
-    max: 1000
+    max: 300
 
   plugin_activity_days:
     description: |
@@ -49,10 +49,14 @@ inputs:
       Events visibility
 
       Can be used to toggle private activity visibility when using a token with `repo` scope
+      - `all`: public and private events
+      - `public`: public events only
+      - `private`: private events only
     type: string
     default: all
     values:
       - public
+      - private
       - all
 
   plugin_activity_timestamps:

@@ -88,6 +88,14 @@ func (p *calendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 			Years:         []YearCalendar{},
 		}, nil
 	}
+	// Calendars are user-only; an organization has no contribution calendar.
+	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
+		return &Result{
+			Skipped:       true,
+			SkippedReason: "not applicable to organizations",
+			Years:         []YearCalendar{},
+		}, nil
+	}
 	// plugin_calendar_limit defaults to 1 per assets/plugins/calendar/metadata.yml
 	// (display the last year only). The key is absent unless the user sets it
 	// explicitly, so apply the metadata default here instead of falling back to
@@ -197,7 +205,7 @@ func parseDate(s string) (year, month int, ok bool) {
 	if len(s) < 10 || s[4] != '-' || s[7] != '-' {
 		return 0, 0, false
 	}
-	y, err := strconv.Atoi(s[:4])
+	parsedYear, err := strconv.Atoi(s[:4])
 	if err != nil {
 		return 0, 0, false
 	}
@@ -205,7 +213,7 @@ func parseDate(s string) (year, month int, ok bool) {
 	if err != nil {
 		return 0, 0, false
 	}
-	return y, m, true
+	return parsedYear, m, true
 }
 
 func sortInts(s []int) {

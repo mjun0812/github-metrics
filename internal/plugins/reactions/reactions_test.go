@@ -295,8 +295,8 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 }
 
 // TestRun_NoLogin_Skipped exercises the actual no-login branch:
-// `plugin_reactions: true` (passing the gate) + neither `user` nor
-// `login` set (so `loginFromInputs("") == ""`). The plugin must Skip
+// `plugin_reactions: true` (passing the gate) + no `user` set (so
+// `LoginFromInputs` returns ""). The plugin must Skip
 // with SkippedReason "no login", not "plugin disabled".
 func TestRun_NoLogin_Skipped(t *testing.T) {
 	t.Parallel()

@@ -120,19 +120,19 @@ func TestRun_SortMapsToPageParameter(t *testing.T) {
 		{"activity", "sort=updated"}, // Recently active
 		{"starred", "sort=created"},  // Recently starred
 	}
-	for _, c := range cases {
+	for _, tc := range cases {
 		nav := &fakeNavigator{}
 		inputs := map[string]any{}
-		if c.sort != nil {
-			inputs["plugin_topics_sort"] = c.sort
+		if tc.sort != nil {
+			inputs["plugin_topics_sort"] = tc.sort
 		}
 		pc := newPC(t, nav, inputs)
 		if _, err := topics.Plugin.Run(context.Background(), pc); err != nil {
-			t.Fatalf("Run(sort=%v): %v", c.sort, err)
+			t.Fatalf("Run(sort=%v): %v", tc.sort, err)
 		}
-		if !strings.Contains(nav.gotURL, c.param) || !strings.Contains(nav.gotURL, "direction=desc") {
+		if !strings.Contains(nav.gotURL, tc.param) || !strings.Contains(nav.gotURL, "direction=desc") {
 			t.Errorf("sort=%v: fetched %q, want it to contain %q and direction=desc",
-				c.sort, nav.gotURL, c.param)
+				tc.sort, nav.gotURL, tc.param)
 		}
 	}
 }
@@ -310,4 +310,18 @@ func repoRoot(t *testing.T) string {
 	}
 	t.Fatalf("could not find repo root from %s", cwd)
 	return ""
+}
+
+// TestRun_EscapesLoginInPageURL verifies a login holding URL
+// metacharacters stays one path segment of the topics page URL.
+func TestRun_EscapesLoginInPageURL(t *testing.T) {
+	t.Parallel()
+	nav := &fakeNavigator{}
+	pc := newPC(t, nav, map[string]any{"user": "a b/c?d#e"})
+	if _, err := topics.Plugin.Run(context.Background(), pc); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if want := "https://github.com/stars/a%20b%2Fc%3Fd%23e/topics?"; !strings.HasPrefix(nav.gotURL, want) {
+		t.Errorf("fetched %q, want it to start with %q", nav.gotURL, want)
+	}
 }

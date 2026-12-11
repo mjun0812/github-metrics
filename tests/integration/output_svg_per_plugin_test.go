@@ -190,7 +190,7 @@ var perPluginCases = []perPluginCase{
 		name:     "traffic",
 		slug:     "traffic",
 		fixtures: map[string]string{},
-		restSetup: func(m *mocks.RESTMux) {
+		restSetup: func(mux *mocks.RESTMux) {
 			// traffic checks `repo` scope via REST.Scopes() → HEAD /.
 			// The header MUST be built via http.Header.Set so the key is
 			// canonicalised ("X-Oauth-Scopes"); a raw map literal with the
@@ -198,13 +198,13 @@ var perPluginCases = []perPluginCase{
 			// http.Header.Get and the plugin would (wrongly) Skip.
 			scopeHdr := http.Header{}
 			scopeHdr.Set("X-OAuth-Scopes", "repo")
-			m.OnHeader("/", 200, `{}`, scopeHdr)
+			mux.OnHeader("/", 200, `{}`, scopeHdr)
 			// traffic fetches views for every repo in Computed.RepositoryList.
 			// The base fixture (user_repositories_250) has octocat/alpha and
 			// octocat/beta. Distinct non-zero counts exercise the aggregate
 			// line, per-repo rows, and the descending-by-views ordering.
-			m.OnBody("/repos/octocat/alpha/traffic/views", 200, `{"count":50,"uniques":10}`)
-			m.OnBody("/repos/octocat/beta/traffic/views", 200, `{"count":1200,"uniques":40}`)
+			mux.OnBody("/repos/octocat/alpha/traffic/views", 200, `{"count":50,"uniques":10}`)
+			mux.OnBody("/repos/octocat/beta/traffic/views", 200, `{"count":1200,"uniques":40}`)
 		},
 		goldenPath: "classic/plugin-traffic.svg",
 	},

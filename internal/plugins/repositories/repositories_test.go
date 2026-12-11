@@ -12,6 +12,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
@@ -486,5 +487,31 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	}
 	if n := rest.TotalCalls(); n != 0 {
 		t.Errorf("REST calls = %d, want 0", n)
+	}
+}
+
+// TestRun_ForksFromAllRepositories — the plugin reads the provider's
+// AllRepositories, so plugin_repositories_forks alone decides whether
+// forks show, whatever repositories_forks left in Repositories.
+func TestRun_ForksFromAllRepositories(t *testing.T) {
+	t.Parallel()
+	mock := dataprovidertest.NewCountingMock()
+	mock.RepositoriesFn = func(context.Context) ([]plugins.Repository, error) {
+		return slices.DeleteFunc(octocatRepos(), func(r plugins.Repository) bool { return r.IsFork }), nil
+	}
+	mock.AllRepositoriesFn = func(context.Context) ([]plugins.Repository, error) { return octocatRepos(), nil }
+	for _, forks := range []bool{false, true} {
+		pc := &plugins.PluginContext{
+			Inputs:   map[string]any{"plugin_repositories": true, "plugin_repositories_forks": forks},
+			Data:     plugins.NewData(),
+			Provider: mock,
+		}
+		out, err := repositories.Plugin.Run(context.Background(), pc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := slices.Contains(nameList(out.(*repositories.Result).Featured), "octocat/delta"); got != forks {
+			t.Errorf("plugin_repositories_forks=%v: fork featured = %v", forks, got)
+		}
 	}
 }

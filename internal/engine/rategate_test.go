@@ -53,13 +53,13 @@ func newGateDeps(t *testing.T, token string, mock *githubapi.MockTransport) Deps
 }
 
 func rateLimitCalls(mock *githubapi.MockTransport) int {
-	n := 0
+	count := 0
 	for _, c := range mock.Calls() {
 		if c.Path == "/rate_limit" {
-			n++
+			count++
 		}
 	}
-	return n
+	return count
 }
 
 // TestRateGate_OffByDefault asserts the gate makes no /rate_limit call
@@ -182,7 +182,7 @@ func TestRateGate_WaitSleepsUntilReset(t *testing.T) {
 
 	var slept time.Duration
 	sleepCalls := 0
-	g := &rateGate{
+	gate := &rateGate{
 		rest:   rest,
 		res:    githubapi.NewResources(),
 		logger: slog.New(slog.NewTextHandler(&strings.Builder{}, nil)),
@@ -194,7 +194,7 @@ func TestRateGate_WaitSleepsUntilReset(t *testing.T) {
 		},
 	}
 
-	if err := g.run(context.Background(), rateGuardWait); err != nil {
+	if err := gate.run(context.Background(), rateGuardWait); err != nil {
 		t.Fatalf("wait mode: %v", err)
 	}
 	if sleepCalls != 1 {
@@ -221,7 +221,7 @@ func TestRateGate_WaitCapExceeded(t *testing.T) {
 		t.Fatalf("NewREST: %v", err)
 	}
 
-	g := &rateGate{
+	gate := &rateGate{
 		rest:   rest,
 		res:    githubapi.NewResources(),
 		logger: slog.New(slog.NewTextHandler(&strings.Builder{}, nil)),
@@ -232,7 +232,7 @@ func TestRateGate_WaitCapExceeded(t *testing.T) {
 		},
 	}
 
-	err = g.run(context.Background(), rateGuardWait)
+	err = gate.run(context.Background(), rateGuardWait)
 	if err == nil {
 		t.Fatal("wait beyond the cap must error")
 	}
@@ -259,7 +259,7 @@ func TestRateGate_WaitContextCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel() // cancel up-front; sleepCtx must observe it immediately
 
-	g := &rateGate{
+	gate := &rateGate{
 		rest:   rest,
 		res:    githubapi.NewResources(),
 		logger: slog.New(slog.NewTextHandler(&strings.Builder{}, nil)),
@@ -267,7 +267,7 @@ func TestRateGate_WaitContextCancelled(t *testing.T) {
 		sleep:  sleepCtx, // real ctx-aware sleep
 	}
 
-	err = g.run(ctx, rateGuardWait)
+	err = gate.run(ctx, rateGuardWait)
 	if err == nil {
 		t.Fatal("cancelled context during wait must error")
 	}

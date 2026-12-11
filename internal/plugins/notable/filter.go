@@ -84,19 +84,19 @@ func matchNumber(v int, alt string) bool {
 		if !ok {
 			continue
 		}
-		n, ok := filterNumber(rest)
+		threshold, ok := filterNumber(rest)
 		if !ok {
 			return false
 		}
 		switch op {
 		case ">=":
-			return v >= n
+			return v >= threshold
 		case "<=":
-			return v <= n
+			return v <= threshold
 		case ">":
-			return v > n
+			return v > threshold
 		default:
-			return v < n
+			return v < threshold
 		}
 	}
 	if lo, hi, ok := strings.Cut(alt, ".."); ok {
