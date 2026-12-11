@@ -241,6 +241,9 @@ type Computed struct {
 	Commits        int
 	Repositories   ComputedRepositories
 	RepositoryList []Repository
+	// AllRepositoryList is RepositoryList with the forks that
+	// repositories_forks leaves out.
+	AllRepositoryList []Repository
 
 	// Indepth fields are populated lazily by internal/dataprovider
 	// when at least one indepth-dependent plugin (isocalendar,

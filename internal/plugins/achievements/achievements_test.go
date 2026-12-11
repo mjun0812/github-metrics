@@ -88,7 +88,27 @@ func octocatData() *plugins.Data {
 			// distinct languages: Go, Ruby, Python, JavaScript, TypeScript, Rust, C = 7 → polyglot: B (4..8)
 		},
 	}
+	d.Computed.AllRepositoryList = d.Computed.RepositoryList
 	return d
+}
+
+// TestRun_ForkerCountsAllRepositories — Forker counts the forks that
+// repositories_forks leaves out of RepositoryList, as upstream counts
+// them with its own query.
+func TestRun_ForkerCountsAllRepositories(t *testing.T) {
+	t.Parallel()
+	d := octocatData()
+	d.Computed.RepositoryList = d.Computed.RepositoryList[:1]
+	r := run(t, d, nil)
+	for _, a := range r.List {
+		if a.ID == "forker" {
+			if a.Value != 4 {
+				t.Errorf("forker value = %d, want the 4 forks in AllRepositoryList", a.Value)
+			}
+			return
+		}
+	}
+	t.Errorf("forker missing from %+v", r.List)
 }
 
 // TestRun_Normal_ThresholdC — default threshold "C" lists 18 achievements

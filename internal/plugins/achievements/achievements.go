@@ -135,7 +135,9 @@ var rankTable = []rankSpec{
 		thresholds: [4]int{1, 5, 10, 20},
 		value: func(d *plugins.Data) int {
 			count := 0
-			for _, r := range d.Computed.RepositoryList {
+			// Upstream counts forks with its own query, whatever
+			// repositories_forks says.
+			for _, r := range d.Computed.AllRepositoryList {
 				if r.IsFork {
 					count++
 				}
@@ -618,6 +620,9 @@ func effectiveData(ctx context.Context, pc *plugins.PluginContext) *plugins.Data
 	}
 	if repos, err := pc.Provider.Repositories(ctx); err == nil && repos != nil {
 		eff.Computed.RepositoryList = repos
+	}
+	if repos, err := pc.Provider.AllRepositories(ctx); err == nil && repos != nil {
+		eff.Computed.AllRepositoryList = repos
 	}
 	return eff
 }
