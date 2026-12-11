@@ -172,3 +172,31 @@ func TestPartial_Activity_Golden(t *testing.T) {
 		t.Fatalf("golden mismatch\nwant:\n%s\n\ngot:\n%s", string(want), got)
 	}
 }
+
+// TestPartial_DateUsesConfiguredTimezone checks that event dates render
+// in config_timezone rather than UTC.
+func TestPartial_DateUsesConfiguredTimezone(t *testing.T) {
+	t.Parallel()
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	data := plugins.NewData()
+	data.Config.Timezone = plugins.TimezoneConfig{Name: "Asia/Tokyo", Location: tokyo}
+	data.SetPlugin(activity.Name, &activity.Result{
+		Events: []activity.ActivityEvent{{
+			Type:       plugins.EventTypePush,
+			Repo:       "octocat/alpha",
+			Date:       time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC),
+			Visibility: "public",
+		}},
+		Days: 14,
+	})
+	got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data})
+	if err != nil {
+		t.Fatalf("Partial: %v", err)
+	}
+	if !strings.Contains(got, "2027-01-01") || strings.Contains(got, "2026-12-31") {
+		t.Errorf("event date not rendered in Asia/Tokyo:\n%s", got)
+	}
+}

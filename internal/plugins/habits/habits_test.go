@@ -120,6 +120,31 @@ func TestRun_PushEventsBuildHistograms(t *testing.T) {
 	}
 }
 
+// TestRun_HistogramsUseConfiguredTimezone checks that hour and weekday
+// buckets follow config_timezone: 20:00Z Saturday is 05:00 Sunday in
+// Asia/Tokyo.
+func TestRun_HistogramsUseConfiguredTimezone(t *testing.T) {
+	t.Parallel()
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	when := time.Date(2026, 5, 16, 20, 0, 0, 0, time.UTC) // Saturday 20h UTC
+	pc := pcWith(t, eventfeed.Feed(ev("PushEvent", when)), nil)
+	pc.Data.Config.Timezone = plugins.TimezoneConfig{Name: "Asia/Tokyo", Location: tokyo}
+	out, _ := habits.Plugin.Run(context.Background(), pc)
+	result := out.(*habits.Result)
+	if result.Skipped {
+		t.Fatalf("unexpected Skipped")
+	}
+	if result.Charts.Hours[5] != 1 {
+		t.Errorf("Hours[5] = %d, want 1 (Hours = %v)", result.Charts.Hours[5], result.Charts.Hours)
+	}
+	if result.Charts.Days[int(time.Sunday)] != 1 {
+		t.Errorf("Days[Sunday] = %d, want 1 (Days = %v)", result.Charts.Days[int(time.Sunday)], result.Charts.Days)
+	}
+}
+
 func TestRun_NonPushFiltered(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)

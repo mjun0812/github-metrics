@@ -148,6 +148,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	cutoff := time.Now().UTC().AddDate(0, 0, -days)
+	location := plugins.TimezoneOf(pc.Data)
 	var charts HabitCharts
 	commitsInWindow := 0
 	windowEvents := make([]plugins.Event, 0, len(events))
@@ -155,10 +156,13 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		if e.CreatedAt.IsZero() {
 			continue
 		}
-		hour := e.CreatedAt.UTC().Hour()
+		// Buckets use the configured timezone, as upstream shifts
+		// created_at by data.config.timezone.offset.
+		local := e.CreatedAt.In(location)
+		hour := local.Hour()
 		// time.Weekday: Sunday=0 ... Saturday=6, matching upstream's
 		// getDay() indexing and partial.go's Sun-first dayNames.
-		wd := int(e.CreatedAt.UTC().Weekday())
+		wd := int(local.Weekday())
 		charts.Hours[hour]++
 		charts.Days[wd]++
 		if e.CreatedAt.After(cutoff) {

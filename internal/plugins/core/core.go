@@ -6,6 +6,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"time"
 
@@ -55,16 +56,22 @@ func (p *corePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 
 // resolveTimezone parses the user-supplied IANA name and returns the
 // Computed-side TimezoneConfig. Invalid names fall back to UTC and
-// surface the error via TimezoneConfig.Error.
+// surface the error via TimezoneConfig.Error. Go's special "Local" name
+// is rejected: it is not an IANA zone, and it would make the output
+// depend on (and reveal) the runner's own timezone.
 func resolveTimezone(name string) plugins.TimezoneConfig {
 	if name == "" {
-		return plugins.TimezoneConfig{Name: "UTC"}
+		return plugins.TimezoneConfig{Name: "UTC", Location: time.UTC}
 	}
-	_, err := time.LoadLocation(name)
+	if name == "Local" {
+		err := fmt.Errorf("invalid timezone %q: not an IANA timezone name", name)
+		return plugins.TimezoneConfig{Name: "UTC", Error: err, Location: time.UTC}
+	}
+	location, err := time.LoadLocation(name)
 	if err != nil {
-		return plugins.TimezoneConfig{Name: "UTC", Error: err}
+		return plugins.TimezoneConfig{Name: "UTC", Error: err, Location: time.UTC}
 	}
-	return plugins.TimezoneConfig{Name: name}
+	return plugins.TimezoneConfig{Name: name, Location: location}
 }
 
 // --- map readers ------------------------------------------------------
