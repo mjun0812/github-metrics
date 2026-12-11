@@ -107,11 +107,8 @@ func TestLoginFromInputs(t *testing.T) {
 	if got := pluginutil.LoginFromInputs(map[string]any{"user": "octocat"}); got != "octocat" {
 		t.Errorf("user wins: got %q", got)
 	}
-	if got := pluginutil.LoginFromInputs(map[string]any{"login": "fallback"}); got != "fallback" {
-		t.Errorf("login fallback: got %q", got)
-	}
-	if got := pluginutil.LoginFromInputs(map[string]any{"user": "", "login": "fallback"}); got != "fallback" {
-		t.Errorf("empty user falls through: got %q", got)
+	if got := pluginutil.LoginFromInputs(map[string]any{"user": "", "login": "octocat"}); got != "" {
+		t.Errorf("login is not an input: got %q", got)
 	}
 }
 

@@ -43,6 +43,8 @@ const licensePreferenceTopN = 5
 type repoResult struct {
 	repos   []plugins.Repository
 	summary *plugins.ComputedRepositories
+	// all is repos with the forks repositories_forks leaves out.
+	all []plugins.Repository
 }
 
 // fetchProfile discovers whether p.login refers to a user or an
@@ -314,6 +316,7 @@ func (p *Provider) synthesizeRepoResult(ctx context.Context) (*repoResult, error
 	}
 	return &repoResult{
 		repos: []plugins.Repository{syntheticRepo},
+		all:   []plugins.Repository{syntheticRepo},
 		summary: &plugins.ComputedRepositories{
 			Count:      1,
 			Stargazers: r.Stargazers,
@@ -332,6 +335,10 @@ type repoPagingState struct {
 	batch  int
 	cursor *string
 	acc    []plugins.Repository
+	// all is acc with the forks repositories_forks leaves out, which
+	// skippedForks counts.
+	all          []plugins.Repository
+	skippedForks int
 
 	count         int
 	stargazers    int
@@ -355,8 +362,9 @@ type repoPagingState struct {
 func (s *repoPagingState) result() *repoResult {
 	return &repoResult{
 		repos: s.acc,
+		all:   s.all,
 		summary: &plugins.ComputedRepositories{
-			Count:             s.count,
+			Count:             s.count - s.skippedForks,
 			Stargazers:        s.stargazers,
 			Forks:             s.forks,
 			Forked:            s.forked,
@@ -400,7 +408,15 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			if p.skipPrivate && node.IsPrivate {
 				continue
 			}
-			state.acc = append(state.acc, repositoryFromUserNode(node))
+			repo := repositoryFromUserNode(node)
+			state.all = append(state.all, repo)
+			// repositories_forks: as upstream's base fetch, forks stay out
+			// of the list and every total unless the input is set.
+			if node.IsFork && !p.includeForks {
+				state.skippedForks++
+				continue
+			}
+			state.acc = append(state.acc, repo)
 			state.stargazers += node.StargazerCount
 			state.forks += node.ForkCount
 			if node.IsFork {
@@ -436,7 +452,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			}
 		}
 		if p.skipPrivate {
-			state.count = len(state.acc)
+			state.count = len(state.all)
 		}
 		pi := conn.PageInfo
 		return pi.HasNextPage, pi.EndCursor, nil
@@ -462,7 +478,15 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 		if p.skipPrivate && node.IsPrivate {
 			continue
 		}
-		state.acc = append(state.acc, repositoryFromOrgNode(node))
+		repo := repositoryFromOrgNode(node)
+		state.all = append(state.all, repo)
+		// repositories_forks: as upstream's base fetch, forks stay out
+		// of the list and every total unless the input is set.
+		if node.IsFork && !p.includeForks {
+			state.skippedForks++
+			continue
+		}
+		state.acc = append(state.acc, repo)
 		state.stargazers += node.StargazerCount
 		state.forks += node.ForkCount
 		if node.IsFork {
@@ -498,7 +522,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 		}
 	}
 	if p.skipPrivate {
-		state.count = len(state.acc)
+		state.count = len(state.all)
 	}
 	pi := conn.PageInfo
 	return pi.HasNextPage, pi.EndCursor, nil

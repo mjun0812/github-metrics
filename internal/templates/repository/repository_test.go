@@ -68,6 +68,7 @@ func TestRun_RepositoryPeopleCard(t *testing.T) {
 			"stargazers":   {{Login: "bob", AvatarURL: "https://avatars.example/bob.png"}},
 			"watchers":     {{Login: "carol", AvatarURL: "https://avatars.example/carol.png"}},
 		},
+		Order: []string{"contributors", "stargazers", "watchers"},
 	})
 	pc := &templates.PartialContext{
 		Data: d,

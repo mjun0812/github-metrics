@@ -84,7 +84,8 @@ func (p *isocalendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) 
 			Weeks:         []ISOWeek{},
 		}, nil
 	}
-	if pc.Data.Account == plugins.AccountOrganization {
+	// Calendars are user-only; an organization has no contribution calendar.
+	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
 		return &Result{
 			Skipped:       true,
 			SkippedReason: "not applicable to organizations",

@@ -120,21 +120,10 @@ func (p *languagesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	// Per-language accumulators. counts tracks how many repositories
 	// surfaced each language (after aliasing) so the upstream `count`
 	// field stays accurate when aliases collapse two languages into one.
-	// Upstream `repositories_forks: no` is the default (org_repo/source/
-	// plugins/base/metadata.yml line 88). Without this filter, language
-	// stats from forked repos (e.g. a fork of a large EJS codebase)
-	// pollute the user's distribution with code they didn't write.
-	// Mirror upstream's default by skipping forks unless the caller
-	// explicitly opts in via `plugin_repositories_forks` / `repositories_forks`.
-	includeForks := pluginutil.Truthy(pc.Inputs["plugin_repositories_forks"]) ||
-		pluginutil.Truthy(pc.Inputs["repositories_forks"])
-
+	// The list already leaves forks out unless repositories_forks is set.
 	totals := map[string]*acc{}
 	for _, repo := range repos {
 		if in.skipped.Has(repo.NameWithOwner) {
-			continue
-		}
-		if repo.IsFork && !includeForks {
 			continue
 		}
 		seen := map[string]struct{}{}

@@ -846,6 +846,11 @@ inputs:
     description: 'GitHub repository'
     required: false
 
+  repositories_forks:
+    description: 'Include forks'
+    default: 'no'
+    required: false
+
   repositories_skip_private:
     description: 'Exclude private repositories from every plugin''s view (cross-plugin filter).'
     default: 'no'

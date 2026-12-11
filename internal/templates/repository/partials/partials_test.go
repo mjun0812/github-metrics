@@ -68,7 +68,7 @@ func TestBaseHeader_UpstreamFields(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	for _, s := range []string{
+	for _, want := range []string{
 		"Created 1 year ago",
 		"Deployed 127 times",
 		"used",
@@ -76,8 +76,8 @@ func TestBaseHeader_UpstreamFields(t *testing.T) {
 		`data-block="calendar-grid"`,
 		`fill="#9be9a8"`,
 	} {
-		if !strings.Contains(got, s) {
-			t.Errorf("expected %q in %q", s, got)
+		if !strings.Contains(got, want) {
+			t.Errorf("expected %q in %q", want, got)
 		}
 	}
 }

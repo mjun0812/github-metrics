@@ -74,6 +74,9 @@ type Provider interface {
 	CachedContributedTo() (int, bool)
 	Organization(ctx context.Context) (*Organization, error)
 	Repositories(ctx context.Context) ([]Repository, error)
+	// AllRepositories is Repositories with the forks that
+	// repositories_forks leaves out.
+	AllRepositories(ctx context.Context) ([]Repository, error)
 	RepositorySummary(ctx context.Context) (*ComputedRepositories, error)
 	CommitCalendar(ctx context.Context) (*ContributionCalendar, error)
 	// CachedCommitCalendar returns the CommitCalendar payload when a

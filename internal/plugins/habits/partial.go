@@ -75,13 +75,13 @@ func itoa(v float64) string { return strconv.Itoa(int(math.Round(v))) }
 // maxIntSlice returns the largest entry in a slice/array of ints; 0
 // when empty so callers divide safely.
 func maxIntSlice(xs []int) int {
-	m := 0
+	largest := 0
 	for _, x := range xs {
-		if x > m {
-			m = x
+		if x > largest {
+			largest = x
 		}
 	}
-	return m
+	return largest
 }
 
 // dominantHourIdx returns the hour (0-23) with the largest commit count,

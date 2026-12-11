@@ -46,14 +46,14 @@ func (g *graphqlMockTransport) RoundTrip(req *http.Request) (*http.Response, err
 
 func newGraphQLWithMock(t *testing.T, transport *graphqlMockTransport) *githubapi.GraphQL {
 	t.Helper()
-	g, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{
+	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{
 		Transport:      transport,
 		DisableRetries: true,
 	})
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return g
+	return gql
 }
 
 // TestGraphQL_User_SendsRequestHeaders checks the Authorization and Accept
@@ -124,7 +124,7 @@ func TestGraphQL_NotNeededTokenOmitsAuth(t *testing.T) {
 func TestGraphQL_MockedTokenPanicsOnRealHost(t *testing.T) {
 	t.Parallel()
 
-	g, err := githubapi.NewGraphQL(
+	gql, err := githubapi.NewGraphQL(
 		config.NewToken("MOCKED_TOKEN"),
 		"https://api.github.com/graphql",
 		httpx.Options{DisableRetries: true},
@@ -137,7 +137,7 @@ func TestGraphQL_MockedTokenPanicsOnRealHost(t *testing.T) {
 			t.Fatalf("expected panic for MOCKED_TOKEN hitting real GraphQL host")
 		}
 	}()
-	_, _ = g.User(context.Background(), "octocat")
+	_, _ = gql.User(context.Background(), "octocat")
 }
 
 // TestGraphQL_EmptyDataNullReturnsError guards #732: GitHub's secondary

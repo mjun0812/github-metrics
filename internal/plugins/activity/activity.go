@@ -168,7 +168,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		if !in.visibility.keeps(vis) {
 			continue
 		}
-		if !raw.CreatedAt.IsZero() && raw.CreatedAt.Before(cutoff) {
+		if in.days > 0 && !raw.CreatedAt.IsZero() && raw.CreatedAt.Before(cutoff) {
 			continue
 		}
 		ae := ActivityEvent{
@@ -227,7 +227,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		key := prKey{repo: events[i].Repo, number: events[i].prNumber}
 		stats, cached := cache[key]
 		if !cached {
-			a, d, c, err := fetchPullRequestStats(ctx, pc, key.repo, key.number)
+			additions, deletions, changedFiles, err := fetchPullRequestStats(ctx, pc, key.repo, key.number)
 			if err != nil {
 				var rle *httpx.RateLimitedError
 				if errors.As(err, &rle) {
@@ -238,7 +238,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 				}
 				continue // leave Files/Lines nil; partial skips the line.
 			}
-			stats = prStats{additions: a, deletions: d, changedFiles: c}
+			stats = prStats{additions: additions, deletions: deletions, changedFiles: changedFiles}
 			cache[key] = stats
 		}
 		events[i].Files = &EventFiles{Changed: stats.changedFiles}

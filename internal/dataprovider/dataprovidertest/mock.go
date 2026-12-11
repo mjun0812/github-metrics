@@ -27,6 +27,8 @@ type CountingMock struct {
 	CachedContribToFn   func() (int, bool)
 	OrganizationFn      func(ctx context.Context) (*plugins.Organization, error)
 	RepositoriesFn      func(ctx context.Context) ([]plugins.Repository, error)
+	// AllRepositoriesFn defaults to Repositories.
+	AllRepositoriesFn   func(ctx context.Context) ([]plugins.Repository, error)
 	RepositorySummaryFn func(ctx context.Context) (*plugins.ComputedRepositories, error)
 	CommitCalendarFn    func(ctx context.Context) (*plugins.ContributionCalendar, error)
 	CachedCalendarFn    func() (*plugins.ContributionCalendar, bool)
@@ -119,6 +121,14 @@ func (m *CountingMock) Repositories(ctx context.Context) ([]plugins.Repository, 
 	return []plugins.Repository{}, nil
 }
 
+// AllRepositories implements plugins.Provider.
+func (m *CountingMock) AllRepositories(ctx context.Context) ([]plugins.Repository, error) {
+	if m.AllRepositoriesFn != nil {
+		return m.AllRepositoriesFn(ctx)
+	}
+	return m.Repositories(ctx)
+}
+
 // RepositorySummary implements plugins.Provider.
 func (m *CountingMock) RepositorySummary(ctx context.Context) (*plugins.ComputedRepositories, error) {
 	if m.RepositorySummaryFn != nil {
@@ -158,4 +168,22 @@ func (m *CountingMock) Events(ctx context.Context, limit int) ([]plugins.Event, 
 		return m.EventsFn(ctx, limit)
 	}
 	return []plugins.Event{}, nil
+}
+
+// FromData returns a CountingMock that answers from data, read at call
+// time: a user profile and User from data.User, and CommitCalendar from
+// data.Computed.ContributionCalendar. It suits plugin tests that build
+// their inputs on a plugins.Data.
+func FromData(data *plugins.Data) *CountingMock {
+	mock := NewCountingMock()
+	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return &plugins.Profile{Kind: plugins.ProfileKindUser, User: data.User}, nil
+	}
+	mock.UserFn = func(context.Context) (*plugins.User, error) {
+		return data.User, nil
+	}
+	mock.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
+		return data.Computed.ContributionCalendar, nil
+	}
+	return mock
 }

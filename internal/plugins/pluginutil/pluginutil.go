@@ -234,16 +234,13 @@ func TrimEmpty(in []string) []string {
 	return out
 }
 
-// LoginFromInputs returns the GitHub login the plugin should act on:
-// `user` first, then the upstream alias `login`. nil map returns "".
+// LoginFromInputs returns the GitHub login the plugin should act on,
+// the `user` input. nil map returns "".
 func LoginFromInputs(in map[string]any) string {
 	if in == nil {
 		return ""
 	}
-	if v, ok := in["user"].(string); ok && v != "" {
-		return v
-	}
-	if v, ok := in["login"].(string); ok {
+	if v, ok := in["user"].(string); ok {
 		return v
 	}
 	return ""

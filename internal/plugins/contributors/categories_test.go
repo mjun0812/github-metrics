@@ -36,7 +36,7 @@ func (c *recordingClone) clone(ctx context.Context, dst, url string) (*gogit.Rep
 	return contributors.CloneHistory(ctx, dst, c.src)
 }
 
-func runCategories(t *testing.T, c *recordingClone, inputs map[string]any) (*contributors.Result, *plugins.Data) {
+func runCategories(t *testing.T, clone *recordingClone, inputs map[string]any) (*contributors.Result, *plugins.Data) {
 	t.Helper()
 	rest := mocks.NewRESTMux(t)
 	rest.OnBody("/repos/octocat/hello-world/stats/contributors", http.StatusOK, `[
@@ -52,7 +52,7 @@ func runCategories(t *testing.T, c *recordingClone, inputs map[string]any) (*con
 		in[k] = v
 	}
 	pc := mocks.NewPluginContext(t, mocks.WithREST(rest), mocks.WithData(data), mocks.WithInputs(in))
-	out, err := contributors.NewPluginWithClone(c.clone).Run(context.Background(), pc)
+	out, err := contributors.NewPluginWithClone(clone.clone).Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}

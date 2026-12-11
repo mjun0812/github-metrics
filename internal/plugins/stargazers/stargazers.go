@@ -215,7 +215,7 @@ func buildWorldmap(repos *ownerRepos, pc *plugins.PluginContext) *StargazersWorl
 	if repos == nil {
 		return &StargazersWorldmap{Points: []WorldmapPoint{}}
 	}
-	g := geo.Default()
+	geocoder := geo.Default()
 	// Dedupe by rounded lat/lng so nearby markers merge — the map is
 	// 480×240 px and sub-degree precision is invisible at that scale.
 	type key struct{ lat, lng float64 }
@@ -247,7 +247,7 @@ func buildWorldmap(repos *ownerRepos, pc *plugins.PluginContext) *StargazersWorl
 			if loc == "" {
 				continue
 			}
-			resolved, ok := g.Lookup(loc)
+			resolved, ok := geocoder.Lookup(loc)
 			if !ok {
 				if pc != nil && pc.Logger != nil {
 					pc.Logger.Debug("stargazers.worldmap: geocode miss", "location", loc)

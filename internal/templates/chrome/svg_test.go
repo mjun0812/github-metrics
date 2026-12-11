@@ -88,21 +88,21 @@ func TestTruncateToWidth(t *testing.T) {
 // TestSVGField positions the icon placeholder and returns FieldPitch.
 func TestSVGField(t *testing.T) {
 	t.Parallel()
-	m, h := SVGField(0, 34, CardWidth/2, ":octicon-clock:", "Joined GitHub 18 years ago")
+	markup, h := SVGField(0, 34, CardWidth/2, ":octicon-clock:", "Joined GitHub 18 years ago")
 	if h != FieldPitch {
 		t.Errorf("height = %v, want %v", h, FieldPitch)
 	}
 	// Icon: gray-filled group carrying the placeholder at the left inset
 	// (colX 0 + inset 5 + icon margin 8 = 13; row top 34 + (20-16)/2 = 36).
-	if !strings.Contains(m, `<g transform="translate(13,36)" fill="#959da5">:octicon-clock:</g>`) {
-		t.Errorf("icon group missing/mispositioned: %q", m)
+	if !strings.Contains(markup, `<g transform="translate(13,36)" fill="#959da5">:octicon-clock:</g>`) {
+		t.Errorf("icon group missing/mispositioned: %q", markup)
 	}
 	// Text: starts past the icon column (13 + 16 + 8 = 37).
-	if !strings.Contains(m, `<text x="37"`) {
-		t.Errorf("label x should be 37: %q", m)
+	if !strings.Contains(markup, `<text x="37"`) {
+		t.Errorf("label x should be 37: %q", markup)
 	}
-	if !strings.Contains(m, "Joined GitHub 18 years ago") {
-		t.Errorf("label text missing: %q", m)
+	if !strings.Contains(markup, "Joined GitHub 18 years ago") {
+		t.Errorf("label text missing: %q", markup)
 	}
 }
 
@@ -118,23 +118,23 @@ func TestSVGCalendarRow(t *testing.T) {
 		{}, // no color → empty-cell fill
 		{Color: "#40c463"},
 	}
-	m, h := SVGCalendarRow(240, 34, CardWidth/2, days)
+	markup, h := SVGCalendarRow(240, 34, CardWidth/2, days)
 	if h != FieldPitch {
 		t.Errorf("height = %v, want %v", h, FieldPitch)
 	}
-	if !strings.Contains(m, `data-block="calendar-grid"`) {
-		t.Errorf("calendar-grid marker missing: %q", m)
+	if !strings.Contains(markup, `data-block="calendar-grid"`) {
+		t.Errorf("calendar-grid marker missing: %q", markup)
 	}
-	if n := strings.Count(m, "<rect"); n != 3 {
-		t.Errorf("want 3 day cells, got %d: %q", n, m)
+	if n := strings.Count(markup, "<rect"); n != 3 {
+		t.Errorf("want 3 day cells, got %d: %q", n, markup)
 	}
-	if !strings.Contains(m, `fill="#196127"`) || !strings.Contains(m, `fill="#ebedf0"`) {
-		t.Errorf("expected literal + empty-cell fills: %q", m)
+	if !strings.Contains(markup, `fill="#196127"`) || !strings.Contains(markup, `fill="#ebedf0"`) {
+		t.Errorf("expected literal + empty-cell fills: %q", markup)
 	}
 	// First cell starts at the icon column (240 + 5 + 8 = 253); the third
 	// is two pitches (15px) further right.
-	if !strings.Contains(m, `x="253"`) || !strings.Contains(m, `x="283"`) {
-		t.Errorf("cell x positions off: %q", m)
+	if !strings.Contains(markup, `x="253"`) || !strings.Contains(markup, `x="283"`) {
+		t.Errorf("cell x positions off: %q", markup)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestSVGAvatar(t *testing.T) {
 
 func TestSVGSubHeader(t *testing.T) {
 	t.Parallel()
-	m, h := SVGSubHeader(120, 54, 224, "Total stargazers")
+	markup, h := SVGSubHeader(120, 54, 224, "Total stargazers")
 	if h != SubHeaderPitch {
 		t.Errorf("height = %v, want %v", h, SubHeaderPitch)
 	}
@@ -170,8 +170,8 @@ func TestSVGSubHeader(t *testing.T) {
 		`font-size="14"`,
 		`>Total stargazers</text>`,
 	} {
-		if !strings.Contains(m, want) {
-			t.Errorf("sub-header missing %q: %q", want, m)
+		if !strings.Contains(markup, want) {
+			t.Errorf("sub-header missing %q: %q", want, markup)
 		}
 	}
 }
@@ -185,24 +185,24 @@ func TestSVGVBars(t *testing.T) {
 		{Value: "1", Label: "1", Caption: "Apr.", Share: 0.05, Level: 1},
 		{Value: "3", Label: "2", Share: 1.0, Level: 4},
 	}
-	m, h := SVGVBars(8, 54, 224, bars)
-	if !strings.Contains(m, `data-block="chart-bars"`) {
-		t.Errorf("chart-bars marker missing: %q", m)
+	markup, height := SVGVBars(8, 54, 224, bars)
+	if !strings.Contains(markup, `data-block="chart-bars"`) {
+		t.Errorf("chart-bars marker missing: %q", markup)
 	}
-	if n := strings.Count(m, "<rect"); n != 2 {
-		t.Errorf("want 2 bars, got %d: %q", n, m)
+	if n := strings.Count(markup, "<rect"); n != 2 {
+		t.Errorf("want 2 bars, got %d: %q", n, markup)
 	}
 	// Literal contribution-graph fills, no CSS var() references.
-	if !strings.Contains(m, `fill="#9be9a8"`) || !strings.Contains(m, `fill="#216e39"`) {
-		t.Errorf("expected literal L1/L4 fills: %q", m)
+	if !strings.Contains(markup, `fill="#9be9a8"`) || !strings.Contains(markup, `fill="#216e39"`) {
+		t.Errorf("expected literal L1/L4 fills: %q", markup)
 	}
-	if strings.Contains(m, "var(") {
-		t.Errorf("must not emit CSS var() references: %q", m)
+	if strings.Contains(markup, "var(") {
+		t.Errorf("must not emit CSS var() references: %q", markup)
 	}
 	// The month caption reserves an extra label line, so a captioned chart
 	// is one label-line taller than an uncaptioned one.
 	_, hNoCaption := SVGVBars(8, 54, 224, []VBar{{Label: "1", Share: 0.5, Level: 2}})
-	if h <= hNoCaption {
-		t.Errorf("captioned height %v should exceed uncaptioned %v", h, hNoCaption)
+	if height <= hNoCaption {
+		t.Errorf("captioned height %v should exceed uncaptioned %v", height, hNoCaption)
 	}
 }

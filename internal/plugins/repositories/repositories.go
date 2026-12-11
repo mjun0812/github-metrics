@@ -479,7 +479,9 @@ func resolveRepositoryList(ctx context.Context, pc *plugins.PluginContext) []plu
 		return nil
 	}
 	if pc.Provider != nil {
-		if repos, err := pc.Provider.Repositories(ctx); err == nil && repos != nil {
+		// plugin_repositories_forks, not repositories_forks, decides
+		// whether this plugin shows forks, as upstream.
+		if repos, err := pc.Provider.AllRepositories(ctx); err == nil && repos != nil {
 			return repos
 		}
 	}
