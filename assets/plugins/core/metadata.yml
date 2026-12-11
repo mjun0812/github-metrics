@@ -54,7 +54,7 @@ inputs:
     description: |
       Target branch
 
-      Defaults to current repository default branch
+      Defaults to the branch the workflow runs on, or the repository default branch when it runs on a tag or pull request
     type: string
     default: ""
 

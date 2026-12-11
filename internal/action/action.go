@@ -43,7 +43,7 @@ type Invocation struct {
 	RepoOwner         string
 	RepoName          string
 	RunID             string // GITHUB_RUN_ID; used by pull-request* head branch naming
-	Branch            string // committer_branch; empty = default
+	Branch            string // committer_branch, else the workflow's branch (GITHUB_REF); empty = default
 	CommitterMessage  string
 	CommitterAuthor   string
 	CommitterEmail    string
@@ -298,14 +298,17 @@ func runWith(ctx context.Context, opts runOptions) error {
 		if nerr != nil {
 			return fmt.Errorf("action: committer init: %w", nerr)
 		}
-		if cerr := committer.Run(ctx); cerr != nil {
-			// FR-016: committer failure does not block the workflow.
-			slog.Warn("committer failed (action continues)", "err", cerr)
-		}
+		cerr := committer.Run(ctx)
+		// Written even when the committer fails, so a pull request whose
+		// auto-merge failed is still reported.
 		if committer.MetricsURL != "" {
 			if oerr := SetOutput("metrics_url", committer.MetricsURL); oerr != nil {
 				slog.Warn("metrics_url output write failed", "err", oerr)
 			}
+		}
+		if cerr != nil {
+			// A committer failure fails the action, as upstream.
+			return fmt.Errorf("action: %w", cerr)
 		}
 	}
 
@@ -684,6 +687,12 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 		}
 	}
 	inv.RunID = env["GITHUB_RUN_ID"]
+	// committer_branch defaults to the branch the workflow runs on, as
+	// upstream's github.context.ref; any other ref (a tag or pull
+	// request) leaves it to the repository's default branch.
+	if branch, ok := strings.CutPrefix(env["GITHUB_REF"], "refs/heads/"); ok && inv.Branch == "" {
+		inv.Branch = branch
+	}
 
 	// Expand committer_message placeholders: ${filename} resolves to the
 	// rendered output filename (upstream parity), ${run} to the workflow

@@ -3,8 +3,11 @@ package action
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -175,9 +178,10 @@ func TestCommitter_PullRequest_DefaultBaseBranch(t *testing.T) {
 
 func TestCommitter_PullRequest_DataChangedSkips(t *testing.T) {
 	t.Parallel()
-	const body = `<svg><text>same</text></svg>`
+	const body = `<svg><text>same</text><g data-section="metadata">new</g></svg>`
+	const existing = `<svg><text>same</text><g data-section="metadata">old</g></svg>`
 	mock := newPRRESTMock()
-	mock.contentsFor["main/github-metrics.svg"] = `{"content":"` + b64(body) + `","encoding":"base64"}`
+	mock.contentsFor["main/github-metrics.svg"] = `{"content":` + strconv.Quote(b64(existing)) + `,"encoding":"base64"}`
 	c := &Committer{
 		REST: newRESTPR(t, mock), Policy: RetryPolicy{Retries: 0, Delay: 0},
 		RepoOwner: "o", RepoName: "r",
@@ -188,6 +192,7 @@ func TestCommitter_PullRequest_DataChangedSkips(t *testing.T) {
 		Author:    CommitterAuthor{Name: "metrics", Email: "m@x"},
 		Action:    "pull-request",
 		Condition: "data-changed",
+		Format:    "svg",
 		Body:      []byte(body),
 	}
 	if err := c.Run(context.Background()); err != nil {
@@ -254,11 +259,13 @@ func TestCommitter_PullRequest_MissingRunID(t *testing.T) {
 func TestCommitter_DataChanged_SkipsCommit(t *testing.T) {
 	t.Parallel()
 	// Configure the contents endpoint so the GET /contents/... returns
-	// a base64-encoded body identical to the new render. The committer
-	// should observe Equal=true and skip the PUT.
-	const body = `<svg><text>same</text></svg>`
+	// a base64-encoded body that differs from the new render only in
+	// its metadata footer. The committer should observe Equal=true and
+	// skip the PUT.
+	const body = `<svg><text>same</text><g data-section="metadata">new</g></svg>`
+	const existing = `<svg><text>same</text><g data-section="metadata">old</g></svg>`
 	mock := newPRRESTMock()
-	mock.contentsFor["main/github-metrics.svg"] = `{"content":"` + b64(body) + `","encoding":"base64"}`
+	mock.contentsFor["main/github-metrics.svg"] = `{"content":` + strconv.Quote(b64(existing)) + `,"encoding":"base64"}`
 
 	c := &Committer{
 		REST: newRESTPR(t, mock), Policy: RetryPolicy{Retries: 0, Delay: 0},
@@ -269,6 +276,7 @@ func TestCommitter_DataChanged_SkipsCommit(t *testing.T) {
 		Author:    CommitterAuthor{Name: "m", Email: "m@x"},
 		Action:    "commit",
 		Condition: "data-changed",
+		Format:    "svg",
 		Body:      []byte(body),
 	}
 	if err := c.Run(context.Background()); err != nil {
@@ -280,6 +288,122 @@ func TestCommitter_DataChanged_SkipsCommit(t *testing.T) {
 	for _, call := range mock.calls {
 		if strings.HasPrefix(call, "PUT") && strings.Contains(call, "/contents/") {
 			t.Errorf("PUT /contents must not run on data-changed match; calls=%v", mock.calls)
+		}
+	}
+}
+
+// TestCommitter_DataChangedOnlyForSVG verifies data-changed does not
+// compare a non-SVG output, as upstream: a PNG whose data matches by
+// the SVG hash is still committed, with no error.
+func TestCommitter_DataChangedOnlyForSVG(t *testing.T) {
+	t.Parallel()
+	mock := newPRRESTMock()
+	mock.contentsFor["main/github-metrics.png"] = `{"content":"` + b64("old png") + `","encoding":"base64"}`
+	committer := &Committer{
+		REST: newRESTPR(t, mock), Policy: RetryPolicy{Retries: 0, Delay: 0},
+		RepoOwner: "o", RepoName: "r",
+		Branch:    "main",
+		Filename:  "github-metrics.png",
+		Message:   "metrics",
+		Author:    CommitterAuthor{Name: "m", Email: "m@x"},
+		Action:    "commit",
+		Condition: "data-changed",
+		Format:    "png",
+		Body:      []byte("new png"),
+	}
+	if err := committer.Run(context.Background()); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if committer.Skipped || !slices.ContainsFunc(mock.calls, func(call string) bool {
+		return strings.HasPrefix(call, "PUT /repos/o/r/contents/")
+	}) {
+		t.Errorf("Skipped = %v, calls = %v; want the PNG committed", committer.Skipped, mock.calls)
+	}
+}
+
+// TestCommitter_IdenticalBytesSkip verifies an output identical to the
+// file already in the branch is not committed, whatever the condition,
+// and that a pull request then creates no head branch.
+func TestCommitter_IdenticalBytesSkip(t *testing.T) {
+	t.Parallel()
+	for _, action := range []string{"commit", "pull-request"} {
+		t.Run(action, func(t *testing.T) {
+			t.Parallel()
+			mock := newPRRESTMock()
+			mock.contentsFor["main/github-metrics.json"] = `{"sha":"prev","content":"` + b64(`{"a":1}`) + `","encoding":"base64"}`
+			committer := &Committer{
+				REST: newRESTPR(t, mock), Policy: RetryPolicy{Retries: 0, Delay: 0},
+				RepoOwner: "o", RepoName: "r",
+				Branch:    "main",
+				RunID:     "12345",
+				Filename:  "github-metrics.json",
+				Message:   "metrics",
+				Author:    CommitterAuthor{Name: "m", Email: "m@x"},
+				Action:    action,
+				Condition: "always",
+				Format:    "json",
+				Body:      []byte(`{"a":1}`),
+			}
+			if err := committer.Run(context.Background()); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if !committer.Skipped {
+				t.Errorf("Skipped = false, want true for identical bytes")
+			}
+			for _, call := range mock.calls {
+				if strings.HasPrefix(call, "PUT ") || strings.HasPrefix(call, "POST ") {
+					t.Errorf("unexpected write %q; calls = %v", call, mock.calls)
+				}
+			}
+		})
+	}
+}
+
+// dropFirstContentsRead fails each contents read's first attempt with
+// a connection error, then passes requests to next.
+type dropFirstContentsRead struct {
+	mu   sync.Mutex
+	next http.RoundTripper
+	seen map[string]bool
+}
+
+func (d *dropFirstContentsRead) RoundTrip(req *http.Request) (*http.Response, error) {
+	d.mu.Lock()
+	key := req.URL.String()
+	first := req.Method == http.MethodGet && strings.Contains(req.URL.Path, "/contents/") && !d.seen[key]
+	d.seen[key] = true
+	d.mu.Unlock()
+	if first {
+		return nil, errors.New("connection reset")
+	}
+	return d.next.RoundTrip(req)
+}
+
+// TestCommitter_RetriesContentsReads verifies every contents read, in
+// commit mode and in both pull-request lookups, is retried under
+// retries_output_action, as the writes are.
+func TestCommitter_RetriesContentsReads(t *testing.T) {
+	t.Parallel()
+	for _, action := range []string{"commit", "pull-request"} {
+		for _, retries := range []int{0, 1} {
+			transport := &dropFirstContentsRead{next: newPRRESTMock(), seen: map[string]bool{}}
+			committer := &Committer{
+				REST: newRESTPR(t, transport), Policy: RetryPolicy{Retries: retries, Delay: 0},
+				RepoOwner: "o", RepoName: "r",
+				Branch: "main", RunID: "7",
+				Filename: "github-metrics.svg",
+				Message:  "metrics",
+				Author:   CommitterAuthor{Name: "m", Email: "m@x"},
+				Action:   action,
+				Body:     []byte(sampleSVG),
+			}
+			err := committer.Run(context.Background())
+			if retries == 0 && err == nil {
+				t.Errorf("%s, no retries: Run succeeded, want the dropped read's error", action)
+			}
+			if retries == 1 && err != nil {
+				t.Errorf("%s, 1 retry: Run: %v", action, err)
+			}
 		}
 	}
 }
