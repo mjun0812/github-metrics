@@ -589,6 +589,17 @@ inputs:
     default: github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com
     global: yes
 
+  commits_authoring:
+    description: |
+      Identifiers that has been used for authoring commits
+
+      Specify names, surnames, username, email addresses that has been used in the past that can be used to detect commits ownerships in some plugins
+    type: array
+    format: comma-separated
+    default: .user.login
+    example: lowlighter, lowlighter@users.noreply.github.com
+    global: yes
+
   # ====================================================================================
   # 🚧 Options below are mostly used for testing
 

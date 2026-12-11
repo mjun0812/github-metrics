@@ -60,6 +60,7 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | `repositories_skip_private` | Exclude private repositories from every plugin's view (cross-plugin filter). | `no` | no | boolean |
 | `repositories_skipped` | Default skipped repositories | `` | no | array |
 | `users_ignored` | Default ignored users | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
+| `commits_authoring` | Identifiers that has been used for authoring commits | `.user.login` | no | array |
 | `use_prebuilt_image` | Use pre-built docker image from [GitHub container registry](https://github.com/lowlighter/metrics/pkgs/container/metrics) | `yes` | no | boolean |
 | `plugins_errors_fatal` | Fatal plugin errors | `no` | no | boolean |
 | `debug` | Debug mode | `no` | no | boolean |

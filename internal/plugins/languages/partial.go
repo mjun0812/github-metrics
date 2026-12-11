@@ -92,7 +92,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 		return "", 0, nil
 	}
 	favorites, other := r.Favorites, r.Other
-	if ind, ok := indepthResult(pc); ok && len(ind.Favorites) > 0 {
+	if ind, ok := indepthResult(pc); ok && (len(ind.Favorites) > 0 || ind.Other.Size > 0) {
 		favorites, other = ind.Favorites, ind.Other
 	}
 	bars := append([]plugins.LanguageStat(nil), favorites...)
@@ -363,7 +363,7 @@ func hasIndepth(pc *templates.PartialContext) bool {
 		return false
 	}
 	r, ok := raw.(*IndepthResult)
-	return ok && r != nil && !r.Skipped && len(r.Total.Bytes) > 0
+	return ok && r != nil && !r.Skipped && r.counted()
 }
 
 // buildIndepthSummary returns the "estimation from N kb of code in M
@@ -381,7 +381,8 @@ func buildIndepthSummary(pc *templates.PartialContext) (string, bool) {
 	if !ok || r == nil || r.Skipped {
 		return "", false
 	}
-	var totalBytes int64
+	// Upstream's estimate counts every added byte, the missed ones too.
+	totalBytes := r.Total.Missed.Bytes
 	for _, n := range r.Total.Bytes {
 		totalBytes += n
 	}
@@ -427,7 +428,7 @@ func hasRecentSection(pc *templates.PartialContext) bool {
 		}
 	}
 	if raw, ok := pc.Data.GetPlugin(IndepthName); ok {
-		if r, ok := raw.(*IndepthResult); ok && r != nil && !r.Skipped && len(r.Total.Bytes) > 0 {
+		if r, ok := raw.(*IndepthResult); ok && r != nil && !r.Skipped && r.counted() {
 			return true
 		}
 	}
@@ -612,6 +613,11 @@ func indepthLinesByLanguage(pc *templates.PartialContext) map[string]int64 {
 	}
 	for name, n := range r.Total.Lines {
 		out[name] = n
+	}
+	// The "Other" row holds the missed lines, as upstream's does; the
+	// lines of a language it takes over at the limit are not added.
+	if r.Other.Size > 0 {
+		out[r.Other.Name] = r.Total.Missed.Lines
 	}
 	return out
 }

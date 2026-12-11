@@ -54,9 +54,10 @@ func makeHeavyRepo(t *testing.T, dir string, files map[string]string) string {
 		}
 	}
 	_, err = wt.Commit("seed", &gogit.CommitOptions{
+		// The indepth analysis counts the commits of the user, octocat.
 		Author: &object.Signature{
-			Name:  "Test",
-			Email: "test@example.com",
+			Name:  "The Octocat",
+			Email: "octocat@example.com",
 			When:  time.Now(),
 		},
 	})
@@ -73,7 +74,7 @@ type fsCloner struct {
 	sources map[string]string
 }
 
-func (f *fsCloner) Clone(ctx context.Context, dst, url string) (string, error) {
+func (f *fsCloner) Clone(ctx context.Context, dst, url string, _ bool) (string, error) {
 	src, ok := f.sources[url]
 	if !ok {
 		return "", &cloneMissError{url: url}

@@ -162,11 +162,16 @@
         "size": 0,
         "value": 0
       },
+      "partial": null,
       "repositories": {},
       "skipped": true,
       "total": {
         "bytes": {},
-        "lines": {}
+        "lines": {},
+        "missed": {
+          "bytes": 0,
+          "lines": 0
+        }
       }
     },
     "languages.recent": {

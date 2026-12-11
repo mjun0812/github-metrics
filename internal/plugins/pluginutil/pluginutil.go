@@ -206,6 +206,37 @@ func ReadIgnoredUsers(in map[string]any, key string) map[string]struct{} {
 	return set
 }
 
+// userLoginPlaceholder is the special value upstream replaces with the
+// user's login in array inputs, and the commits_authoring default.
+const userLoginPlaceholder = ".user.login"
+
+// ReadCommitsAuthoring reads the global commits_authoring input: the
+// identifiers (names, logins, emails) that mark a commit as the user's.
+// Entries are lowercased, and ".user.login" stands for the user's login.
+// When the input is absent it is the user's login alone, as upstream's
+// default is; an explicit empty value matches no commit.
+func ReadCommitsAuthoring(in map[string]any) []string {
+	login := LoginFromInputs(in)
+	entries := []string{userLoginPlaceholder}
+	if _, ok := in["commits_authoring"]; ok {
+		entries = ReadCSV(in, "commits_authoring")
+	}
+	out := make([]string, 0, len(entries))
+	seen := make(map[string]struct{}, len(entries))
+	for _, entry := range entries {
+		if entry == userLoginPlaceholder {
+			entry = login
+		}
+		entry = strings.ToLower(strings.TrimSpace(entry))
+		if _, dup := seen[entry]; dup || entry == "" {
+			continue
+		}
+		seen[entry] = struct{}{}
+		out = append(out, entry)
+	}
+	return out
+}
+
 // RepoSkipped reports whether the repository shown as nameWithOwner is
 // in set, as RepoSet.Has does, also matching a private repository named
 // by its alias (privacy.Alias) under the names private recorded for it.

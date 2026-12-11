@@ -1389,6 +1389,112 @@ func (v *UserCommitContributionsUserContributionsCollection) GetTotalCommitContr
 	return v.TotalCommitContributions
 }
 
+// UserContributedRepositoriesResponse is returned by UserContributedRepositories on success.
+type UserContributedRepositoriesResponse struct {
+	User *UserContributedRepositoriesUser `json:"user"`
+}
+
+// GetUser returns UserContributedRepositoriesResponse.User, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesResponse) GetUser() *UserContributedRepositoriesUser {
+	return v.User
+}
+
+// UserContributedRepositoriesUser includes the requested fields of the GraphQL type User.
+type UserContributedRepositoriesUser struct {
+	RepositoriesContributedTo *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection `json:"repositoriesContributedTo"`
+}
+
+// GetRepositoriesContributedTo returns UserContributedRepositoriesUser.RepositoriesContributedTo, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUser) GetRepositoriesContributedTo() *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection {
+	return v.RepositoriesContributedTo
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection includes the requested fields of the GraphQL type RepositoryConnection.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection struct {
+	Nodes []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository `json:"nodes"`
+}
+
+// GetNodes returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnection) GetNodes() []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository {
+	return v.Nodes
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository struct {
+	FullDatabaseId *string                                                                                                                 `json:"fullDatabaseId"`
+	NameWithOwner  string                                                                                                                  `json:"nameWithOwner"`
+	Url            string                                                                                                                  `json:"url"`
+	IsPrivate      bool                                                                                                                    `json:"isPrivate"`
+	Languages      *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection `json:"languages"`
+}
+
+// GetFullDatabaseId returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
+}
+
+// GetNameWithOwner returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetNameWithOwner() string {
+	return v.NameWithOwner
+}
+
+// GetUrl returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.Url, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetUrl() string {
+	return v.Url
+}
+
+// GetIsPrivate returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetIsPrivate() bool {
+	return v.IsPrivate
+}
+
+// GetLanguages returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.Languages, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetLanguages() *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection {
+	return v.Languages
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection includes the requested fields of the GraphQL type LanguageConnection.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection struct {
+	Edges []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge `json:"edges"`
+}
+
+// GetEdges returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.Edges, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetEdges() []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge {
+	return v.Edges
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge includes the requested fields of the GraphQL type LanguageEdge.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge struct {
+	Size int                                                                                                                                                  `json:"size"`
+	Node *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage `json:"node"`
+}
+
+// GetSize returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Size, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetSize() int {
+	return v.Size
+}
+
+// GetNode returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Node, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetNode() *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage {
+	return v.Node
+}
+
+// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage includes the requested fields of the GraphQL type Language.
+type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage struct {
+	Name  string  `json:"name"`
+	Color *string `json:"color"`
+}
+
+// GetName returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Name, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetName() string {
+	return v.Name
+}
+
+// GetColor returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Color, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetColor() *string {
+	return v.Color
+}
+
 // UserContributionCommitsResponse is returned by UserContributionCommits on success.
 type UserContributionCommitsResponse struct {
 	User *UserContributionCommitsUser `json:"user"`
@@ -4728,6 +4834,18 @@ func (v *__UserCommitContributionsInput) GetFrom() time.Time { return v.From }
 // GetTo returns __UserCommitContributionsInput.To, and is useful for accessing the field via an interface.
 func (v *__UserCommitContributionsInput) GetTo() time.Time { return v.To }
 
+// __UserContributedRepositoriesInput is used internally by genqlient
+type __UserContributedRepositoriesInput struct {
+	Login string `json:"login"`
+	First int    `json:"first"`
+}
+
+// GetLogin returns __UserContributedRepositoriesInput.Login, and is useful for accessing the field via an interface.
+func (v *__UserContributedRepositoriesInput) GetLogin() string { return v.Login }
+
+// GetFirst returns __UserContributedRepositoriesInput.First, and is useful for accessing the field via an interface.
+func (v *__UserContributedRepositoriesInput) GetFirst() int { return v.First }
+
 // __UserContributionCommitsInput is used internally by genqlient
 type __UserContributionCommitsInput struct {
 	Login string `json:"login"`
@@ -5386,6 +5504,63 @@ func UserCommitContributions(
 	}
 
 	data_ = &UserCommitContributionsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by UserContributedRepositories.
+const UserContributedRepositories_Operation = `
+query UserContributedRepositories ($login: String!, $first: Int!) {
+	user(login: $login) {
+		repositoriesContributedTo(first: $first, includeUserRepositories: false, contributionTypes: [COMMIT], orderBy: {field:UPDATED_AT,direction:DESC}) {
+			nodes {
+				fullDatabaseId
+				nameWithOwner
+				url
+				isPrivate
+				languages(first: 8) {
+					edges {
+						size
+						node {
+							name
+							color
+						}
+					}
+				}
+			}
+		}
+	}
+}
+`
+
+// UserContributedRepositories lists the repositories on other accounts
+// that the user committed to, most recently updated first, as upstream's
+// base plugin fetches repositoriesContributedTo
+// (includeUserRepositories: false, contributionTypes: COMMIT) for the
+// languages plugin's indepth analysis.
+func UserContributedRepositories(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	login string,
+	first int,
+) (data_ *UserContributedRepositoriesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UserContributedRepositories",
+		Query:  UserContributedRepositories_Operation,
+		Variables: &__UserContributedRepositoriesInput{
+			Login: login,
+			First: first,
+		},
+	}
+
+	data_ = &UserContributedRepositoriesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

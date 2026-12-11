@@ -53,6 +53,11 @@ inputs:
     default: 'no'
     required: false
 
+  commits_authoring:
+    description: 'Identifiers that has been used for authoring commits'
+    default: '.user.login'
+    required: false
+
   committer_branch:
     description: 'Target branch'
     required: false
