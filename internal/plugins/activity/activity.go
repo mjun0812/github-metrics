@@ -136,7 +136,13 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if pluginutil.Truthy(pc.Inputs["repositories_skip_private"]) {
 		in.visibility = showPublic
 	}
-	cutoff := time.Now().UTC().AddDate(0, 0, -in.days)
+	// plugin_activity_days 0 lists events of any age. The zero cutoff
+	// tells EventsCover that no window bounds the feed, so a feed that
+	// failed part way stays an error.
+	var cutoff time.Time
+	if in.days > 0 {
+		cutoff = time.Now().UTC().AddDate(0, 0, -in.days)
+	}
 
 	raws, err := pc.Provider.Events(ctx, in.load)
 	// A feed that failed part way still serves when it reaches back past
@@ -168,7 +174,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		if !in.visibility.keeps(vis) {
 			continue
 		}
-		if in.days > 0 && !raw.CreatedAt.IsZero() && raw.CreatedAt.Before(cutoff) {
+		if !raw.CreatedAt.IsZero() && raw.CreatedAt.Before(cutoff) {
 			continue
 		}
 		ae := ActivityEvent{

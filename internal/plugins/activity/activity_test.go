@@ -888,6 +888,7 @@ func TestRun_PartialEvents(t *testing.T) {
 	}{
 		{"days reached", map[string]any{"plugin_activity_load": 100, "plugin_activity_days": 1}, 1},
 		{"incomplete", map[string]any{"plugin_activity_load": 100, "plugin_activity_days": 365}, -1},
+		{"no day limit", map[string]any{"plugin_activity_load": 100, "plugin_activity_days": 0}, -1},
 	} {
 		pc := newPC(t, mocks.NewRESTMux(t), tc.inputs)
 		provider := dataprovidertest.NewCountingMock()
