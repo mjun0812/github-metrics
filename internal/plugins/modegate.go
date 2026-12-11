@@ -1,6 +1,7 @@
 package plugins
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 )
@@ -83,4 +84,24 @@ func loggerFor(pc *PluginContext) *slog.Logger {
 		return pc.Logger
 	}
 	return slog.Default()
+}
+
+// IsOrganization reports whether the rendered login is known to be an
+// organization. It reads provider's memoized profile; when there is no
+// provider, or that lookup failed (logged as a warning to logger, or
+// slog.Default() when nil), it reports false, treating the login as a
+// user as the engine does, so user plugins still run their own queries.
+func IsOrganization(ctx context.Context, provider Provider, logger *slog.Logger) bool {
+	if provider == nil {
+		return false
+	}
+	prof, err := provider.Profile(ctx)
+	if err != nil {
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.Warn("profile lookup failed; treating the login as a user", "err", err)
+		return false
+	}
+	return prof != nil && prof.Kind == ProfileKindOrganization
 }

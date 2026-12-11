@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/people"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -41,6 +42,7 @@ func TestRecordedFollowersCount(t *testing.T) {
 		mocks.WithGraphQL(mux),
 		mocks.WithInputs(map[string]any{"user": "mjun0812", "plugin_people": true}),
 	)
+	pc.Provider = dataprovidertest.NewCountingMock()
 
 	out, err := people.Plugin.Run(context.Background(), pc)
 	if err != nil {

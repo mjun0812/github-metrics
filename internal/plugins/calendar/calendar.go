@@ -88,6 +88,14 @@ func (p *calendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 			Years:         []YearCalendar{},
 		}, nil
 	}
+	// Calendars are user-only; an organization has no contribution calendar.
+	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
+		return &Result{
+			Skipped:       true,
+			SkippedReason: "not applicable to organizations",
+			Years:         []YearCalendar{},
+		}, nil
+	}
 	// plugin_calendar_limit defaults to 1 per assets/plugins/calendar/metadata.yml
 	// (display the last year only). The key is absent unless the user sets it
 	// explicitly, so apply the metadata default here instead of falling back to

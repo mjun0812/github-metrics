@@ -2,6 +2,7 @@ package isocalendar_test
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/isocalendar"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -56,16 +58,15 @@ func makeCalendar(weeks int, dayFn func(w, d int) int) *plugins.ContributionCale
 	return cal
 }
 
-func run(t *testing.T, cal *plugins.ContributionCalendar, account plugins.AccountKind, in map[string]any) *isocalendar.Result {
+func run(t *testing.T, cal *plugins.ContributionCalendar, in map[string]any) *isocalendar.Result {
 	t.Helper()
 	data := plugins.NewData()
-	data.Account = account
 	data.Computed.ContributionCalendar = cal
 	inputs := map[string]any{"plugin_isocalendar": true}
 	for k, v := range in {
 		inputs[k] = v
 	}
-	pc := &plugins.PluginContext{Inputs: inputs, Data: data}
+	pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data)}
 	out, err := isocalendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -107,19 +108,67 @@ func TestRun_Streak(t *testing.T) {
 			wantCurrent: 3,
 		},
 	} {
-		r := run(t, makeCalendar(2, tc.dayFn), plugins.AccountUser, nil)
-		if r.Streak.Max != tc.wantMax || r.Streak.Current != tc.wantCurrent {
-			t.Errorf("%s: Streak = %+v, want Max=%d Current=%d", tc.name, r.Streak, tc.wantMax, tc.wantCurrent)
+		result := run(t, makeCalendar(2, tc.dayFn), nil)
+		if result.Streak.Max != tc.wantMax || result.Streak.Current != tc.wantCurrent {
+			t.Errorf("%s: Streak = %+v, want Max=%d Current=%d", tc.name, result.Streak, tc.wantMax, tc.wantCurrent)
 		}
 	}
 }
 
-// TestRun_OrganizationSkipped — organization account → Skipped=true.
+// TestRun_OrganizationSkipped verifies an organization profile skips the
+// plugin without requesting the user-scoped contribution calendar.
 func TestRun_OrganizationSkipped(t *testing.T) {
 	t.Parallel()
-	r := run(t, makeCalendar(26, func(w, d int) int { return 1 }), plugins.AccountOrganization, nil)
-	if !r.Skipped {
-		t.Errorf("expected Skipped=true for organization; got %+v", r)
+	mock := dataprovidertest.NewCountingMock()
+	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return &plugins.Profile{
+			Kind:         plugins.ProfileKindOrganization,
+			Organization: &plugins.Organization{Login: "octo-org"},
+		}, nil
+	}
+	calendarCalls := 0
+	mock.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
+		calendarCalls++
+		return makeCalendar(26, func(int, int) int { return 1 }), nil
+	}
+	pc := &plugins.PluginContext{
+		Inputs:   map[string]any{"plugin_isocalendar": true},
+		Data:     plugins.NewData(),
+		Provider: mock,
+	}
+	out, err := isocalendar.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if result := out.(*isocalendar.Result); !result.Skipped {
+		t.Errorf("expected Skipped=true for organization; got %+v", result)
+	}
+	if calendarCalls != 0 {
+		t.Errorf("CommitCalendar called %d times for an organization, want 0", calendarCalls)
+	}
+}
+
+// TestRun_ProfileErrorRunsAsUser checks a failed profile lookup leaves
+// the login treated as a user, so the isocalendar still renders.
+func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
+	t.Parallel()
+	mock := dataprovidertest.NewCountingMock()
+	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) { return nil, errors.New("502 Bad Gateway") }
+	mock.UserFn = func(context.Context) (*plugins.User, error) { return nil, errors.New("502 Bad Gateway") }
+	mock.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
+		return makeCalendar(26, func(w, d int) int { return 1 }), nil
+	}
+	pc := &plugins.PluginContext{
+		Inputs:   map[string]any{"user": "octocat", "plugin_isocalendar": true},
+		Data:     plugins.NewData(),
+		Provider: mock,
+	}
+	out, err := isocalendar.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r := out.(*isocalendar.Result); r.Skipped || r.Sum == 0 {
+		t.Errorf("Skipped = %v (%s), sum = %d; want the isocalendar rendered", r.Skipped, r.SkippedReason, r.Sum)
 	}
 }
 
@@ -134,8 +183,8 @@ func TestRun_DurationVariantWindow(t *testing.T) {
 	t.Parallel()
 	cal := makeCalendar(60, func(w, d int) int { return 1 })
 
-	half := run(t, cal, plugins.AccountUser, nil)
-	full := run(t, cal, plugins.AccountUser, map[string]any{
+	half := run(t, cal, nil)
+	full := run(t, cal, map[string]any{
 		"plugin_isocalendar_duration": "full-year",
 	})
 	if len(half.Weeks) != 26 {

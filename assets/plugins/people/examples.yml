@@ -7,7 +7,7 @@
     plugin_people: yes
     plugin_people_types: followers
 
-- name: Contributors and sponsors
+- name: Contributors
   uses: lowlighter/metrics@latest
   with:
     filename: metrics.plugin.people.repository.svg
@@ -16,4 +16,4 @@
     template: repository
     repo: metrics
     plugin_people: yes
-    plugin_people_types: contributors, stargazers, watchers, sponsors
+    plugin_people_types: contributors, stargazers, watchers

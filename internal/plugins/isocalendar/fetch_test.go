@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -170,9 +171,10 @@ func TestRun_ThreadsEmptyGraphQLResponseToDataErrors(t *testing.T) {
 	data.Account = plugins.AccountUser
 	data.User = &plugins.User{Login: "octocat"}
 	pc := &plugins.PluginContext{
-		Data:    data,
-		GraphQL: gql,
-		Inputs:  map[string]any{"plugin_isocalendar": true, "user": "octocat"},
+		Data:     data,
+		GraphQL:  gql,
+		Inputs:   map[string]any{"plugin_isocalendar": true, "user": "octocat"},
+		Provider: dataprovidertest.FromData(data),
 	}
 
 	if _, runErr := Plugin.Run(context.Background(), pc); runErr != nil {

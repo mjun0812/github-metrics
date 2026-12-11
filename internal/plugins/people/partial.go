@@ -3,7 +3,6 @@ package people
 import (
 	"context"
 	"fmt"
-	"sort"
 	"strings"
 
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
@@ -25,27 +24,18 @@ const peopleOcticon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 1
 //
 //	followers              → "N follower(s)"
 //	following              → "N followed"
-//	sponsorshipsAsSponsor  → "N sponsored"
-//	sponsorshipsAsMaintainer → "N sponsor(s)"
-//	membersWithRole / members → "N member(s)"
+//	members                → "N member(s)"
 //	contributors            → "N contributor(s)"
 //	stargazers              → "N stargazer(s)"
 //	watchers                → "N watcher(s)"
-//	thanks                 → "Special thanks"
 //	(any other)            → "N <type>"
 func labelForType(kind string, n int) string {
 	switch kind {
-	case "thanks":
-		return "Special thanks"
 	case "followers":
 		return fmt.Sprintf("%d follower%s", n, pluginutil.Plural(n))
 	case "following":
 		return fmt.Sprintf("%d followed", n)
-	case "sponsorshipsAsSponsor", "sponsors":
-		return fmt.Sprintf("%d sponsored", n)
-	case "sponsorshipsAsMaintainer":
-		return fmt.Sprintf("%d sponsor%s", n, pluginutil.Plural(n))
-	case "membersWithRole", "members":
+	case "members":
 		return fmt.Sprintf("%d member%s", n, pluginutil.Plural(n))
 	case "contributors":
 		return fmt.Sprintf("%d contributor%s", n, pluginutil.Plural(n))
@@ -101,15 +91,6 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	if total == 0 {
 		return "", 0, nil
 	}
-	// Stable type ordering for deterministic SVG output. Upstream
-	// iterates `plugins.people.types` (the requested list); we have
-	// the map's keys, sorted for reproducibility.
-	keys := make([]string, 0, len(r.Types))
-	for k := range r.Types {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-
 	// Avatar display size honors plugin_people_size (resolved in Run,
 	// stored on the Result). Fall back to the metadata default (28)
 	// when the Result predates the size field (e.g. golden fixtures).
@@ -122,7 +103,9 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 
 	var body strings.Builder
 	y := 0.0
-	for _, k := range keys {
+	// Sections follow the requested order, as upstream iterates
+	// plugins.people.types.
+	for _, k := range r.Order {
 		list := r.Types[k]
 		if len(list) == 0 {
 			continue
