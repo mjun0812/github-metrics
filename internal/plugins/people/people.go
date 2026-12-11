@@ -212,19 +212,8 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	if needMembers {
-		first := limit
-		if first > 100 {
-			first = 100
-		}
-		if first > 0 {
-			resp, err := pc.GraphQL.OrganizationMembers(ctx, login, first, nil)
-			if err != nil {
-				return nil, xerrors.NewRetryableError(fmt.Errorf("people: members: %w", err))
-			}
-			if resp != nil && resp.Organization != nil && resp.Organization.MembersWithRole != nil {
-				out["members"] = toPeople(resp.Organization.MembersWithRole.Nodes)
-				counts["members"] = resp.Organization.MembersWithRole.TotalCount
-			}
+		if err := fetchMembers(ctx, pc.GraphQL, login, limit, out, counts); err != nil {
+			return nil, xerrors.NewRetryableError(fmt.Errorf("people: members: %w", err))
 		}
 	}
 
@@ -257,6 +246,42 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	return &Result{Mode: plugins.AggregationMode(pc.Data), Size: size, Types: out, Order: order, Counts: counts}, nil
+}
+
+// fetchMembers pages through an organization's members until limit is
+// met, or through all of them when limit is 0, as upstream does.
+func fetchMembers(ctx context.Context, gql *githubapi.GraphQL, login string, limit int, out map[string][]Person, counts map[string]int) error {
+	first := 100
+	if limit > 0 && limit < first {
+		first = limit
+	}
+	var after *string
+	for {
+		resp, err := gql.OrganizationMembers(ctx, login, first, after)
+		if err != nil {
+			return err
+		}
+		if resp == nil || resp.Organization == nil || resp.Organization.MembersWithRole == nil {
+			break
+		}
+		connection := resp.Organization.MembersWithRole
+		if out["members"] == nil {
+			out["members"] = []Person{}
+		}
+		out["members"] = append(out["members"], toPeople(connection.Nodes)...)
+		counts["members"] = connection.TotalCount
+		if connection.PageInfo == nil || !connection.PageInfo.HasNextPage || connection.PageInfo.EndCursor == nil {
+			break
+		}
+		if limit > 0 && len(out["members"]) >= limit {
+			break
+		}
+		after = connection.PageInfo.EndCursor
+	}
+	if limit > 0 && len(out["members"]) > limit {
+		out["members"] = out["members"][:limit]
+	}
+	return nil
 }
 
 func isRepositoryPeopleType(t string) bool {
