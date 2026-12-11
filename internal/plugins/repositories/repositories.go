@@ -24,6 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"math/rand/v2"
 	"net/http"
 	"sort"
@@ -34,6 +35,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Name is the canonical plugin slug.
@@ -66,7 +68,20 @@ type Result struct {
 
 // IsSkipped lets the classic dispatcher (and any duck-typed consumer)
 // detect the skipped path uniformly across plugins.
-func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
+func (result *Result) IsSkipped() bool { return result != nil && result.Skipped }
+
+// ForJSON leaves private repositories out of each list under privacy.Omit.
+func (result *Result) ForJSON(mode privacy.Mode) any {
+	if result == nil || mode != privacy.Omit {
+		return result
+	}
+	shown := *result
+	shown.Featured = plugins.OmitPrivate(result.Featured, func(repo plugins.Repository) string { return repo.NameWithOwner })
+	shown.Pinned = plugins.OmitPrivate(result.Pinned, func(repo plugins.Repository) string { return repo.NameWithOwner })
+	shown.Starred = plugins.OmitPrivate(result.Starred, func(repo plugins.Repository) string { return repo.NameWithOwner })
+	shown.Random = plugins.OmitPrivate(result.Random, func(repo plugins.Repository) string { return repo.NameWithOwner })
+	return &shown
+}
 
 type inputs struct {
 	order        string
@@ -122,7 +137,7 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		if !in.includeForks && r.IsFork {
 			continue
 		}
-		if in.skipped.Has(r.NameWithOwner) {
+		if pluginutil.RepoSkipped(pc.Data.PrivateRepos(), r.NameWithOwner, in.skipped) {
 			continue
 		}
 		filtered = append(filtered, r)
@@ -138,7 +153,7 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	//     extension), truncated to `in.limit`.
 	featured := filtered
 	if len(in.featured) > 0 {
-		featured = selectFeatured(filtered, in.featured, resolveUserFromProvider(ctx, pc))
+		featured = selectFeatured(filtered, in.featured, resolveUserFromProvider(ctx, pc), pc.Data.PrivateRepos())
 	} else if in.limit > 0 && len(featured) > in.limit {
 		featured = featured[:in.limit]
 	}
@@ -199,7 +214,7 @@ func resolveStarred(ctx context.Context, pc *plugins.PluginContext, featured []p
 
 	reqCtx, cancel := context.WithTimeout(ctx, starredFetchTimeout)
 	defer cancel()
-	starred, err := fetchStarred(reqCtx, pc.REST, login, limit)
+	starred, err := fetchStarred(reqCtx, pc.REST, login, limit, pc.Data.PrivateRepos(), pc.Logger)
 	if err != nil {
 		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("repositories.starred: %w", err)))
 		return nil
@@ -223,6 +238,7 @@ var _ starredREST = (*githubapi.REST)(nil)
 // Fields not on this list (license, homepage, default_branch, etc.) are
 // deliberately ignored — the partial doesn't render them.
 type rawStarredRepo struct {
+	ID            int64  `json:"id"`
 	NameWithOwner string `json:"full_name"`
 	Description   string `json:"description"`
 	HTMLURL       string `json:"html_url"`
@@ -238,7 +254,7 @@ type rawStarredRepo struct {
 // repository slice, truncated to limit. Returns an error when the
 // transport fails or the response status is non-2xx; the caller wraps
 // it in a *RetryableError before recording.
-func fetchStarred(ctx context.Context, rest starredREST, login string, limit int) ([]plugins.Repository, error) {
+func fetchStarred(ctx context.Context, rest starredREST, login string, limit int, private *privacy.Repos, logger *slog.Logger) ([]plugins.Repository, error) {
 	const perPage = 100
 	path := fmt.Sprintf("/users/%s/starred?per_page=%d&sort=created&direction=desc", login, perPage)
 	body, resp, err := rest.Get(ctx, path, nil)
@@ -266,6 +282,7 @@ func fetchStarred(ctx context.Context, rest starredREST, login string, limit int
 		}
 		entry := plugins.Repository{
 			NameWithOwner: r.NameWithOwner,
+			DatabaseID:    plugins.RESTDatabaseID(r.ID),
 			Description:   r.Description,
 			URL:           r.HTMLURL,
 			Visibility:    vis,
@@ -277,6 +294,8 @@ func fetchStarred(ctx context.Context, rest starredREST, login string, limit int
 		if r.Language != "" {
 			entry.Language = &plugins.LanguageStat{Name: r.Language}
 		}
+		entry = entry.Redact(private)
+		plugins.WarnMissingDatabaseID(logger, "repositories", entry.NameWithOwner, entry.DatabaseID)
 		out = append(out, entry)
 	}
 	return out, nil
@@ -317,7 +336,7 @@ func sortRepositories(s []plugins.Repository, order string) {
 // Unknown ids are silently skipped (matches upstream — it tries to
 // fetch them via a dedicated GraphQL call that simply returns no
 // node if absent, after which the loop ignores it).
-func selectFeatured(pool []plugins.Repository, ids []string, user *plugins.User) []plugins.Repository {
+func selectFeatured(pool []plugins.Repository, ids []string, user *plugins.User, private *privacy.Repos) []plugins.Repository {
 	if len(ids) == 0 {
 		return pool
 	}
@@ -326,8 +345,14 @@ func selectFeatured(pool []plugins.Repository, ids []string, user *plugins.User)
 		login = user.Login
 	}
 	index := make(map[string]plugins.Repository, len(pool))
+	// A private repository, named by its alias, is also found by the
+	// names private recorded for it (lower-cased); it stays redacted.
+	privateIndex := map[string]plugins.Repository{}
 	for _, r := range pool {
 		index[r.NameWithOwner] = r
+		for _, name := range private.Names(r.NameWithOwner) {
+			privateIndex[name] = r
+		}
 	}
 	out := make([]plugins.Repository, 0, len(ids))
 	for _, raw := range ids {
@@ -337,6 +362,8 @@ func selectFeatured(pool []plugins.Repository, ids []string, user *plugins.User)
 		}
 		if r, ok := index[nwo]; ok {
 			out = append(out, r)
+		} else if repo, ok := privateIndex[strings.ToLower(nwo)]; ok {
+			out = append(out, repo)
 		}
 	}
 	return out
@@ -410,6 +437,8 @@ func fetchPinned(ctx context.Context, pc *plugins.PluginContext) ([]plugins.Repo
 		if !ok {
 			continue
 		}
+		repo = repo.Redact(pc.Data.PrivateRepos())
+		plugins.WarnMissingDatabaseID(pc.Logger, "repositories", repo.NameWithOwner, repo.DatabaseID)
 		out = append(out, repo)
 	}
 	return out, nil
@@ -426,6 +455,7 @@ func pinnableToRepository(node githubapi.ViewerPinnedItemsViewerUserPinnedItemsP
 	}
 	repo := plugins.Repository{
 		NameWithOwner: r.NameWithOwner,
+		DatabaseID:    derefString(r.FullDatabaseId),
 		Description:   desc,
 		URL:           r.Url,
 		IsFork:        r.IsFork,
@@ -507,4 +537,11 @@ func resolveUserFromProvider(ctx context.Context, pc *plugins.PluginContext) *pl
 		return pc.Data.User
 	}
 	return nil
+}
+
+func derefString(value *string) string {
+	if value == nil {
+		return ""
+	}
+	return *value
 }

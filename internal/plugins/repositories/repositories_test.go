@@ -18,6 +18,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/repositories"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
@@ -513,5 +514,96 @@ func TestRun_ForksFromAllRepositories(t *testing.T) {
 		if got := slices.Contains(nameList(out.(*repositories.Result).Featured), "octocat/delta"); got != forks {
 			t.Errorf("plugin_repositories_forks=%v: fork featured = %v", forks, got)
 		}
+	}
+}
+
+// TestRun_Starred_PrivateNamedByAlias asserts a starred private
+// repository is named by its alias, without its description or URL, and
+// that the JSON leaves it out under omit.
+func TestRun_Starred_PrivateNamedByAlias(t *testing.T) {
+	t.Parallel()
+	body := `[
+		{"id":42,"full_name":"acme/secret","description":"private one","html_url":"https://github.com/acme/secret","private":true},
+		{"id":1,"full_name":"golang/go","description":"Go","html_url":"https://github.com/golang/go","private":false}
+	]`
+	result, _ := runWithStarred(t, octocatRepos(), "octocat", body, 200)
+	if got := nameList(result.Starred); !slices.Equal(got, []string{"(private 42)", "golang/go"}) {
+		t.Fatalf("Starred = %q", got)
+	}
+	if secret := result.Starred[0]; secret.Description != "" || secret.URL != "" || secret.DatabaseID != "42" {
+		t.Errorf("private star = %+v, want no description or URL", secret)
+	}
+	omitted := result.ForJSON(privacy.Omit).(*repositories.Result)
+	if got := nameList(omitted.Starred); !slices.Equal(got, []string{"golang/go"}) {
+		t.Errorf("omit: Starred = %q, want only golang/go", got)
+	}
+}
+
+// TestRun_Starred_PrivateWithoutID asserts a starred private repository
+// whose payload has no id is shown under "(private)", not an ID of 0.
+func TestRun_Starred_PrivateWithoutID(t *testing.T) {
+	t.Parallel()
+	body := `[{"full_name":"acme/secret","html_url":"https://github.com/acme/secret","private":true}]`
+	result, _ := runWithStarred(t, octocatRepos(), "octocat", body, 200)
+	if got := nameList(result.Starred); !slices.Equal(got, []string{"(private)"}) {
+		t.Errorf("Starred = %q, want [(private)]", got)
+	}
+	if result.Starred[0].DatabaseID != "" {
+		t.Errorf("DatabaseID = %q, want none", result.Starred[0].DatabaseID)
+	}
+}
+
+// TestRun_Pinned_PrivateNamedByAlias asserts a pinned private repository
+// is named by its alias, without its description or URL, and that the
+// JSON leaves it out under omit.
+func TestRun_Pinned_PrivateNamedByAlias(t *testing.T) {
+	t.Parallel()
+	gql := mocks.NewGraphQLMux(t)
+	gql.OnBody("ViewerPinnedItems", 200, `{"data":{"viewer":{"pinnedItems":{"totalCount":2,"nodes":[
+		{"__typename":"Repository","nameWithOwner":"octocat/site","description":"site","url":"https://github.com/octocat/site","isPrivate":false},
+		{"__typename":"Repository","fullDatabaseId":"42","nameWithOwner":"octocat/secret","description":"internal","url":"https://github.com/octocat/secret","isPrivate":true}
+	]}}}}`)
+	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(map[string]any{
+		"plugin_repositories":        true,
+		"plugin_repositories_pinned": true,
+	}))
+	pc.Data.Computed.RepositoryList = octocatRepos()
+	out, err := repositories.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*repositories.Result)
+	if got := nameList(result.Pinned); !slices.Equal(got, []string{"octocat/site", "(private 42)"}) {
+		t.Fatalf("Pinned = %q", got)
+	}
+	if secret := result.Pinned[1]; secret.Description != "" || secret.URL != "" {
+		t.Errorf("private pin = %+v, want no description or URL", secret)
+	}
+	omitted := result.ForJSON(privacy.Omit).(*repositories.Result)
+	if got := nameList(omitted.Pinned); !slices.Equal(got, []string{"octocat/site"}) {
+		t.Errorf("omit: Pinned = %q, want only octocat/site", got)
+	}
+}
+
+// TestRun_FeaturedSelectsPrivateByName asserts a private repository,
+// named by its alias, is still featured when the input names it, and
+// stays under its alias.
+func TestRun_FeaturedSelectsPrivateByName(t *testing.T) {
+	t.Parallel()
+	private := privacy.New(privacy.Redact)
+	repos := append(octocatRepos(), plugins.Repository{NameWithOwner: "octocat/secret", Visibility: "private", DatabaseID: "42"}.Redact(private))
+	data := plugins.NewData()
+	data.Computed.RepositoryList = repos
+	data.SetPrivateRepos(private)
+	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{
+		"plugin_repositories":          true,
+		"plugin_repositories_featured": "Octocat/Secret, octocat/gamma",
+	}}
+	out, err := repositories.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := nameList(out.(*repositories.Result).Featured); !slices.Equal(got, []string{"(private 42)", "octocat/gamma"}) {
+		t.Errorf("Featured = %q, want [(private 42) octocat/gamma]", got)
 	}
 }

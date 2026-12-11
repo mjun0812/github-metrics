@@ -123,7 +123,7 @@ func (p *languagesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	// The list already leaves forks out unless repositories_forks is set.
 	totals := map[string]*acc{}
 	for _, repo := range repos {
-		if in.skipped.Has(repo.NameWithOwner) {
+		if pluginutil.RepoSkipped(pc.Data.PrivateRepos(), repo.NameWithOwner, in.skipped) {
 			continue
 		}
 		seen := map[string]struct{}{}

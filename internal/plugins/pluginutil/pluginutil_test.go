@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 func TestTruthy(t *testing.T) {
@@ -235,5 +236,29 @@ func TestReadIgnoredUsers(t *testing.T) {
 				t.Errorf("ReadIgnoredUsers = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// TestRepoSkipped asserts a private repository shown by its alias is
+// skipped by its name, or the repository part of it, also after its ID
+// comes in a later fetch.
+func TestRepoSkipped(t *testing.T) {
+	t.Parallel()
+	private := privacy.New(privacy.Redact)
+	alias := private.Name("acme/secret", "", true)
+	private.Name("acme/secret", "42", true)
+	for set, want := range map[string]bool{
+		"acme/secret": true,
+		"Secret":      true,
+		"acme/other":  false,
+		"":            false,
+	} {
+		skipped := pluginutil.ReadSkippedRepos(map[string]any{"plugin_x_skipped": set}, "plugin_x_skipped")
+		if got := pluginutil.RepoSkipped(private, alias, skipped); got != want {
+			t.Errorf("RepoSkipped(%q, skipped %q) = %v, want %v", alias, set, got, want)
+		}
+	}
+	if !pluginutil.RepoSkipped(private, "acme/site", pluginutil.ReadSkippedRepos(map[string]any{"plugin_x_skipped": "site"}, "plugin_x_skipped")) {
+		t.Error("public acme/site not skipped by name")
 	}
 }

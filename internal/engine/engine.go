@@ -17,6 +17,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/core"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/render"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
@@ -163,6 +164,14 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 	// (req.Account == AccountRepository); the Provider uses it to
 	// switch the Repositories/RepositorySummary accessors over to the
 	// single-repo synthesized result.
+	// Private repositories are named by their alias where repository
+	// data is fetched, so no plugin, output or log sees their names
+	// unless config_private_repositories is "show".
+	privateMode, _ := inputs["config_private_repositories"].(string)
+	private := privacy.New(privacy.ParseMode(privateMode))
+	data.SetPrivateRepos(private)
+	logger := private.Logger(deps.Logger)
+
 	repoInput := repoFromInputs(inputs)
 	providerRepo := ""
 	if data.Account == plugins.AccountRepository {
@@ -173,13 +182,14 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		providerRepo,
 		deps.GraphQL,
 		deps.REST,
-		deps.Logger,
+		logger,
 		dataprovider.Options{
 			// repositories_skip_private (#656) is a cross-plugin filter
 			// honoured by the account-wide paging fetch in fetch.go.
 			// Repo-mode (synthesizeRepoResult) bypasses it.
 			SkipPrivate:  pluginutil.TruthyInput(inputs, "repositories_skip_private"),
 			IncludeForks: pluginutil.TruthyInput(inputs, "repositories_forks"),
+			PrivateRepos: private,
 		},
 	)
 
@@ -195,7 +205,7 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 
 	pc := &plugins.PluginContext{
 		Inputs:     inputs,
-		Logger:     deps.Logger,
+		Logger:     logger,
 		HTTPClient: deps.HTTPClient,
 		REST:       deps.REST,
 		GraphQL:    deps.GraphQL,

@@ -1,6 +1,7 @@
 package activity_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/activity"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/testutil/eventfeed"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
@@ -408,7 +410,7 @@ func TestRun_VisibilityFilter(t *testing.T) {
 	if len(r.Events) != 1 {
 		t.Fatalf("Events len = %d, want 1; %+v", len(r.Events), r.Events)
 	}
-	if r.Events[0].Repo != "octocat/priv" {
+	if r.Events[0].Repo != "(private)" {
 		t.Errorf("expected private repo only; got %s", r.Events[0].Repo)
 	}
 	if r.Events[0].Visibility != activity.VisibilityPrivate {
@@ -936,5 +938,55 @@ func TestRun_Days(t *testing.T) {
 		if got := len(out.(*activity.Result).Events); got != tc.want {
 			t.Errorf("days %d: %d events, want %d", tc.days, got, tc.want)
 		}
+	}
+}
+
+// TestRun_PrivateEventNamedByAlias asserts an event of a private
+// repository is shown under its alias, its PR diff stats are fetched by
+// the repository's ID, and the JSON leaves it out under omit.
+func TestRun_PrivateEventNamedByAlias(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	event := prEvSummaryOnly("octocat/secret", now.Add(-1*time.Hour), false, 42)
+	event.Repo.ID = 77
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(event))
+	mux.OnBody("/repositories/77/pulls/42", http.StatusOK, prDetail(34, 5, 2))
+	out, err := activity.Plugin.Run(context.Background(), newPC(t, mux, nil))
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*activity.Result)
+	if len(result.Events) != 1 || result.Events[0].Repo != "(private 77)" {
+		t.Fatalf("Events = %+v, want one under (private 77)", result.Events)
+	}
+	if result.Events[0].Files == nil || result.Events[0].Files.Changed != 2 {
+		t.Errorf("Files = %+v, want the stats from /repositories/77/pulls/42", result.Events[0].Files)
+	}
+	if omitted := result.ForJSON(privacy.Omit).(*activity.Result); len(omitted.Events) != 0 {
+		t.Errorf("omit: Events = %+v, want none", omitted.Events)
+	}
+}
+
+// TestRun_WarnsOnEventWithoutRepoID asserts an event whose repository
+// has no ID is warned about, a private one by its alias only.
+func TestRun_WarnsOnEventWithoutRepoID(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	site := ev("PushEvent", "octocat/site", now.Add(-2*time.Hour), true)
+	site.Repo.ID = 5
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(
+		ev("PushEvent", "octocat/secret", now.Add(-1*time.Hour), false),
+		site,
+	))
+	pc := newPC(t, mux, nil)
+	var out bytes.Buffer
+	pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, slog.New(slog.NewTextHandler(&out, nil)), dataprovider.Options{})
+	if _, err := activity.Plugin.Run(context.Background(), pc); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := out.String(); strings.Count(got, "events: GitHub gave no repository ID") != 1 || !strings.Contains(got, "repo=(private)") || strings.Contains(got, "octocat/") {
+		t.Errorf("warnings = %s, want one for (private) only", got)
 	}
 }

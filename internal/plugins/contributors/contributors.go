@@ -9,7 +9,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/url"
 	"slices"
 	"sort"
 	"strings"
@@ -94,20 +93,20 @@ func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		list := fallbackList(r, in.ignored)
 		statsPending := false
 		if pc.REST != nil {
-			loaded, status := fetchContributorStats(ctx, pc, r.Owner, r.Name, in.ignored)
+			loaded, status := fetchContributorStats(ctx, pc, r.RESTPath(), in.ignored)
 			switch status {
 			case statsStatusOK:
 				list = loaded
 			case statsStatusPending:
-				if fallback, ok := fetchContributorList(ctx, pc, r.Owner, r.Name, in.ignored); ok {
+				if fallback, ok := fetchContributorList(ctx, pc, r.RESTPath(), in.ignored); ok {
 					list = fallback
 				}
 				statsPending = true
 			case statsStatusFailed:
-				if fallback, ok := fetchContributorList(ctx, pc, r.Owner, r.Name, in.ignored); ok {
+				if fallback, ok := fetchContributorList(ctx, pc, r.RESTPath(), in.ignored); ok {
 					list = fallback
 				}
-				pc.Data.AppendError(fmt.Errorf("contributors: /stats/contributors unavailable for %s/%s (stats fetch failed)", r.Owner, r.Name))
+				pc.Data.AppendError(fmt.Errorf("contributors: /stats/contributors unavailable for %s (stats fetch failed)", r.NameWithOwner()))
 			}
 		}
 		var categories []Category
@@ -155,9 +154,14 @@ func (p *contributorsPlugin) categories(ctx context.Context, pc *plugins.PluginC
 		logins = append(logins, c.Login)
 	}
 	url := "https://github.com/" + r.Owner + "/" + r.Name + ".git"
+	// A private repository is named by its alias; the provider
+	// recorded where to clone it.
+	if privateURL := pc.Data.PrivateRepos().CloneURL(r.Name); privateURL != "" {
+		url = privateURL
+	}
 	categories, err := categorize(ctx, p.clone, url, logins, specs)
 	if err != nil {
-		pc.Data.AppendError(fmt.Errorf("contributors: categories of %s/%s: %w", r.Owner, r.Name, err))
+		pc.Data.AppendError(fmt.Errorf("contributors: categories of %s: %w", r.NameWithOwner(), err))
 		return nil
 	}
 	return categories
@@ -175,18 +179,15 @@ type rawContributor struct {
 // contributors.
 const contributorsMaxPages = 10
 
-func fetchContributorList(ctx context.Context, pc *plugins.PluginContext, owner, repo string, ignored map[string]struct{}) ([]Contributor, bool) {
-	if pc == nil || pc.REST == nil {
+func fetchContributorList(ctx context.Context, pc *plugins.PluginContext, base string, ignored map[string]struct{}) ([]Contributor, bool) {
+	if pc == nil || pc.REST == nil || base == "" {
 		return nil, false
 	}
 	out := make([]Contributor, 0)
 	page := 1
 	morePages := false
 	for p := 0; p < contributorsMaxPages; p++ {
-		path := fmt.Sprintf(
-			"/repos/%s/%s/contributors?per_page=100&anon=true&page=%d",
-			url.PathEscape(owner), url.PathEscape(repo), page,
-		)
+		path := fmt.Sprintf("%s/contributors?per_page=100&anon=true&page=%d", base, page)
 		body, resp, err := pc.REST.Get(ctx, path, nil)
 		if err != nil || resp == nil || resp.StatusCode != http.StatusOK {
 			return nil, false
@@ -308,8 +309,11 @@ var sleepFn = func(ctx context.Context, d time.Duration) {
 	}
 }
 
-func fetchContributorStats(ctx context.Context, pc *plugins.PluginContext, owner, repo string, ignored map[string]struct{}) ([]Contributor, statsStatus) {
-	path := fmt.Sprintf("/repos/%s/%s/stats/contributors", url.PathEscape(owner), url.PathEscape(repo))
+func fetchContributorStats(ctx context.Context, pc *plugins.PluginContext, base string, ignored map[string]struct{}) ([]Contributor, statsStatus) {
+	if base == "" {
+		return nil, statsStatusFailed
+	}
+	path := base + "/stats/contributors"
 
 	var body []byte
 	for attempt := 0; ; attempt++ {
