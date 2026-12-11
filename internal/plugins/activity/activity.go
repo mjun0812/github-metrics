@@ -204,7 +204,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		if !matchesVisibility(vis, in.visibility) {
 			continue
 		}
-		if !raw.CreatedAt.IsZero() && raw.CreatedAt.Before(cutoff) {
+		if in.days > 0 && !raw.CreatedAt.IsZero() && raw.CreatedAt.Before(cutoff) {
 			continue
 		}
 		ae := ActivityEvent{
