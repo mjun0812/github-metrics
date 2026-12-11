@@ -17,6 +17,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/core"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/render"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
@@ -111,7 +112,7 @@ type Deps struct {
 }
 
 // Compute drives a single end-to-end run.
-func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
+func Compute(ctx context.Context, req Request, deps Deps) (result *Result, retErr error) {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
@@ -163,6 +164,19 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 	// (req.Account == AccountRepository); the Provider uses it to
 	// switch the Repositories/RepositorySummary accessors over to the
 	// single-repo synthesized result.
+	// Private repositories are named by their alias where repository
+	// data is fetched, so no plugin, output or log sees their names
+	// unless config_private_repository_id is "slug".
+	privateMode, _ := inputs["config_private_repository_id"].(string)
+	private := privacy.New(privacy.ParseMode(privateMode))
+	private.SetJSONPrivate(pluginutil.TruthyInput(inputs, "plugin_repositories_indepth_json_private"))
+	data.SetPrivateRepos(private)
+	private.SetLogger(deps.Logger)
+	logger := private.Logger(deps.Logger)
+	// An error returned from here on is passed through the record, as
+	// the caller logs it.
+	defer func() { retErr = private.Error(retErr) }()
+
 	repoInput := repoFromInputs(inputs)
 	providerRepo := ""
 	if data.Account == plugins.AccountRepository {
@@ -173,13 +187,14 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		providerRepo,
 		deps.GraphQL,
 		deps.REST,
-		deps.Logger,
+		logger,
 		dataprovider.Options{
 			// repositories_skip_private (#656) is a cross-plugin filter
 			// honoured by the account-wide paging fetch in fetch.go.
 			// Repo-mode (synthesizeRepoResult) bypasses it.
 			SkipPrivate:  pluginutil.TruthyInput(inputs, "repositories_skip_private"),
 			IncludeForks: pluginutil.TruthyInput(inputs, "repositories_forks"),
+			PrivateRepos: private,
 		},
 	)
 
@@ -195,7 +210,7 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 
 	pc := &plugins.PluginContext{
 		Inputs:     inputs,
-		Logger:     deps.Logger,
+		Logger:     logger,
 		HTTPClient: deps.HTTPClient,
 		REST:       deps.REST,
 		GraphQL:    deps.GraphQL,
@@ -253,7 +268,7 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 	// organization / repository via the shared singleflight cache.
 	pcPartial := &templates.PartialContext{
 		Inputs:   pc.Inputs,
-		Logger:   deps.Logger,
+		Logger:   logger,
 		Data:     data,
 		Provider: provider,
 	}

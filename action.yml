@@ -110,6 +110,11 @@ inputs:
     default: '0, 8 + 11%'
     required: false
 
+  config_private_repository_id:
+    description: 'Private repository ID'
+    default: 'github_id'
+    required: false
+
   config_rate_limit_guard:
     description: 'Startup rate-limit gate'
     default: 'off'
@@ -626,6 +631,11 @@ inputs:
 
   plugin_repositories_forks:
     description: 'Include repositories forks'
+    default: 'no'
+    required: false
+
+  plugin_repositories_indepth_json_private:
+    description: 'Private repositories in the JSON'
     default: 'no'
     required: false
 

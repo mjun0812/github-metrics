@@ -77,7 +77,11 @@ func dispatchOutput(
 		// stages; here we keep an empty slice so the chain is
 		// observable but a no-op.
 		decorated, stageErrs := render.Apply(buildPipelineStages(ctx, req.Inputs, imageFetcher(deps)), rendered)
+		// Names of private repositories that reached the image are
+		// replaced by their aliases (privacy.Repos.Text).
+		decorated = data.PrivateRepos().Text(decorated)
 		for _, e := range stageErrs {
+			e = data.PrivateRepos().Error(e)
 			deps.Logger.Warn("engine: pipeline stage error", "err", e)
 			if res != nil {
 				res.Errors = append(res.Errors, e)

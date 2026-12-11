@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Marshal serializes the populated Data structure into the upstream-
@@ -32,9 +34,16 @@ func Marshal(data *plugins.Data) ([]byte, error) {
 // maps with non-string keys → [{key,value}] arrays, sets → sorted
 // slices). Cycles in Data.Plugins[*] are replaced with the literal
 // string "[Circular]" so the call never panics on pathological inputs.
+// Names of private repositories that reached it are replaced by their
+// aliases (privacy.Repos.JSON), and the entries of private repositories
+// are left out unless plugin_repositories_indepth_json_private is on.
 func MarshalWithProvider(ctx context.Context, data *plugins.Data, provider plugins.Provider) ([]byte, error) {
 	out := buildEnvelope(ctx, data, provider)
-	return json.Marshal(out)
+	body, err := json.Marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(data.PrivateRepos().JSON(string(body))), nil
 }
 
 // buildEnvelope assembles the top-level JSON shape from Data. Each
@@ -141,27 +150,58 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 
 	plugins := map[string]any{}
 	for name, raw := range data.Plugins {
-		v := cd.normalize(raw)
+		normalized := cd.normalize(pluginForJSON(raw, data.PrivateRepos()))
 		// A plugin whose result has no published fields adds nothing.
-		if m, ok := v.(map[string]any); ok && len(m) == 0 {
+		if fields, ok := normalized.(map[string]any); ok && len(fields) == 0 {
 			continue
 		}
-		plugins[name] = v
+		plugins[name] = normalized
 	}
 	envelope["plugins"] = plugins
 
 	errs := make([]map[string]string, 0, len(data.Errors)+1)
+	private := data.PrivateRepos()
 	for _, e := range data.Errors {
 		if e == nil {
 			continue
 		}
-		errs = append(errs, map[string]string{"error": e.Error()})
+		errs = append(errs, map[string]string{"error": errorForJSON(private, e.Error())})
 	}
 	if data.Config.Timezone.Error != nil {
 		errs = append(errs, map[string]string{"error": data.Config.Timezone.Error.Error()})
 	}
 	envelope["errors"] = errs
 	return envelope
+}
+
+// pluginForJSON returns the plugin result to write: without its
+// entries per private repository unless private keeps them
+// (privacy.Repos.JSONPrivate).
+func pluginForJSON(raw any, private *privacy.Repos) any {
+	if result, ok := raw.(plugins.PrivateRepositoriesJSON); ok && !private.JSONPrivate() {
+		return result.ForJSON(private)
+	}
+	return raw
+}
+
+// errorForJSON returns the message to write for a top-level error.
+// Unless private keeps the entries of private repositories
+// (privacy.Repos.JSONPrivate), a message that names one keeps only its
+// leading plugin name, so the failure is still reported without the
+// repository's name or alias or the commits it names.
+func errorForJSON(private *privacy.Repos, message string) string {
+	if private.JSONPrivate() {
+		return message
+	}
+	message = private.Text(message)
+	if !private.MentionsPrivate(message) {
+		return message
+	}
+	const generic = "failed for a private repository"
+	if source, _, found := strings.Cut(message, ": "); found && !private.MentionsPrivate(source) {
+		return source + ": " + generic
+	}
+	return generic
 }
 
 // userToMap renders the User in upstream's data.user shape: scalar
@@ -283,7 +323,7 @@ func repoToMap(r *plugins.Repo) map[string]any {
 		"owner":                      r.Owner,
 		"owner_avatar":               r.OwnerAvatar,
 		"name":                       r.Name,
-		"name_with_owner":            r.Owner + "/" + r.Name,
+		"name_with_owner":            r.NameWithOwner(),
 		"description":                r.Description,
 		"stargazers":                 r.Stargazers,
 		"forks":                      r.Forks,

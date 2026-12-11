@@ -6,8 +6,10 @@ query UserStarredRepositories($login: String!, $first: Int!) {
         starredAt
         node {
           nameWithOwner
+          fullDatabaseId
           description
           url
+          isPrivate
           isFork
           stargazerCount
           forkCount

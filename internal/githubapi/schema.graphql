@@ -11,6 +11,7 @@
 # Refreshing against a live GitHub schema is left as a follow-up (T035+;
 # `gh api graphql -F query=@introspection.graphql`).
 
+scalar BigInt
 scalar DateTime
 scalar URI
 
@@ -232,6 +233,7 @@ type RepositoryConnection {
 
 type Repository {
   databaseId: Int
+  fullDatabaseId: BigInt
   id: ID!
   name: String!
   nameWithOwner: String!

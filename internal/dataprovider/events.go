@@ -139,6 +139,10 @@ func (p *Provider) fetchEventsPage(ctx context.Context, feed *eventsFeed) error 
 				p.logger.Warn("dataprovider: undocumented event type; treating it as Other", "type", e.Type)
 			}
 		}
+		// As for the repositories it returns, the Provider names the
+		// repository of an event that is not public by its alias.
+		ev.Repo.Redact(p.private, ev.Public)
+		plugins.WarnMissingDatabaseID(p.logger, "events", ev.Repo.Name, ev.Repo.DatabaseID())
 		feed.list = append(feed.list, ev)
 	}
 	feed.pages++
@@ -153,6 +157,7 @@ type rawEvent struct {
 	CreatedAt time.Time `json:"created_at"`
 	Public    bool      `json:"public"`
 	Repo      struct {
+		ID   int64  `json:"id"`
 		Name string `json:"name"`
 	} `json:"repo"`
 	Payload struct {
@@ -191,7 +196,7 @@ func (e rawEvent) event() (plugins.Event, bool) {
 	t, known := plugins.ParseEventType(e.Type)
 	out := plugins.Event{
 		Type:      t,
-		Repo:      plugins.EventRepo{Name: e.Repo.Name},
+		Repo:      plugins.EventRepo{ID: e.Repo.ID, Name: e.Repo.Name},
 		CreatedAt: e.CreatedAt,
 		Public:    e.Public,
 		BeforeSHA: e.Payload.Before,

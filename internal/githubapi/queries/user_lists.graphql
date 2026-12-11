@@ -12,6 +12,7 @@ query UserLists($login: String!, $listsFirst: Int!, $itemsFirst: Int!) {
             __typename
             ... on Repository {
               nameWithOwner
+              fullDatabaseId
               description
               isPrivate
               stargazerCount

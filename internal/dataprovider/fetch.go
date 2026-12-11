@@ -293,7 +293,9 @@ func (p *Provider) synthesizeRepoResult(ctx context.Context) (*repoResult, error
 		return &repoResult{repos: nil, summary: &plugins.ComputedRepositories{}}, nil
 	}
 	syntheticRepo := plugins.Repository{
-		NameWithOwner: r.Owner + "/" + r.Name,
+		NameWithOwner: r.NameWithOwner(),
+		DatabaseID:    r.DatabaseID,
+		Visibility:    visibilityFromIsPrivate(r.IsPrivate),
 		Description:   r.Description,
 		Stars:         r.Stargazers,
 		Forks:         r.Forks,
@@ -408,7 +410,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			if p.skipPrivate && node.IsPrivate {
 				continue
 			}
-			repo := repositoryFromUserNode(node)
+			repo := p.redact(repositoryFromUserNode(node))
 			state.all = append(state.all, repo)
 			// repositories_forks: as upstream's base fetch, forks stay out
 			// of the list and every total unless the input is set.
@@ -478,7 +480,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 		if p.skipPrivate && node.IsPrivate {
 			continue
 		}
-		repo := repositoryFromOrgNode(node)
+		repo := p.redact(repositoryFromOrgNode(node))
 		state.all = append(state.all, repo)
 		// repositories_forks: as upstream's base fetch, forks stay out
 		// of the list and every total unless the input is set.

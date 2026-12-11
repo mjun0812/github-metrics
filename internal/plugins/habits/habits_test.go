@@ -133,13 +133,13 @@ func TestRun_NonPushFiltered(t *testing.T) {
 }
 
 func repoEv(repo string, when time.Time) eventfeed.Event {
-	return eventfeed.Event{Type: "PushEvent", Repo: eventfeed.Repo{Name: repo}, CreatedAt: when.UTC()}
+	return eventfeed.Event{Type: "PushEvent", Repo: eventfeed.Repo{Name: repo}, CreatedAt: when.UTC(), Public: true}
 }
 
 // pushTo renders a PushEvent to octocat/repo carrying payload.
 func pushTo(when time.Time, payload eventfeed.Payload) string {
 	return eventfeed.Feed(eventfeed.Event{
-		Type: "PushEvent", Repo: eventfeed.Repo{Name: "octocat/repo"}, CreatedAt: when, Payload: &payload,
+		Type: "PushEvent", Repo: eventfeed.Repo{Name: "octocat/repo"}, CreatedAt: when, Public: true, Payload: &payload,
 	})
 }
 

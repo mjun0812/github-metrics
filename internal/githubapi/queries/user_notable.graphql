@@ -25,6 +25,7 @@ query UserNotable(
         endCursor
       }
       nodes {
+        fullDatabaseId
         nameWithOwner
         description
         url

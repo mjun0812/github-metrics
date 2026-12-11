@@ -17,9 +17,11 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // countingTransport is a tiny http.RoundTripper that tallies hits
@@ -403,6 +405,7 @@ const userRepositoriesResponseBody = `{
         "nodes": [
           {
             "databaseId": 1,
+            "fullDatabaseId": "1",
             "id": "R1",
             "name": "alpha",
             "nameWithOwner": "octocat/alpha",
@@ -428,6 +431,7 @@ const userRepositoriesResponseBody = `{
           },
           {
             "databaseId": 2,
+            "fullDatabaseId": "2",
             "id": "R2",
             "name": "beta",
             "nameWithOwner": "octocat/beta",
@@ -571,6 +575,40 @@ func TestProvider_Forks(t *testing.T) {
 			t.Errorf("include=%v: count %d stars %d issues %d forked %d; want %d %d %d %d",
 				tc.include, summary.Count, summary.Stargazers, summary.Issues, summary.Forked, tc.count, tc.stars, tc.issues, tc.forked)
 		}
+	}
+}
+
+// TestProvider_Repositories_CarriesDatabaseID asserts each repository,
+// forks included, keeps its GitHub ID, which the JSON output names a
+// private repository by.
+func TestProvider_Repositories_CarriesDatabaseID(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", userRepositoriesResponseBody)
+	repos, err := newProviderWith(t, tr).AllRepositories(context.Background())
+	if err != nil {
+		t.Fatalf("AllRepositories: %v", err)
+	}
+	if len(repos) != 2 || repos[0].DatabaseID != "1" || repos[1].DatabaseID != "2" {
+		t.Errorf("Repositories = %+v, want DatabaseID 1 and 2", repos)
+	}
+}
+
+// TestProvider_Repositories_WithoutFullDatabaseID asserts a repository
+// GitHub returns no fullDatabaseId for has an empty DatabaseID, which the
+// JSON output leaves out under redact.
+func TestProvider_Repositories_WithoutFullDatabaseID(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", strings.ReplaceAll(userRepositoriesResponseBody, `"fullDatabaseId": "1",`, `"fullDatabaseId": null,`))
+	repos, err := newProviderWith(t, tr).AllRepositories(context.Background())
+	if err != nil {
+		t.Fatalf("AllRepositories: %v", err)
+	}
+	if len(repos) != 2 || repos[0].DatabaseID != "" || repos[1].DatabaseID != "2" {
+		t.Errorf("Repositories = %+v, want DatabaseID \"\" and 2", repos)
 	}
 }
 
@@ -734,6 +772,7 @@ const repositorySecretResponseBody = `{
   "data": {
     "repository": {
       "databaseId": 9001,
+      "fullDatabaseId": "9001",
       "name": "secret",
       "nameWithOwner": "octocat/secret",
       "description": "private repo, explicitly requested",
@@ -742,6 +781,7 @@ const repositorySecretResponseBody = `{
       "stargazerCount": 7,
       "forkCount": 0,
       "isArchived": false,
+      "isPrivate": true,
       "watchers": {"totalCount": 0},
       "languages": null,
       "deployments": {"totalCount": 0},
@@ -873,8 +913,11 @@ func TestProvider_SkipPrivate_RepoModeBypassesFilter(t *testing.T) {
 	if got, want := len(repos), 1; got != want {
 		t.Fatalf("len(Repositories) = %d, want %d (repo-mode must bypass skipPrivate)", got, want)
 	}
-	if got, want := repos[0].NameWithOwner, "octocat/secret"; got != want {
+	if got, want := repos[0].NameWithOwner, "(private 9001)"; got != want {
 		t.Errorf("NameWithOwner = %q, want %q", got, want)
+	}
+	if got, want := repos[0].Visibility, "private"; got != want {
+		t.Errorf("Visibility = %q, want %q", got, want)
 	}
 
 	summary, err := p.RepositorySummary(context.Background())
@@ -886,6 +929,22 @@ func TestProvider_SkipPrivate_RepoModeBypassesFilter(t *testing.T) {
 	}
 	if got, want := summary.Count, 1; got != want {
 		t.Errorf("Count = %d, want %d (single synthesized repo)", got, want)
+	}
+}
+
+// TestProvider_RepoMode_CarriesDatabaseID asserts the repository-mode
+// target keeps its GitHub ID, which the JSON output names a private
+// repository by.
+func TestProvider_RepoMode_CarriesDatabaseID(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("Repository", repositorySecretResponseBody)
+	repos, err := newProviderWithRepo(t, "secret", tr).Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	if len(repos) != 1 || repos[0].DatabaseID != "9001" {
+		t.Errorf("Repositories = %+v, want one with DatabaseID 9001", repos)
 	}
 }
 
@@ -1083,5 +1142,191 @@ func TestProvider_CommitCalendar_MergesWindows(t *testing.T) {
 	}
 	if cal.TotalContributions != 5*calls {
 		t.Errorf("TotalContributions = %d, want %d (sum of per-day counts)", cal.TotalContributions, 5*calls)
+	}
+}
+
+// TestProvider_PrivateRepositoriesNamedByAlias asserts the account-wide
+// paging fetch names each private repository by its alias, without its
+// URL or description, and records it so its name is redacted elsewhere.
+func TestProvider_PrivateRepositoriesNamedByAlias(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", strings.Replace(userRepositoriesSkipPrivateFixture,
+		`"databaseId": 2,`, `"databaseId": 2, "fullDatabaseId": "2",`, 1))
+	private := privacy.New(privacy.GitHubID)
+	repos, err := newProviderWithOpts(t, tr, dataprovider.Options{PrivateRepos: private}).Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	var aliased *plugins.Repository
+	for idx := range repos {
+		if strings.Contains(repos[idx].NameWithOwner, "octocat/priv") {
+			t.Errorf("private repository named: %+v", repos[idx])
+		}
+		if repos[idx].NameWithOwner == "(private 2)" {
+			aliased = &repos[idx]
+		}
+	}
+	if aliased == nil {
+		t.Fatalf("Repositories = %+v, want one under (private 2)", repos)
+	}
+	if aliased.URL != "" || aliased.Description != "" {
+		t.Errorf("aliased repository keeps URL %q, description %q", aliased.URL, aliased.Description)
+	}
+	if got := private.CloneURL("(private 2)"); got != "https://example.invalid/priv-a.git" {
+		t.Errorf("CloneURL = %q", got)
+	}
+	if got := private.Text("octocat/priv-a failed"); got != "(private 2) failed" {
+		t.Errorf("Text = %q, want the name recorded", got)
+	}
+}
+
+// restPathTransport answers GraphQL through graphql and records the
+// path of each REST request, answering it with an empty list.
+type restPathTransport struct {
+	graphql *countingTransport
+	mu      sync.Mutex
+	paths   []string
+}
+
+func (transport *restPathTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Method == http.MethodPost {
+		return transport.graphql.RoundTrip(req)
+	}
+	transport.mu.Lock()
+	transport.paths = append(transport.paths, req.URL.Path)
+	transport.mu.Unlock()
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(`[]`)),
+		Request:    req,
+	}, nil
+}
+
+// TestProvider_RepoModePrivateUsesID asserts the repository template's
+// private repository is named by its alias and its REST calls use its
+// ID, not its name.
+func TestProvider_RepoModePrivateUsesID(t *testing.T) {
+	t.Parallel()
+	transport := &restPathTransport{graphql: newCountingTransport()}
+	transport.graphql.setResponse("Repository", repositorySecretResponseBody)
+	opts := httpx.Options{Transport: transport, DisableRetries: true}
+	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", opts)
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	rest, err := githubapi.NewREST(config.NewToken("ghp_test"), "", opts)
+	if err != nil {
+		t.Fatalf("NewREST: %v", err)
+	}
+	private := privacy.New(privacy.GitHubID)
+	repo, err := dataprovider.New("octocat", "secret", gql, rest, nil, dataprovider.Options{PrivateRepos: private}).Repo(context.Background())
+	if err != nil {
+		t.Fatalf("Repo: %v", err)
+	}
+	if repo.NameWithOwner() != "(private 9001)" || repo.Description != "" || repo.Owner != "" || repo.OwnerAvatar != "" {
+		t.Errorf("Repo = %q, description %q, owner %q, avatar %q; want (private 9001) without description or owner",
+			repo.NameWithOwner(), repo.Description, repo.Owner, repo.OwnerAvatar)
+	}
+	if len(transport.paths) == 0 {
+		t.Fatal("no REST requests")
+	}
+	for _, path := range transport.paths {
+		if !strings.HasPrefix(path, "/repositories/9001/") {
+			t.Errorf("REST path %q, want it under /repositories/9001/", path)
+		}
+	}
+}
+
+// TestProvider_WarnsOnMissingDatabaseID asserts the provider warns for
+// each repository GitHub gave no ID for, naming a private one only by
+// its alias.
+func TestProvider_WarnsOnMissingDatabaseID(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", userRepositoriesSkipPrivateFixture)
+	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{Transport: tr, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	var out bytes.Buffer
+	private := privacy.New(privacy.GitHubID)
+	logger := private.Logger(slog.New(slog.NewTextHandler(&out, nil)))
+	provider := dataprovider.New("octocat", "", gql, nil, logger, dataprovider.Options{PrivateRepos: private})
+	repos, err := provider.Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	warnings := strings.Count(out.String(), "GitHub gave no repository ID")
+	if warnings != len(repos) {
+		t.Errorf("warnings = %d, want one per repository (%d): %s", warnings, len(repos), out.String())
+	}
+	if !strings.Contains(out.String(), `repo="(private #`) || strings.Contains(out.String(), "octocat/priv") {
+		t.Errorf("warnings name a private repository: %s", out.String())
+	}
+}
+
+// fixedResponseTransport answers every request with status and body.
+type fixedResponseTransport struct {
+	status int
+	body   string
+}
+
+func (transport fixedResponseTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: transport.status,
+		Header:     http.Header{"Content-Type": []string{"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(transport.body)),
+		Request:    req,
+	}, nil
+}
+
+// TestProvider_RepoModeFirstLookupErrorWithheld asserts a failed first
+// lookup of the repository template's repository does not name it while
+// names are hidden, and is classified as an input or retryable error as
+// it is under Slug, where it names the repository.
+func TestProvider_RepoModeFirstLookupErrorWithheld(t *testing.T) {
+	t.Parallel()
+	cases := map[string]fixedResponseTransport{
+		"not found":     {http.StatusOK, `{"data":{"repository":null}}`},
+		"graphql error": {http.StatusOK, `{"data":{"repository":null},"errors":[{"type":"NOT_FOUND","message":"Could not resolve to a Repository with the name 'octocat/secret'."}]}`},
+		"server error":  {http.StatusBadGateway, `{"message":"bad gateway octocat/secret"}`},
+	}
+	for name, transport := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			lookup := func(mode privacy.Mode) error {
+				gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{Transport: transport, DisableRetries: true})
+				if err != nil {
+					t.Fatalf("NewGraphQL: %v", err)
+				}
+				_, err = dataprovider.New("octocat", "secret", gql, nil, nil,
+					dataprovider.Options{PrivateRepos: privacy.New(mode)}).Repo(context.Background())
+				if err == nil {
+					t.Fatalf("%s: Repo succeeded, want an error", mode)
+				}
+				return err
+			}
+			shown := lookup(privacy.Slug)
+			if !strings.Contains(shown.Error(), "octocat/secret") {
+				t.Errorf("Slug: error %q, want it to name the repository", shown)
+			}
+			var shownInput *xerrors.InputError
+			var shownRetry *xerrors.RetryableError
+			for _, mode := range []privacy.Mode{privacy.GitHubID, privacy.Random} {
+				hidden := lookup(mode)
+				if strings.Contains(hidden.Error(), "secret") || !strings.Contains(hidden.Error(), "config_private_repository_id") {
+					t.Errorf("%s: error %q, want it neither to name the repository nor to lack the hint", mode, hidden)
+				}
+				var input *xerrors.InputError
+				var retry *xerrors.RetryableError
+				if errors.As(hidden, &input) != errors.As(shown, &shownInput) || errors.As(hidden, &retry) != errors.As(shown, &shownRetry) {
+					t.Errorf("%s: error %q classified unlike %q under Slug", mode, hidden, shown)
+				}
+			}
+		})
 	}
 }

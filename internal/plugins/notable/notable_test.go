@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/notable"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
@@ -657,6 +659,7 @@ const notableGraphQLMixedVisibilityBody = `{
             "pullRequests": { "totalCount": 200 }
           },
           {
+            "fullDatabaseId": "77",
             "nameWithOwner": "acme/secret-tool",
             "description": "Internal tool",
             "url": "https://github.com/acme/secret-tool",
@@ -722,3 +725,162 @@ const notableGraphQLIndepthBody = `{
     }
   }
 }`
+
+// TestRun_ForJSONHidesPrivateContributions asserts a private
+// contribution is named by its alias, without its owner or
+// description, from the GraphQL response on, and that the JSON output
+// leaves it out.
+func TestRun_ForJSONHidesPrivateContributions(t *testing.T) {
+	t.Parallel()
+	result, _ := runWithGraphQL(t, map[string]any{
+		"user":                        "octocat",
+		"plugin_notable":              true,
+		"plugin_notable_repositories": true,
+	}, notableGraphQLMixedVisibilityBody)
+
+	if len(result.List) != 2 {
+		t.Fatalf("List = %+v, want 2 entries", result.List)
+	}
+	secret := result.List[1]
+	if secret.Name != "(private 77)" || secret.Repo != "(private 77)" || secret.Title != "(private 77)" || secret.Description != "" || secret.Login != "" || secret.AvatarURL != "" {
+		t.Errorf("private entry = %+v, want it under (private 77) without owner, avatar or description", secret)
+	}
+	if result.List[0].Name != "huggingface/accelerate" {
+		t.Errorf("public entry Name = %q, want huggingface/accelerate", result.List[0].Name)
+	}
+	omitted := result.ForJSON(privacy.New(privacy.GitHubID)).(*notable.Result)
+	if len(omitted.List) != 1 || omitted.List[0].Name != "huggingface/accelerate" {
+		t.Errorf("ForJSON: List = %+v, want only huggingface/accelerate", omitted.List)
+	}
+}
+
+// TestRun_PrivateContributionWithoutID asserts a private contribution
+// GitHub returns no fullDatabaseId for is still not named.
+func TestRun_PrivateContributionWithoutID(t *testing.T) {
+	t.Parallel()
+	body := strings.ReplaceAll(notableGraphQLMixedVisibilityBody, `"fullDatabaseId": "77",`, "")
+	result, _ := runWithGraphQL(t, map[string]any{
+		"user":                        "octocat",
+		"plugin_notable":              true,
+		"plugin_notable_repositories": true,
+	}, body)
+	if len(result.List) != 2 || result.List[1].Name != "(private)" {
+		t.Errorf("List = %+v, want the private entry under (private)", result.List)
+	}
+}
+
+// TestRun_PrivateRepositoryNotGroupedUnderOwner asserts a private
+// repository shown under its alias has an entry of its own, without its
+// owner, apart from the owner's entry for its public repository, which
+// the JSON keeps.
+func TestRun_PrivateRepositoryNotGroupedUnderOwner(t *testing.T) {
+	t.Parallel()
+	body := notableBody(notableNode("77", "acme/secret-tool", true, 5), notableNode("78", "acme/open-tool", false, 9))
+	result, _ := runWithGraphQL(t, map[string]any{"user": "octocat", "plugin_notable": true}, body)
+	if len(result.List) != 2 {
+		t.Fatalf("List = %+v, want a private entry and an acme entry", result.List)
+	}
+	secret, owner := result.List[0], result.List[1]
+	if secret.Name != "(private 77)" || secret.Login != "" || secret.AvatarURL != "" || secret.StargazerCount != 5 {
+		t.Errorf("private entry = %+v, want (private 77) without owner", secret)
+	}
+	if owner.Name != "acme" || owner.Repo != "acme/open-tool" || owner.StargazerCount != 9 || owner.ForkCount != 90 {
+		t.Errorf("owner entry = %+v, want acme shown for acme/open-tool with its counts", owner)
+	}
+	omitted := result.ForJSON(privacy.New(privacy.GitHubID)).(*notable.Result)
+	if len(omitted.List) != 1 || omitted.List[0].Name != "acme" {
+		t.Errorf("ForJSON: List = %+v, want only the acme entry", omitted.List)
+	}
+}
+
+// TestRun_OwnerShownForItsPublicRepository asserts that when private
+// repositories are shown, an owner the user contributed to in a private
+// and then a public repository is shown for the public one, and is kept
+// in the JSON.
+func TestRun_OwnerShownForItsPublicRepository(t *testing.T) {
+	t.Parallel()
+	body := notableBody(notableNode("77", "acme/secret-tool", true, 5), notableNode("78", "acme/open-tool", false, 9))
+	gql := mocks.NewGraphQLMux(t)
+	gql.OnBody("UserNotable", 200, body)
+	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(map[string]any{"user": "octocat", "plugin_notable": true}))
+	private := privacy.New(privacy.Slug)
+	pc.Data.SetPrivateRepos(private)
+	out, err := notable.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*notable.Result)
+	if len(result.List) != 1 {
+		t.Fatalf("List = %+v, want one acme entry", result.List)
+	}
+	entry := result.List[0]
+	if entry.Name != "acme" || entry.Repo != "acme/open-tool" || entry.Description != "about acme/open-tool" || entry.StargazerCount != 9 || entry.ForkCount != 90 {
+		t.Errorf("entry = %+v, want acme shown for acme/open-tool with its counts", entry)
+	}
+	if omitted := result.ForJSON(private).(*notable.Result); len(omitted.List) != 1 {
+		t.Errorf("ForJSON: List = %+v, want the acme entry kept", omitted.List)
+	}
+}
+
+// notableNode is a repositoriesContributedTo node of an acme repository
+// with the given ID ("" for none), stars and ten times as many forks.
+func notableNode(id, name string, private bool, stars int) string {
+	databaseID := ""
+	if id != "" {
+		databaseID = fmt.Sprintf(`"fullDatabaseId": %q,`, id)
+	}
+	return fmt.Sprintf(`{
+            %s
+            "nameWithOwner": %q,
+            "description": "about %s",
+            "isInOrganization": true,
+            "owner": { "__typename": "Organization", "login": "acme", "avatarUrl": "https://avatars.githubusercontent.com/u/1?v=4" },
+            "stargazerCount": %d,
+            "forkCount": %d,
+            "isPrivate": %v
+          }`, databaseID, name, name, stars, stars*10, private)
+}
+
+// notableBody is a UserNotable response with nodes.
+func notableBody(nodes ...string) string {
+	return `{"data": {"user": {"repositoriesContributedTo": {
+        "totalCount": ` + strconv.Itoa(len(nodes)) + `,
+        "pageInfo": { "hasNextPage": false, "endCursor": null },
+        "nodes": [` + strings.Join(nodes, ",") + `]
+      }}}}`
+}
+
+// TestRun_RepositoriesWithoutIDStayApart asserts that, with
+// plugin_notable_repositories, two private repositories GitHub gave no
+// ID for are two entries, each under an alias of its own.
+func TestRun_RepositoriesWithoutIDStayApart(t *testing.T) {
+	t.Parallel()
+	gql := mocks.NewGraphQLMux(t)
+	gql.OnBody("UserNotable", 200, notableBody(notableNode("", "acme/one", true, 1), notableNode("", "acme/two", true, 2)))
+	data := plugins.NewData()
+	data.SetPrivateRepos(privacy.New(privacy.GitHubID))
+	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithData(data), mocks.WithInputs(map[string]any{
+		"user":                        "octocat",
+		"plugin_notable":              true,
+		"plugin_notable_repositories": true,
+	}))
+	out, err := notable.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	list := out.(*notable.Result).List
+	if len(list) != 2 || !strings.HasPrefix(list[0].Name, "(private #") || !strings.HasPrefix(list[1].Name, "(private #") ||
+		list[0].Name == list[1].Name || list[1].StargazerCount != 2 {
+		t.Errorf("List = %+v, want two random aliases apart", list)
+	}
+
+	// Without a record both are "(private)", and still two entries.
+	unrecorded, _ := runWithGraphQL(t, map[string]any{
+		"user":                        "octocat",
+		"plugin_notable":              true,
+		"plugin_notable_repositories": true,
+	}, notableBody(notableNode("", "acme/one", true, 1), notableNode("", "acme/two", true, 2)))
+	if len(unrecorded.List) != 2 || unrecorded.List[1].Name != "(private)" || unrecorded.List[1].StargazerCount != 2 {
+		t.Errorf("without a record: List = %+v, want two (private) entries", unrecorded.List)
+	}
+}

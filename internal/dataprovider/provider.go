@@ -23,6 +23,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // Cache keys used internally by the singleflight + sync.Map memoizer.
@@ -58,6 +59,10 @@ type Provider struct {
 	// includeForks keeps forks in Repositories and RepositorySummary.
 	includeForks bool
 
+	// private redacts the names of private repositories as they are
+	// fetched; see Options.PrivateRepos.
+	private *privacy.Repos
+
 	group singleflight.Group
 	cache sync.Map // string -> *result
 
@@ -74,6 +79,10 @@ type Options struct {
 	// IncludeForks keeps forks in the account-wide repository list and
 	// totals (repositories_forks); AllRepositories has them either way.
 	IncludeForks bool
+	// PrivateRepos records the run's private repositories. Each one the
+	// Provider returns is named by its alias (privacy.Alias), without
+	// its URL or description, so no plugin sees its name.
+	PrivateRepos *privacy.Repos
 }
 
 // result is the cached value behind a cache key. Both Value and Err are
@@ -102,7 +111,16 @@ func New(login, repo string, gql *githubapi.GraphQL, rest *githubapi.REST, logge
 		logger:       logger,
 		skipPrivate:  opts.SkipPrivate,
 		includeForks: opts.IncludeForks,
+		private:      opts.PrivateRepos,
 	}
+}
+
+// redact returns repo as plugins see it (plugins.Repository.Redact),
+// warning when GitHub gave no ID for it.
+func (p *Provider) redact(repo plugins.Repository) plugins.Repository {
+	shown := repo.Redact(p.private)
+	plugins.WarnMissingDatabaseID(p.logger, "dataprovider", shown.NameWithOwner, shown.DatabaseID)
+	return shown
 }
 
 // ErrWrongAccountKind is returned by Provider.User / Provider.Organization

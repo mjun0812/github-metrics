@@ -24,6 +24,7 @@ This plugin displays a list of chosen featured repositories.
 | `plugin_repositories_forks` | Include repositories forks | `no` | no | boolean |
 | `plugin_repositories_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
 | `plugin_repositories_affiliations` | Repositories affiliations | `owner` | no | array |
+| `plugin_repositories_indepth_json_private` | Private repositories in the JSON | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

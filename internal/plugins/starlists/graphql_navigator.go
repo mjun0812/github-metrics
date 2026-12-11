@@ -6,6 +6,7 @@ import (
 	"sync"
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 // graphqlClient is the minimal interface that graphqlNavigator needs.
@@ -27,6 +28,7 @@ type graphqlNavigator struct {
 	login      string
 	listsFirst int
 	itemsFirst int
+	private    *privacy.Repos
 
 	once  sync.Once
 	mu    sync.Mutex
@@ -39,7 +41,9 @@ type graphqlNavigator struct {
 // GraphQL client. login must match the user the plugin is rendering
 // for. listsFirst caps the number of lists fetched; itemsFirst caps
 // the items per list (GitHub's GraphQL `first` limit is 100).
-func NewGraphQLNavigator(client graphqlClient, login string, listsFirst, itemsFirst int) Navigator {
+// Private repositories are named by their alias (privacy.Alias), from
+// private.
+func NewGraphQLNavigator(client graphqlClient, login string, listsFirst, itemsFirst int, private *privacy.Repos) Navigator {
 	if listsFirst <= 0 {
 		listsFirst = 10
 	}
@@ -52,6 +56,7 @@ func NewGraphQLNavigator(client graphqlClient, login string, listsFirst, itemsFi
 		listsFirst: listsFirst,
 		itemsFirst: itemsFirst,
 		byURL:      map[string][]string{},
+		private:    private,
 	}
 }
 
@@ -94,17 +99,25 @@ func (n *graphqlNavigator) load(ctx context.Context) error {
 					// list — other concrete types (none today) are
 					// silently dropped.
 					if repo, ok := item.(*githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository); ok && repo != nil {
-						if repo.NameWithOwner != "" {
-							repos = append(repos, repo.NameWithOwner)
+						name, databaseID := repo.NameWithOwner, ""
+						if repo.FullDatabaseId != nil {
+							databaseID = *repo.FullDatabaseId
+						}
+						if repo.IsPrivate && name != "" {
+							name = n.private.Name(name, databaseID, true)
+						}
+						if name != "" {
+							repos = append(repos, name)
 						}
 						repoDesc := ""
-						if repo.Description != nil {
+						if repo.Description != nil && !privacy.IsAlias(name) {
 							repoDesc = *repo.Description
 						}
 						repositories = append(repositories, Repository{
-							Name:        repo.NameWithOwner,
+							Name:        name,
 							Description: repoDesc,
 							IsPrivate:   repo.IsPrivate,
+							DatabaseID:  databaseID,
 						})
 					}
 				}

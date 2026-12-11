@@ -11,6 +11,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/base"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 func TestMarshal_TopLevelShape(t *testing.T) {
@@ -167,5 +168,58 @@ func TestMarshal_NonStringKeyMapBecomesPairs(t *testing.T) {
 	first := pairs[0].(map[string]any)
 	if first["key"].(float64) != 1 {
 		t.Fatalf("pairs not sorted by key (expected 1 first): %v", pairs)
+	}
+}
+
+// TestMarshal_PrivateErrors asserts that unless
+// plugin_repositories_indepth_json_private is on, a top-level error
+// about a private repository is reported by its plugin name only,
+// without the repository or commit, in every mode, while other errors
+// keep their message.
+func TestMarshal_PrivateErrors(t *testing.T) {
+	t.Parallel()
+	hidden := []string{`"languages.recent: failed for a private repository"`, `"failed for a private repository"`, `"habits: rate limited"`}
+	for _, test := range []struct {
+		mode        privacy.Mode
+		jsonPrivate bool
+		want        []string
+		notWant     []string
+	}{
+		{privacy.GitHubID, false, hidden, []string{"(private 9001)", "(private #482139075)", "abc1234", "octocat/secret"}},
+		{privacy.Slug, false, hidden, []string{"(private #482139075)", "abc1234", "octocat/secret"}},
+		{
+			privacy.GitHubID, true,
+			[]string{`"languages.recent: commit (private 9001)/abc1234: not found"`, `"habits: rate limited"`},
+			[]string{"octocat/secret", "failed for a private repository"},
+		},
+		{
+			privacy.Slug, true,
+			[]string{`"languages.recent: commit octocat/secret/abc1234: not found"`},
+			[]string{"failed for a private repository"},
+		},
+	} {
+		private := privacy.New(test.mode)
+		private.SetJSONPrivate(test.jsonPrivate)
+		private.Name("octocat/secret", "9001", true)
+		data := plugins.NewData()
+		data.SetPrivateRepos(private)
+		data.AppendError(errors.New("languages.recent: commit octocat/secret/abc1234: not found"))
+		data.AppendError(errors.New("(private #482139075) failed"))
+		data.AppendError(errors.New("habits: rate limited"))
+
+		body, err := engine.Marshal(data)
+		if err != nil {
+			t.Fatalf("%s/%v: Marshal: %v", test.mode, test.jsonPrivate, err)
+		}
+		for _, want := range test.want {
+			if !strings.Contains(string(body), want) {
+				t.Errorf("%s/%v: JSON lacks %s: %s", test.mode, test.jsonPrivate, want, body)
+			}
+		}
+		for _, notWant := range test.notWant {
+			if strings.Contains(string(body), notWant) {
+				t.Errorf("%s/%v: JSON has %s: %s", test.mode, test.jsonPrivate, notWant, body)
+			}
+		}
 	}
 }

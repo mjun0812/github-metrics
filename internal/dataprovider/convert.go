@@ -227,6 +227,9 @@ func repositoryFromUserNode(n *userRepoNode) plugins.Repository {
 		Forks:         n.ForkCount,
 		CreatedAt:     n.CreatedAt,
 	}
+	if n.FullDatabaseId != nil {
+		r.DatabaseID = *n.FullDatabaseId
+	}
 	if n.Watchers != nil {
 		r.Watchers = n.Watchers.TotalCount
 	}
@@ -274,6 +277,9 @@ func repositoryFromOrgNode(n *orgRepoNode) plugins.Repository {
 		Stars:         n.StargazerCount,
 		Forks:         n.ForkCount,
 		CreatedAt:     n.CreatedAt,
+	}
+	if n.FullDatabaseId != nil {
+		r.DatabaseID = *n.FullDatabaseId
 	}
 	if n.Watchers != nil {
 		r.Watchers = n.Watchers.TotalCount

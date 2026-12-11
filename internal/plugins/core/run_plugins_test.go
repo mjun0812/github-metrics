@@ -9,6 +9,7 @@ import (
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/core"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 )
 
 type stubPlugin struct {
@@ -131,5 +132,52 @@ func TestRunPlugins_ParallelZeroUsesGOMAXPROCS(t *testing.T) {
 func TestRunPlugins_NilContextErrors(t *testing.T) {
 	if err := core.RunPlugins(context.Background(), nil, 1); err == nil {
 		t.Fatalf("expected error for nil PluginContext")
+	}
+}
+
+// TestRunPlugins_RedactsPluginErrors asserts the error a plugin returns,
+// or its panic, is recorded with private repository names replaced,
+// and still unwraps to the original error.
+func TestRunPlugins_RedactsPluginErrors(t *testing.T) {
+	sentinel := errors.New("Could not resolve to a Repository with the name 'acme/secret'")
+	registerStubs(
+		t,
+		&stubPlugin{
+			name: "stub-private-error",
+			run: func(ctx context.Context, pc *plugins.PluginContext) (any, error) {
+				return nil, sentinel
+			},
+		},
+		&stubPlugin{
+			name: "stub-private-panic",
+			run: func(ctx context.Context, pc *plugins.PluginContext) (any, error) {
+				panic("acme/secret exploded")
+			},
+		},
+	)
+	private := privacy.New(privacy.GitHubID)
+	private.Name("acme/secret", "77", true)
+	data := plugins.NewData()
+	data.SetPrivateRepos(private)
+	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{}}
+	if err := core.RunPlugins(context.Background(), pc, 2); err != nil {
+		t.Fatalf("RunPlugins: %v", err)
+	}
+	for name, want := range map[string]string{
+		"stub-private-error": "Could not resolve to a Repository with the name '(private 77)'",
+		"stub-private-panic": `retryable: plugin "stub-private-panic" panicked: (private 77) exploded`,
+	} {
+		value, _ := pc.Data.GetPlugin(name)
+		err, isErr := value.(error)
+		if !isErr {
+			t.Fatalf("%s: recorded %T, want an error", name, value)
+		}
+		if err.Error() != want {
+			t.Errorf("%s: error = %q, want %q", name, err.Error(), want)
+		}
+	}
+	value, _ := pc.Data.GetPlugin("stub-private-error")
+	if err, _ := value.(error); !errors.Is(err, sentinel) {
+		t.Errorf("redacted error does not unwrap to the plugin's error")
 	}
 }

@@ -68,6 +68,8 @@ func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPlugin
 }
 
 // renderOnePlugin renders a single plugin's partial into a standalone SVG.
+// As in dispatchOutput, private repository names that reach the SVG, its
+// error or the logs are replaced by their aliases (privacy.Repos).
 func renderOnePlugin(
 	ctx context.Context,
 	slug string,
@@ -78,11 +80,13 @@ func renderOnePlugin(
 	stages []render.PipelineStage,
 ) *PerPluginResult {
 	pr := &PerPluginResult{Plugin: slug}
+	private := res.Data.PrivateRepos()
+	logger := private.Logger(deps.Logger)
 
 	// Check for plugin-level error recorded during data collection.
 	if raw, present := res.Data.GetPlugin(slug); present {
 		if e, isErr := raw.(error); isErr {
-			pr.Error = fmt.Errorf("plugin %q failed during data collection: %w", slug, e)
+			pr.Error = private.Error(fmt.Errorf("plugin %q failed during data collection: %w", slug, e))
 			return pr
 		}
 	}
@@ -93,21 +97,22 @@ func renderOnePlugin(
 
 	pcPartial := &templates.PartialContext{
 		Inputs:   singleInputs,
-		Logger:   deps.Logger,
+		Logger:   logger,
 		Data:     res.Data,
 		Provider: res.Provider,
 	}
 
 	rendered, rerr := tmpl.Run(ctx, pcPartial)
 	if rerr != nil {
-		pr.Error = fmt.Errorf("engine: per-plugin render %q: %w", slug, rerr)
+		pr.Error = private.Error(fmt.Errorf("engine: per-plugin render %q: %w", slug, rerr))
 		return pr
 	}
 
 	// Decoration pipeline (octicon replacement, image inlining, CSS/XML opt).
 	decorated, stageErrs := render.Apply(stages, rendered)
+	decorated = private.Text(decorated)
 	for _, e := range stageErrs {
-		deps.Logger.Warn("engine: per-plugin pipeline stage error", "plugin", slug, "err", e)
+		logger.Warn("engine: per-plugin pipeline stage error", "plugin", slug, "err", e)
 	}
 
 	// #409 Phase C: the partial's native SVG already carries its final

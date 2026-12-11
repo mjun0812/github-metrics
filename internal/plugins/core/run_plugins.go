@@ -67,7 +67,7 @@ func RunPlugins(ctx context.Context, pc *plugins.PluginContext, parallel int) er
 			defer func() {
 				if r := recover(); r != nil {
 					recovered := xerrors.NewRetryableError(fmt.Errorf("plugin %q panicked: %v", name, r))
-					pc.Data.SetPlugin(name, recovered)
+					pc.Data.SetPlugin(name, pc.Data.PrivateRepos().Error(recovered))
 					// Do not propagate panic-derived error to errgroup;
 					// per-plugin failures stay isolated.
 					err = nil
@@ -75,7 +75,9 @@ func RunPlugins(ctx context.Context, pc *plugins.PluginContext, parallel int) er
 			}()
 			result, runErr := plugin.Run(gctx, pc)
 			if runErr != nil {
-				pc.Data.SetPlugin(name, runErr)
+				// The error is recorded with private repository names
+				// replaced (privacy.Repos.Error), as it reaches the logs.
+				pc.Data.SetPlugin(name, pc.Data.PrivateRepos().Error(runErr))
 				return nil
 			}
 			pc.Data.SetPlugin(name, result)

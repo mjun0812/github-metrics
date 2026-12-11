@@ -106,3 +106,21 @@ inputs:
       - owner
       - collaborator
       - organization_member
+
+  plugin_repositories_indepth_json_private:
+    description: |
+      Private repositories in the JSON
+
+      Whether the JSON output keeps the detailed entries of private
+      repositories in every plugin, not only this one, such as their
+      per-repository languages, traffic, events and stars, shown as
+      [`config_private_repository_id`](/source/plugins/core/README.md#config_private_repository_id)
+      says. It applies whether or not this plugin is enabled. Totals and the images include private repositories either way.
+
+      When `no` (default), the entries are left out in every mode,
+      `slug` included, and a JSON error message about a private repository
+      names only the plugin it came from, not the repository, not even by
+      its alias, which makes failures harder to debug; turn this on while
+      debugging.
+    type: boolean
+    default: 'no'

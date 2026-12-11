@@ -135,7 +135,7 @@ func pushEvent(repo string, when time.Time, shas ...string) string {
 		commits = append(commits, fmt.Sprintf(`{"sha":%q}`, s))
 	}
 	return fmt.Sprintf(
-		`{"type":"PushEvent","repo":{"name":%q},"created_at":%q,"payload":{"commits":[%s]}}`,
+		`{"type":"PushEvent","public":true,"repo":{"name":%q},"created_at":%q,"payload":{"commits":[%s]}}`,
 		repo, when.UTC().Format(time.RFC3339), strings.Join(commits, ","),
 	)
 }
@@ -386,7 +386,7 @@ func TestRecentRun_EventsPaginationLimit(t *testing.T) {
 	}
 	for i := 0; i < 98; i++ {
 		evs = append(evs, fmt.Sprintf(
-			`{"type":"WatchEvent","repo":{"name":"octocat/alpha"},"created_at":%q}`,
+			`{"type":"WatchEvent","public":true,"repo":{"name":"octocat/alpha"},"created_at":%q}`,
 			now.Format(time.RFC3339),
 		))
 	}
@@ -431,7 +431,7 @@ func TestRecentRun_CompareFallback(t *testing.T) {
 	now := time.Now().UTC()
 	mux := newRESTMux()
 	ev := fmt.Sprintf(
-		`{"type":"PushEvent","repo":{"name":"octocat/alpha"},"created_at":%q,`+
+		`{"type":"PushEvent","public":true,"repo":{"name":"octocat/alpha"},"created_at":%q,`+
 			`"payload":{"ref":"refs/heads/main","before":"aaa1111","head":"bbb2222"}}`,
 		now.Add(-1*time.Hour).Format(time.RFC3339),
 	)
@@ -474,7 +474,7 @@ func TestRecentRun_NewBranchUsesHead(t *testing.T) {
 	now := time.Now().UTC()
 	mux := newRESTMux()
 	ev := fmt.Sprintf(
-		`{"type":"PushEvent","repo":{"name":"octocat/alpha"},"created_at":%q,`+
+		`{"type":"PushEvent","public":true,"repo":{"name":"octocat/alpha"},"created_at":%q,`+
 			`"payload":{"ref":"refs/heads/feat","before":"0000000000000000000000000000000000000000","head":"ccc3333"}}`,
 		now.Add(-1*time.Hour).Format(time.RFC3339),
 	)

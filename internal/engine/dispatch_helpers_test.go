@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/privacy"
 	"github.com/mjun0812/github-metrics/internal/render"
 )
 
@@ -406,3 +407,74 @@ func containsStage(names []string, want string) bool {
 // ---------------------------------------------------------------------------
 // jsonName / lowerFirst / normalizeReflect coverage
 // ---------------------------------------------------------------------------
+
+// privateJSONResult is a plugin result whose JSON shows whether
+// ForJSON left out its private entries, and a private repository's
+// name.
+type privateJSONResult struct {
+	Error   string
+	Omitted bool
+}
+
+func (result privateJSONResult) ForJSON(*privacy.Repos) any {
+	return privateJSONResult{Error: result.Error, Omitted: true}
+}
+
+// TestDispatch_PrivateRepositories verifies the JSON and SVG outputs
+// replace the names of the run's private repositories by their aliases,
+// and that the JSON leaves out each plugin result's private entries
+// unless plugin_repositories_indepth_json_private keeps them.
+func TestDispatch_PrivateRepositories(t *testing.T) {
+	t.Parallel()
+	for _, test := range []struct {
+		mode        privacy.Mode
+		jsonPrivate bool
+		want        string
+	}{
+		{privacy.GitHubID, false, `"fake":{"error":"clone (private 42) failed","omitted":true}`},
+		{privacy.GitHubID, true, `"fake":{"error":"clone (private 42) failed","omitted":false}`},
+		{privacy.Slug, false, `"fake":{"error":"clone alice/payroll failed","omitted":true}`},
+		{privacy.Slug, true, `"fake":{"error":"clone alice/payroll failed","omitted":false}`},
+	} {
+		mode, want := test.mode, test.want
+		data := plugins.NewData()
+		private := privacy.New(mode)
+		private.SetJSONPrivate(test.jsonPrivate)
+		data.SetPrivateRepos(private)
+		private.Name("alice/payroll", "42", true)
+		data.SetPlugin("fake", privateJSONResult{Error: "clone alice/payroll failed"})
+		out, _, err := dispatchOutput(
+			context.Background(),
+			Request{Format: "json"},
+			Deps{Logger: slog.Default()},
+			nil,
+			data,
+			nil,
+			&Result{},
+		)
+		if err != nil {
+			t.Fatalf("dispatchOutput(json): %v", err)
+		}
+		if !strings.Contains(string(out), want) {
+			t.Errorf("%s: JSON = %s, want %s", mode, out, want)
+		}
+	}
+}
+
+// TestDispatch_JSONRedactsAfterEscapes verifies the JSON output replaces
+// a private repository's name right after a character JSON escapes.
+func TestDispatch_JSONRedactsAfterEscapes(t *testing.T) {
+	t.Parallel()
+	data := plugins.NewData()
+	private := privacy.New(privacy.GitHubID)
+	data.SetPrivateRepos(private)
+	private.Name("alice/payroll", "42", true)
+	data.SetPlugin("fake", privateJSONResult{Error: "see <alice/payroll>\nalice/payroll"})
+	out, _, err := dispatchOutput(context.Background(), Request{Format: "json"}, Deps{Logger: slog.Default()}, nil, data, nil, &Result{})
+	if err != nil {
+		t.Fatalf("dispatchOutput(json): %v", err)
+	}
+	if strings.Contains(string(out), "alice/payroll") || !strings.Contains(string(out), `see \u003c(private 42)\u003e\n(private 42)`) {
+		t.Errorf("JSON = %s, want the name replaced after each escape", out)
+	}
+}

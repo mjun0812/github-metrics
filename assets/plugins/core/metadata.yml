@@ -391,6 +391,29 @@ inputs:
       - wait
     global: yes
 
+  config_private_repository_id:
+    description: |
+      Private repository ID
+
+      How every output identifies a private repository: the JSON, the
+      images and the logs. Its statistics are shown in every mode, and
+      counted in totals.
+
+      It only has an effect when private repositories reach the plugins:
+      the token must be a classic token with the `repo` scope, and
+      [`repositories_skip_private`](/source/plugins/core/README.md#repositories_skip_private)
+      must be `no` (default), except for the repository template, which
+      shows the repository it is given.
+      - `github_id`: show each private repository as `(private <id>)`, its GitHub ID, or `(private #<random>)` as `random` shows it when GitHub gives no ID, without its owner, name, description or fields that leak the org name or repository name (default)
+      - `random`: as `github_id`, but show each private repository as `(private #<random>)`, a random nine-digit tracking number, at least 100000000, that is the same throughout one run and changes between runs. Its GitHub ID is kept out of every output, including the API paths in error messages and logs; an ID found anywhere else, other than inside an inlined image, is replaced too (by the tracking number alone in a JSON number field) and logged at info level as a bug to report. As every number equal to a private repository's GitHub ID is replaced, a number that only happens to equal it, such as a size, coordinate or count, is replaced by the tracking number too; this is most likely for a repository with a very low ID, created early in GitHub's existence
+      - `slug`: show private repositories by their slug (`owner/name`), as they are
+    type: string
+    default: github_id
+    values:
+      - github_id
+      - random
+      - slug
+
   config_output:
     description: |
       Output format
