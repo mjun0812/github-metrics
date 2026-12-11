@@ -22,15 +22,15 @@ func putResult(d *plugins.Data, r *base.Result) { d.SetPlugin(base.Name, r) }
 // inline. The chrome_* booleans (#640) are the canonical surface for
 // partial visibility.
 func gates(extra ...string) map[string]any {
-	m := map[string]any{
+	inputs := map[string]any{
 		"chrome_activity":     "yes",
 		"chrome_community":    "yes",
 		"chrome_repositories": "yes",
 	}
 	for i := 0; i+1 < len(extra); i += 2 {
-		m[extra[i]] = extra[i+1]
+		inputs[extra[i]] = extra[i+1]
 	}
-	return m
+	return inputs
 }
 
 // activitySample seeds a populated user profile suitable for the

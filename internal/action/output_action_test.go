@@ -8,14 +8,14 @@ import (
 
 func TestRegistry_Validate_UnsupportedYieldsConfigError(t *testing.T) {
 	t.Parallel()
-	r := DefaultRegistry()
+	registry := DefaultRegistry()
 	cases := []string{
 		"gist",
 		"markdown commit",
 	}
 	for _, value := range cases {
 		t.Run(value, func(t *testing.T) {
-			err := r.Validate(value)
+			err := registry.Validate(value)
 			if err == nil {
 				t.Fatalf("expected error for %q", value)
 			}

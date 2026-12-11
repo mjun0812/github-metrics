@@ -29,8 +29,8 @@ const peopleOcticon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 1
 //	stargazers              → "N stargazer(s)"
 //	watchers                → "N watcher(s)"
 //	(any other)            → "N <type>"
-func labelForType(t string, n int) string {
-	switch t {
+func labelForType(kind string, n int) string {
+	switch kind {
 	case "followers":
 		return fmt.Sprintf("%d follower%s", n, pluginutil.Plural(n))
 	case "following":
@@ -44,7 +44,7 @@ func labelForType(t string, n int) string {
 	case "watchers":
 		return fmt.Sprintf("%d watcher%s", n, pluginutil.Plural(n))
 	}
-	return fmt.Sprintf("%d %s", n, t)
+	return fmt.Sprintf("%d %s", n, kind)
 }
 
 // peopleGridInset mirrors `.people { padding: 0 10px }` — the avatar

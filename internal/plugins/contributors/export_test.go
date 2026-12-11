@@ -79,16 +79,16 @@ func NewHistoryFixture(t *testing.T) string {
 	when := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	commit := func(name, email string, files, remove []string, parents ...plumbing.Hash) plumbing.Hash {
 		t.Helper()
-		for _, f := range files {
-			path := filepath.Join(dir, f)
+		for _, file := range files {
+			path := filepath.Join(dir, file)
 			if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 				t.Fatalf("MkdirAll: %v", err)
 			}
-			if err := os.WriteFile(path, []byte(name+" "+f+"\n"), 0o644); err != nil {
+			if err := os.WriteFile(path, []byte(name+" "+file+"\n"), 0o644); err != nil {
 				t.Fatalf("WriteFile: %v", err)
 			}
-			if _, err := wt.Add(f); err != nil {
-				t.Fatalf("Add %s: %v", f, err)
+			if _, err := wt.Add(file); err != nil {
+				t.Fatalf("Add %s: %v", file, err)
 			}
 		}
 		for _, f := range remove {
@@ -97,14 +97,14 @@ func NewHistoryFixture(t *testing.T) string {
 			}
 		}
 		when = when.Add(time.Minute)
-		h, err := wt.Commit(name, &gogit.CommitOptions{
+		hash, err := wt.Commit(name, &gogit.CommitOptions{
 			Author:  &object.Signature{Name: name, Email: email, When: when},
 			Parents: parents,
 		})
 		if err != nil {
 			t.Fatalf("Commit: %v", err)
 		}
-		return h
+		return hash
 	}
 	root := commit("Alice Example", "alice@example.com", []string{"README.md", "LICENSE"}, nil)
 	commit("Bob Builder", "BOB@users.noreply.github.com", []string{"src/main.go"}, nil)

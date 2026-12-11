@@ -70,7 +70,7 @@ func runRateGate(ctx context.Context, inputs map[string]any, deps Deps) error {
 		return nil
 	}
 
-	g := &rateGate{
+	gate := &rateGate{
 		rest:    deps.REST,
 		graphql: deps.GraphQL,
 		res:     githubapi.NewResources(),
@@ -78,7 +78,7 @@ func runRateGate(ctx context.Context, inputs map[string]any, deps Deps) error {
 		now:     time.Now,
 		sleep:   sleepCtx,
 	}
-	return g.run(ctx, mode)
+	return gate.run(ctx, mode)
 }
 
 // run performs the refresh-then-decide cycle.

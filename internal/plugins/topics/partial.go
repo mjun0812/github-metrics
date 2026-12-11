@@ -118,8 +118,8 @@ func iconFlow(list []Topic, x, top, maxRight float64) (string, float64) {
 	var b strings.Builder
 	cx, rowTop, rows := x, top, 0
 	idx := 0
-	for _, t := range list {
-		if t.Icon == "" {
+	for _, topic := range list {
+		if topic.Icon == "" {
 			continue
 		}
 		if idx == 0 {
@@ -135,7 +135,7 @@ func iconFlow(list []Topic, x, top, maxRight float64) (string, float64) {
 			`<defs><clipPath id=%q><rect x="%d" y="%d" width="%d" height="%d" rx="%d" ry="%d"/></clipPath></defs>`+
 				`<image href="%s" x="%d" y="%d" width="%d" height="%d" clip-path="url(#%s)"/>`,
 			clip, ix, iy, int(topicIconSize), int(topicIconSize), int(topicIconRadiu), int(topicIconRadiu),
-			partials.EscapeXML(t.Icon), ix, iy, int(topicIconSize), int(topicIconSize), clip,
+			partials.EscapeXML(topic.Icon), ix, iy, int(topicIconSize), int(topicIconSize), clip,
 		)
 		cx += topicIconPitch
 		idx++

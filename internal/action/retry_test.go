@@ -98,14 +98,14 @@ func TestRetry_WrappedRetryableErrorDetected(t *testing.T) {
 
 func TestRetry_ContextCancel_DuringDelay(t *testing.T) {
 	t.Parallel()
-	p := RetryPolicy{Retries: 3, Delay: 100 * time.Millisecond}
+	policy := RetryPolicy{Retries: 3, Delay: 100 * time.Millisecond}
 	ctx, cancel := context.WithCancel(context.Background())
 	calls := 0
 	go func() {
 		time.Sleep(20 * time.Millisecond)
 		cancel()
 	}()
-	err := p.Do(ctx, func() error {
+	err := policy.Do(ctx, func() error {
 		calls++
 		return xerrors.NewRetryableError(errors.New("transient"))
 	})

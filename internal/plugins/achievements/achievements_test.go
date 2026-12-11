@@ -128,13 +128,13 @@ func TestRun_ValueAndRank(t *testing.T) {
 		{"member", 10, "S"},
 	} {
 		found := false
-		for _, a := range r.List {
-			if a.ID != tc.id {
+		for _, achievement := range r.List {
+			if achievement.ID != tc.id {
 				continue
 			}
 			found = true
-			if a.Value != tc.wantValue || a.Rank != tc.wantRank {
-				t.Errorf("%s = (value %d, rank %q), want (%d, %q)", tc.id, a.Value, a.Rank, tc.wantValue, tc.wantRank)
+			if achievement.Value != tc.wantValue || achievement.Rank != tc.wantRank {
+				t.Errorf("%s = (value %d, rank %q), want (%d, %q)", tc.id, achievement.Value, achievement.Rank, tc.wantValue, tc.wantRank)
 			}
 		}
 		if !found {

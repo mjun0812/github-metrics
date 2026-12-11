@@ -205,7 +205,7 @@ func parseDate(s string) (year, month int, ok bool) {
 	if len(s) < 10 || s[4] != '-' || s[7] != '-' {
 		return 0, 0, false
 	}
-	y, err := strconv.Atoi(s[:4])
+	parsedYear, err := strconv.Atoi(s[:4])
 	if err != nil {
 		return 0, 0, false
 	}
@@ -213,7 +213,7 @@ func parseDate(s string) (year, month int, ok bool) {
 	if err != nil {
 		return 0, 0, false
 	}
-	return y, m, true
+	return parsedYear, m, true
 }
 
 func sortInts(s []int) {

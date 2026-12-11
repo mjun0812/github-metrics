@@ -111,7 +111,7 @@ func goldenDir(t *testing.T, rel string) string {
 // package. It is table-driven over the golden files on disk so a newly
 // added golden is covered automatically.
 func TestGoldenRasters(t *testing.T) {
-	r := withResvg(t)
+	resvg := withResvg(t)
 
 	for _, svgPath := range goldenSVGs(t) {
 		name := filepath.Base(svgPath)
@@ -126,7 +126,7 @@ func TestGoldenRasters(t *testing.T) {
 			wantW *= render.RasterScale
 			wantH *= render.RasterScale
 
-			res, err := r.Resize(context.Background(), string(body), render.ResizeOpts{Convert: "png"})
+			res, err := resvg.Resize(context.Background(), string(body), render.ResizeOpts{Convert: "png"})
 			if err != nil {
 				t.Fatalf("Resize(png): %v", err)
 			}
@@ -177,7 +177,7 @@ func TestGoldenRasters(t *testing.T) {
 // TestGoldenSections_NotClipped fails when a section of a golden draws
 // outside the viewport it reported.
 func TestGoldenSections_NotClipped(t *testing.T) {
-	r := withResvg(t)
+	resvg := withResvg(t)
 
 	for _, svgPath := range goldenSVGs(t) {
 		t.Run(filepath.Base(svgPath), func(t *testing.T) {
@@ -185,7 +185,7 @@ func TestGoldenSections_NotClipped(t *testing.T) {
 			if err != nil {
 				t.Fatalf("read %s: %v", svgPath, err)
 			}
-			viewport.AssertNotClipped(t, r, body)
+			viewport.AssertNotClipped(t, resvg, body)
 		})
 	}
 }

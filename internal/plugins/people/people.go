@@ -364,15 +364,15 @@ type graphQLPerson[T any] interface {
 // nodes.
 func toPeople[T any, P graphQLPerson[T]](nodes []P) []Person {
 	out := make([]Person, 0, len(nodes))
-	for _, n := range nodes {
-		if n == nil {
+	for _, node := range nodes {
+		if node == nil {
 			continue
 		}
 		name := ""
-		if namePtr := n.GetName(); namePtr != nil {
+		if namePtr := node.GetName(); namePtr != nil {
 			name = *namePtr
 		}
-		out = append(out, Person{Login: n.GetLogin(), Name: name, AvatarURL: n.GetAvatarUrl()})
+		out = append(out, Person{Login: node.GetLogin(), Name: name, AvatarURL: node.GetAvatarUrl()})
 	}
 	return out
 }

@@ -297,7 +297,7 @@ func wrapHeaderSVG(body string, height int) string {
 // recentDays flattens CommitCalendar weeks into a chronological day
 // list and returns the trailing n days, mirroring upstream
 // core/index.mjs's slice(-14).
-func recentDays(cal *plugins.ContributionCalendar, n int) []plugins.ContributionDay {
+func recentDays(cal *plugins.ContributionCalendar, count int) []plugins.ContributionDay {
 	if cal == nil {
 		return nil
 	}
@@ -308,8 +308,8 @@ func recentDays(cal *plugins.ContributionCalendar, n int) []plugins.Contribution
 	if len(days) == 0 {
 		return nil
 	}
-	if n > 0 && len(days) > n {
-		days = days[len(days)-n:]
+	if count > 0 && len(days) > count {
+		days = days[len(days)-count:]
 	}
 	return days
 }

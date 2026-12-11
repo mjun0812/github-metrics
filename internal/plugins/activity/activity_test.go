@@ -703,13 +703,13 @@ func TestRun_PullRequestStats_DedupAcrossEvents(t *testing.T) {
 	if len(r.Events) != 3 {
 		t.Fatalf("Events len = %d, want 3", len(r.Events))
 	}
-	for i, e := range r.Events {
-		if e.Files == nil || e.Lines == nil {
-			t.Errorf("event[%d] missing stats: %+v", i, e)
+	for i, event := range r.Events {
+		if event.Files == nil || event.Lines == nil {
+			t.Errorf("event[%d] missing stats: %+v", i, event)
 			continue
 		}
-		if e.Files.Changed != 2 || e.Lines.Added != 34 || e.Lines.Deleted != 5 {
-			t.Errorf("event[%d] wrong stats: %+v", i, e)
+		if event.Files.Changed != 2 || event.Lines.Added != 34 || event.Lines.Deleted != 5 {
+			t.Errorf("event[%d] wrong stats: %+v", i, event)
 		}
 	}
 	if n := mux.pathCalls("/repos/octocat/beta/pulls/42"); n != 1 {
@@ -824,5 +824,28 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	}
 	if n := rest.TotalCalls(); n != 0 {
 		t.Errorf("REST calls = %d, want 0", n)
+	}
+}
+
+// TestRun_Days — plugin_activity_days drops older events, and 0 keeps
+// them all, as upstream.
+func TestRun_Days(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	for _, tc := range []struct {
+		days, want int
+	}{{1, 1}, {0, 2}} {
+		mux := newRESTMux()
+		mux.on("/users/octocat/events", http.StatusOK, eventsBody(
+			ev("PushEvent", "octocat/alpha", now.Add(-1*time.Hour), true),
+			ev("PushEvent", "octocat/beta", now.AddDate(0, 0, -400), true),
+		))
+		out, err := activity.Plugin.Run(context.Background(), newPC(t, mux, map[string]any{"plugin_activity_days": tc.days}))
+		if err != nil {
+			t.Fatalf("days %d: Run: %v", tc.days, err)
+		}
+		if got := len(out.(*activity.Result).Events); got != tc.want {
+			t.Errorf("days %d: %d events, want %d", tc.days, got, tc.want)
+		}
 	}
 }

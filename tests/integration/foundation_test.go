@@ -108,14 +108,14 @@ func (g *graphQLFixture) RoundTrip(req *http.Request) (*http.Response, error) {
 	// 100 records (or a negative count), which blanks the card. Every
 	// query names its page-size variables `first` / `<x>First`.
 	for name, v := range payload.Variables {
-		n, isNumber := v.(float64)
+		size, isNumber := v.(float64)
 		if !isNumber || !strings.HasSuffix(strings.ToLower(name), "first") {
 			continue
 		}
-		if n < 0 || n > 100 {
+		if size < 0 || size > 100 {
 			return jsonResponse(req, http.StatusOK, fmt.Sprintf(
 				`{"errors":[{"type":"EXCESSIVE_PAGINATION","message":"%s: $%s=%v is outside the 0..100 range GitHub accepts for first"}]}`,
-				payload.OpName, name, n)), nil
+				payload.OpName, name, size)), nil
 		}
 	}
 
