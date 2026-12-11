@@ -2,6 +2,7 @@ package githubapi_test
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -121,4 +122,44 @@ func TestNewREST_MockedTokenPanicsOnRealGitHub(t *testing.T) {
 		}
 	}()
 	_, _ = rest.RateLimit(context.Background())
+}
+
+// TestNewREST_TrimsTrailingSlashFromBaseURL verifies a github_api_rest
+// ending in "/" does not double the slash before each request path.
+func TestNewREST_TrimsTrailingSlashFromBaseURL(t *testing.T) {
+	t.Parallel()
+	mock := githubapi.NewMockTransport()
+	mock.SetJSON("GET", "/rate_limit", `{"resources":{}}`)
+	rest, err := githubapi.NewREST(config.NewToken("ghp_aaaaa"), "https://ghe.example/", httpx.Options{
+		Transport:      mock,
+		DisableRetries: true,
+	})
+	if err != nil {
+		t.Fatalf("NewREST: %v", err)
+	}
+	if _, err := rest.RateLimit(context.Background()); err != nil {
+		t.Fatalf("RateLimit: %v", err)
+	}
+	if calls := mock.Calls(); len(calls) != 1 || calls[0].Path != "/rate_limit" {
+		t.Errorf("calls = %+v, want one GET /rate_limit", calls)
+	}
+}
+
+// TestNewREST_RejectsMalformedBaseURL verifies an explicit
+// github_api_rest that names no http(s) server is an input error at
+// construction, so no request (and no token) is sent anywhere.
+func TestNewREST_RejectsMalformedBaseURL(t *testing.T) {
+	t.Parallel()
+	for _, base := range []string{"/", "ghe.example/api/v3", "ftp://ghe.example", "https://", "http://[::1"} {
+		_, err := githubapi.NewREST(config.NewToken("ghp_aaaaa"), base, httpx.Options{DisableRetries: true})
+		var inputErr *xerrors.InputError
+		if !errors.As(err, &inputErr) || inputErr.Field != "github_api_rest" {
+			t.Errorf("NewREST(%q) err = %v, want a github_api_rest input error", base, err)
+		}
+	}
+	for _, base := range []string{"https://ghe.example/api/v3", "http://localhost:8080/"} {
+		if _, err := githubapi.NewREST(config.NewToken("ghp_aaaaa"), base, httpx.Options{DisableRetries: true}); err != nil {
+			t.Errorf("NewREST(%q): %v", base, err)
+		}
+	}
 }

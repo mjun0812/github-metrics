@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 )
 
@@ -45,6 +48,15 @@ func NewREST(token config.Token, customBaseURL string, opts httpx.Options) (*RES
 	if err := ValidateToken(token.Reveal()); err != nil {
 		return nil, err
 	}
+	// An explicit base URL must name a server, so a typo fails here
+	// instead of sending the token somewhere unintended.
+	if customBaseURL != "" {
+		parsed, err := url.Parse(customBaseURL)
+		if err != nil || (parsed.Scheme != "http" && parsed.Scheme != "https") || parsed.Host == "" {
+			return nil, xerrors.NewInputError("github_api_rest",
+				fmt.Errorf("%q is not an http(s) URL with a host", customBaseURL))
+		}
+	}
 	kind := ClassifyToken(token.Reveal())
 	if kind == TokenMocked {
 		opts.Transport = newMockedGuard(opts.Transport)
@@ -56,6 +68,8 @@ func NewREST(token config.Token, customBaseURL string, opts httpx.Options) (*RES
 	if base == "" {
 		base = DefaultRESTBaseURL
 	}
+	// Paths start with "/", so a trailing "/" on the base would double it.
+	base = strings.TrimRight(base, "/")
 
 	h := http.Header{}
 	h.Set("Accept", "application/vnd.github+json")
