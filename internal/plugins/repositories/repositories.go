@@ -6,10 +6,10 @@
 // MVP scope (Phase 3 US1):
 //   - Featured: filter by `_forks` / `_skipped` and sort by `_order`
 //     (stars / forks / watchers).
-//   - Random: Fisher-Yates over Featured when `_random=true`.
-//   - Starred (012): fetched from `/users/<login>/starred` when
-//     `_starred=true`. Falls back to the Featured-copy placeholder
-//     when REST is unavailable (test paths / no token).
+//   - Starred: the `_starred` count of the user's own repositories
+//     with the most stars, as upstream.
+//   - Random: the `_random` count of the user's own repositories, in
+//     shuffled order, as upstream.
 //
 // Inputs accepted for upstream-compat but NOT yet wired in this MVP:
 //   - `plugin_repositories_affiliations`: parsed but ignored. Base
@@ -22,13 +22,10 @@ package repositories
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"math/rand/v2"
-	"net/http"
+	"slices"
 	"sort"
 	"strings"
-	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
@@ -71,8 +68,8 @@ func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
 type inputs struct {
 	order        string
 	pinned       bool
-	starred      bool
-	random       bool
+	starred      int
+	random       int
 	includeForks bool
 	skipped      pluginutil.RepoSet
 	affiliations map[string]struct{}
@@ -144,8 +141,11 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	}
 
 	res := &Result{Featured: featured}
-	if in.random {
-		res.Random = randomSubset(featured, in.limit, p.shuffle)
+	// processed holds the repositories already shown in an earlier
+	// section, which the starred and random sections skip, as upstream.
+	processed := map[string]struct{}{}
+	if len(in.featured) > 0 {
+		markProcessed(processed, featured)
 	}
 	if in.pinned {
 		// Spec 013: real viewer.pinnedItems GraphQL fetch. When the
@@ -160,126 +160,68 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 				res.Pinned = nil
 			} else {
 				res.Pinned = pinned
+				markProcessed(processed, pinned)
 			}
 		}
 	}
-	if in.starred {
-		res.Starred = resolveStarred(ctx, pc, featured, in.limit)
+	if in.starred > 0 {
+		res.Starred = pickStarred(repos, in.starred, in.includeForks, processed)
+	}
+	if in.random > 0 {
+		shuffled := slices.Clone(filtered)
+		p.shuffle(len(shuffled), func(i, j int) { shuffled[i], shuffled[j] = shuffled[j], shuffled[i] })
+		res.Random = takeUnprocessed(shuffled, in.random, processed)
 	}
 	return res, nil
 }
 
-// starredFetchTimeout caps the single REST request to `/users/<login>/starred`.
-// Mirrors the per-request timeout used by `languages.indepth`.
-const starredFetchTimeout = 30 * time.Second
+// starredCandidatesExtra is how many repositories beyond the requested
+// count upstream's starred query fetches, so that ones already shown
+// can be skipped.
+const starredCandidatesExtra = 10
 
-// resolveStarred returns the value to assign to Result.Starred when the
-// `plugin_repositories_starred` input is truthy. Three paths:
-//
-//  1. REST + login available → live fetch from `/users/<login>/starred`.
-//     On HTTP failure: log via *RetryableError on Data.Errors and return
-//     nil (the section is suppressed in the JSON via omitempty).
-//  2. REST nil but login present → fall back to the M4 baseline placeholder
-//     (Featured copy) for test paths and no-token CLI invocations.
-//  3. Login empty → return an empty slice (no network call).
-func resolveStarred(ctx context.Context, pc *plugins.PluginContext, featured []plugins.Repository, limit int) []plugins.Repository {
-	login := ""
-	if u := resolveUserFromProvider(ctx, pc); u != nil {
-		login = u.Login
-	}
-	if login == "" {
-		return []plugins.Repository{}
-	}
-	if pc.REST == nil {
-		// FR-006: keep the M4 baseline placeholder for non-REST paths
-		// (unit tests that don't construct a REST client, dryrun-no-token
-		// flows, etc.) so the partial still renders something.
-		return featured
-	}
+// starredCandidatesMax is the largest page upstream's starred query
+// fetches.
+const starredCandidatesMax = 100
 
-	reqCtx, cancel := context.WithTimeout(ctx, starredFetchTimeout)
-	defer cancel()
-	starred, err := fetchStarred(reqCtx, pc.REST, login, limit)
-	if err != nil {
-		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("repositories.starred: %w", err)))
-		return nil
+// pickStarred returns up to count of the user's repositories with the
+// most stars, forks included only when includeForks is set, skipping
+// those in processed. Like upstream it considers only the
+// min(count+10, 100) repositories with the most stars.
+func pickStarred(repos []plugins.Repository, count int, includeForks bool, processed map[string]struct{}) []plugins.Repository {
+	candidates := make([]plugins.Repository, 0, len(repos))
+	for _, repo := range repos {
+		if includeForks || !repo.IsFork {
+			candidates = append(candidates, repo)
+		}
 	}
-	return starred
+	sortRepositories(candidates, "stars")
+	candidates = candidates[:min(len(candidates), count+starredCandidatesExtra, starredCandidatesMax)]
+	return takeUnprocessed(candidates, count, processed)
 }
 
-// starredREST is the subset of *githubapi.REST that fetchStarred needs.
-// Defining the interface here (instead of taking *REST directly) keeps
-// the helper unit-testable without spinning up a mock transport — see
-// the table-test cases that supply an in-memory stub.
-type starredREST interface {
-	Get(ctx context.Context, path string, extra http.Header) ([]byte, *http.Response, error)
+// takeUnprocessed returns, in order, up to count repositories from
+// candidates that are not in processed, and adds them to processed.
+func takeUnprocessed(candidates []plugins.Repository, count int, processed map[string]struct{}) []plugins.Repository {
+	picked := []plugins.Repository{}
+	for _, repo := range candidates {
+		if len(picked) >= count {
+			break
+		}
+		if _, seen := processed[repo.NameWithOwner]; seen {
+			continue
+		}
+		processed[repo.NameWithOwner] = struct{}{}
+		picked = append(picked, repo)
+	}
+	return picked
 }
 
-// Compile-time assertion: *githubapi.REST satisfies starredREST.
-var _ starredREST = (*githubapi.REST)(nil)
-
-// rawStarredRepo mirrors the subset of the GitHub REST repository payload
-// (`GET /users/{login}/starred`) that maps onto plugins.Repository.
-// Fields not on this list (license, homepage, default_branch, etc.) are
-// deliberately ignored — the partial doesn't render them.
-type rawStarredRepo struct {
-	NameWithOwner string `json:"full_name"`
-	Description   string `json:"description"`
-	HTMLURL       string `json:"html_url"`
-	Private       bool   `json:"private"`
-	Fork          bool   `json:"fork"`
-	Stars         int    `json:"stargazers_count"`
-	Forks         int    `json:"forks_count"`
-	Watchers      int    `json:"watchers_count"`
-	Language      string `json:"language"`
-}
-
-// fetchStarred calls the REST starred endpoint and returns the mapped
-// repository slice, truncated to limit. Returns an error when the
-// transport fails or the response status is non-2xx; the caller wraps
-// it in a *RetryableError before recording.
-func fetchStarred(ctx context.Context, rest starredREST, login string, limit int) ([]plugins.Repository, error) {
-	const perPage = 100
-	path := fmt.Sprintf("/users/%s/starred?per_page=%d&sort=created&direction=desc", login, perPage)
-	body, resp, err := rest.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
+// markProcessed adds every repository in shown to processed.
+func markProcessed(processed map[string]struct{}, shown []plugins.Repository) {
+	for _, repo := range shown {
+		processed[repo.NameWithOwner] = struct{}{}
 	}
-	if resp == nil {
-		return nil, fmt.Errorf("nil response for %s", path)
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("%s: status %d", path, resp.StatusCode)
-	}
-	var raw []rawStarredRepo
-	if err := json.Unmarshal(body, &raw); err != nil {
-		return nil, fmt.Errorf("decode %s: %w", path, err)
-	}
-	if limit > 0 && len(raw) > limit {
-		raw = raw[:limit]
-	}
-	out := make([]plugins.Repository, 0, len(raw))
-	for _, r := range raw {
-		vis := "public"
-		if r.Private {
-			vis = "private"
-		}
-		entry := plugins.Repository{
-			NameWithOwner: r.NameWithOwner,
-			Description:   r.Description,
-			URL:           r.HTMLURL,
-			Visibility:    vis,
-			IsFork:        r.Fork,
-			Stars:         r.Stars,
-			Forks:         r.Forks,
-			Watchers:      r.Watchers,
-		}
-		if r.Language != "" {
-			entry.Language = &plugins.LanguageStat{Name: r.Language}
-		}
-		out = append(out, entry)
-	}
-	return out, nil
 }
 
 func sortRepositories(s []plugins.Repository, order string) {
@@ -342,18 +284,6 @@ func selectFeatured(pool []plugins.Repository, ids []string, user *plugins.User)
 	return out
 }
 
-// randomSubset returns at most `limit` repositories drawn from src by
-// shuffling a copy.
-func randomSubset(src []plugins.Repository, limit int, shuffle func(n int, swap func(i, j int))) []plugins.Repository {
-	out := make([]plugins.Repository, len(src))
-	copy(out, src)
-	shuffle(len(out), func(i, j int) { out[i], out[j] = out[j], out[i] })
-	if limit > 0 && len(out) > limit {
-		out = out[:limit]
-	}
-	return out
-}
-
 func parseInputs(in map[string]any) inputs {
 	out := inputs{
 		order:        "stars",
@@ -369,12 +299,8 @@ func parseInputs(in map[string]any) inputs {
 	if v, ok := in["plugin_repositories_pinned"]; ok {
 		out.pinned = pluginutil.Truthy(v)
 	}
-	if v, ok := in["plugin_repositories_starred"]; ok {
-		out.starred = pluginutil.Truthy(v)
-	}
-	if v, ok := in["plugin_repositories_random"]; ok {
-		out.random = pluginutil.Truthy(v)
-	}
+	out.starred, _ = pluginutil.ReadInt(in, "plugin_repositories_starred")
+	out.random, _ = pluginutil.ReadInt(in, "plugin_repositories_random")
 	if v, ok := in["plugin_repositories_forks"]; ok {
 		out.includeForks = pluginutil.Truthy(v)
 	}
