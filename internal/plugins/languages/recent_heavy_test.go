@@ -559,7 +559,7 @@ func TestRecentRun_PartialEvents(t *testing.T) {
 	for _, tc := range []struct {
 		days int
 		ok   bool
-	}{{1, true}, {30, false}} {
+	}{{1, true}, {30, false}, {0, false}} {
 		mux := newRESTMux()
 		mux.on("/repos/octocat/a/commits/sha1", http.StatusOK, commitBody(file("main.go", 100, 0)))
 		pc := newPC(t, mux, map[string]any{"plugin_languages_recent_days": tc.days})
