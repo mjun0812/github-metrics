@@ -17,11 +17,12 @@ This plugin displays a list of chosen featured repositories.
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_repositories` | Enable repositories plugin | `no` | no | boolean |
 | `plugin_repositories_featured` | Featured repositories | `` | no | array |
-| `plugin_repositories_pinned` | Pinned repositories | `0` | no | number |
-| `plugin_repositories_starred` | Featured most starred repositories | `0` | no | number |
-| `plugin_repositories_random` | Featured random repositories | `0` | no | number |
-| `plugin_repositories_order` | Featured repositories display order | `featured, pinned, starred, random` | no | array |
+| `plugin_repositories_pinned` | Pinned repositories | `0` | no | number (0–6) |
+| `plugin_repositories_starred` | Featured most starred repositories | `0` | no | number (0–100) |
+| `plugin_repositories_random` | Featured random repositories | `0` | no | number (0–100) |
+| `plugin_repositories_order` | Featured repositories display order (**read as the sort (stars, forks or watchers) of automatically listed featured repositories, not the section order, so the default leaves them unsorted; an explicit featured list keeps its own order**) | `featured, pinned, starred, random` | no | array |
 | `plugin_repositories_forks` | Include repositories forks | `no` | no | boolean |
+| `plugin_repositories_batch` | Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](/source/plugins/repositories/README.md#plugin_repositories_featured), which are not limited by this input; also caps the starred and random sections | `6` | no | number (≥ 0; 0: no limit) |
 | `plugin_repositories_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
 | `plugin_repositories_affiliations` | Repositories affiliations | `owner` | no | array |
 <!-- AUTOGEN_END: config-table -->

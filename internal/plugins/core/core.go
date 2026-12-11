@@ -6,10 +6,10 @@ package core
 
 import (
 	"context"
-	"strings"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
 
 // Name returns the canonical plugin name.
@@ -36,8 +36,8 @@ func (p *corePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 
 	cfg := plugins.ComputedConfig{
 		Display:    pickString(pc.Inputs, "config_display", ""),
-		Animations: pickBool(pc.Inputs, "config_animations", true),
-		Base64:     pickBool(pc.Inputs, "config_base64", true),
+		Animations: pluginutil.ReadBoolDefault(pc.Inputs, "config_animations"),
+		Base64:     pluginutil.ReadBoolDefault(pc.Inputs, "config_base64"),
 		DebugFlags: pickStringList(pc.Inputs, "debug_flags"),
 	}
 	cfg.Timezone = resolveTimezone(pickString(pc.Inputs, "config_timezone", ""))
@@ -83,31 +83,6 @@ func pickString(m map[string]any, key, fallback string) string {
 			return fallback
 		}
 		return s
-	default:
-		return fallback
-	}
-}
-
-func pickBool(m map[string]any, key string, fallback bool) bool {
-	if m == nil {
-		return fallback
-	}
-	v, ok := m[key]
-	if !ok {
-		return fallback
-	}
-	switch b := v.(type) {
-	case bool:
-		return b
-	case string:
-		switch strings.ToLower(b) {
-		case "yes", "true", "1", "on":
-			return true
-		case "no", "false", "0", "off":
-			return false
-		default:
-			return fallback
-		}
 	default:
 		return fallback
 	}

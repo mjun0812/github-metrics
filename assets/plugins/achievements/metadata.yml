@@ -36,6 +36,7 @@ inputs:
       - X
 
   plugin_achievements_secrets:
+    warning: not implemented
     description: |
       Secrets achievements
     type: boolean

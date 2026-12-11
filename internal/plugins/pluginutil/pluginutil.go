@@ -5,9 +5,12 @@
 package pluginutil
 
 import (
+	"fmt"
 	"maps"
+	"math"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // ZeroSHA is the all-zero git object id GitHub returns on the create-
@@ -51,7 +54,8 @@ func TruthyInput(in map[string]any, key string) bool {
 
 // ReadInt parses in[key] into an int, accepting Go ints, int64,
 // float64 (the YAML loader's default for numerics), and base-10
-// strings.
+// strings. A float64 that is NaN, infinite or outside the int range
+// does not parse, since converting it to int is implementation-defined.
 func ReadInt(in map[string]any, key string) (int, bool) {
 	v, ok := in[key]
 	if !ok {
@@ -63,6 +67,9 @@ func ReadInt(in map[string]any, key string) (int, bool) {
 	case int64:
 		return int(x), true
 	case float64:
+		if math.IsNaN(x) || x < math.MinInt || x >= math.MaxInt {
+			return 0, false
+		}
 		return int(x), true
 	case string:
 		n, err := strconv.Atoi(strings.TrimSpace(x))
@@ -74,13 +81,39 @@ func ReadInt(in map[string]any, key string) (int, bool) {
 	return 0, false
 }
 
-// ReadIntDefault returns ReadInt's value or def when the key is
-// missing or unparsable.
-func ReadIntDefault(in map[string]any, key string, def int) int {
+// ReadIntDefault returns ReadInt's value, or key's metadata.yml
+// default (DefaultInt) when the key is missing or unparsable.
+func ReadIntDefault(in map[string]any, key string) int {
 	if n, ok := ReadInt(in, key); ok {
 		return n
 	}
-	return def
+	return DefaultInt(key)
+}
+
+// ReadStringDefault returns in[key] as a string, or key's metadata.yml
+// default (DefaultString) when the key is missing, nil or an empty
+// string. A value of another type is formatted with fmt.Sprint.
+func ReadStringDefault(in map[string]any, key string) string {
+	switch v := in[key].(type) {
+	case nil:
+	case string:
+		if v != "" {
+			return v
+		}
+	default:
+		return fmt.Sprint(v)
+	}
+	return DefaultString(key)
+}
+
+// ReadDurationDefault returns ReadDuration's value, or key's
+// metadata.yml default (DefaultDuration) when the key is missing or not
+// a duration.
+func ReadDurationDefault(in map[string]any, key string) time.Duration {
+	if d, ok := ReadDuration(in, key); ok {
+		return d
+	}
+	return DefaultDuration(key)
 }
 
 // ReadBool parses in[key] into a bool via the same rules as Truthy.
@@ -89,12 +122,13 @@ func ReadBool(in map[string]any, key string) bool {
 	return TruthyInput(in, key)
 }
 
-// ReadBoolDefault parses in[key] into a bool. Missing key returns def;
-// a present but unparsable value also returns def (mirrors the legacy
-// per-plugin behavior — a literal "off"/"no" string evaluates as
-// !Truthy and therefore yields def, which matches upstream's
-// "any unrecognized value means default" semantics).
-func ReadBoolDefault(in map[string]any, key string, def bool) bool {
+// ReadBoolDefault parses in[key] into a bool: true, yes, on or 1, and
+// false, no, off or 0, in any case, or a number (non-zero is true), as
+// upstream's metadata.mjs does. A missing key, or a present but
+// unparsable value, returns key's metadata.yml default (DefaultBool),
+// matching upstream's "any unrecognized value means default" semantics.
+func ReadBoolDefault(in map[string]any, key string) bool {
+	def := DefaultBool(key)
 	v, ok := in[key]
 	if !ok {
 		return def
@@ -102,12 +136,18 @@ func ReadBoolDefault(in map[string]any, key string, def bool) bool {
 	switch x := v.(type) {
 	case bool:
 		return x
+	case int:
+		return x != 0
+	case int64:
+		return x != 0
+	case float64:
+		return x != 0
 	case string:
 		s := strings.ToLower(strings.TrimSpace(x))
 		switch s {
-		case "true", "1", "yes":
+		case "true", "1", "yes", "on":
 			return true
-		case "false", "0", "no":
+		case "false", "0", "no", "off":
 			return false
 		}
 	}
@@ -169,16 +209,6 @@ func ReadRepoSet(in map[string]any, key string) RepoSet {
 	return set
 }
 
-// defaultIgnoredUsers is the users_ignored default, matching upstream's
-// base plugin metadata.
-var defaultIgnoredUsers = []string{
-	"github-actions[bot]",
-	"dependabot[bot]",
-	"dependabot-preview[bot]",
-	"actions-user",
-	"action@github.com",
-}
-
 // ReadSkippedRepos reads a plugin's skipped repositories from in[key] and
 // adds the global repositories_skipped list, as upstream does for every
 // input that inherits repositories_skipped.
@@ -191,9 +221,10 @@ func ReadSkippedRepos(in map[string]any, key string) RepoSet {
 // ReadIgnoredUsers reads a plugin's ignored users (logins or commit
 // emails) from in[key], lowercased, and adds the global users_ignored
 // list, as upstream does for every input that inherits users_ignored.
-// users_ignored falls back to defaultIgnoredUsers only when it is absent.
+// users_ignored falls back to its metadata.yml default only when it is
+// absent.
 func ReadIgnoredUsers(in map[string]any, key string) map[string]struct{} {
-	global := defaultIgnoredUsers
+	global := DefaultCSV("users_ignored")
 	if _, ok := in["users_ignored"]; ok {
 		global = ReadCSV(in, "users_ignored")
 	}
@@ -329,4 +360,55 @@ func toString(v any) string {
 		return "false"
 	}
 	return ""
+}
+
+// DurationUnits gives the unit of each number input that is a
+// duration: a plain number is counted in it, and ReadDuration also
+// accepts a duration with a unit. The action clamps both forms to the
+// input's metadata.yml limits (internal/action/bounds.go).
+var DurationUnits = map[string]time.Duration{
+	"plugin_languages_analysis_timeout":              time.Minute,
+	"plugin_languages_analysis_timeout_repositories": time.Minute,
+	"retries_delay":               time.Second,
+	"retries_delay_output_action": time.Second,
+}
+
+// ReadDuration reads in[key], an input listed in DurationUnits: a
+// number, or a string holding only a number, counted in the input's
+// unit ("15" minutes, 7.5 minutes, "300" seconds), or a string with a
+// unit ("90s", "2h", and upstream's "5min"). ok is false when the input
+// is unset, not listed in DurationUnits, or not a finite duration.
+// A time.Duration value is taken as is.
+func ReadDuration(in map[string]any, key string) (time.Duration, bool) {
+	unit, listed := DurationUnits[key]
+	v, set := in[key]
+	if !listed || !set {
+		return 0, false
+	}
+	var number float64
+	switch x := v.(type) {
+	case time.Duration:
+		return x, true
+	case int:
+		number = float64(x)
+	case int64:
+		number = float64(x)
+	case float64:
+		number = x
+	case string:
+		s := strings.TrimSpace(x)
+		f, err := strconv.ParseFloat(s, 64)
+		if err != nil {
+			d, derr := time.ParseDuration(strings.ReplaceAll(s, "min", "m"))
+			return d, derr == nil
+		}
+		number = f
+	default:
+		return 0, false
+	}
+	// NaN and infinities fail this check too.
+	if !(math.Abs(number) < math.MaxInt64/float64(unit)) {
+		return 0, false
+	}
+	return time.Duration(number * float64(unit)), true
 }

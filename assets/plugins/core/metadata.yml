@@ -41,6 +41,7 @@ inputs:
     preset: no
 
   committer_token:
+    warning: not implemented
     description: |
       GitHub Token used to commit metrics
 
@@ -66,7 +67,20 @@ inputs:
     type: string
     default: Update ${filename} - [Skip GitHub Action]
 
+  committer_author:
+    description: |
+      Commit author name
+    type: string
+    default: metrics[bot]
+
+  committer_email:
+    description: |
+      Commit author email
+    type: string
+    default: metrics@noreply.localhost
+
   committer_gist:
+    warning: not implemented
     description: |
       Gist id
 
@@ -113,6 +127,7 @@ inputs:
     default: TEMPLATE.md
 
   markdown_cache:
+    warning: not implemented
     description: |
       Markdown file cache
     type: string
@@ -173,6 +188,7 @@ inputs:
       - svg
 
   setup_community_templates:
+    warning: not implemented
     description: |
       Community templates to setup
 
@@ -204,6 +220,7 @@ inputs:
     default: "{}"
 
   extras_css:
+    warning: not implemented
     description: |
       Extra CSS
 
@@ -217,6 +234,7 @@ inputs:
       - metrics.run.puppeteer.user.css
 
   extras_js:
+    warning: not implemented
     description: |
       Extra JavaScript
 
@@ -238,7 +256,7 @@ inputs:
       Can be used to support [GitHub enterprises server](https://github.com/enterprise).
       Leave empty to use default endpoint.
     type: string
-    default: ""
+    default: https://api.github.com
     example: https://api.github.com
     global: yes
 
@@ -251,7 +269,7 @@ inputs:
 
       > ℹ️ GraphQL octokit will automatically append `/graphql` to provided endpoint
     type: string
-    default: ""
+    default: https://api.github.com
     example: https://api.github.com
     global: yes
 
@@ -265,6 +283,7 @@ inputs:
     global: yes
 
   config_order:
+    warning: not implemented
     description: |
       Plugin order
 
@@ -279,6 +298,7 @@ inputs:
     global: yes
 
   config_twemoji:
+    warning: not implemented
     description: |
       Use twemojis
 
@@ -289,6 +309,7 @@ inputs:
     global: yes
 
   config_gemoji:
+    warning: not implemented
     description: |
       Use GitHub custom emojis
 
@@ -303,6 +324,7 @@ inputs:
     global: yes
 
   config_octicon:
+    warning: not implemented
     description: |
       Use GitHub octicons
 
@@ -368,7 +390,7 @@ inputs:
 
       Percentage are relative to computed dimensions
     type: string
-    default: 0, 8 + 11%
+    default: "0"
 
   config_rate_limit_guard:
     description: |
@@ -447,6 +469,7 @@ inputs:
     max: 3600
 
   clean_workflows:
+    warning: not implemented
     description: |
       Clean previous workflows jobs
 
@@ -471,6 +494,7 @@ inputs:
       - all
 
   delay:
+    warning: not implemented
     description: |
       Job delay
 
@@ -481,6 +505,7 @@ inputs:
     max: 3600
 
   quota_required_rest:
+    warning: not implemented
     description: |
       Minimum GitHub REST API requests quota required to run
 
@@ -493,6 +518,7 @@ inputs:
     max: 5000
 
   quota_required_graphql:
+    warning: not implemented
     description: |
       Minimum GitHub GraphQL API requests quota required to run
 
@@ -505,6 +531,7 @@ inputs:
     max: 5000
 
   quota_required_search:
+    warning: not implemented
     description: |
       Minimum GitHub Search API requests quota required to run
 
@@ -571,6 +598,7 @@ inputs:
   # 🚧 Options below are mostly used for testing
 
   use_prebuilt_image:
+    warning: not implemented
     description: |
       Use pre-built docker image from [GitHub container registry](https://github.com/lowlighter/metrics/pkgs/container/metrics)
 
@@ -602,6 +630,7 @@ inputs:
     preset: no
 
   verify:
+    warning: not implemented
     description: |
       SVG validity check
     type: boolean
@@ -646,6 +675,7 @@ inputs:
     preset: no
 
   debug_print:
+    warning: not implemented
     description: |
       Print output in console
     type: boolean
@@ -664,6 +694,7 @@ inputs:
     preset: no
 
   experimental_features:
+    warning: not implemented
     description: |
       Experimental features
 

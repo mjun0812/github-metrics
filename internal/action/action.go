@@ -13,13 +13,14 @@ import (
 	"runtime"
 	"sort"
 	"strings"
-	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
+	"github.com/mjun0812/github-metrics/internal/metadata"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/render"
 )
 
@@ -237,7 +238,7 @@ func runWith(ctx context.Context, opts runOptions) error {
 	// plugins_errors_fatal (default no): when enabled, a plugin error
 	// aborts the run; otherwise the errors are surfaced on the result and
 	// logged as warnings while rendering continues.
-	errorsFatal := boolInput(inv.Inputs, "plugins_errors_fatal", false)
+	errorsFatal := pluginutil.ReadBoolDefault(inv.Inputs, "plugins_errors_fatal")
 
 	var res *engine.Result
 	cerr := inv.RetryPolicy.Do(ctx, func() error {
@@ -402,6 +403,19 @@ func assembleInputs(cf *CLIFlags, env map[string]string) (map[string]any, map[st
 	for _, k := range applied {
 		sources[k] = "flag"
 	}
+
+	metadata.WarnInputs(inputs, metadata.Inputs(), slog.Default())
+
+	// Declared defaults for every input still unset, as the runner
+	// supplies them from action.yml.
+	for k, v := range inputDefaults() {
+		if _, ok := inputs[k]; !ok {
+			inputs[k] = v
+			sources[k] = "default"
+		}
+	}
+
+	ClampNumberInputs(inputs, metadata.Inputs(), slog.Default())
 
 	return inputs, sources, nil
 }
@@ -582,33 +596,33 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 	// assets/plugins/core/metadata.yml `optimize`). An explicitly empty
 	// `optimize=` is preserved so callers can still opt out of it.
 	if _, ok := inputs["optimize"]; !ok {
-		inputs["optimize"] = []string{"css", "xml"}
+		inputs["optimize"] = pluginutil.DefaultCSV("optimize")
 	}
 	// The action.yml default for `config_output` is "auto" ("use the
 	// template's default format"), and the Actions runner forwards
 	// defaults as INPUT_CONFIG_OUTPUT=auto. Every adopted template
 	// defaults to SVG, so resolve it here before the format reaches
 	// filename resolution and template.CheckFormat.
-	format := stringInput(inputs, "config_output", "svg")
+	format := pluginutil.ReadStringDefault(inputs, "config_output")
 	if format == "auto" {
 		format = "svg"
 	}
 	inv := &Invocation{
 		Inputs:           inputs,
-		Template:         stringInput(inputs, "template", "classic"),
+		Template:         pluginutil.ReadStringDefault(inputs, "template"),
 		Login:            stringInput(inputs, "user", ""),
 		Format:           format,
-		Dryrun:           boolInput(inputs, "dryrun", false),
-		OutputAction:     stringInput(inputs, "output_action", "commit"),
-		OutputCondition:  stringInput(inputs, "output_condition", "always"),
-		UseMockedData:    boolInput(inputs, "use_mocked_data", false),
-		NoticeReleases:   boolInput(inputs, "notice_releases", true),
+		Dryrun:           pluginutil.ReadBoolDefault(inputs, "dryrun"),
+		OutputAction:     pluginutil.ReadStringDefault(inputs, "output_action"),
+		OutputCondition:  pluginutil.ReadStringDefault(inputs, "output_condition"),
+		UseMockedData:    pluginutil.ReadBoolDefault(inputs, "use_mocked_data"),
+		NoticeReleases:   pluginutil.ReadBoolDefault(inputs, "notice_releases"),
 		Branch:           stringInput(inputs, "committer_branch", ""),
-		CommitterMessage: stringInput(inputs, "committer_message", "Auto-generated metrics for run #${run}"),
-		CommitterAuthor:  stringInput(inputs, "committer_author", "metrics[bot]"),
-		CommitterEmail:   stringInput(inputs, "committer_email", "metrics@noreply.localhost"),
-		GitHubAPIRest:    stringInput(inputs, "github_api_rest", githubapi.DefaultRESTBaseURL),
-		GitHubAPIGraphQL: stringInput(inputs, "github_api_graphql", "https://api.github.com/graphql"),
+		CommitterMessage: pluginutil.ReadStringDefault(inputs, "committer_message"),
+		CommitterAuthor:  pluginutil.ReadStringDefault(inputs, "committer_author"),
+		CommitterEmail:   pluginutil.ReadStringDefault(inputs, "committer_email"),
+		GitHubAPIRest:    pluginutil.ReadStringDefault(inputs, "github_api_rest"),
+		GitHubAPIGraphQL: pluginutil.ReadStringDefault(inputs, "github_api_graphql"),
 		OutputDir:        outputDir,
 	}
 	// Token resolution chain (#647):
@@ -634,16 +648,16 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 	}
 	inv.Token = config.NewToken(tokenRaw)
 	inv.RetryPolicy = RetryPolicy{
-		Retries: intInput(inputs, "retries", DefaultRetries),
-		Delay:   durationSecInput(inputs, "retries_delay", DefaultRetryDelay),
+		Retries: pluginutil.ReadIntDefault(inputs, "retries"),
+		Delay:   pluginutil.ReadDurationDefault(inputs, "retries_delay"),
 	}
 	inv.OutputRetryPolicy = RetryPolicy{
-		Retries: intInput(inputs, "retries_output_action", DefaultOutputRetries),
-		Delay:   durationSecInput(inputs, "retries_delay_output_action", DefaultOutputRetryDelay),
+		Retries: pluginutil.ReadIntDefault(inputs, "retries_output_action"),
+		Delay:   pluginutil.ReadDurationDefault(inputs, "retries_delay_output_action"),
 	}
 
 	// Resolve filename wildcard.
-	rawFilename := stringInput(inputs, "filename", "github-metrics.*")
+	rawFilename := pluginutil.ReadStringDefault(inputs, "filename")
 	resolved, ferr := WildcardFilename(rawFilename, inv.Format)
 	if ferr != nil {
 		return nil, fmt.Errorf("action: filename: %w", ferr)
@@ -656,21 +670,15 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 	//   2. an explicit non-default filename (i.e. the user passed --filename foo.svg), OR
 	//   3. stdout mode (filename == "-").
 	// Everything else defaults to per-plugin mode.
-	filenameIsDefault := rawFilename == "github-metrics.*" || rawFilename == ""
-	combined := boolInput(inputs, "combined", false) ||
+	filenameIsDefault := rawFilename == pluginutil.DefaultString("filename")
+	combined := pluginutil.ReadBoolDefault(inputs, "combined") ||
 		(!filenameIsDefault && inv.OutputFilename != "") ||
 		inv.OutputFilename == "-"
 	inv.PerPlugin = !combined
 
 	// Resolve per-plugin output directory.
 	if inv.PerPlugin {
-		perPluginDir := stringInput(inputs, "output_dir", "")
-		if perPluginDir != "" {
-			inv.OutputDir = perPluginDir
-		} else if inv.OutputDir == "" || inv.OutputDir == "." {
-			// Default per-plugin output directory.
-			inv.OutputDir = "./metrics-renders"
-		}
+		inv.OutputDir = pluginutil.ReadStringDefault(inputs, "output_dir")
 	}
 
 	// Resolve repo + run id from GitHub Actions runner env vars. These
@@ -807,47 +815,6 @@ func stringInput(in map[string]any, key, def string) string {
 	default:
 		return fmt.Sprintf("%v", x)
 	}
-}
-
-func boolInput(in map[string]any, key string, def bool) bool {
-	v, ok := in[key]
-	if !ok {
-		return def
-	}
-	return isTruthy(v)
-}
-
-func intInput(in map[string]any, key string, def int) int {
-	v, ok := in[key]
-	if !ok {
-		return def
-	}
-	switch x := v.(type) {
-	case int:
-		return x
-	case int64:
-		return int(x)
-	case float64:
-		return int(x)
-	case string:
-		var n int
-		if _, err := fmt.Sscanf(x, "%d", &n); err == nil {
-			return n
-		}
-	}
-	return def
-}
-
-// durationSecInput reads an integer input declared in seconds
-// (action.yml: `retries_delay` — "Delay between each retry (in
-// seconds)") and converts it to a time.Duration.
-func durationSecInput(in map[string]any, key string, def time.Duration) time.Duration {
-	v, ok := in[key]
-	if !ok {
-		return def
-	}
-	secs := intInput(map[string]any{key: v}, key, int(def/time.Second))
-	return time.Duration(secs) * time.Second
 }
 
 // expandCommitterMessage substitutes the committer_message

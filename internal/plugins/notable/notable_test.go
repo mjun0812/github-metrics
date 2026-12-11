@@ -6,10 +6,12 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/notable"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -158,6 +160,29 @@ func TestRun_LimitReadsStringInput(t *testing.T) {
 	}, notableGraphQLContributionsBody)
 	if len(r.List) != 1 {
 		t.Fatalf("List len = %d, want 1 (string limit honored): %+v", len(r.List), r.List)
+	}
+}
+
+// TestNotableLimit_Default checks an unset or non-positive
+// plugin_notable_limit falls back to its metadata.yml default of 5.
+func TestNotableLimit_Default(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		in   any
+		want int
+	}{
+		{nil, 5},
+		{"0", 5},
+		{-2, 5},
+		{"3", 3},
+	} {
+		in := map[string]any{}
+		if tc.in != nil {
+			in["plugin_notable_limit"] = tc.in
+		}
+		if got := notable.NotableLimit(in); got != tc.want {
+			t.Errorf("plugin_notable_limit=%v: limit = %d, want %d", tc.in, got, tc.want)
+		}
 	}
 }
 
@@ -722,3 +747,12 @@ const notableGraphQLIndepthBody = `{
     }
   }
 }`
+
+func TestContributionTypes_Default(t *testing.T) {
+	t.Parallel()
+	got := notable.ContributionTypes(map[string]any{})
+	want := []githubapi.RepositoryContributionType{githubapi.RepositoryContributionTypeCommit}
+	if !slices.Equal(got, want) {
+		t.Errorf("ContributionTypes = %v; want %v", got, want)
+	}
+}

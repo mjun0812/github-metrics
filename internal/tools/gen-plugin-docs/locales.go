@@ -40,6 +40,17 @@ type localeStrings struct {
 	// metadata declares `inherits`, including any leading separator;
 	// %s is the linked core input name.
 	InheritsNote string
+	// WarningNote is appended to the description of an input whose
+	// metadata declares a `warning`, including any leading separator;
+	// %s is the warning, translated through Warnings when listed there.
+	WarningNote string
+	Warnings    map[string]string
+	// ZeroNote is shown in a number input's type when metadata
+	// declares a `zero` behaviour; %s is that behaviour, translated
+	// through ZeroBehaviours when listed there. Upstream's `disable`
+	// turns the limit or filter off, so it reads as no limit.
+	ZeroNote       string
+	ZeroBehaviours map[string]string
 
 	// Small labels inside the table body.
 	YesLabel                 string
@@ -80,6 +91,9 @@ var enStrings = localeStrings{
 	InputColRequired:         "Required",
 	InputColType:             "Type",
 	InheritsNote:             " (inherits %s)",
+	WarningNote:              " (**%s**)",
+	ZeroNote:                 "0: %s",
+	ZeroBehaviours:           map[string]string{"disable": "no limit"},
 	YesLabel:                 "yes",
 	NoLabel:                  "no",
 	NoDescriptionPlaceholder: "(no description)",
@@ -112,6 +126,13 @@ var jaStrings = localeStrings{
 	InputColRequired:         "必須",
 	InputColType:             "型",
 	InheritsNote:             "(%s を継承)",
+	WarningNote:              "(**%s**)",
+	Warnings: map[string]string{
+		"not implemented": "未実装",
+		"counts every file in each repository's default branch, not only the lines added by your own commits, so totals can differ widely from upstream": "自分のコミットで追加した行だけでなく、各リポジトリのデフォルトブランチの全ファイルを数えるため、集計値がアップストリームと大きく異なることがあります",
+	},
+	ZeroNote:                 "0: %s",
+	ZeroBehaviours:           map[string]string{"disable": "制限なし", "see description": "説明を参照"},
 	YesLabel:                 "yes",
 	NoLabel:                  "no",
 	NoDescriptionPlaceholder: "(説明なし)",

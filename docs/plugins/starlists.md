@@ -16,15 +16,15 @@ This plugin displays star lists.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_starlists` | Enable starlists plugin | `no` | no | boolean |
-| `plugin_starlists_limit` | Display limit (star lists) | `2` | no | number |
-| `plugin_starlists_limit_repositories` | Display limit (repositories per star list) | `2` | no | number |
+| `plugin_starlists_limit` | Display limit (star lists) | `2` | no | number (1–100) |
+| `plugin_starlists_limit_repositories` | Display limit (repositories per star list) | `2` | no | number (0–100) |
 | `plugin_starlists_languages` | Star lists languages statistics | `no` | no | boolean |
-| `plugin_starlists_limit_languages` | Display limit (languages per star list) | `8` | no | number |
-| `plugin_starlists_languages_ignored` | Ignored languages in star lists | `` | no | array |
-| `plugin_starlists_languages_aliases` | Custom languages names in star lists | `` | no | string |
+| `plugin_starlists_limit_languages` | Display limit (languages per star list) (**not implemented**) | `8` | no | number (≥ 0; 0: no limit) |
+| `plugin_starlists_languages_ignored` | Ignored languages in star lists (**not implemented**) | `` | no | array |
+| `plugin_starlists_languages_aliases` | Custom languages names in star lists (**not implemented**) | `` | no | string |
 | `plugin_starlists_shuffle_repositories` | Shuffle data | `yes` | no | boolean |
-| `plugin_starlists_ignored` | Skipped star lists | `` | no | array |
-| `plugin_starlists_only` | Showcased star lists | `` | no | array |
+| `plugin_starlists_ignored` | Skipped star lists (**not implemented**) | `` | no | array |
+| `plugin_starlists_only` | Showcased star lists (**not implemented**) | `` | no | array |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

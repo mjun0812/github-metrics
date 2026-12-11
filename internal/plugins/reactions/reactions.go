@@ -14,6 +14,7 @@ import (
 	"strings"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
@@ -87,8 +88,8 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	}
 	// Upstream defaults: plugin_reactions_limit=200 (issue comments),
 	// plugin_reactions_limit_issues=100, plugin_reactions_days=0.
-	commentsLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_limit", 200)
-	issuesLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_limit_issues", 100)
+	commentsLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_limit")
+	issuesLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_limit_issues")
 	// GitHub's GraphQL connections reject first > 100 with
 	// EXCESSIVE_PAGINATION and a negative first outright, either of
 	// which fails the entire UserReactions query and blanks the card.
@@ -96,13 +97,19 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	// connection sizes to the 0..100 range GitHub accepts. (#472)
 	commentsLimit = min(max(commentsLimit, 0), 100)
 	issuesLimit = min(max(issuesLimit, 0), 100)
-	days := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_days", 0)
+	days := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_days")
 	display := readDisplay(pc.Inputs)
 	details := readDetails(pc.Inputs)
 
-	resp, err := pc.GraphQL.UserReactions(ctx, login, issuesLimit, commentsLimit)
-	if err != nil {
-		return nil, xerrors.NewRetryableError(fmt.Errorf("reactions: %w", err))
+	// Like upstream, a limit of 0 skips that connection; with both at 0
+	// there is nothing to fetch.
+	var resp *githubapi.UserReactionsResponse
+	if issuesLimit > 0 || commentsLimit > 0 {
+		var err error
+		resp, err = pc.GraphQL.UserReactions(ctx, login, issuesLimit, commentsLimit)
+		if err != nil {
+			return nil, xerrors.NewRetryableError(fmt.Errorf("reactions: %w", err))
+		}
 	}
 
 	r := &Result{
@@ -193,13 +200,13 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 func readDisplay(in map[string]any) string {
 	v, ok := in["plugin_reactions_display"].(string)
 	if !ok {
-		return "absolute"
+		return pluginutil.DefaultString("plugin_reactions_display")
 	}
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "relative":
 		return "relative"
 	default:
-		return "absolute"
+		return pluginutil.DefaultString("plugin_reactions_display")
 	}
 }
 

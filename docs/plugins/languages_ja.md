@@ -18,21 +18,21 @@
 | `plugin_languages` | `languages` プラグインを有効化します。 | `no` | no | boolean |
 | `plugin_languages_ignored` | 集計から除外する言語。 | `` | no | array |
 | `plugin_languages_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md) を継承) | `` | no | array |
-| `plugin_languages_limit` | 表示する言語数の上限。 | `8` | no | number |
+| `plugin_languages_limit` | 表示する言語数の上限。 | `8` | no | number (0–8; 0: 制限なし) |
 | `plugin_languages_threshold` | 表示する割合の下限 (パーセント指定)。 | `0%` | no | string |
 | `plugin_languages_other` | 不明・除外対象・上限超過の言語を "Other" カテゴリにまとめます。 | `no` | no | boolean |
 | `plugin_languages_colors` | 言語ごとに使用する色のカスタマイズ。 | `github` | no | array |
 | `plugin_languages_aliases` | 言語表示名のカスタマイズ。 | `` | no | string |
 | `plugin_languages_sections` | 表示するセクション。 | `most-used` | no | array |
 | `plugin_languages_details` | 表示する追加情報。 | `` | no | array |
-| `plugin_languages_indepth` | Indepth モードを有効化します。 | `no` | no | boolean |
-| `plugin_languages_indepth_custom` | Indepth モード — 追加で解析するリポジトリ。 | `` | no | array |
-| `plugin_languages_analysis_timeout` | Indepth モード — 解析のタイムアウト。 | `15` | no | number |
-| `plugin_languages_analysis_timeout_repositories` | Indepth モード — 解析のタイムアウト (リポジトリ単位)。 | `7.5` | no | number |
+| `plugin_languages_indepth` | Indepth モードを有効化します。(**自分のコミットで追加した行だけでなく、各リポジトリのデフォルトブランチの全ファイルを数えるため、集計値がアップストリームと大きく異なることがあります**) | `no` | no | boolean |
+| `plugin_languages_indepth_custom` | Indepth モード — 追加で解析するリポジトリ。(**未実装**) | `` | no | array |
+| `plugin_languages_analysis_timeout` | Indepth モード — 解析のタイムアウト。 | `15` | no | number (1–60) |
+| `plugin_languages_analysis_timeout_repositories` | Indepth モード — 解析のタイムアウト (リポジトリ単位)。 | `7.5` | no | number (0–15; 0: 制限なし) |
 | `plugin_languages_categories` | Indepth モード — `most-used` セクションで表示するカテゴリ。 | `markup, programming` | no | array |
 | `plugin_languages_recent_categories` | Indepth モード — `recently-used` セクションで表示するカテゴリ。 | `markup, programming` | no | array |
-| `plugin_languages_recent_load` | Indepth モード — `recently-used` セクションで読み込むイベント数。 | `300` | no | number |
-| `plugin_languages_recent_days` | Indepth モード — `recently-used` セクションでイベントを遡る最大日数。 | `14` | no | number |
+| `plugin_languages_recent_load` | Indepth モード — `recently-used` セクションで読み込むイベント数。 | `300` | no | number (100–300) |
+| `plugin_languages_recent_days` | Indepth モード — `recently-used` セクションでイベントを遡る最大日数。 | `14` | no | number (0–365; 0: 制限なし) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->
@@ -57,6 +57,10 @@ metrics-cli --user <your-login> \
   --plugin plugin_languages=yes
 ```
 <!-- AUTOGEN_END: usage-snippet -->
+
+## 備考
+
+`plugin_languages_analysis_timeout` と `plugin_languages_analysis_timeout_repositories` の単位は分です (`90s` や `1h` のように単位付きの時間も指定できます)。表の範囲外の値は範囲内に丸められ、ログに警告が出力されます。
 
 ## 参考
 

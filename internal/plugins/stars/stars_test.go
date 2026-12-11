@@ -111,15 +111,14 @@ func TestRun_Normal(t *testing.T) {
 	}
 }
 
-// TestRun_Limit guards the #472-class failure: GitHub rejects a
-// connection `first` above 100 with EXCESSIVE_PAGINATION, which would
-// fail the whole UserStarredRepositories query and blank the section.
-// plugin_stars_limit above 100 must clamp.
+// TestRun_Limit verifies plugin_stars_limit is honored. The action
+// clamps it to its metadata.yml maximum of 100, GitHub's connection
+// ceiling (#472; TestAssembleInputs_ClampsNumberInputs).
 func TestRun_Limit(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct{ in, want int }{
 		{8, 8},
-		{150, 100},
+		{100, 100},
 	} {
 		mux := &graphqlMux{body: `{"data":{"user":{"starredRepositories":{"totalCount":0,"edges":[]}}}}`}
 		pc := &plugins.PluginContext{

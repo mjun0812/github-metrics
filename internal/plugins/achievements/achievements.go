@@ -552,20 +552,10 @@ func pluralY(v int, base string) string {
 
 func parseInputs(in map[string]any) inputs {
 	out := inputs{
-		display:   displayDetailed,
-		threshold: "C",
+		display:   normalizeDisplay(pluginutil.ReadStringDefault(in, "plugin_achievements_display")),
+		threshold: strings.ToUpper(strings.TrimSpace(pluginutil.ReadStringDefault(in, "plugin_achievements_threshold"))),
 		only:      map[string]struct{}{},
 		ignored:   map[string]struct{}{},
-	}
-	if v, ok := in["plugin_achievements_display"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			out.display = normalizeDisplay(s)
-		}
-	}
-	if v, ok := in["plugin_achievements_threshold"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			out.threshold = strings.ToUpper(strings.TrimSpace(s))
-		}
 	}
 	for _, s := range pluginutil.ReadCSV(in, "plugin_achievements_only") {
 		out.only[s] = struct{}{}

@@ -139,3 +139,14 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 		t.Errorf("REST calls = %d, want 0", n)
 	}
 }
+
+func TestRun_DefaultSizeAndTitle(t *testing.T) {
+	t.Parallel()
+	r := run(t, "read:user, read:org")
+	if r.Size != 24 {
+		t.Errorf("Size = %d; want 24", r.Size)
+	}
+	if r.Title != "Sponsor Me!" {
+		t.Errorf("Title = %q; want %q", r.Title, "Sponsor Me!")
+	}
+}

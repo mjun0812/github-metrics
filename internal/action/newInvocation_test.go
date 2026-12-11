@@ -3,6 +3,8 @@ package action
 import (
 	"testing"
 	"time"
+
+	"github.com/mjun0812/github-metrics/internal/githubapi"
 )
 
 // ---------------------------------------------------------------------------
@@ -196,10 +198,10 @@ func TestNewInvocation_CommitterMessagePlaceholders(t *testing.T) {
 	}
 }
 
-// TestNewInvocation_CommitterMessageDefaultRunPlaceholder covers the CLI code
-// default ("Auto-generated metrics for run #${run}"): ${run} must expand even
-// when the message input is not supplied.
-func TestNewInvocation_CommitterMessageDefaultRunPlaceholder(t *testing.T) {
+// TestNewInvocation_CommitterMessageDefaultPlaceholder covers the
+// metadata.yml default ("Update ${filename} - [Skip GitHub Action]"):
+// ${filename} must expand even when the message input is not supplied.
+func TestNewInvocation_CommitterMessageDefaultPlaceholder(t *testing.T) {
 	t.Parallel()
 	inputs := map[string]any{"user": "octocat", "combined": "yes"}
 	env := map[string]string{
@@ -210,7 +212,7 @@ func TestNewInvocation_CommitterMessageDefaultRunPlaceholder(t *testing.T) {
 	if err != nil {
 		t.Fatalf("newInvocation: %v", err)
 	}
-	want := "Auto-generated metrics for run #42"
+	want := "Update github-metrics.svg - [Skip GitHub Action]"
 	if inv.CommitterMessage != want {
 		t.Errorf("CommitterMessage = %q, want %q", inv.CommitterMessage, want)
 	}
@@ -271,6 +273,35 @@ func TestNewInvocation_OutputRetryInputsWired(t *testing.T) {
 	}
 }
 
+// TestNewInvocation_RetriesStrictIntegers pins that both retry counts
+// are read like every other whole-number input (pluginutil.ReadInt): a
+// value that is not a whole number keeps the default instead of
+// reading its leading digits ("5x" was 5, "2.5" was 2).
+func TestNewInvocation_RetriesStrictIntegers(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		in         any
+		want, outW int
+	}{
+		{"4", 4, 4},
+		{" 4 ", 4, 4},
+		{4.0, 4, 4},
+		{"5x", 3, 5},
+		{"2.5", 3, 5},
+		{"soon", 3, 5},
+	} {
+		inputs := map[string]any{"user": "octocat", "combined": "yes", "retries": tc.in, "retries_output_action": tc.in}
+		inv, err := newInvocation(inputs, map[string]string{"GITHUB_REPOSITORY": "mjun0812/test"}, "/tmp/out")
+		if err != nil {
+			t.Fatalf("newInvocation(%#v): %v", tc.in, err)
+		}
+		if inv.RetryPolicy.Retries != tc.want || inv.OutputRetryPolicy.Retries != tc.outW {
+			t.Errorf("retries %#v: Retries/OutputRetries = %d/%d, want %d/%d",
+				tc.in, inv.RetryPolicy.Retries, inv.OutputRetryPolicy.Retries, tc.want, tc.outW)
+		}
+	}
+}
+
 // TestNewCommitter_UsesOutputRetryPolicy pins that the committer consumes the
 // output-action retry policy, not the rendering one.
 func TestNewCommitter_UsesOutputRetryPolicy(t *testing.T) {
@@ -286,5 +317,46 @@ func TestNewCommitter_UsesOutputRetryPolicy(t *testing.T) {
 	}
 	if c.Policy != inv.OutputRetryPolicy {
 		t.Errorf("Committer.Policy = %+v, want OutputRetryPolicy %+v", c.Policy, inv.OutputRetryPolicy)
+	}
+}
+
+// An empty output_dir falls back to its metadata.yml default.
+func TestNewInvocation_OutputDirDefault(t *testing.T) {
+	t.Parallel()
+	inputs := map[string]any{"user": "octocat", "output_action": "none", "output_dir": ""}
+	inv, err := newInvocation(inputs, map[string]string{}, "/tmp/out")
+	if err != nil {
+		t.Fatalf("newInvocation: %v", err)
+	}
+	if !inv.PerPlugin || inv.OutputDir != "./metrics-renders/" {
+		t.Errorf("PerPlugin/OutputDir = %v/%q, want true/./metrics-renders/", inv.PerPlugin, inv.OutputDir)
+	}
+}
+
+// TestNewInvocation_GitHubAPIEndpoints checks the endpoints default to
+// github.com through their metadata.yml defaults, and that a given
+// endpoint is used. githubapi.NewGraphQL appends /graphql.
+func TestNewInvocation_GitHubAPIEndpoints(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		rest, graphql         any
+		wantRest, wantGraphQL string
+	}{
+		{nil, nil, githubapi.DefaultRESTBaseURL, "https://api.github.com"},
+		{"", "", githubapi.DefaultRESTBaseURL, "https://api.github.com"},
+		{"https://ghe.example/api/v3", "https://ghe.example/api/graphql", "https://ghe.example/api/v3", "https://ghe.example/api/graphql"},
+	} {
+		inputs := map[string]any{"user": "octocat", "combined": "yes"}
+		if tc.rest != nil {
+			inputs["github_api_rest"] = tc.rest
+			inputs["github_api_graphql"] = tc.graphql
+		}
+		inv, err := newInvocation(inputs, map[string]string{}, "/tmp/out")
+		if err != nil {
+			t.Fatalf("newInvocation: %v", err)
+		}
+		if inv.GitHubAPIRest != tc.wantRest || inv.GitHubAPIGraphQL != tc.wantGraphQL {
+			t.Errorf("rest=%v graphql=%v: endpoints = %q/%q, want %q/%q", tc.rest, tc.graphql, inv.GitHubAPIRest, inv.GitHubAPIGraphQL, tc.wantRest, tc.wantGraphQL)
+		}
 	}
 }

@@ -16,11 +16,11 @@ This plugin displays overall user reactions on recent issues, comments and discu
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_reactions` | Enable reactions plugin | `no` | no | boolean |
-| `plugin_reactions_limit` | Display limit (issues and pull requests comments) | `200` | no | number |
-| `plugin_reactions_limit_issues` | Display limit (issues and pull requests, first comment) | `100` | no | number |
-| `plugin_reactions_limit_discussions` | Display limit (discussions, first comment) | `100` | no | number |
-| `plugin_reactions_limit_discussions_comments` | Display limit (discussions comments) | `100` | no | number |
-| `plugin_reactions_days` | Comments maximum age | `0` | no | number |
+| `plugin_reactions_limit` | Display limit (issues and pull requests comments) | `200` | no | number (0–1000) |
+| `plugin_reactions_limit_issues` | Display limit (issues and pull requests, first comment) | `100` | no | number (0–1000) |
+| `plugin_reactions_limit_discussions` | Display limit (discussions, first comment) (**not implemented**) | `100` | no | number (0–1000) |
+| `plugin_reactions_limit_discussions_comments` | Display limit (discussions comments) (**not implemented**) | `100` | no | number (0–1000) |
+| `plugin_reactions_days` | Comments maximum age (**not implemented**) | `0` | no | number (≥ 0; 0: no limit) |
 | `plugin_reactions_display` | Display mode | `absolute` | no | string |
 | `plugin_reactions_details` | Additional details | `` | no | array |
 | `plugin_reactions_ignored` | Ignored users (inherits [`users_ignored`](core.md)) | `` | no | array |

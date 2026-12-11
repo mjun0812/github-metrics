@@ -92,11 +92,11 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 		return "", 0, nil
 	}
 	// Avatar display size honors plugin_people_size (resolved in Run,
-	// stored on the Result). Fall back to the metadata default (28)
+	// stored on the Result). Fall back to the metadata default
 	// when the Result predates the size field (e.g. golden fixtures).
 	avatarSize := r.Size
 	if avatarSize <= 0 {
-		avatarSize = defaultPeopleSize
+		avatarSize = pluginutil.DefaultInt("plugin_people_size")
 	}
 
 	gridWidth := float64(chrome.CardWidth) - 2*peopleGridInset

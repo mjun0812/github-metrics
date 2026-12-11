@@ -1,6 +1,6 @@
-query UserReactions($login: String!, $issuesFirst: Int!, $commentsFirst: Int!) {
+query UserReactions($login: String!, $issuesFirst: Int!, $commentsFirst: Int!, $withIssues: Boolean!, $withComments: Boolean!) {
   user(login: $login) {
-    issues(first: $issuesFirst) {
+    issues(first: $issuesFirst) @include(if: $withIssues) {
       totalCount
       nodes {
         reactions(last: 100) {
@@ -14,7 +14,7 @@ query UserReactions($login: String!, $issuesFirst: Int!, $commentsFirst: Int!) {
         }
       }
     }
-    issueComments(first: $commentsFirst) {
+    issueComments(first: $commentsFirst) @include(if: $withComments) {
       totalCount
       nodes {
         reactions(last: 100) {

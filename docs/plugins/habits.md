@@ -16,14 +16,14 @@ This plugin displays coding habits based on recent activity, such as active hour
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_habits` | Enable habits plugin | `no` | no | boolean |
-| `plugin_habits_from` | Events to use | `200` | no | number |
+| `plugin_habits_from` | Events to use | `200` | no | number (1–300) |
 | `plugin_habits_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
-| `plugin_habits_days` | Event maximum age | `14` | no | number |
+| `plugin_habits_days` | Event maximum age | `14` | no | number (1–30) |
 | `plugin_habits_facts` | Mildly interesting facts | `yes` | no | boolean |
-| `plugin_habits_charts` | Charts | `yes` | no | boolean |
-| `plugin_habits_charts_type` | Charts display type | `classic` | no | string |
+| `plugin_habits_charts` | Charts | `no` | no | boolean |
+| `plugin_habits_charts_type` | Charts display type (**not implemented**) | `classic` | no | string |
 | `plugin_habits_trim` | Trim unused hours on charts | `no` | no | boolean |
-| `plugin_habits_languages_limit` | Display limit (languages) | `8` | no | number |
+| `plugin_habits_languages_limit` | Display limit (languages) | `8` | no | number (0–8; 0: no limit) |
 | `plugin_habits_languages_threshold` | Display threshold (percentage) | `0%` | no | string |
 <!-- AUTOGEN_END: config-table -->
 

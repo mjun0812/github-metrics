@@ -99,8 +99,8 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	if pc == nil || pc.Data == nil {
 		return nil, nil
 	}
-	factsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_facts", true)
-	chartsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_charts", true)
+	factsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_facts")
+	chartsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_charts")
 	skipped := func(reason string) *Result {
 		return &Result{
 			Skipped:       true,
@@ -124,10 +124,10 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	if pc.Provider == nil {
 		return skipped("data provider unavailable"), nil
 	}
-	from := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_from", 200)
-	days := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_days", 14)
+	from := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_from")
+	days := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_days")
 	trim := pluginutil.ReadBool(pc.Inputs, "plugin_habits_trim")
-	langLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_languages_limit", 8)
+	langLimit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_languages_limit")
 	langThreshold := readPercent(pc.Inputs, "plugin_habits_languages_threshold")
 
 	events, err := pushEvents(ctx, pc, from)

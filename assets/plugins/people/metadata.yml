@@ -29,6 +29,7 @@ inputs:
     zero: disable
 
   plugin_people_identicons:
+    warning: not implemented
     description: |
       Force identicons pictures
 
@@ -37,6 +38,7 @@ inputs:
     default: no
 
   plugin_people_identicons_hide:
+    warning: not implemented
     description: |
       Hide identicons pictures
 
@@ -91,6 +93,7 @@ inputs:
       - thanks
 
   plugin_people_thanks:
+    warning: not implemented
     description: |
       Special thanks
 
@@ -102,6 +105,7 @@ inputs:
     preset: no
 
   plugin_people_sponsors_custom:
+    warning: not implemented
     description: |
       Custom sponsors
 

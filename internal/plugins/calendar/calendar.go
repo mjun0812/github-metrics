@@ -100,7 +100,7 @@ func (p *calendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	// (display the last year only). The key is absent unless the user sets it
 	// explicitly, so apply the metadata default here instead of falling back to
 	// the Go zero value (0 = "all years"), matching upstream's index.mjs.
-	limit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_calendar_limit", 1)
+	limit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_calendar_limit")
 	weeks := []plugins.ContributionWeek{}
 	if fetched, err := fetchYearlyWeeks(ctx, pc, limit); err != nil {
 		pc.Data.AppendError(fmt.Errorf("calendar: yearly fetch: %w", err))

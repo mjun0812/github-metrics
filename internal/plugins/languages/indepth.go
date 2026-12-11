@@ -386,51 +386,21 @@ func repoCloneURL(r plugins.Repository) string {
 
 func parseIndepthInputs(in map[string]any) indepthInputs {
 	out := indepthInputs{
-		timeoutRepo:  7*time.Minute + 30*time.Second,
-		timeoutTotal: 15 * time.Minute,
+		// The action has already clamped both to their metadata.yml
+		// limits (internal/action/bounds.go).
+		timeoutRepo:  pluginutil.ReadDurationDefault(in, "plugin_languages_analysis_timeout_repositories"),
+		timeoutTotal: pluginutil.ReadDurationDefault(in, "plugin_languages_analysis_timeout"),
 		concurrency:  4,
-		categories:   map[string]struct{}{"markup": {}, "programming": {}},
+		categories:   map[string]struct{}{},
 	}
-	if cats := pluginutil.ReadCSV(in, "plugin_languages_categories"); len(cats) > 0 {
-		out.categories = map[string]struct{}{}
-		for _, c := range cats {
-			out.categories[strings.ToLower(c)] = struct{}{}
-		}
+	cats := pluginutil.ReadCSV(in, "plugin_languages_categories")
+	if len(cats) == 0 {
+		cats = pluginutil.DefaultCSV("plugin_languages_categories")
 	}
-	if v, ok := in["plugin_languages_analysis_timeout_repositories"]; ok {
-		if d, ok := parseDurationLoose(v); ok {
-			out.timeoutRepo = d
-		}
-	}
-	if v, ok := in["plugin_languages_analysis_timeout"]; ok {
-		if d, ok := parseDurationLoose(v); ok {
-			out.timeoutTotal = d
-		}
+	for _, c := range cats {
+		out.categories[strings.ToLower(c)] = struct{}{}
 	}
 	return out
-}
-
-// parseDurationLoose accepts numeric (seconds), strings like "30s",
-// "5min", "7.5min" — the upstream input shape used in metadata.yml.
-func parseDurationLoose(v any) (time.Duration, bool) {
-	switch x := v.(type) {
-	case time.Duration:
-		return x, true
-	case int:
-		return time.Duration(x) * time.Second, true
-	case int64:
-		return time.Duration(x) * time.Second, true
-	case float64:
-		return time.Duration(x * float64(time.Second)), true
-	case string:
-		s := strings.TrimSpace(x)
-		// Translate upstream's "min" suffix to Go's "m".
-		s = strings.ReplaceAll(s, "min", "m")
-		if d, err := time.ParseDuration(s); err == nil {
-			return d, true
-		}
-	}
-	return 0, false
 }
 
 // pickIndepthCloner returns the test-injected cloner if present,

@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
@@ -74,43 +73,6 @@ func TestWriteOutputFile_Success(t *testing.T) {
 	}
 	if string(got) != string(content) {
 		t.Errorf("content = %q, want %q", got, content)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// intInput
-// ---------------------------------------------------------------------------
-
-func TestIntInput_Float64(t *testing.T) {
-	t.Parallel()
-	if got := intInput(map[string]any{"x": float64(3)}, "x", 0); got != 3 {
-		t.Errorf("float64 type: got %d, want 3", got)
-	}
-}
-
-func TestIntInput_StringNumeric(t *testing.T) {
-	t.Parallel()
-	if got := intInput(map[string]any{"x": "42"}, "x", 0); got != 42 {
-		t.Errorf("string \"42\": got %d, want 42", got)
-	}
-}
-
-func TestIntInput_StringNonNumeric(t *testing.T) {
-	t.Parallel()
-	if got := intInput(map[string]any{"x": "nope"}, "x", 5); got != 5 {
-		t.Errorf("string non-numeric: got %d, want default 5", got)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// durationSecInput
-// ---------------------------------------------------------------------------
-
-func TestDurationSecInput_StringNumeric(t *testing.T) {
-	t.Parallel()
-	got := durationSecInput(map[string]any{"d": "30"}, "d", time.Second)
-	if got != 30*time.Second {
-		t.Errorf("string \"30\": got %v, want 30s", got)
 	}
 }
 

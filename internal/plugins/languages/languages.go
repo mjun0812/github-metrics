@@ -289,9 +289,9 @@ func canonicalLanguage(name string, aliases map[string]string) string {
 // applied per contracts/plugin-p1-mvp.md §1.1.
 func parseInputs(in map[string]any) inputs {
 	out := inputs{
-		limit:    8,
-		other:    true,
-		sections: []string{"most-used"},
+		limit:    pluginutil.DefaultInt("plugin_languages_limit"),
+		other:    pluginutil.ReadBoolDefault(in, "plugin_languages_other"),
+		sections: pluginutil.DefaultCSV("plugin_languages_sections"),
 		ignored:  map[string]struct{}{},
 		skipped:  pluginutil.ReadSkippedRepos(in, "plugin_languages_skipped"),
 		aliases:  map[string]string{},
@@ -302,9 +302,6 @@ func parseInputs(in map[string]any) inputs {
 	}
 	if v, ok := in["plugin_languages_threshold"]; ok {
 		out.threshold = parseThreshold(fmt.Sprint(v))
-	}
-	if v, ok := in["plugin_languages_other"]; ok {
-		out.other = pluginutil.Truthy(v)
 	}
 	for _, s := range pluginutil.ReadCSV(in, "plugin_languages_ignored") {
 		out.ignored[s] = struct{}{}
@@ -327,7 +324,7 @@ func parseInputs(in map[string]any) inputs {
 	if v, ok := in["plugin_languages_sections"]; ok {
 		out.sections = pluginutil.ReadCSVValue(v)
 		if len(out.sections) == 0 {
-			out.sections = []string{"most-used"}
+			out.sections = pluginutil.DefaultCSV("plugin_languages_sections")
 		}
 	}
 	// 011 v2: plugin_languages_details — mjun0812 uses
