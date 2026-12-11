@@ -3,11 +3,16 @@ query UserLists($login: String!, $listsFirst: Int!, $itemsFirst: Int!) {
     lists(first: $listsFirst) {
       totalCount
       nodes {
+        id
         name
         description
         isPrivate
         items(first: $itemsFirst) {
           totalCount
+          pageInfo {
+            hasNextPage
+            endCursor
+          }
           nodes {
             __typename
             ... on Repository {
@@ -16,6 +21,10 @@ query UserLists($login: String!, $listsFirst: Int!, $itemsFirst: Int!) {
               description
               isPrivate
               stargazerCount
+              primaryLanguage {
+                name
+                color
+              }
             }
           }
         }

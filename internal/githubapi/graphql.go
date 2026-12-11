@@ -234,6 +234,13 @@ func (g *GraphQL) UserLists(ctx context.Context, login string, listsFirst, items
 	return UserLists(ctx, g.client, login, listsFirst, itemsFirst)
 }
 
+// UserListItems fetches a page of a starlist's items by the list's node
+// id. The `after` cursor enables paging past the first page UserLists
+// returns.
+func (g *GraphQL) UserListItems(ctx context.Context, id string, first int, after *string) (*UserListItemsResponse, error) {
+	return UserListItems(ctx, g.client, id, first, after)
+}
+
 // graphqlAuthTransport adds the Authorization and Accept headers that
 // every GitHub GraphQL request needs. inner may be nil, in which case
 // http.DefaultTransport is used.
