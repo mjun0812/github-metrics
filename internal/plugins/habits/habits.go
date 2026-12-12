@@ -100,7 +100,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		return nil, nil
 	}
 	factsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_facts", true)
-	chartsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_charts", true)
+	chartsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_charts", false)
 	skipped := func(reason string) *Result {
 		return &Result{
 			Skipped:       true,

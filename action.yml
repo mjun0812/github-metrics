@@ -344,7 +344,7 @@ inputs:
 
   plugin_habits_charts:
     description: 'Charts'
-    default: 'yes'
+    default: 'no'
     required: false
 
   plugin_habits_charts_type:
