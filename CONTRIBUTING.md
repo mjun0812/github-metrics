@@ -62,13 +62,13 @@ git commit --no-verify
 
 ## Toolchain
 
-| Tool          | Pinned version | Where it lives                                          |
-| ------------- | -------------- | ------------------------------------------------------- |
-| Go            | 1.26.9         | `.github/workflows/go-ci.yml`, `go.mod` (minimum 1.26)  |
+| Tool          | Pinned version | Where it lives                                            |
+| ------------- | -------------- | --------------------------------------------------------- |
+| Go            | 1.26.9         | `.github/workflows/go-ci.yml`, `go.mod` (minimum 1.26)    |
 | golangci-lint | v2.12.2        | `Makefile`, `.github/workflows/go-ci.yml`, `lefthook.yml` |
-| gofumpt       | latest         | `Makefile`, `lefthook.yml`                              |
-| govulncheck   | latest         | `Makefile`, `.github/workflows/go-ci.yml`               |
-| lefthook      | latest         | `Makefile`, `lefthook.yml` (the git-hook manager)       |
+| gofumpt       | latest         | `Makefile`, `lefthook.yml`                                |
+| govulncheck   | latest         | `Makefile`, `.github/workflows/go-ci.yml`                 |
+| lefthook      | latest         | `Makefile`, `lefthook.yml` (the git-hook manager)         |
 
 `lefthook` is a single Go binary — no Python, Node, or Ruby toolchain
 required. Bump these together when upgrading; drift between local and
@@ -321,7 +321,7 @@ surfaces.
   like "update" or "fix" without context are rejected.
 - **Semantic Versioning** — git tags use the `vX.Y.Z` form;
   pre-release suffixes follow SemVer 2.0.0 (e.g. `v1.0.0-rc1`).
-- **PR description** — explain *why*, not *what*. Link to the issue or
+- **PR description** — explain _why_, not _what_. Link to the issue or
   discussion that drove the change. Compatibility-relevant changes
   (input naming, output DOM structure, scope) must call out the impact
   explicitly so reviewers can gate on it.
