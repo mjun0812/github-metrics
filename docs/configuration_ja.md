@@ -54,7 +54,7 @@
 | `--combined`                    | `combined`                  | 単一 SVG モード                               |
 | `--skip-private-repo`           | `repositories_skip_private` | 全プラグインでプライベートリポジトリを除外    |
 | `--config <path>.yaml`          | ([§4](#4---config-yaml))    |                                               |
-| `--dryrun`                      | `dryrun`                    | commit / PR の副作用を抑止                    |
+| `--dryrun`                      | `dryrun`                    | 出力ファイル・commit / PR なし (`-` は出力)   |
 | `--no-env`                      | —                           | env レイヤを無視                              |
 
 ユーザーが明示的に渡したフラグ (`fs.Visit`) のみが env 値を上書きする。例えば `INPUT_TOKEN=secret metrics-cli --dryrun` では `INPUT_TOKEN` はそのまま残る。

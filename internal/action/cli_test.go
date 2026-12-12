@@ -253,3 +253,33 @@ func equalAny(got, want any) bool {
 	}
 	return got == want
 }
+
+// TestApplyFlagsOver_ExplicitFalseBools verifies that an explicit
+// `--flag=false` overrides a true value from the env / YAML layer
+// instead of being recorded as true.
+func TestApplyFlagsOver_ExplicitFalseBools(t *testing.T) {
+	t.Parallel()
+	cf, err := ParseFlags([]string{"--dryrun=false", "--combined=false", "--skip-private-repo=false"})
+	if err != nil {
+		t.Fatalf("ParseFlags: %v", err)
+	}
+	inputs := map[string]any{"dryrun": true, "combined": true, "repositories_skip_private": true}
+	cf.applyFlagsOver(inputs)
+	for _, key := range []string{"dryrun", "combined", "repositories_skip_private"} {
+		if boolInput(inputs, key, true) {
+			t.Errorf("%s = %v, want false from the explicit flag", key, inputs[key])
+		}
+	}
+
+	cf, err = ParseFlags([]string{"--dryrun", "--combined", "--skip-private-repo"})
+	if err != nil {
+		t.Fatalf("ParseFlags: %v", err)
+	}
+	inputs = map[string]any{}
+	cf.applyFlagsOver(inputs)
+	for _, key := range []string{"dryrun", "combined", "repositories_skip_private"} {
+		if !boolInput(inputs, key, false) {
+			t.Errorf("%s = %v, want true from the bare flag", key, inputs[key])
+		}
+	}
+}

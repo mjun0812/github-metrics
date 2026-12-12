@@ -74,7 +74,7 @@ func ParseFlags(args []string) (*CLIFlags, error) {
 	fs.StringVar(&cf.Template, "template", "", "template name (default: classic)")
 	fs.StringVar(&cf.Output, "output", "", "output format: svg|png|jpeg|json")
 	fs.StringVar(&cf.Filename, "filename", "", "output path; '-' for stdout")
-	fs.BoolVar(&cf.Dryrun, "dryrun", false, "skip commit/PR output_action side effects")
+	fs.BoolVar(&cf.Dryrun, "dryrun", false, "skip writing the output file (stdout via --filename - still prints) and commit/PR output_action side effects")
 	fs.StringVar(&cf.OutputDir, "output-dir", "", "directory for per-plugin SVG output (default mode)")
 	fs.BoolVar(&cf.Combined, "combined", false, "render a single combined SVG instead of per-plugin files")
 	fs.BoolVar(&cf.NoEnv, "no-env", false, "ignore INPUT_*/INPUTS env vars; resolve inputs from CLI flags only")
@@ -158,16 +158,16 @@ func (c *CLIFlags) applyFlagsOver(inputs map[string]any) []string {
 		set("filename", c.Filename)
 	}
 	if wasSet("dryrun", c.Dryrun) {
-		set("dryrun", true)
+		set("dryrun", c.Dryrun)
 	}
 	if wasSet("output-dir", c.OutputDir != "") {
 		set("output_dir", c.OutputDir)
 	}
 	if wasSet("combined", c.Combined) {
-		set("combined", true)
+		set("combined", c.Combined)
 	}
 	if wasSet("skip-private-repo", c.SkipPrivateRepo) {
-		set("repositories_skip_private", true)
+		set("repositories_skip_private", c.SkipPrivateRepo)
 	}
 	// --plugin key=value entries always overlay; each Set call already
 	// reflects an explicit user intent at the flag layer. This runs

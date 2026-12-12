@@ -1,11 +1,20 @@
 package action
 
 import (
+	"bytes"
 	"context"
 	"io"
+	"log/slog"
+	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/mjun0812/github-metrics/internal/engine"
+	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/httpx"
+	"github.com/mjun0812/github-metrics/internal/render"
 
 	// Side-effect imports register additional plugins for per-plugin tests.
 	_ "github.com/mjun0812/github-metrics/internal/plugins/header"
@@ -25,7 +34,6 @@ func TestRunCLIWith_PerPlugin_DefaultMode(t *testing.T) {
 		Template: "classic",
 		Output:   "svg",
 		Filename: "", // not set → per-plugin mode
-		Dryrun:   true,
 		Plugins: map[string]string{
 			"plugin_header": "true",
 			"plugin_stars":  "true",
@@ -33,7 +41,7 @@ func TestRunCLIWith_PerPlugin_DefaultMode(t *testing.T) {
 	}
 
 	err := runCLIWith(context.Background(), cf, runOptions{
-		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid"},
+		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
 		Stdout:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
@@ -63,12 +71,11 @@ func TestRunCLIWith_FilenameImpliesCombined(t *testing.T) {
 		Template: "classic",
 		Output:   "svg",
 		Filename: "foo.svg", // explicit filename → combined mode
-		Dryrun:   true,
 		Plugins:  map[string]string{},
 	}
 
 	err := runCLIWith(context.Background(), cf, runOptions{
-		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid"},
+		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
 		Stdout:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
@@ -109,5 +116,98 @@ func TestRunCLIWith_FilenameImpliesCombined(t *testing.T) {
 			names = append(names, e.Name()+suffix)
 		}
 		t.Errorf("outDir must contain only the file foo.svg; got %v", names)
+	}
+}
+
+// TestRunCLIWith_PerPlugin_DryrunWritesNothing verifies that dryrun in
+// per-plugin mode renders without writing any SVG into the output directory.
+func TestRunCLIWith_PerPlugin_DryrunWritesNothing(t *testing.T) {
+	outDir := filepath.Join(t.TempDir(), "renders")
+
+	cf := &CLIFlags{
+		User:     "octocat",
+		Template: "classic",
+		Output:   "svg",
+		Dryrun:   true,
+		Plugins: map[string]string{
+			"plugin_header": "true",
+			"plugin_stars":  "true",
+		},
+	}
+
+	err := runCLIWith(context.Background(), cf, runOptions{
+		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid"},
+		Stdout:    io.Discard,
+		OutputDir: outDir,
+		BuildDeps: buildTestDeps(t, newFakeREST()),
+	})
+	if err != nil {
+		t.Fatalf("runCLIWith per-plugin dryrun: %v", err)
+	}
+
+	if _, err := os.Stat(outDir); !os.IsNotExist(err) {
+		t.Errorf("dryrun created output dir %s; stat err=%v", outDir, err)
+	}
+}
+
+// failingStarsGraphQL serves the fakeGraphQL fixtures but fails the
+// starred-repositories query, so the stars plugin returns an error.
+type failingStarsGraphQL struct{ fakeGraphQL }
+
+func (f *failingStarsGraphQL) RoundTrip(req *http.Request) (*http.Response, error) {
+	reqBody, _ := io.ReadAll(req.Body)
+	_ = req.Body.Close()
+	if strings.Contains(string(reqBody), "UserStarredRepositories") {
+		return mkRespAction(req, http.StatusInternalServerError, nil, `{"message":"boom"}`), nil
+	}
+	req.Body = io.NopCloser(bytes.NewReader(reqBody))
+	return f.fakeGraphQL.RoundTrip(req)
+}
+
+// TestRunCLIWith_PerPlugin_DryrunKeepsFailureWarnings verifies that a
+// dry run still logs per-plugin render failures while writing no files.
+func TestRunCLIWith_PerPlugin_DryrunKeepsFailureWarnings(t *testing.T) {
+	// Disabled t.Parallel: swaps the process-wide slog default.
+	var logBuf bytes.Buffer
+	oldDefault := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	t.Cleanup(func() { slog.SetDefault(oldDefault) })
+
+	outDir := filepath.Join(t.TempDir(), "renders")
+	cf := &CLIFlags{
+		User:     "octocat",
+		Template: "classic",
+		Output:   "svg",
+		Dryrun:   true,
+		Plugins:  map[string]string{"plugin_stars": "true"},
+	}
+
+	err := runCLIWith(context.Background(), cf, runOptions{
+		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid"},
+		Stdout:    io.Discard,
+		OutputDir: outDir,
+		BuildDeps: func(_ context.Context, inv *Invocation) (engine.Deps, error) {
+			restClient, rerr := githubapi.NewREST(inv.Token, "http://mock.localhost",
+				httpx.Options{Transport: newFakeREST(), DisableRetries: true})
+			if rerr != nil {
+				return engine.Deps{}, rerr
+			}
+			gqlClient, gerr := githubapi.NewGraphQL(inv.Token, "http://mock.localhost/graphql",
+				httpx.Options{Transport: &failingStarsGraphQL{}, DisableRetries: true})
+			if gerr != nil {
+				return engine.Deps{}, gerr
+			}
+			return engine.Deps{REST: restClient, GraphQL: gqlClient, Render: render.NewFakeRenderer()}, nil
+		},
+	})
+	if err != nil {
+		t.Fatalf("runCLIWith per-plugin dryrun: %v", err)
+	}
+
+	if !strings.Contains(logBuf.String(), "per-plugin render failed") || !strings.Contains(logBuf.String(), "plugin=stars") {
+		t.Errorf("expected per-plugin failure warning for stars; logs=%s", logBuf.String())
+	}
+	if _, err := os.Stat(outDir); !os.IsNotExist(err) {
+		t.Errorf("dryrun created output dir %s; stat err=%v", outDir, err)
 	}
 }

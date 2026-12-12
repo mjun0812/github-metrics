@@ -164,7 +164,7 @@ render_one() {
 			--user "$USER" \
 			--output svg \
 			--filename "/out/${outfile}" \
-			--dryrun \
+			--plugin output_action=none \
 			"$@" >/dev/null 2>"${WORKDIR}/${outfile}.log" && [[ -s "$tmp_raw" ]]; then
 			ok=1
 			break
@@ -232,7 +232,7 @@ render_one_repo() {
 			--template repository \
 			--output svg \
 			--filename "/out/${outfile}" \
-			--dryrun \
+			--plugin output_action=none \
 			"$@" >/dev/null 2>"${WORKDIR}/${outfile}.log" && [[ -s "$tmp_raw" ]]; then
 			ok=1
 			break
