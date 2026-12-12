@@ -1,6 +1,7 @@
 package chrome
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -204,5 +205,30 @@ func TestSVGVBars(t *testing.T) {
 	_, hNoCaption := SVGVBars(8, 54, 224, []VBar{{Label: "1", Share: 0.5, Level: 2}})
 	if height <= hNoCaption {
 		t.Errorf("captioned height %v should exceed uncaptioned %v", height, hNoCaption)
+	}
+}
+
+// TestSVGVBars_DenseTextStaysOnCard packs enough bars that the outermost
+// centers sit within half a caption's width of the card edges, and checks
+// the captions are moved inward instead of drawn off the card.
+func TestSVGVBars_DenseTextStaysOnCard(t *testing.T) {
+	t.Parallel()
+	bars := make([]VBar, 1000)
+	for idx := range bars {
+		bars[idx] = VBar{Label: "30", Share: 0.5, Level: 2}
+	}
+	bars[0].Caption = "June"
+	bars[len(bars)-1].Caption = "June"
+	markup, _ := SVGVBars(0, 0, CardWidth, bars)
+	half := fontmetrics.Width("June", svgBarLabelFont) * svgBarTextSafety / 2
+	got := regexp.MustCompile(`<text x="(\d+)"[^>]*>June</text>`).FindAllStringSubmatch(markup, -1)
+	if len(got) != 2 {
+		t.Fatalf("want 2 captions, got %d", len(got))
+	}
+	if want := pos(half); got[0][1] != want {
+		t.Errorf("first caption x = %s, want %s", got[0][1], want)
+	}
+	if want := pos(CardWidth - half); got[1][1] != want {
+		t.Errorf("last caption x = %s, want %s", got[1][1], want)
 	}
 }

@@ -271,7 +271,7 @@ type Repository {
   issues(states: [IssueState!]): IssueConnection
   pullRequests(states: [PullRequestState!]): PullRequestConnection
   # 013: stargazers chart input
-  stargazers(first: Int, orderBy: StarOrder): StargazerConnection
+  stargazers(first: Int, after: String, orderBy: StarOrder): StargazerConnection
   # 429 Phase 2: repository-aggregate fields surfaced by upstream
   # base.repositories.ejs. diskUsage is reported in KB by GitHub
   # GraphQL. releases / packages expose only totalCount in this
@@ -591,6 +591,7 @@ type Gist {
 
 type StargazerConnection {
   totalCount: Int!
+  pageInfo: PageInfo!
   edges: [StargazerEdge!]
 }
 

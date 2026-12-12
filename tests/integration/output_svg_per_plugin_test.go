@@ -160,7 +160,7 @@ var perPluginCases = []perPluginCase{
 		name: "stargazers",
 		slug: "stargazers",
 		fixtures: map[string]string{
-			"OwnerStargazersRepos": `{"data":{"repositoryOwner":{"__typename":"User","repositories":{"totalCount":0,"nodes":[]}}}}`,
+			"RepositoryStargazers": `{"data":{"repository":{"stargazers":{"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[]}}}}`,
 		},
 		goldenPath: "classic/plugin-stargazers.svg",
 	},

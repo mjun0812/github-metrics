@@ -71,6 +71,8 @@ var allowedDiffs = map[string]map[string]string{
 	"plugin_activity_load":         {"max": "the events API serves at most 300 events"},
 	"plugin_habits_from":           {"max": "the events API serves at most 300 events"},
 	"plugin_languages_recent_load": {"max": "the events API serves at most 300 events"},
+
+	"plugin_stargazers_days": {"max": "each day adds a bar to both charts, so the window stops at about ten years to keep the card bounded"},
 }
 
 // adoptedTemplates lists the upstream template slugs we mirror.

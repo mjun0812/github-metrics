@@ -208,7 +208,7 @@ func privateNamesDeps(t *testing.T, logs *bytes.Buffer) engine.Deps {
 		"UserNotable":             privateNamesNotable,
 		"UserLists":               privateNamesLists,
 		"UserPinnedItems":         privateNamesPinned,
-		"OwnerStargazersRepos":    privateNamesStargazers,
+		"RepositoryStargazers":    privateNamesStargazers,
 		"Repository":              repositorySecret,
 	} {
 		gqlFix.On(op, body)
@@ -280,6 +280,8 @@ func (privateNamesREST) RoundTrip(req *http.Request) (*http.Response, error) {
 		return jsonResponse(req, http.StatusOK, privateNamesFiles(path)), nil
 	case strings.HasSuffix(path, "/traffic/views"):
 		return jsonResponse(req, http.StatusOK, fmt.Sprintf(`{"count":%d,"uniques":%d}`, 10+len(path), len(path)%7)), nil
+	case strings.HasSuffix(path, "/stargazers"):
+		return jsonResponse(req, http.StatusOK, `[{"starred_at":"2026-01-03T00:00:00Z","user":{"login":"fan1"}}]`), nil
 	case strings.HasSuffix(path, "/pulls/7"):
 		return jsonResponse(req, http.StatusOK, `{"additions":12,"deletions":3,"changed_files":2}`), nil
 	}
@@ -392,7 +394,7 @@ const privateNamesPinned = `{"data":{"user":{"pinnedItems":{"nodes": [
 	{"__typename": "Repository", "nameWithOwner": "octocat/beta", "description": "public beta", "url": "https://github.com/octocat/beta", "isPrivate": false, "isFork": false, "createdAt": "2021-01-01T00:00:00Z", "stargazerCount": 40, "forkCount": 2, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "licenseInfo": null, "primaryLanguage": {"name": "JavaScript", "color": "#f1e05a"}}
 ]}}}}`
 
-const privateNamesStargazers = `{"data":{"repositoryOwner":{"__typename": "User", "repositories": {"totalCount": 2, "nodes": [
-	{"nameWithOwner": "octocat/hushhush-api", "stargazerCount": 2, "stargazers": {"totalCount": 2, "edges": [{"starredAt": "2026-01-03T00:00:00Z", "node": {"login": "fan1", "location": "Tokyo"}}, {"starredAt": "2026-01-04T00:00:00Z", "node": {"login": "fan2", "location": null}}]}},
-	{"nameWithOwner": "octocat/alpha", "stargazerCount": 1, "stargazers": {"totalCount": 1, "edges": [{"starredAt": "2026-01-05T00:00:00Z", "node": {"login": "fan3", "location": "Paris"}}]}}
+const privateNamesStargazers = `{"data":{"repository":{"stargazers":{"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[
+	{"starredAt": "2026-01-03T00:00:00Z", "node": {"login": "fan1", "location": "Tokyo"}},
+	{"starredAt": "2026-01-04T00:00:00Z", "node": {"login": "fan2", "location": null}}
 ]}}}}`
