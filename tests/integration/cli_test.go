@@ -131,7 +131,7 @@ func TestCLI_FilenameWritesSingleCombinedSVG(t *testing.T) {
 template: classic
 output: svg
 filename: %s
-dryrun: true
+output_action: none
 use_mocked_data: true
 github_api_rest: %s
 github_api_graphql: %s/graphql

@@ -69,7 +69,7 @@ type Invocation struct {
 //     before any GitHub API call.
 //  4. engine.Compute (wrapped in RetryPolicy).
 //  5. Write output to OutputDir/OutputFilename (or stdout when
-//     --filename -).
+//     --filename -); --dryrun skips the file but keeps stdout.
 //  6. Committer.Run (commit / pull-request*) unless --dryrun.
 //  7. SetOutput metrics_url + metrics_sha to $GITHUB_OUTPUT (no-op
 //     outside the GitHub Actions runner).
@@ -266,18 +266,10 @@ func runWith(ctx context.Context, opts runOptions) error {
 	}
 
 	// 13. Write output. ResolveOutputWriter handles both file targets and
-	// the "-" stdout sentinel.
-	target := targetOutputPath(inv)
-	w, closeFn, oerr := ResolveOutputWriter(target, inv.Format)
-	if oerr != nil {
-		return fmt.Errorf("action: write output: %w", oerr)
-	}
-	if _, werr := w.Write(res.Output); werr != nil {
-		_ = closeFn()
-		return fmt.Errorf("action: write output: %w", werr)
-	}
-	if cerr := closeFn(); cerr != nil {
-		return fmt.Errorf("action: write output: %w", cerr)
+	// the "-" stdout sentinel. Dryrun writes no file, matching upstream;
+	// the "-" stdout stream is still emitted so a dry run can be previewed.
+	if err := writeOutput(inv, res.Output); err != nil {
+		return err
 	}
 
 	// 14. metrics_sha output (SVG only: it is the SVG render hash, which has
@@ -427,7 +419,7 @@ func logResolvedSources(sources map[string]string) {
 }
 
 // runPerPluginDispatch runs ComputePerPlugin and writes one SVG file per
-// plugin into inv.OutputDir. Plugin-local failures (PerPluginResult.Error != nil)
+// plugin into inv.OutputDir (none under dryrun). Plugin-local failures (PerPluginResult.Error != nil)
 // log a warning and skip that plugin's file but do not abort the others.
 func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps) error {
 	results, err := engine.ComputePerPlugin(ctx, engine.Request{
@@ -442,7 +434,9 @@ func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps
 		return err
 	}
 
-	if mkErr := os.MkdirAll(inv.OutputDir, 0o755); mkErr != nil { //nolint:gosec
+	if inv.Dryrun {
+		slog.Info("dryrun: per-plugin output files not written", "dir", inv.OutputDir)
+	} else if mkErr := os.MkdirAll(inv.OutputDir, 0o755); mkErr != nil { //nolint:gosec
 		return fmt.Errorf("mkdir -p %s: %w", inv.OutputDir, mkErr)
 	}
 
@@ -466,10 +460,35 @@ func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps
 				"plugin", pr.Plugin)
 			continue
 		}
+		if inv.Dryrun {
+			continue
+		}
 		path := filepath.Join(inv.OutputDir, pr.Plugin+".svg")
 		if werr := os.WriteFile(path, pr.Output, 0o600); werr != nil {
 			slog.Warn("per-plugin write failed", "plugin", pr.Plugin, "path", path, "err", werr)
 		}
+	}
+	return nil
+}
+
+// writeOutput writes the rendered body to targetOutputPath(inv). Under
+// dryrun a file target is skipped and only the "-" stdout target is written.
+func writeOutput(inv *Invocation, body []byte) error {
+	target := targetOutputPath(inv)
+	if inv.Dryrun && target != "-" {
+		slog.Info("dryrun: output file not written", "path", target)
+		return nil
+	}
+	writer, closeFn, oerr := ResolveOutputWriter(target, inv.Format)
+	if oerr != nil {
+		return fmt.Errorf("action: write output: %w", oerr)
+	}
+	if _, werr := writer.Write(body); werr != nil {
+		_ = closeFn()
+		return fmt.Errorf("action: write output: %w", werr)
+	}
+	if cerr := closeFn(); cerr != nil {
+		return fmt.Errorf("action: write output: %w", cerr)
 	}
 	return nil
 }

@@ -162,8 +162,8 @@ func buildTestDeps(t *testing.T, rest *fakeREST) func(context.Context, *Invocati
 }
 
 // TestRun_Dryrun_NoCommitterCall — happy path with dryrun=yes:
-// engine.Compute runs, output file is written, but no PUT /contents
-// hits the REST mock.
+// engine.Compute runs, but no output file is written and no PUT
+// /contents hits the REST mock.
 func TestRun_Dryrun_NoCommitterCall(t *testing.T) {
 	// Disabled t.Parallel: each test exclusively sets GITHUB_OUTPUT via t.Setenv,
 	// which the testing package documents as parallel-unsafe.
@@ -200,10 +200,10 @@ func TestRun_Dryrun_NoCommitterCall(t *testing.T) {
 		t.Errorf("banner missing in stdout: %s", stdout.String())
 	}
 
-	// Output file written.
+	// Output file NOT written under dryrun.
 	outPath := filepath.Join(outDir, "github-metrics.svg")
-	if _, err := os.Stat(outPath); err != nil {
-		t.Errorf("expected output file at %s; err=%v", outPath, err)
+	if _, err := os.Stat(outPath); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("dryrun wrote output file at %s; stat err=%v", outPath, err)
 	}
 
 	// Committer NOT called (no PUT /contents/... captured).
