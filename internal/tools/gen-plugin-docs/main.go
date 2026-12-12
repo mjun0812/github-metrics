@@ -533,7 +533,9 @@ var usageInputs = map[string][]usageInput{
 	"habits": {{key: "plugin_habits_charts", value: "yes"}},
 }
 
-// formatInputRow renders a single row in the input config table.
+// formatInputRow renders a single row in the input config table. The
+// input cell carries an anchor named after the input, so metadata
+// descriptions can link to an input as `<slug>.md#<input>`.
 func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 	desc := firstParagraph(in.Description)
 	desc = strings.ReplaceAll(desc, "\n", " ")
@@ -542,7 +544,7 @@ func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 		desc = ls.NoDescriptionPlaceholder
 	}
 	if in.Inherits != "" {
-		desc += fmt.Sprintf(ls.InheritsNote, "[`"+in.Inherits+"`](core.md)")
+		desc += fmt.Sprintf(ls.InheritsNote, "[`"+in.Inherits+"`](core.md#"+in.Inherits+")")
 	}
 	if in.Warning != "" {
 		warning := in.Warning
@@ -567,7 +569,7 @@ func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 	if typ == "" {
 		typ = "string"
 	}
-	return fmt.Sprintf("| `%s` | %s | `%s` | %s | %s |\n", key, desc, def, req, typ)
+	return fmt.Sprintf("| <a id=\"%s\"></a>`%s` | %s | `%s` | %s | %s |\n", key, key, desc, def, req, typ)
 }
 
 func formatDefault(d any) string {

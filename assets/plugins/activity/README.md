@@ -1,6 +1,6 @@
 <!--header-->
 <table>
-  <tr><td colspan="2"><a href="/README.md#-plugins">← Back to plugins index</a></td></tr>
+  <tr><td colspan="2"><a href="/README.md#plugins">← Back to plugins index</a></td></tr>
   <tr><th colspan="2"><h3>📰 Recent activity</h3></th></tr>
   <tr><td colspan="2" align="center"><p>This plugin displays recent activity on GitHub.</p>
 </td></tr>
@@ -9,7 +9,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 </td></tr>
   <tr>
     <th rowspan="3">Supported features<br><sub><a href="metadata.yml">→ Full specification</a></sub></th>
-    <td><a href="/source/templates/classic/README.md"><code>📗 Classic template</code></a> <a href="/source/templates/markdown/README.md"><code>📒 Markdown template</code></a> <a href="/source/templates/repository/README.md"><code>📘 Repository template</code></a></td>
+    <td><a href="/assets/templates/classic/README.md"><code>📗 Classic template</code></a> <a href="https://github.com/lowlighter/metrics/blob/master/source/templates/markdown/README.md"><code>📒 Markdown template</code></a> <a href="/assets/templates/repository/README.md"><code>📘 Repository template</code></a></td>
   </tr>
   <tr>
     <td><code>👤 Users</code> <code>👥 Organizations</code> <code>📓 Repositories</code></td>

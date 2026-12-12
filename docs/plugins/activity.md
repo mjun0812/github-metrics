@@ -15,15 +15,15 @@ This plugin displays recent activity on GitHub.
 
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_activity` | Enable activity plugin | `no` | no | boolean |
-| `plugin_activity_limit` | Display limit | `5` | no | number |
-| `plugin_activity_load` | Events to load | `300` | no | number |
-| `plugin_activity_days` | Events maximum age | `14` | no | number |
-| `plugin_activity_visibility` | Events visibility | `all` | no | string |
-| `plugin_activity_timestamps` | Events timestamps (**not implemented**) | `no` | no | boolean |
-| `plugin_activity_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |
-| `plugin_activity_ignored` | Ignored users (inherits [`users_ignored`](core.md)) | `` | no | array |
-| `plugin_activity_filter` | Events types | `all` | no | array |
+| <a id="plugin_activity"></a>`plugin_activity` | Enable activity plugin | `no` | no | boolean |
+| <a id="plugin_activity_limit"></a>`plugin_activity_limit` | Display limit | `5` | no | number |
+| <a id="plugin_activity_load"></a>`plugin_activity_load` | Events to load | `300` | no | number |
+| <a id="plugin_activity_days"></a>`plugin_activity_days` | Events maximum age | `14` | no | number |
+| <a id="plugin_activity_visibility"></a>`plugin_activity_visibility` | Events visibility | `all` | no | string |
+| <a id="plugin_activity_timestamps"></a>`plugin_activity_timestamps` | Events timestamps (**not implemented**) | `no` | no | boolean |
+| <a id="plugin_activity_skipped"></a>`plugin_activity_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped)) | `` | no | array |
+| <a id="plugin_activity_ignored"></a>`plugin_activity_ignored` | Ignored users (inherits [`users_ignored`](core.md#users_ignored)) | `` | no | array |
+| <a id="plugin_activity_filter"></a>`plugin_activity_filter` | Events types | `all` | no | array |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

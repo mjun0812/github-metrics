@@ -60,7 +60,7 @@ inputs:
     description: |
       Group unknown, ignored and over-limit languages into "Other" category
 
-      If this option is enabled, "Other" category will not be subject to [`plugin_languages_threshold`](/source/plugins/languages/README.md#plugin_languages_threshold).
+      If this option is enabled, "Other" category will not be subject to [`plugin_languages_threshold`](languages.md#plugin_languages_threshold).
       It will be automatically hidden if empty.
     type: boolean
     default: no
@@ -84,7 +84,7 @@ inputs:
     description: |
       Displayed sections
 
-      Note that `recently-used` is only available when [`plugin_languages_indepth`](/source/plugins/languages/README.md#plugin_languages_indepth) is enabled
+      Note that `recently-used` is only available when [`plugin_languages_indepth`](languages.md#plugin_languages_indepth) is enabled
     type: array
     format: comma-separated
     default: most-used
@@ -97,7 +97,7 @@ inputs:
     description: |
       Additional details
 
-      Note that `lines` is only available when [`plugin_languages_indepth`](/source/plugins/languages/README.md#plugin_languages_indepth) is enabled
+      Note that `lines` is only available when [`plugin_languages_indepth`](languages.md#plugin_languages_indepth) is enabled
     type: array
     format: comma-separated
     values:
@@ -136,7 +136,7 @@ inputs:
       It is possible to specify repositories that are not hosted on [github.com](https://github.com) by passing a full url instead.
       In this case the repository must be accessible directly.
 
-      > ℹ️ This option bypass [`plugin_languages_skipped`](/source/plugins/languages/README.md#plugin_languages_skipped)
+      > ℹ️ This option bypass [`plugin_languages_skipped`](languages.md#plugin_languages_skipped)
     type: array
     format: comma-separated
     default: ""
