@@ -28,13 +28,17 @@ issue first.
 
 ## Development quickstart
 
+The developer tooling is managed with [mise](https://mise.jdx.dev/).
+Activate mise in your shell (`mise activate`) so the pinned tools are on
+`PATH` for `make` targets and the git hooks.
+
 ```sh
 git clone https://github.com/mjun0812/github-metrics.git
 cd github-metrics
 
-# Install developer tooling pinned to the same versions CI uses
-# (gofumpt, golangci-lint, govulncheck, lefthook).
-make tools
+# Install the developer tooling pinned in mise.toml, the same versions
+# CI uses (Go, gofumpt, golangci-lint, govulncheck, lefthook, oxfmt).
+mise install
 
 # Wire the lefthook git hooks so format + lint + `go mod tidy` run
 # automatically on every `git commit`. The hooks run the same binaries
@@ -62,17 +66,29 @@ git commit --no-verify
 
 ## Toolchain
 
-| Tool          | Pinned version | Where it lives                                            |
-| ------------- | -------------- | --------------------------------------------------------- |
-| Go            | 1.26.9         | `.github/workflows/go-ci.yml`, `go.mod` (minimum 1.26)    |
-| golangci-lint | v2.12.2        | `Makefile`, `.github/workflows/go-ci.yml`, `lefthook.yml` |
-| gofumpt       | latest         | `Makefile`, `lefthook.yml`                                |
-| govulncheck   | latest         | `Makefile`, `.github/workflows/go-ci.yml`                 |
-| lefthook      | latest         | `Makefile`, `lefthook.yml` (the git-hook manager)         |
+`mise.toml` pins the version of every tool below, and
+`.github/workflows/go-ci.yml` installs from it through `jdx/mise-action`,
+so bumping a version there updates local hooks and CI together.
 
-`lefthook` is a single Go binary — no Python, Node, or Ruby toolchain
-required. Bump these together when upgrading; drift between local and
-CI is the single biggest source of red builds.
+| Tool          | Used by                                                             |
+| ------------- | ------------------------------------------------------------------- |
+| Go            | builds and tests; `go.mod` sets the minimum language version (1.26) |
+| golangci-lint | `make lint`, `lefthook.yml`, `go-ci.yml`                            |
+| gofumpt       | `lefthook.yml`                                                      |
+| govulncheck   | `make lint`, `go-ci.yml`                                            |
+| lefthook      | the git hooks defined in `lefthook.yml`                             |
+| oxfmt         | formats Markdown, YAML, and JSON in `lefthook.yml` and `go-ci.yml`  |
+
+oxfmt skips the files listed in `.oxfmtrc.json`: generated output
+(`action.yml`, `docs/plugins/`, and the root `README.md` / `README_ja.md`,
+whose plugins gallery is generated), upstream `assets/`, test fixtures, and
+GraphQL. No Node, Python, or Ruby toolchain is required;
+mise installs oxfmt as a native binary through its aqua backend.
+
+Go is also pinned in places mise does not reach: `GO_VERSION` in
+`.github/workflows/release.yml` and `.github/workflows/regen-doc-samples.yml`,
+and the `golang:<version>-bookworm` container image of the `test-race` job
+in `go-ci.yml`. Bump them together with `go` in `mise.toml`.
 
 ## Test categories
 

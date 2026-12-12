@@ -1,7 +1,7 @@
 # lefthook configuration for github-metrics.
 #
 # Install once per checkout with:
-#   make tools         # installs lefthook + gofumpt + golangci-lint + govulncheck
+#   mise install       # installs every tool pinned in mise.toml
 #   make hooks-install # wires the git hook
 #
 # After install the hook fires automatically on `git commit` and runs
@@ -18,10 +18,19 @@ pre-commit:
   jobs:
     - name: gofumpt
       glob: "*.go"
-      exclude: ['^.*graphql_gen\.go$']
+      exclude:
+        - "*graphql_gen.go"
       # gofumpt rewrites files in place; lefthook re-stages the result
       # so the commit gets the formatted version.
       run: gofumpt -w {staged_files}
+      stage_fixed: true
+
+    - name: oxfmt
+      glob: "*.{md,yml,yaml,json}"
+      # oxfmt applies the .oxfmtrc.json exclusions to the staged list as
+      # well; --no-error-on-unmatched-pattern keeps the job green when
+      # every staged file is excluded.
+      run: oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
 
     - name: go-vet
@@ -71,6 +80,13 @@ pre-push:
           echo "$unformatted"
           exit 1
         fi
+
+    - name: oxfmt-check
+      # oxfmt reads only the repository's .gitignore, so a bare
+      # `oxfmt --check` also walks local directories ignored through the
+      # global excludes file. Check only the files Git tracks, with the
+      # extensions the pre-commit oxfmt job formats.
+      run: git ls-files -z '*.md' '*.yml' '*.yaml' '*.json' | xargs -0 oxfmt --check
 
     - name: go-vet
       run: go vet ./...

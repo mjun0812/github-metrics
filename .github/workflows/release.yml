@@ -53,7 +53,7 @@ permissions:
 
 env:
   REGISTRY_IMAGE: ghcr.io/mjun0812/github-metrics
-  # Keep in lockstep with GO_VERSION in go-ci.yml so the released
+  # Keep in lockstep with `go` in mise.toml so the released
   # binaries carry the same stdlib security fixes CI is pinned for.
   # go.mod's `go` line is only the minimum language version.
   GO_VERSION: "1.26.12"
