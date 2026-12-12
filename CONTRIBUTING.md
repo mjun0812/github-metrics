@@ -30,10 +30,11 @@ issue first.
 
 The developer tooling is managed with [mise](https://mise.jdx.dev/).
 Activate mise in your shell so the pinned tools are on `PATH` for `make`
-targets and the git hooks: add `eval "$(mise activate bash)"` to
-`~/.bashrc`, or the line for your shell from the
-[shell setup guide](https://mise.jdx.dev/shell-setup.html), and restart
-the shell. Running `mise activate` on its own only prints the script.
+targets and the git hooks. Follow the
+[shell setup guide](https://mise.jdx.dev/shell-setup.html) to add the
+activation line for your shell to its startup file, for example
+`eval "$(mise activate bash)"` for Bash. Running `mise activate` on its own
+only prints the script.
 
 ```sh
 git clone https://github.com/mjun0812/github-metrics.git
