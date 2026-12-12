@@ -116,7 +116,7 @@ func TestCommitter_FetchPreviousSHAEdges(t *testing.T) {
 		RepoName:  "r",
 		Filename:  "github-metrics.svg",
 	}
-	got, err := c.fetchPreviousSHA(context.Background())
+	got, _, err := c.fetchPreviousSHA(context.Background())
 	if err != nil {
 		t.Fatalf("fetchPreviousSHA: %v", err)
 	}
@@ -126,7 +126,7 @@ func TestCommitter_FetchPreviousSHAEdges(t *testing.T) {
 
 	c.Branch = "main"
 	c.REST = newRESTPR(t, staticRoundTripper{status: http.StatusAccepted, body: `{}`})
-	if _, err := c.fetchPreviousSHA(context.Background()); err == nil {
+	if _, _, err := c.fetchPreviousSHA(context.Background()); err == nil {
 		t.Fatalf("expected unexpected status error with branch ref")
 	}
 }
@@ -142,7 +142,7 @@ func TestCommitter_FetchPreviousSHAOnBranch(t *testing.T) {
 		RepoName:  "r",
 		Filename:  "github-metrics.svg",
 	}
-	got, err := c.fetchPreviousSHAOnBranch(context.Background(), "head")
+	got, _, err := c.fetchPreviousSHAOnBranch(context.Background(), "head")
 	if err != nil {
 		t.Fatalf("fetchPreviousSHAOnBranch: %v", err)
 	}
@@ -151,7 +151,7 @@ func TestCommitter_FetchPreviousSHAOnBranch(t *testing.T) {
 	}
 
 	delete(mock.contentsFor, "head/github-metrics.svg")
-	got, err = c.fetchPreviousSHAOnBranch(context.Background(), "head")
+	got, _, err = c.fetchPreviousSHAOnBranch(context.Background(), "head")
 	if err != nil {
 		t.Fatalf("404 should be new file: %v", err)
 	}

@@ -32,9 +32,10 @@ type HashComparator struct {
 }
 
 // Equal returns true when the existing remote file's render.Hash
-// matches the hash of NewBody. Returns (false, nil) when the remote
-// file does not exist (404) so the committer treats first-runs as
-// "data changed" and commits normally.
+// matches the hash of NewBody. When the remote file does not exist
+// (404) it returns true only for an empty NewBody, as upstream finds
+// no hash on either side, so the committer treats first-runs as "data
+// changed" and commits normally.
 //
 // Transport errors and 5xx responses are wrapped as
 // *xerrors.RetryableError so the RetryPolicy can retry them.
@@ -55,8 +56,8 @@ func (c *HashComparator) Equal(ctx context.Context) (bool, error) {
 	}
 	switch resp.StatusCode {
 	case http.StatusNotFound:
-		// New file — "data changed" by definition.
-		return false, nil
+		// New file — "data changed", unless there is nothing to write.
+		return strings.TrimSpace(string(c.NewBody)) == "", nil
 	case http.StatusOK:
 		// fall through
 	default:

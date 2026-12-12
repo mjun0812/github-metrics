@@ -1,6 +1,7 @@
 package action
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -38,6 +39,10 @@ type Committer struct {
 	// and skips when bytes are equivalent.
 	Condition string
 
+	// Format is the output format; the data-changed gate applies to
+	// "svg" only, as upstream.
+	Format string
+
 	// RunID is the GitHub Actions run id used to scope the
 	// pull-request head branch (`metrics-run-<RunID>`). Required for
 	// the pull-request* paths; ignored for commit / none.
@@ -47,7 +52,7 @@ type Committer struct {
 
 	// Result fields populated by Run.
 	MetricsURL string // https://github.com/<owner>/<name>/blob/<branch>/<filename> (or PR URL for pull-request*)
-	Skipped    bool   // true when output_condition=data-changed and content matched
+	Skipped    bool   // true when the file already holds Body, or output_condition=data-changed and the data matched
 	PRNumber   int    // populated for pull-request* paths after PR creation
 }
 
@@ -77,6 +82,7 @@ func NewCommitter(rest *githubapi.REST, inv *Invocation, body []byte) (*Committe
 		Author:    CommitterAuthor{Name: inv.CommitterAuthor, Email: inv.CommitterEmail},
 		Action:    inv.OutputAction,
 		Condition: inv.OutputCondition,
+		Format:    inv.Format,
 		RunID:     inv.RunID,
 		Body:      body,
 	}
@@ -127,7 +133,7 @@ func (c *Committer) runCommit(ctx context.Context) error {
 	}
 
 	// Step 2 (optional): data-changed check.
-	if c.Condition == "data-changed" {
+	if c.Condition == "data-changed" && c.Format == "svg" {
 		cmp := &HashComparator{
 			REST:      c.REST,
 			RepoOwner: c.RepoOwner,
@@ -151,9 +157,19 @@ func (c *Committer) runCommit(ctx context.Context) error {
 	}
 
 	// Step 3: previous-sha lookup (404 = new file; other 4xx/5xx propagate).
-	prevSHA, prevErr := c.fetchPreviousSHA(ctx)
+	var prevSHA string
+	var same bool
+	prevErr := c.Policy.Do(ctx, func() error {
+		var fetchErr error
+		prevSHA, same, fetchErr = c.fetchPreviousSHA(ctx)
+		return fetchErr
+	})
 	if prevErr != nil {
 		return fmt.Errorf("committer: fetch previous file: %w", prevErr)
+	}
+	if same {
+		c.Skipped = true
+		return nil
 	}
 
 	// Step 4: commit.
@@ -222,26 +238,44 @@ func (c *Committer) ensureBranch(ctx context.Context) error {
 }
 
 // fetchPreviousSHA looks up the existing file's blob sha so PUT
-// /contents can do conflict detection. Returns "" + nil when the file
-// does not exist (404).
-func (c *Committer) fetchPreviousSHA(ctx context.Context) (string, error) {
+// /contents can do conflict detection, and whether the file already
+// holds Body. Returns "" + false + nil when the file does not exist
+// (404).
+func (c *Committer) fetchPreviousSHA(ctx context.Context) (string, bool, error) {
 	body, resp, err := c.REST.Get(ctx, c.contentsPath(c.Branch), nil)
 	if err != nil {
-		return "", wrapRetryable(err, resp)
+		return "", false, wrapRetryable(err, resp)
 	}
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
-		return "", nil // new file
+		return "", false, nil // new file
 	}
 	if resp == nil || resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("unexpected status %d fetching previous file", statusOf(resp))
+		return "", false, fmt.Errorf("unexpected status %d fetching previous file", statusOf(resp))
 	}
-	var doc struct {
-		SHA string `json:"sha"`
-	}
+	var doc previousFile
 	if jerr := json.Unmarshal(body, &doc); jerr != nil {
-		return "", fmt.Errorf("decode contents response: %w", jerr)
+		return "", false, fmt.Errorf("decode contents response: %w", jerr)
 	}
-	return doc.SHA, nil
+	return doc.SHA, doc.holds(c.Body), nil
+}
+
+// previousFile is the part of a contents API file response the
+// committer reads.
+type previousFile struct {
+	SHA      string `json:"sha"`
+	Content  string `json:"content"`
+	Encoding string `json:"encoding"`
+}
+
+// holds reports whether the file's content is exactly body, so a commit
+// would change nothing, as upstream compares the git blob SHA. A file
+// too large for the API to inline its content never matches.
+func (file previousFile) holds(body []byte) bool {
+	if file.Encoding != "base64" {
+		return false
+	}
+	decoded, err := base64.StdEncoding.DecodeString(stripNewlines(file.Content))
+	return err == nil && bytes.Equal(decoded, body)
 }
 
 // putContents issues PUT /repos/.../contents/<filename> to create or
@@ -303,7 +337,7 @@ func (c *Committer) runPullRequest(ctx context.Context, mergeMethod string) erro
 	}
 
 	// 2. Optional data-changed check vs baseBranch.
-	if c.Condition == "data-changed" {
+	if c.Condition == "data-changed" && c.Format == "svg" {
 		cmp := &HashComparator{
 			REST:      c.REST,
 			RepoOwner: c.RepoOwner,
@@ -326,6 +360,22 @@ func (c *Committer) runPullRequest(ctx context.Context, mergeMethod string) erro
 		}
 	}
 
+	// Skip, before creating the head branch, when baseBranch already
+	// holds Body, so the pull request would change nothing.
+	var same bool
+	baseErr := c.Policy.Do(ctx, func() error {
+		var fetchErr error
+		_, same, fetchErr = c.fetchPreviousSHAOnBranch(ctx, baseBranch)
+		return fetchErr
+	})
+	if baseErr != nil {
+		return fmt.Errorf("committer: fetch previous on base: %w", baseErr)
+	}
+	if same {
+		c.Skipped = true
+		return nil
+	}
+
 	// 3. Create the run-scoped head branch from baseBranch.
 	if err := c.Policy.Do(ctx, func() error {
 		return c.createBranchFromBase(ctx, baseBranch, headBranch)
@@ -336,7 +386,12 @@ func (c *Committer) runPullRequest(ctx context.Context, mergeMethod string) erro
 	// 4. Commit the file onto headBranch. previous sha lookup uses
 	// headBranch (the freshly-created branch carries no file → 404
 	// → empty prevSHA).
-	prevSHA, prevErr := c.fetchPreviousSHAOnBranch(ctx, headBranch)
+	var prevSHA string
+	prevErr := c.Policy.Do(ctx, func() error {
+		var fetchErr error
+		prevSHA, _, fetchErr = c.fetchPreviousSHAOnBranch(ctx, headBranch)
+		return fetchErr
+	})
 	if prevErr != nil {
 		return fmt.Errorf("committer: fetch previous on head: %w", prevErr)
 	}
@@ -446,24 +501,22 @@ func (c *Committer) fetchBranchSHA(ctx context.Context, branch string) (string, 
 // branch explicitly (used by the pull-request path where the file
 // lookup must target the freshly-created head branch, not the
 // configured committer_branch).
-func (c *Committer) fetchPreviousSHAOnBranch(ctx context.Context, branch string) (string, error) {
+func (c *Committer) fetchPreviousSHAOnBranch(ctx context.Context, branch string) (string, bool, error) {
 	body, resp, err := c.REST.Get(ctx, c.contentsPath(branch), nil)
 	if err != nil {
-		return "", wrapRetryable(err, resp)
+		return "", false, wrapRetryable(err, resp)
 	}
 	if resp != nil && resp.StatusCode == http.StatusNotFound {
-		return "", nil
+		return "", false, nil
 	}
 	if resp == nil || resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("fetch previous on %s: status %d", branch, statusOf(resp))
+		return "", false, fmt.Errorf("fetch previous on %s: status %d", branch, statusOf(resp))
 	}
-	var doc struct {
-		SHA string `json:"sha"`
-	}
+	var doc previousFile
 	if jerr := json.Unmarshal(body, &doc); jerr != nil {
-		return "", fmt.Errorf("decode contents on %s: %w", branch, jerr)
+		return "", false, fmt.Errorf("decode contents on %s: %w", branch, jerr)
 	}
-	return doc.SHA, nil
+	return doc.SHA, doc.holds(c.Body), nil
 }
 
 // createPullRequest issues POST /repos/.../pulls and returns the PR
