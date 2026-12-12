@@ -12,17 +12,10 @@ LDFLAGS   := -s -w -X main.version=$(shell git describe --tags --dirty --always 
 
 BINARIES := metrics-cli
 
-# Pin developer tooling so `make tools` produces a reproducible local
-# environment matching CI. Bump these together with the CI workflow.
-GOLANGCI_LINT_VERSION := v2.12.2
-GOVULNCHECK_VERSION   := latest
-GOFUMPT_VERSION       := latest
-LEFTHOOK_VERSION      := latest
-
 .PHONY: all build build-cli test test-resvg test-heavy test-race update-golden golden-png lint vet gen \
         gen-octicons verify-octicons gen-action-yml docker docker-build docker-run-cli \
         docker-smoke release-dry-run \
-        tools hooks-install hooks-run hooks-uninstall \
+        hooks-install hooks-run hooks-uninstall \
         check-compat sync-assets clean help \
         docs docs-samples docs-examples docs-lint
 
@@ -50,8 +43,7 @@ help:
 	@echo "  verify-octicons     Ensure committed assets/octicons/data.json matches gen-octicons output"
 	@echo "  docker              Build the production Docker image (placeholder; T-126 owns the impl)"
 	@echo "  e2e                 Run end-to-end integration tests (placeholder; T122 owns the impl)"
-	@echo "  tools               Install developer tooling (golangci-lint, govulncheck, gofumpt, lefthook)"
-	@echo "  hooks-install       Wire the lefthook git hooks (run once per checkout after \`make tools\`)"
+	@echo "  hooks-install       Wire the lefthook git hooks (run once per checkout after \`mise install\`)"
 	@echo "  hooks-run           Run every pre-commit hook over the whole tree"
 	@echo "  hooks-uninstall     Remove the lefthook git hooks"
 	@echo "  check-compat        Diff metadata keys against ./org_repo upstream"
@@ -175,15 +167,9 @@ release-dry-run:
 	@sleep 3
 	gh run watch
 
-tools:
-	$(GO) install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$(GOLANGCI_LINT_VERSION)
-	$(GO) install golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION)
-	$(GO) install mvdan.cc/gofumpt@$(GOFUMPT_VERSION)
-	$(GO) install github.com/evilmartians/lefthook@$(LEFTHOOK_VERSION)
-
 hooks-install:
 	@if ! command -v lefthook >/dev/null 2>&1; then \
-		echo "lefthook not found on PATH. Run 'make tools' first."; \
+		echo "lefthook not found on PATH. Run 'mise install' first."; \
 		exit 1; \
 	fi
 	lefthook install

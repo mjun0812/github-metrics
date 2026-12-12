@@ -38,22 +38,22 @@ name: Release
 on:
   push:
     tags:
-      - 'v*.*.*'
+      - "v*.*.*"
   workflow_dispatch:
     inputs:
       dry_run:
-        description: 'When true, build artifacts but skip publish steps.'
+        description: "When true, build artifacts but skip publish steps."
         required: false
-        default: 'true'
+        default: "true"
 
 permissions:
-  contents: write   # GitHub Releases asset upload + floating-tag advance
-  packages: write   # GHCR push
-  id-token: write   # cosign keyless OIDC (M10)
+  contents: write # GitHub Releases asset upload + floating-tag advance
+  packages: write # GHCR push
+  id-token: write # cosign keyless OIDC (M10)
 
 env:
   REGISTRY_IMAGE: ghcr.io/mjun0812/github-metrics
-  # Keep in lockstep with GO_VERSION in go-ci.yml so the released
+  # Keep in lockstep with `go` in mise.toml so the released
   # binaries carry the same stdlib security fixes CI is pinned for.
   # go.mod's `go` line is only the minimum language version.
   GO_VERSION: "1.26.12"
@@ -268,7 +268,7 @@ jobs:
 
       - name: Sign multi-arch manifest (cosign keyless OIDC)
         env:
-          COSIGN_EXPERIMENTAL: '1'
+          COSIGN_EXPERIMENTAL: "1"
           LATEST: ${{ steps.tag.outputs.latest }}
         run: |
           cosign sign --yes "${REGISTRY_IMAGE}:${{ steps.tag.outputs.tag }}"
@@ -297,7 +297,7 @@ jobs:
         # Drop the binary into ~/.local/bin and prepend that to PATH
         # for subsequent steps.
         env:
-          GH_VERSION: '2.55.0'
+          GH_VERSION: "2.55.0"
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/bin"
@@ -320,7 +320,7 @@ jobs:
 
       - name: Cross-compile metrics-cli (linux/darwin × amd64/arm64)
         env:
-          CGO_ENABLED: '0'
+          CGO_ENABLED: "0"
           TAG: ${{ steps.tag.outputs.tag }}
         run: |
           set -euo pipefail
@@ -350,7 +350,7 @@ jobs:
         if: ${{ github.event.inputs.dry_run != 'true' }}
         working-directory: dist
         env:
-          COSIGN_EXPERIMENTAL: '1'
+          COSIGN_EXPERIMENTAL: "1"
         run: |
           set -euo pipefail
           for f in metrics-cli_* SHA256SUMS; do

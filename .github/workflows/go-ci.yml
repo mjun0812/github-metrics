@@ -9,16 +9,11 @@ on:
 permissions:
   contents: read
 
-env:
-  # Track the latest stable Go release. Keep in lockstep with the
-  # GOLANGCI_LINT_VERSION pin so the lint binary can fully type-check
-  # the modules we ship. Pinned to 1.26.12 for the net/http
-  # (GO-2026-7049) and related stdlib fixes.
-  GO_VERSION: "1.26.12"
-  # Built against Go 1.26; matches the runner pin above.
-  GOLANGCI_LINT_VERSION: "v2.12.2"
-
-# Job placement: every Linux/x86 job (test / vet / lint / vuln /
+# Tool versions come from mise.toml: each job installs only the tools it
+# runs through jdx/mise-action (`install_args`), at the versions pinned
+# there.
+#
+# Job placement: every Linux/x86 job (test / vet / lint / format / vuln /
 # test-race / test-resvg / test-heavy / compliance) runs on the
 # GitHub-hosted `ubuntu-latest` runner. Self-hosted runners must not be
 # used from a `pull_request`-triggered workflow on a public repository
@@ -32,10 +27,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
+          install_args: go
       - name: go test
         # resvg-dependent tests skip when the binary is absent (covered
         # for real by test-resvg); the rest of the suite runs here.
@@ -46,10 +40,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
+          install_args: go
       - name: go vet
         run: go vet ./...
 
@@ -58,26 +51,33 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
-      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+          install_args: go golangci-lint
+      - name: golangci-lint
+        run: golangci-lint run --timeout=10m
+
+  format:
+    name: format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          version: ${{ env.GOLANGCI_LINT_VERSION }}
-          args: --timeout=10m
+          install_args: aqua:oxc-project/oxc/oxfmt
+      - name: oxfmt --check
+        # Exclusions (generated files, upstream assets, fixtures) live in
+        # .oxfmtrc.json.
+        run: oxfmt --check
 
   vuln:
     name: vuln
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
-      - name: install govulncheck
-        run: go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
+          install_args: go go:golang.org/x/vuln/cmd/govulncheck
       - name: govulncheck
         run: govulncheck ./...
 
@@ -86,6 +86,8 @@ jobs:
     runs-on: ubuntu-latest
     # golang:bookworm provides gcc so the race detector (which requires
     # CGO) works. The k3s runner environment has CGO disabled by default.
+    # The image's Go is the toolchain for this job, so keep the tag in
+    # step with `go` in mise.toml.
     container:
       image: golang:1.26.12-bookworm
     env:
@@ -95,10 +97,6 @@ jobs:
       GOFLAGS: -buildvcs=false
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
       - name: go test -race
         run: go test -race ./...
 
@@ -107,10 +105,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
+          install_args: go
       # resvg publishes a prebuilt linux/x86_64 binary; CI is amd64-only
       # so curl it (much faster than the `cargo install` the Docker image
       # uses for multi-arch) and verify the pinned checksum before trusting
@@ -157,10 +154,9 @@ jobs:
     # `test` + `test-resvg`.
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
+          install_args: go
       - name: go test -tags=heavy
         run: |
           go test -tags=heavy ./internal/plugins/languages -run 'Test(RecentRun_|Indepth_)'
@@ -171,10 +167,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          go-version: ${{ env.GO_VERSION }}
-          cache: true
+          install_args: go
       - name: compliance (no unadopted plugin refs, no removed sentinels, org_repo ignored)
         run: go test ./tests/compliance/...
 
@@ -187,10 +182,9 @@ jobs:
   #   runs-on: macos-latest
   #   steps:
   #     - uses: actions/checkout@v7
-  #     - uses: actions/setup-go@v7
+  #     - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
   #       with:
-  #         go-version: ${{ env.GO_VERSION }}
-  #         cache: true
+  #         install_args: go
   #     - name: go build
   #       run: go build ./...
   #     - name: go test (config subset, run when packages exist)
