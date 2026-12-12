@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -139,7 +140,11 @@ func TestClassic_Run_BaseInputMetadataRendersFooter(t *testing.T) {
 	t.Parallel()
 	data := plugins.NewData()
 	data.Account = plugins.AccountUser
-	data.Config.Timezone.Name = "Asia/Tokyo"
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	data.Config.Timezone = plugins.TimezoneConfig{Name: "Asia/Tokyo", Location: tokyo}
 	pc := &templates.PartialContext{
 		Inputs: map[string]any{"chrome_metadata": "yes"},
 		Data:   data,
@@ -157,6 +162,8 @@ func TestClassic_Run_BaseInputMetadataRendersFooter(t *testing.T) {
 		`These metrics include private contributions`,
 		`Last updated `,
 		`timezone Asia/Tokyo`,
+		// The stamp is rendered in the configured zone.
+		`+09:00 (timezone Asia/Tokyo)`,
 		`mjun0812/github-metrics@`,
 	} {
 		if !strings.Contains(out, marker) {

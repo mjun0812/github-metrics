@@ -226,9 +226,29 @@ type ComputedConfig struct {
 // TimezoneConfig records the resolved timezone or the error encountered
 // while resolving an unknown IANA name (we keep both fields so the
 // engine can surface a warning while still rendering in UTC).
+// Location is the loaded zone used by the footer timestamp, habits
+// hour/weekday buckets, activity dates and the sponsorships start date.
 type TimezoneConfig struct {
-	Name  string
-	Error error
+	Name     string
+	Error    error
+	Location *time.Location
+}
+
+// Loc returns the resolved location, or UTC when none was resolved.
+func (c TimezoneConfig) Loc() *time.Location {
+	if c.Location == nil {
+		return time.UTC
+	}
+	return c.Location
+}
+
+// TimezoneOf returns the configured location of data, or UTC when data
+// is nil.
+func TimezoneOf(data *Data) *time.Location {
+	if data == nil {
+		return time.UTC
+	}
+	return data.Config.Timezone.Loc()
 }
 
 // Computed aggregates derived counters. Filled gradually by the base
