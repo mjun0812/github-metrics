@@ -3,6 +3,7 @@ package githubapi_test
 import (
 	"context"
 	"errors"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -142,6 +143,33 @@ func TestNewREST_TrimsTrailingSlashFromBaseURL(t *testing.T) {
 	}
 	if calls := mock.Calls(); len(calls) != 1 || calls[0].Path != "/rate_limit" {
 		t.Errorf("calls = %+v, want one GET /rate_limit", calls)
+	}
+}
+
+// TestREST_DeleteSendsAuthenticatedBodylessRequest verifies Delete sends
+// a DELETE to the path with the client's credentials and no body, and
+// hands back a refusal's status and body for the caller to read.
+func TestREST_DeleteSendsAuthenticatedBodylessRequest(t *testing.T) {
+	t.Parallel()
+	mock := githubapi.NewMockTransport()
+	mock.Set("DELETE", "/repos/o/r/git/refs/heads/feature", githubapi.MockResponse{
+		Status: http.StatusUnprocessableEntity,
+		Body:   []byte(`{"message":"Reference does not exist"}`),
+	})
+	rest := newRESTWithMock(t, mock)
+	body, resp, err := rest.Delete(context.Background(), "/repos/o/r/git/refs/heads/feature", nil)
+	if err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if resp.StatusCode != http.StatusUnprocessableEntity || string(body) != `{"message":"Reference does not exist"}` {
+		t.Errorf("status, body = %d, %s; want the 422 refusal", resp.StatusCode, body)
+	}
+	calls := mock.Calls()
+	if len(calls) != 1 || calls[0].Method != http.MethodDelete || calls[0].Path != "/repos/o/r/git/refs/heads/feature" {
+		t.Fatalf("calls = %+v, want one DELETE of the ref", calls)
+	}
+	if len(calls[0].Body) != 0 || calls[0].Header.Get("Authorization") != "token ghp_aaaaa" {
+		t.Errorf("body = %q, Authorization = %q; want no body and the token", calls[0].Body, calls[0].Header.Get("Authorization"))
 	}
 }
 
