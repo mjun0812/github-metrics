@@ -29,9 +29,10 @@ const trophyOcticonPath = `<path fill-rule="evenodd" d="M3.217 6.962A3.75 3.75 0
 const trophyHeaderSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">` + trophyOcticonPath + `</svg>`
 
 // trophyBadgeSVG is the per-achievement fallback badge. iconForAchievement
-// uses this when an achievement id is not registered in iconsByID (e.g.,
-// a custom rank table entry without a known upstream icon). Sized 44x44
-// to fill the CSS `.achievement .icon` box (Issue #554).
+// uses this when an achievement id is registered in neither iconsByID
+// nor orgIconsByID (e.g., a custom rank table entry without a known
+// upstream icon). Sized 44x44 to fill the CSS `.achievement .icon` box
+// (Issue #554).
 const trophyBadgeSVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="44" height="44" aria-hidden="true">` + trophyOcticonPath + `</svg>`
 
 // iconViewBox / iconSize control the per-badge SVG wrapper. Upstream's
@@ -49,6 +50,9 @@ const (
 // badge so the slot never renders empty.
 func iconForAchievement(a Achievement) string {
 	frag, ok := iconsByID[a.ID]
+	if !ok {
+		frag, ok = orgIconsByID[a.ID]
+	}
 	if !ok {
 		return trophyBadgeSVG
 	}
