@@ -173,6 +173,31 @@ jobs:
       - name: compliance (no unadopted plugin refs, no removed sentinels, org_repo ignored)
         run: go test ./tests/compliance/...
 
+  check-compat:
+    name: check-compat
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: go
+      - name: upstream commit
+        id: upstream
+        run: |
+          commit=$(sed -n 's/^upstream_commit: //p' assets/.upstream.lock)
+          test -n "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: lowlighter/metrics
+          ref: ${{ steps.upstream.outputs.commit }}
+          path: org_repo
+          persist-credentials: false
+      - name: check-compat
+        run: go run ./internal/tools/check-compat -upstream org_repo
+
   # smoke-macos is temporarily disabled to conserve GitHub-hosted
   # Actions minutes (macos-latest burns them at a 10x multiplier).
   # Re-enable by uncommenting once the rate-limit pressure subsides.

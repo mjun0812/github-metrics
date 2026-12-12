@@ -19,6 +19,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
+	"github.com/mjun0812/github-metrics/internal/metadata"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/render"
 )
@@ -405,6 +406,8 @@ func assembleInputs(cf *CLIFlags, env map[string]string) (map[string]any, map[st
 	for _, k := range applied {
 		sources[k] = "flag"
 	}
+
+	metadata.WarnInputs(inputs, metadata.Inputs(), slog.Default())
 
 	return inputs, sources, nil
 }
