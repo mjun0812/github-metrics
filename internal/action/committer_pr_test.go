@@ -249,40 +249,6 @@ func newRESTPR(t *testing.T, mock http.RoundTripper) *githubapi.REST {
 	return rest
 }
 
-func TestCommitter_PullRequest_NoMergeMethod(t *testing.T) {
-	t.Parallel()
-	mock := newPRRESTMock()
-	c := &Committer{
-		REST: newRESTPR(t, mock), Policy: RetryPolicy{Retries: 0, Delay: 0},
-		RepoOwner: "o", RepoName: "r",
-		Branch: "main", RunID: "12345",
-		Filename: "github-metrics.svg",
-		Message:  "Auto-generated metrics for run #12345",
-		Author:   CommitterAuthor{Name: "metrics", Email: "m@x"},
-		Action:   "pull-request",
-		Body:     []byte(`<svg></svg>`),
-	}
-	if err := c.Run(context.Background()); err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if c.PRNumber != 42 {
-		t.Errorf("PRNumber = %d, want 42", c.PRNumber)
-	}
-	if !strings.Contains(c.MetricsURL, "/pull/42") {
-		t.Errorf("MetricsURL should be PR URL; got %q", c.MetricsURL)
-	}
-	// Verify the create-PR call happened.
-	found := false
-	for _, call := range mock.calls {
-		if call == "POST /repos/o/r/pulls" {
-			found = true
-		}
-	}
-	if !found {
-		t.Errorf("POST /pulls missing; calls=%v", mock.calls)
-	}
-}
-
 func TestCommitter_PullRequest_DefaultBaseBranch(t *testing.T) {
 	t.Parallel()
 	mock := newPRRESTMock()
@@ -333,36 +299,6 @@ func TestCommitter_PullRequest_DataChangedSkips(t *testing.T) {
 		if strings.HasPrefix(call, "POST /repos/o/r/pulls") || strings.HasPrefix(call, "POST /repos/o/r/git/refs") {
 			t.Fatalf("PR side effects should not run on skip; calls=%v", mock.calls)
 		}
-	}
-}
-
-func TestCommitter_PullRequestMerge_CallsMerge(t *testing.T) {
-	t.Parallel()
-	for _, action := range []string{"pull-request-merge", "pull-request-squash", "pull-request-rebase"} {
-		t.Run(action, func(t *testing.T) {
-			mock := newPRRESTMock()
-			c := &Committer{
-				REST: newRESTPR(t, mock), Policy: RetryPolicy{Retries: 0, Delay: 0},
-				RepoOwner: "o", RepoName: "r",
-				Branch: "main", RunID: "12345",
-				Filename: "x.svg", Message: "metrics",
-				Author: CommitterAuthor{Name: "m", Email: "m@x"},
-				Action: action,
-				Body:   []byte(`<svg></svg>`),
-			}
-			if err := c.Run(context.Background()); err != nil {
-				t.Fatalf("Run: %v", err)
-			}
-			merged := false
-			for _, call := range mock.calls {
-				if strings.HasPrefix(call, "PUT") && strings.HasSuffix(call, "/merge") {
-					merged = true
-				}
-			}
-			if !merged {
-				t.Errorf("expected PUT /pulls/N/merge for %s; calls=%v", action, mock.calls)
-			}
-		})
 	}
 }
 

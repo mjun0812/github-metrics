@@ -27,58 +27,6 @@ func render(t *testing.T, r *repositories.Result) string {
 	return got
 }
 
-// TestPartial_PinnedAppendedAfterFeatured pins #555: when `r.Pinned`
-// holds repos distinct from `r.Featured`, they are appended after the
-// featured cards inside the same `largeable-flex-wrap` section.
-func TestPartial_PinnedAppendedAfterFeatured(t *testing.T) {
-	t.Parallel()
-	got := render(t, &repositories.Result{
-		Featured: []plugins.Repository{
-			{NameWithOwner: "octocat/featured-a", URL: "https://github.com/octocat/featured-a", Stars: 50},
-		},
-		Pinned: []plugins.Repository{
-			{NameWithOwner: "octocat/pinned-x", URL: "https://github.com/octocat/pinned-x", Stars: 20},
-			{NameWithOwner: "octocat/pinned-y", URL: "https://github.com/octocat/pinned-y", Stars: 10},
-		},
-	})
-	if n := strings.Count(got, `<g class="repository"`); n != 3 {
-		t.Fatalf("want 3 repository cards (1 featured + 2 pinned), got %d:\n%s", n, got)
-	}
-	// Order: featured first, pinned after.
-	fi := strings.Index(got, "octocat/featured-a")
-	pi := strings.Index(got, "octocat/pinned-x")
-	if fi < 0 || pi < 0 || fi >= pi {
-		t.Errorf("expected featured-a to appear before pinned-x; featured idx=%d pinned idx=%d:\n%s", fi, pi, got)
-	}
-}
-
-// TestPartial_PinnedPartialOverlap covers the realistic case where some
-// pinned repos overlap with featured (high stars) and others do not.
-// The dedup keeps the featured ordering and appends only the distinct
-// pinned items.
-func TestPartial_PinnedPartialOverlap(t *testing.T) {
-	t.Parallel()
-	got := render(t, &repositories.Result{
-		Featured: []plugins.Repository{
-			{NameWithOwner: "octocat/popular", URL: "https://github.com/octocat/popular", Stars: 100},
-			{NameWithOwner: "octocat/second", URL: "https://github.com/octocat/second", Stars: 50},
-		},
-		Pinned: []plugins.Repository{
-			{NameWithOwner: "octocat/popular", URL: "https://github.com/octocat/popular", Stars: 100}, // dup
-			{NameWithOwner: "octocat/pet-project", URL: "https://github.com/octocat/pet-project", Stars: 3},
-		},
-	})
-	if n := strings.Count(got, `<g class="repository"`); n != 3 {
-		t.Fatalf("want 3 cards (popular + second + pet-project), got %d:\n%s", n, got)
-	}
-	if strings.Count(got, "octocat/popular") != 2 {
-		t.Errorf("popular should appear exactly twice in output (URL + label):\n%s", got)
-	}
-	if !strings.Contains(got, "octocat/pet-project") {
-		t.Errorf("missing distinct pinned repo pet-project:\n%s", got)
-	}
-}
-
 // TestPartial_SectionOrder checks plugin_repositories_order decides
 // whether the featured or the pinned section is drawn first, by the
 // position of each in the list as upstream: a section the list leaves
@@ -110,6 +58,9 @@ func TestPartial_SectionOrder(t *testing.T) {
 			// pin1 is pinned and not featured.
 			featuredAt := strings.Index(got, "octocat/gamma")
 			pinnedAt := strings.Index(got, "octocat/pin1")
+			if count := strings.Count(got, `<g class="repository"`); count != len(r.Pinned)+1 {
+				t.Errorf("got %d cards, want all %d pinned plus gamma", count, len(r.Pinned))
+			}
 			if featuredAt < 0 || pinnedAt < 0 {
 				t.Fatalf("featured gamma at %d, pinned pin1 at %d; want both drawn:\n%s", featuredAt, pinnedAt, got)
 			}

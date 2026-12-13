@@ -3,10 +3,10 @@ package sponsors_test
 import (
 	"context"
 	"net/http"
+	"slices"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/config"
-	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -47,37 +47,17 @@ func run(t *testing.T, scopes string) *sponsors.Result {
 	return out.(*sponsors.Result)
 }
 
-// TestRun_NoOAuthScopeGate verifies the plugin no longer gates on the
-// `read:user` / `read:org` OAuth scope (#451). Upstream
-// (org_repo/source/plugins/sponsors/index.mjs) renders the section
-// regardless of scope, so a token carrying only `repo` must still yield a
-// non-Skipped Result with the upstream default sections.
-func TestRun_NoOAuthScopeGate(t *testing.T) {
+func TestRun_DefaultsWithoutUserScopes(t *testing.T) {
 	t.Parallel()
-	r := run(t, "repo")
-	if r.Skipped {
-		t.Errorf("sponsors must not gate on read:user/read:org; got Skipped (%s)", r.SkippedReason)
+	result := run(t, "repo")
+	if result.Skipped {
+		t.Fatalf("unexpected skip with repo scope: %s", result.SkippedReason)
 	}
-}
-
-func TestRun_DefaultSections(t *testing.T) {
-	t.Parallel()
-	r := run(t, "read:user, read:org")
-	if r.Skipped {
-		t.Errorf("expected non-Skipped; got %+v", r)
+	if !slices.Equal(result.Sections, []string{"goal", "list", "about"}) {
+		t.Errorf("unexpected default sections: %v", result.Sections)
 	}
-	// Default sections mirror upstream
-	// assets/plugins/sponsors/metadata.yml (goal, list, about). Caller
-	// can override with the `plugin_sponsors_sections` input.
-	want := []string{"goal", "list", "about"}
-	if len(r.Sections) != len(want) {
-		t.Fatalf("expected Sections=%v; got %+v", want, r.Sections)
-	}
-	for i, s := range want {
-		if r.Sections[i] != s {
-			t.Errorf("expected Sections=%v; got %+v", want, r.Sections)
-			break
-		}
+	if result.Size != 24 || result.Title != "Sponsor Me!" {
+		t.Errorf("unexpected default size and title: %d, %q", result.Size, result.Title)
 	}
 }
 
@@ -116,37 +96,10 @@ func TestRun_RepoMode_Skipped(t *testing.T) {
 	}
 }
 
-// TestRun_PluginDisabled_Skipped covers the gate-off path: without a
-// truthy `plugin_sponsors` input, Run must Skip before reaching the
-// dataprovider or any API client. The GraphQL mux has no handlers, so
-// any GraphQL call fails the test.
 func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	t.Parallel()
-	gql := mocks.NewGraphQLMux(t)
-	rest := mocks.NewRESTMux(t)
-	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithREST(rest))
-	pc.Provider = dataprovider.New("octocat", "", pc.GraphQL, pc.REST, pc.Logger, dataprovider.Options{})
-
-	out, err := sponsors.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	r := out.(*sponsors.Result)
-	if !r.Skipped || r.SkippedReason != "plugin disabled" {
-		t.Errorf("Skipped = %v, SkippedReason = %q; want true, %q", r.Skipped, r.SkippedReason, "plugin disabled")
-	}
-	if n := rest.TotalCalls(); n != 0 {
-		t.Errorf("REST calls = %d, want 0", n)
-	}
-}
-
-func TestRun_DefaultSizeAndTitle(t *testing.T) {
-	t.Parallel()
-	r := run(t, "read:user, read:org")
-	if r.Size != 24 {
-		t.Errorf("Size = %d; want 24", r.Size)
-	}
-	if r.Title != "Sponsor Me!" {
-		t.Errorf("Title = %q; want %q", r.Title, "Sponsor Me!")
+	result := mocks.RunDisabledPlugin(t, sponsors.Plugin).(*sponsors.Result)
+	if !result.Skipped || result.SkippedReason != "plugin disabled" {
+		t.Errorf("Skipped = %v, reason = %q, want plugin disabled", result.Skipped, result.SkippedReason)
 	}
 }

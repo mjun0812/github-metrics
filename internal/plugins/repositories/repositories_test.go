@@ -13,7 +13,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/repositories"
@@ -87,11 +86,6 @@ func TestRun_FeaturedByStars(t *testing.T) {
 	}
 }
 
-// TestRun_FeaturedExplicitList exercises upstream's
-// `plugin_repositories_featured` semantics: a comma-separated list of
-// "owner/repo" or bare "repo" names overrides the auto-list, the output
-// order follows the input order (not the sort key), and unknown repos
-// are silently dropped.
 // reverseShuffle is a shuffler that reverses the order, so the Random
 // section is predictable.
 func reverseShuffle(n int, swap func(i, j int)) {
@@ -140,46 +134,29 @@ func TestRun_Random(t *testing.T) {
 
 func TestRun_FeaturedExplicitList(t *testing.T) {
 	t.Parallel()
-	data := plugins.NewData()
-	data.User = &plugins.User{Login: "octocat"}
-	data.Computed.RepositoryList = octocatRepos()
-	pc := &plugins.PluginContext{
-		Inputs: map[string]any{
-			"plugin_repositories":          true,
-			"plugin_repositories_featured": "octocat/gamma, ghost/missing, alpha",
-		},
-		Data: data,
-	}
-	out, err := repositories.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	want := []string{"octocat/gamma", "octocat/alpha"}
-	got := nameList(out.(*repositories.Result).Featured)
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Featured (explicit list) = %v, want %v", got, want)
-	}
-}
-
-// TestRun_FeaturedExplicitListWithoutLogin ensures bare "repo" entries
-// are silently skipped when the current login is unknown (no fallback
-// owner). `owner/repo` entries still resolve.
-func TestRun_FeaturedExplicitListWithoutLogin(t *testing.T) {
-	t.Parallel()
-	data := plugins.NewData()
-	data.Computed.RepositoryList = octocatRepos()
-	pc := &plugins.PluginContext{
-		Inputs: map[string]any{
-			"plugin_repositories":          true,
-			"plugin_repositories_featured": "octocat/gamma, alpha",
-		},
-		Data: data,
-	}
-	out, _ := repositories.Plugin.Run(context.Background(), pc)
-	want := []string{"octocat/gamma"} // bare "alpha" dropped (no login)
-	got := nameList(out.(*repositories.Result).Featured)
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Featured = %v, want %v", got, want)
+	for _, tc := range []struct {
+		user *plugins.User
+		want []string
+	}{
+		{&plugins.User{Login: "octocat"}, []string{"octocat/gamma", "octocat/alpha"}},
+		{nil, []string{"octocat/gamma"}},
+	} {
+		data := plugins.NewData()
+		data.User = tc.user
+		data.Computed.RepositoryList = octocatRepos()
+		out, err := repositories.Plugin.Run(context.Background(), &plugins.PluginContext{
+			Inputs: map[string]any{
+				"plugin_repositories":          true,
+				"plugin_repositories_featured": "octocat/gamma, ghost/missing, alpha",
+			},
+			Data: data,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := nameList(out.(*repositories.Result).Featured); !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("Featured = %v, want %v", got, tc.want)
+		}
 	}
 }
 
@@ -323,27 +300,11 @@ func TestRun_StarredCandidates(t *testing.T) {
 	}
 }
 
-// TestRun_PluginDisabled_Skipped covers the gate-off path: without a
-// truthy `plugin_repositories` input, Run must Skip before reaching the
-// dataprovider or any API client. The GraphQL mux has no handlers, so
-// any GraphQL call fails the test.
 func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	t.Parallel()
-	gql := mocks.NewGraphQLMux(t)
-	rest := mocks.NewRESTMux(t)
-	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithREST(rest))
-	pc.Provider = dataprovider.New("octocat", "", pc.GraphQL, pc.REST, pc.Logger, dataprovider.Options{})
-
-	out, err := repositories.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	r := out.(*repositories.Result)
-	if !r.Skipped || r.SkippedReason != "plugin disabled" {
-		t.Errorf("Skipped = %v, SkippedReason = %q; want true, %q", r.Skipped, r.SkippedReason, "plugin disabled")
-	}
-	if n := rest.TotalCalls(); n != 0 {
-		t.Errorf("REST calls = %d, want 0", n)
+	result := mocks.RunDisabledPlugin(t, repositories.Plugin).(*repositories.Result)
+	if !result.Skipped || result.SkippedReason != "plugin disabled" {
+		t.Errorf("Skipped = %v, reason = %q, want plugin disabled", result.Skipped, result.SkippedReason)
 	}
 }
 

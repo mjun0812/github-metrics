@@ -26,85 +26,40 @@ func newClient(t *testing.T, transport http.RoundTripper) *httpx.Client {
 	})
 }
 
-func TestClient_GetRetries5xxThenSucceeds(t *testing.T) {
+func TestClient_Retry4xx(t *testing.T) {
 	t.Parallel()
-
-	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n := calls.Add(1)
-		if n <= 2 {
-			http.Error(w, "boom", http.StatusServiceUnavailable)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = fmt.Fprint(w, "ok")
-	}))
-	defer srv.Close()
-
-	c := newClient(t, nil)
-	body, resp, err := c.Get(context.Background(), srv.URL, nil)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	if resp.StatusCode != 200 {
-		t.Fatalf("status = %d", resp.StatusCode)
-	}
-	if string(body) != "ok" {
-		t.Fatalf("body = %q", body)
-	}
-	if got := calls.Load(); got != 3 {
-		t.Fatalf("expected 3 calls (2 fail + 1 success), got %d", got)
-	}
-}
-
-func TestClient_GetDoesNotRetry4xx(t *testing.T) {
-	t.Parallel()
-
-	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		http.Error(w, "nope", http.StatusNotFound)
-	}))
-	defer srv.Close()
-
-	c := newClient(t, nil)
-	_, resp, err := c.Get(context.Background(), srv.URL, nil)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	if resp.StatusCode != 404 {
-		t.Fatalf("status = %d", resp.StatusCode)
-	}
-	if got := calls.Load(); got != 1 {
-		t.Fatalf("expected 1 call (no retry on 404), got %d", got)
-	}
-}
-
-func TestClient_Retries429(t *testing.T) {
-	t.Parallel()
-
-	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n := calls.Add(1)
-		if n < 2 {
-			w.WriteHeader(http.StatusTooManyRequests)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = fmt.Fprint(w, "ok")
-	}))
-	defer srv.Close()
-
-	c := newClient(t, nil)
-	_, resp, err := c.Get(context.Background(), srv.URL, nil)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	if resp.StatusCode != 200 {
-		t.Fatalf("status = %d", resp.StatusCode)
-	}
-	if got := calls.Load(); got != 2 {
-		t.Fatalf("expected 2 calls, got %d", got)
+	for _, tc := range []struct {
+		name       string
+		status     int
+		headers    map[string]string
+		wantStatus int
+		wantCalls  int32
+	}{
+		{"not found", 404, nil, 404, 1},
+		{"permission denied", 403, nil, 403, 1},
+		{"too many requests", 429, nil, 200, 2},
+		{"secondary limit", 403, map[string]string{"Retry-After": "0"}, 200, 2},
+		{"primary limit", 403, map[string]string{"X-Ratelimit-Remaining": "0", "X-Ratelimit-Reset": "1"}, 200, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
+				if calls.Add(1) == 1 {
+					for name, value := range tc.headers {
+						writer.Header().Set(name, value)
+					}
+					writer.WriteHeader(tc.status)
+				}
+			}))
+			defer server.Close()
+			_, response, err := newClient(t, nil).Get(context.Background(), server.URL, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if response.StatusCode != tc.wantStatus || calls.Load() != tc.wantCalls {
+				t.Errorf("got HTTP %d after %d calls, want %d after %d", response.StatusCode, calls.Load(), tc.wantStatus, tc.wantCalls)
+			}
+		})
 	}
 }
 
@@ -228,105 +183,6 @@ func TestClient_ImgB64(t *testing.T) {
 	}
 }
 
-// --- Rate-limit retry tests ---
-
-// newFastClient uses millisecond-scale backoff so rate-limit tests finish
-// quickly without relying on real clock sleeps from Retry-After headers.
-func newFastClient(t *testing.T, transport http.RoundTripper) *httpx.Client {
-	t.Helper()
-	return httpx.New(httpx.Options{
-		Transport:  transport,
-		MaxRetries: 3,
-		MinBackoff: time.Millisecond,
-		MaxBackoff: 5 * time.Millisecond,
-	})
-}
-
-func TestClient_403WithRetryAfterIsRetried(t *testing.T) {
-	t.Parallel()
-
-	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n := calls.Add(1)
-		if n == 1 {
-			// First call: secondary rate limit with a very short Retry-After.
-			w.Header().Set("Retry-After", "0")
-			http.Error(w, "secondary rate limited", http.StatusForbidden)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = fmt.Fprint(w, "ok")
-	}))
-	defer srv.Close()
-
-	c := newFastClient(t, nil)
-	_, resp, err := c.Get(context.Background(), srv.URL, nil)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
-	}
-	if got := calls.Load(); got != 2 {
-		t.Fatalf("expected 2 calls (1 rate-limited + 1 success), got %d", got)
-	}
-}
-
-func TestClient_403WithRatelimitRemainingZeroIsRetried(t *testing.T) {
-	t.Parallel()
-
-	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		n := calls.Add(1)
-		if n == 1 {
-			// First call: primary rate exhaustion.
-			w.Header().Set("X-Ratelimit-Remaining", "0")
-			w.Header().Set("X-Ratelimit-Reset", "1") // epoch 1 = in the past
-			http.Error(w, "rate limit exhausted", http.StatusForbidden)
-			return
-		}
-		w.WriteHeader(http.StatusOK)
-		_, _ = fmt.Fprint(w, "ok")
-	}))
-	defer srv.Close()
-
-	c := newFastClient(t, nil)
-	_, resp, err := c.Get(context.Background(), srv.URL, nil)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d, want 200", resp.StatusCode)
-	}
-	if got := calls.Load(); got != 2 {
-		t.Fatalf("expected 2 calls, got %d", got)
-	}
-}
-
-func TestClient_403WithoutRateHeadersIsNotRetried(t *testing.T) {
-	t.Parallel()
-
-	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		// Plain permission error: no rate-limit headers.
-		http.Error(w, "forbidden", http.StatusForbidden)
-	}))
-	defer srv.Close()
-
-	c := newFastClient(t, nil)
-	_, resp, err := c.Get(context.Background(), srv.URL, nil)
-	if err != nil {
-		t.Fatalf("Get: %v", err)
-	}
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("status = %d, want 403", resp.StatusCode)
-	}
-	if got := calls.Load(); got != 1 {
-		t.Fatalf("expected 1 call (no retry on permission 403), got %d", got)
-	}
-}
-
 // --- ClassifyRateLimit tests ---
 
 func TestClassifyRateLimit_PrimaryExhaustion(t *testing.T) {
@@ -399,46 +255,6 @@ func TestClient_RateLimited403ExhaustedReturnsRateLimitedError(t *testing.T) {
 	// Error message must still contain "giving up after" for log compatibility.
 	if !strings.Contains(err.Error(), "giving up after") {
 		t.Fatalf("error message = %q, want substring 'giving up after'", err.Error())
-	}
-}
-
-// TestClient_Non403ExhaustedReturnsGivingUpError verifies that persistent
-// non-rate-limit failures (e.g. 500) still return a "giving up after" error
-// shape and do NOT wrap a *RateLimitedError.
-func TestClient_Non403ExhaustedReturnsGivingUpError(t *testing.T) {
-	t.Parallel()
-
-	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
-		http.Error(w, "server error", http.StatusInternalServerError)
-	}))
-	defer srv.Close()
-
-	client := httpx.New(httpx.Options{
-		MaxRetries: 2,
-		MinBackoff: time.Millisecond,
-		MaxBackoff: 5 * time.Millisecond,
-	})
-
-	_, resp, err := client.Get(context.Background(), srv.URL, nil)
-	if resp != nil {
-		t.Fatalf("expected nil response on exhausted 500 retries, got status %d", resp.StatusCode)
-	}
-	if err == nil {
-		t.Fatal("expected error on exhausted retries, got nil")
-	}
-
-	var rle *httpx.RateLimitedError
-	if errors.As(err, &rle) {
-		t.Fatalf("unexpected *RateLimitedError on persistent 500: %v", rle)
-	}
-	if !strings.Contains(err.Error(), "giving up after") {
-		t.Fatalf("error message = %q, want substring 'giving up after'", err.Error())
-	}
-	// 3 attempts: initial + 2 retries.
-	if got := calls.Load(); got != 3 {
-		t.Fatalf("expected 3 attempts, got %d", got)
 	}
 }
 

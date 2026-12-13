@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"reflect"
 	"strings"
@@ -92,17 +93,13 @@ func TestOptimizeEnabled(t *testing.T) {
 func TestBuildPipelineStages_WithFetcher(t *testing.T) {
 	t.Parallel()
 
-	// Use FakeRenderer as image fetcher stand-in — it satisfies render.ImageFetcher
-	// because FakeRenderer.Fetch is not required for this path; we only need a non-nil value.
-	fetcher := &fakeImageFetcher{}
-	stages := buildPipelineStages(context.Background(), map[string]any{}, fetcher)
-	// octicon + image-inline
-	names := stageNames(stages)
-	if !containsStage(names, "octicon") {
-		t.Errorf("octicon stage missing: %v", names)
+	stages := buildPipelineStages(context.Background(), nil, &fakeImageFetcher{})
+	out, errs := render.Apply(stages, `<svg>:octicon-star:<image href="https://example.org/avatar.png"/></svg>`)
+	if len(errs) != 0 {
+		t.Fatal(errs)
 	}
-	if !containsStage(names, "image-inline") {
-		t.Errorf("image-inline stage missing: %v", names)
+	if !strings.Contains(out, `class="octicon`) || !strings.Contains(out, `href="data:image/png;base64,AAAA"`) {
+		t.Errorf("expected expanded icon and inline image in %s", out)
 	}
 }
 
@@ -169,146 +166,38 @@ func TestMarshal_WithRepo_NoPrimaryLanguage(t *testing.T) {
 // collectPluginErrors
 // ---------------------------------------------------------------------------
 
-func TestCollectPluginErrors_Nil(t *testing.T) {
-	t.Parallel()
-
-	if errs := collectPluginErrors(nil); errs != nil {
-		t.Errorf("nil data: want nil, got %v", errs)
-	}
-}
-
-func TestCollectPluginErrors_NoErrors(t *testing.T) {
-	t.Parallel()
-
-	data := plugins.NewData()
-	data.SetPlugin("somePlugin", "a plain string value")
-
-	if errs := collectPluginErrors(data); len(errs) != 0 {
-		t.Errorf("no errors: want 0, got %d: %v", len(errs), errs)
-	}
-}
-
-func TestCollectPluginErrors_PluginValueIsError(t *testing.T) {
-	// Not parallel: modifies the plugin registry via RegisterForTest.
-	// RegisterForTest restores the previous state via t.Cleanup.
-
-	// Register a minimal stub plugin so plugins.Each visits it.
-	stub := &stubPlugin{name: "failing-plugin"}
-	plugins.RegisterForTest(t, stub)
-
-	data := plugins.NewData()
-	// Storing an error value in the Plugins map is how the runner records failures.
-	sentinel := &sentinelError{msg: "plugin boom"}
-	data.SetPlugin("failing-plugin", sentinel)
-
-	errs := collectPluginErrors(data)
-	if len(errs) == 0 {
-		t.Fatal("expected at least 1 error, got 0")
-	}
-	found := false
-	for _, e := range errs {
-		if strings.Contains(e.Error(), "plugin boom") {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("sentinel error not surfaced: %v", errs)
-	}
-}
-
-func TestCollectPluginErrors_SnapshotErrors(t *testing.T) {
-	t.Parallel()
-
-	data := plugins.NewData()
-	data.AppendError(&sentinelError{msg: "snapshot err"})
-
-	errs := collectPluginErrors(data)
-	if len(errs) != 1 {
-		t.Fatalf("expected 1 error, got %d: %v", len(errs), errs)
-	}
-	if !strings.Contains(errs[0].Error(), "snapshot err") {
-		t.Errorf("snapshot error not surfaced: %v", errs[0])
-	}
-}
-
-func TestCollectPluginErrors_Both(t *testing.T) {
-	// Not parallel: modifies the plugin registry via RegisterForTest.
-
-	stub := &stubPlugin{name: "bad-plugin"}
-	plugins.RegisterForTest(t, stub)
-
-	data := plugins.NewData()
-	data.SetPlugin("bad-plugin", &sentinelError{msg: "plugin level"})
-	data.AppendError(&sentinelError{msg: "snapshot level"})
-
-	errs := collectPluginErrors(data)
-	if len(errs) != 2 {
-		t.Fatalf("expected 2 errors, got %d: %v", len(errs), errs)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// dispatchOutput additional branches
-// ---------------------------------------------------------------------------
-
-// TestDispatch_JSONFormat verifies that Format="json" returns valid JSON
-// and the application/json MIME type via the Marshal path.
-func TestDispatch_JSONFormat(t *testing.T) {
-	t.Parallel()
-
-	logger := slog.New(slog.NewTextHandler(&strings.Builder{}, nil))
-	deps := Deps{Logger: logger}
-
-	data := plugins.NewData()
-	data.Account = plugins.AccountUser
-	data.User = &plugins.User{Login: "testuser"}
-
-	out, mime, err := dispatchOutput(
-		context.Background(),
-		Request{Format: "json"},
-		deps,
-		nil, // no template needed for json
-		data,
-		nil, // pcPartial unused for json
-		&Result{},
-	)
-	if err != nil {
-		t.Fatalf("dispatchOutput(json): %v", err)
-	}
-	if mime != "application/json" {
-		t.Errorf("MIME = %q, want application/json", mime)
-	}
-	if !json.Valid(out) {
-		t.Fatalf("output is not valid JSON: %s", out)
-	}
-}
-
-// TestDispatch_EmptyFormat_NoTemplate verifies that when Format="" and
-// there is no template, the default format is "json".
-func TestDispatch_EmptyFormat_NoTemplate(t *testing.T) {
-	t.Parallel()
-
-	deps := Deps{Logger: slog.Default()}
-	data := plugins.NewData()
-
-	out, mime, err := dispatchOutput(
-		context.Background(),
-		Request{Format: ""},
-		deps,
-		nil, // nil template triggers the default-json path
-		data,
-		nil,
-		&Result{},
-	)
-	if err != nil {
-		t.Fatalf("dispatchOutput(empty format, nil tmpl): %v", err)
-	}
-	if mime != "application/json" {
-		t.Errorf("MIME = %q, want application/json (default format)", mime)
-	}
-	if !json.Valid(out) {
-		t.Fatalf("output is not valid JSON: %s", out)
+func TestCollectPluginErrors(t *testing.T) {
+	plugins.RegisterForTest(t, &stubPlugin{name: "sample"})
+	pluginErr := errors.New("plugin failure")
+	snapshotErr := errors.New("snapshot failure")
+	for _, tc := range []struct {
+		name     string
+		value    any
+		snapshot bool
+		want     []error
+	}{
+		{"success", "ok", false, nil},
+		{"plugin", pluginErr, false, []error{pluginErr}},
+		{"snapshot", "ok", true, []error{snapshotErr}},
+		{"both", pluginErr, true, []error{pluginErr, snapshotErr}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			data := plugins.NewData()
+			data.SetPlugin("sample", tc.value)
+			if tc.snapshot {
+				data.AppendError(snapshotErr)
+			}
+			got := collectPluginErrors(data)
+			if len(got) != len(tc.want) {
+				t.Fatalf("errors = %v, want %v", got, tc.want)
+			}
+			combined := errors.Join(got...)
+			for _, cause := range tc.want {
+				if !errors.Is(combined, cause) {
+					t.Errorf("missing %v in %v", cause, got)
+				}
+			}
+		})
 	}
 }
 
@@ -363,11 +252,6 @@ func TestDispatch_SVG_NoTemplate(t *testing.T) {
 // Helpers and stubs
 // ---------------------------------------------------------------------------
 
-// sentinelError is a minimal error for test assertions.
-type sentinelError struct{ msg string }
-
-func (e *sentinelError) Error() string { return e.msg }
-
 // stubPlugin is a minimal plugins.Plugin used to register a slot in the
 // global registry so plugins.Each visits it during collectPluginErrors tests.
 type stubPlugin struct{ name string }
@@ -380,29 +264,5 @@ func (s *stubPlugin) Run(_ context.Context, _ *plugins.PluginContext) (any, erro
 type fakeImageFetcher struct{}
 
 func (f *fakeImageFetcher) ImgB64(_ context.Context, _ string) (string, error) {
-	return "", nil
+	return "data:image/png;base64,AAAA", nil
 }
-
-// Verify fakeImageFetcher satisfies the ImageFetcher interface at compile time.
-var _ render.ImageFetcher = (*fakeImageFetcher)(nil)
-
-func stageNames(stages []render.PipelineStage) []string {
-	names := make([]string, len(stages))
-	for i, s := range stages {
-		names[i] = s.Name
-	}
-	return names
-}
-
-func containsStage(names []string, want string) bool {
-	for _, n := range names {
-		if n == want {
-			return true
-		}
-	}
-	return false
-}
-
-// ---------------------------------------------------------------------------
-// jsonName / lowerFirst / normalizeReflect coverage
-// ---------------------------------------------------------------------------

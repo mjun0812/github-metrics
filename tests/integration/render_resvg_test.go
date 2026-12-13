@@ -86,9 +86,6 @@ func TestComputePNG_E2E_Resvg(t *testing.T) {
 	if res.MIME != "image/png" {
 		t.Fatalf("MIME = %q, want image/png", res.MIME)
 	}
-	if !bytes.HasPrefix(res.Output, []byte("\x89PNG")) {
-		t.Fatalf("Output missing PNG magic number; got %x", res.Output[:min(8, len(res.Output))])
-	}
 	img, err := png.Decode(bytes.NewReader(res.Output))
 	if err != nil {
 		t.Fatalf("png.Decode: %v (output length %d)", err, len(res.Output))

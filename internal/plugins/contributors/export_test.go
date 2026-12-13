@@ -115,7 +115,3 @@ func NewHistoryFixture(t *testing.T) string {
 	commit("mallory", "mallory@example.com", []string{"README.md"}, nil, head, root)
 	return dir
 }
-
-// Sections exposes the parsed plugin_contributors_sections to external
-// tests.
-func Sections(raw map[string]any) []string { return parseInputs(raw).sections }

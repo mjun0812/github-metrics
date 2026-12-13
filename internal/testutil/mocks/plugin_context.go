@@ -1,11 +1,13 @@
 package mocks
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/config"
+	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -91,4 +93,21 @@ func NewPluginContext(t *testing.T, opts ...PluginContextOption) *plugins.Plugin
 		pc.REST = rest
 	}
 	return pc
+}
+
+// RunDisabledPlugin supplies working clients and a provider so only the
+// plugin flag can prevent fetching data. Unregistered GraphQL calls fail.
+func RunDisabledPlugin(t *testing.T, plugin plugins.Plugin) any {
+	t.Helper()
+	rest := NewRESTMux(t)
+	pc := NewPluginContext(t, WithGraphQL(NewGraphQLMux(t)), WithREST(rest))
+	pc.Provider = dataprovider.New("octocat", "", pc.GraphQL, pc.REST, pc.Logger, dataprovider.Options{})
+	out, err := plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls := rest.TotalCalls(); calls != 0 {
+		t.Errorf("disabled plugin made %d REST calls", calls)
+	}
+	return out
 }

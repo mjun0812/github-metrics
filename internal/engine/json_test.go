@@ -31,9 +31,6 @@ func TestMarshal_TopLevelShape(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
-	if !json.Valid(body) {
-		t.Fatalf("Marshal produced invalid JSON: %s", body)
-	}
 	var got map[string]any
 	if err := json.Unmarshal(body, &got); err != nil {
 		t.Fatalf("decode: %v", err)

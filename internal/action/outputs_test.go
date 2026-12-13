@@ -7,20 +7,6 @@ import (
 	"testing"
 )
 
-func TestSetOutput_SingleLine(t *testing.T) {
-	t.Parallel()
-	dir := t.TempDir()
-	path := filepath.Join(dir, "github_output")
-	if err := appendOutput(path, "metrics_url", "https://github.com/o/r/blob/main/x.svg"); err != nil {
-		t.Fatalf("appendOutput: %v", err)
-	}
-	body, _ := os.ReadFile(path)
-	want := "metrics_url=https://github.com/o/r/blob/main/x.svg\n"
-	if string(body) != want {
-		t.Errorf("body = %q, want %q", string(body), want)
-	}
-}
-
 func TestSetOutput_Multiline_Heredoc(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -43,15 +29,15 @@ func TestSetOutput_AppendsNotTruncates(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "github_output")
-	if err := appendOutput(path, "a", "1"); err != nil {
+	if err := appendOutput(path, "metrics_url", "https://github.com/o/r/blob/main/x.svg"); err != nil {
 		t.Fatal(err)
 	}
 	if err := appendOutput(path, "b", "2"); err != nil {
 		t.Fatal(err)
 	}
 	body, _ := os.ReadFile(path)
-	if string(body) != "a=1\nb=2\n" {
-		t.Errorf("body = %q, want a=1\\nb=2\\n", string(body))
+	if want := "metrics_url=https://github.com/o/r/blob/main/x.svg\nb=2\n"; string(body) != want {
+		t.Errorf("body = %q, want %q", body, want)
 	}
 }
 

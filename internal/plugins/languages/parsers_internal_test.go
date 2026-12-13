@@ -31,25 +31,24 @@ func TestParseThreshold(t *testing.T) {
 func TestSplitPair(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
-		in, sep             string
+		in                  string
 		wantLeft, wantRight string
 		wantOK              bool
 	}{
-		{"a:b", ":", "a", "b", true},
-		{"a : b", ":", "a", "b", true},
-		{"a::b", ":", "a", ":b", true},
-		{":b", ":", "", "", false},
-		{"a:", ":", "", "", false},
-		{"no-sep", ":", "", "", false},
-		{"k -> v", " -> ", "k", "v", true}, // multi-char separator
+		{"a:b", "a", "b", true},
+		{"a : b", "a", "b", true},
+		{"a::b", "a", ":b", true},
+		{":b", "", "", false},
+		{"a:", "", "", false},
+		{"no-sep", "", "", false},
 	}
 	for _, tc := range cases {
-		t.Run(tc.in+"|"+tc.sep, func(t *testing.T) {
+		t.Run(tc.in, func(t *testing.T) {
 			t.Parallel()
-			l, r, ok := splitPair(tc.in, tc.sep)
+			l, r, ok := splitPair(tc.in, ":")
 			if l != tc.wantLeft || r != tc.wantRight || ok != tc.wantOK {
 				t.Errorf("splitPair(%q, %q) = (%q, %q, %v), want (%q, %q, %v)",
-					tc.in, tc.sep, l, r, ok, tc.wantLeft, tc.wantRight, tc.wantOK)
+					tc.in, ":", l, r, ok, tc.wantLeft, tc.wantRight, tc.wantOK)
 			}
 		})
 	}

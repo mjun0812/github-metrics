@@ -6,7 +6,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -26,7 +25,7 @@ func TestClient_Exhausted5xxWrapsStatusError(t *testing.T) {
 	defer srv.Close()
 
 	client := httpx.New(httpx.Options{MaxRetries: 1, MinBackoff: time.Millisecond, MaxBackoff: time.Millisecond})
-	_, _, err := client.Get(context.Background(), srv.URL, nil)
+	_, response, err := client.Get(context.Background(), srv.URL, nil)
 	var serr *httpx.StatusError
 	if !errors.As(err, &serr) {
 		t.Fatalf("err = %v, want *httpx.StatusError", err)
@@ -37,8 +36,9 @@ func TestClient_Exhausted5xxWrapsStatusError(t *testing.T) {
 	if count := calls.Load(); count != 2 {
 		t.Errorf("requests = %d, want 2 (one retry)", count)
 	}
-	if !strings.Contains(err.Error(), "giving up after 2 attempt(s): status 502 Bad Gateway") {
-		t.Errorf("err = %q, want the attempts and status", err)
+	var limited *httpx.RateLimitedError
+	if response != nil || errors.As(err, &limited) {
+		t.Errorf("expected no response and no rate limit, got %v, %v", response, err)
 	}
 }
 

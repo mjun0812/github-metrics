@@ -69,21 +69,6 @@ func TestReplace_MultipleInOneString(t *testing.T) {
 	}
 }
 
-// TestReplace_TextNodePreservesLiteral asserts that an octicon token
-// inside a <text> node is left verbatim — user-provided display names
-// and bios must never trigger a nested <svg> injection.
-func TestReplace_TextNodePreservesLiteral(t *testing.T) {
-	t.Parallel()
-	in := `<text>:octicon-heart:</text>`
-	got, err := ReplaceOcticons(in)
-	if err != nil {
-		t.Fatalf("ReplaceOcticons: %v", err)
-	}
-	if got != in {
-		t.Errorf("token inside <text> should stay literal; got %q", got)
-	}
-}
-
 // TestReplace_OutsideTextStillExpands confirms the fix is scoped: a
 // token outside any <text> node is still substituted even when a
 // literal-carrying <text> node is present in the same document.

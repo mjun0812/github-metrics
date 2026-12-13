@@ -45,27 +45,6 @@ func TestRetry_RetryableThenSuccess(t *testing.T) {
 	}
 }
 
-func TestRetry_RetryableExhausted(t *testing.T) {
-	t.Parallel()
-	p := RetryPolicy{Retries: 3, Delay: time.Millisecond}
-	calls := 0
-	want := errors.New("transient")
-	err := p.Do(context.Background(), func() error {
-		calls++
-		return xerrors.NewRetryableError(want)
-	})
-	if err == nil {
-		t.Fatalf("expected error after exhaustion")
-	}
-	var re *xerrors.RetryableError
-	if !errors.As(err, &re) {
-		t.Errorf("err type = %T, want *RetryableError", err)
-	}
-	if calls != 4 {
-		t.Errorf("calls = %d, want 4 (Retries=3 + 1)", calls)
-	}
-}
-
 func TestRetry_NonRetryable_FailFast(t *testing.T) {
 	t.Parallel()
 	p := RetryPolicy{Retries: 3, Delay: time.Millisecond}
@@ -80,22 +59,6 @@ func TestRetry_NonRetryable_FailFast(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Errorf("calls = %d, want 1 (fail-fast)", calls)
-	}
-}
-
-func TestRetry_WrappedRetryableErrorDetected(t *testing.T) {
-	t.Parallel()
-	p := RetryPolicy{Retries: 3, Delay: time.Millisecond}
-	calls := 0
-	err := p.Do(context.Background(), func() error {
-		calls++
-		return fmt.Errorf("engine: %w", xerrors.NewRetryableError(errors.New("transient")))
-	})
-	if err == nil {
-		t.Fatalf("expected error")
-	}
-	if calls != 4 {
-		t.Errorf("calls = %d, want 4 (errors.As must unwrap)", calls)
 	}
 }
 
@@ -148,18 +111,22 @@ func TestRetry_RetriesZero(t *testing.T) {
 	}
 }
 
-// TestRetry_LogsEachRetriedFailure asserts every failed attempt that is
+// TestRetry_Exhausted asserts every failed attempt that is
 // retried is logged at Warn with its error, and the last one is not
 // (the caller reports it).
-func TestRetry_LogsEachRetriedFailure(t *testing.T) {
+func TestRetry_Exhausted(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
 	policy := RetryPolicy{Retries: 2, Delay: time.Millisecond, Logger: slog.New(slog.NewTextHandler(&buf, nil))}
 	calls := 0
-	_ = policy.Do(context.Background(), func() error {
+	err := policy.Do(context.Background(), func() error {
 		calls++
-		return xerrors.NewRetryableError(fmt.Errorf("upstream 502 on call %d", calls))
+		return fmt.Errorf("engine: %w", xerrors.NewRetryableError(fmt.Errorf("upstream 502 on call %d", calls)))
 	})
+	var retryable *xerrors.RetryableError
+	if calls != 3 || !errors.As(err, &retryable) {
+		t.Fatalf("got %d calls and %v, want 3 calls and a retryable error", calls, err)
+	}
 	got := buf.String()
 	if count := strings.Count(got, `msg="attempt failed; retrying"`); count != 2 {
 		t.Errorf("retry warnings = %d, want 2 for 3 attempts:\n%s", count, got)

@@ -26,23 +26,12 @@ func renderTraffic(t *testing.T, r *traffic.Result) string {
 	return got
 }
 
-// TestPartial_Traffic_Skipped verifies a Skipped result yields the
-// empty fragment so the section is not rendered at all.
-func TestPartial_Traffic_Skipped(t *testing.T) {
+func TestPartial_Traffic_Omitted(t *testing.T) {
 	t.Parallel()
-	got := renderTraffic(t, &traffic.Result{Skipped: true})
-	if got != "" {
-		t.Errorf("expected empty fragment for Skipped=true; got %q", got)
-	}
-}
-
-// TestPartial_Traffic_MissingResult verifies that an absent plugin
-// result renders nothing.
-func TestPartial_Traffic_MissingResult(t *testing.T) {
-	t.Parallel()
-	got := renderTraffic(t, nil)
-	if got != "" {
-		t.Errorf("expected empty fragment for missing result; got %q", got)
+	for _, result := range []*traffic.Result{nil, {Skipped: true}} {
+		if got := renderTraffic(t, result); got != "" {
+			t.Errorf("result %+v: expected empty fragment, got %q", result, got)
+		}
 	}
 }
 
@@ -90,38 +79,23 @@ func TestPartial_Traffic_Ordering(t *testing.T) {
 	}
 }
 
-// TestPartial_Traffic_HideEmptyTrue drops Count==0 rows.
-func TestPartial_Traffic_HideEmptyTrue(t *testing.T) {
+func TestPartial_Traffic_HideEmpty(t *testing.T) {
 	t.Parallel()
-	got := renderTraffic(t, &traffic.Result{
-		Views: map[string]traffic.TrafficView{
-			"octocat/alpha": {Count: 100, Uniques: 40},
-			"octocat/zero":  {Count: 0, Uniques: 0},
-		},
-		Total:     traffic.TrafficView{Count: 100, Uniques: 40},
-		HideEmpty: true,
-	})
-	if strings.Contains(got, "octocat/zero") {
-		t.Errorf("HideEmpty=true should drop zero-view repos; got:\n%s", got)
-	}
-	if !strings.Contains(got, "octocat/alpha") {
-		t.Errorf("expected non-zero repo to remain; got:\n%s", got)
-	}
-}
-
-// TestPartial_Traffic_HideEmptyFalse keeps Count==0 rows.
-func TestPartial_Traffic_HideEmptyFalse(t *testing.T) {
-	t.Parallel()
-	got := renderTraffic(t, &traffic.Result{
-		Views: map[string]traffic.TrafficView{
-			"octocat/alpha": {Count: 100, Uniques: 40},
-			"octocat/zero":  {Count: 0, Uniques: 0},
-		},
-		Total:     traffic.TrafficView{Count: 100, Uniques: 40},
-		HideEmpty: false,
-	})
-	if !strings.Contains(got, `>octocat/zero: 0 views (0 unique)</text>`) {
-		t.Errorf("HideEmpty=false should keep zero-view repos; got:\n%s", got)
+	for _, hide := range []bool{true, false} {
+		got := renderTraffic(t, &traffic.Result{
+			Views: map[string]traffic.TrafficView{
+				"octocat/alpha": {Count: 100, Uniques: 40},
+				"octocat/zero":  {},
+			},
+			Total:     traffic.TrafficView{Count: 100, Uniques: 40},
+			HideEmpty: hide,
+		})
+		if !strings.Contains(got, "octocat/alpha") || strings.Contains(got, "octocat/zero") == hide {
+			t.Errorf("unexpected rows for HideEmpty=%v: %s", hide, got)
+		}
+		if !hide && !strings.Contains(got, ">octocat/zero: 0 views (0 unique)</text>") {
+			t.Errorf("missing zero view count: %s", got)
+		}
 	}
 }
 

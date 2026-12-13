@@ -12,52 +12,29 @@ import (
 // accountForTemplate
 // ---------------------------------------------------------------------------
 
-func TestAccountForTemplate_Repository(t *testing.T) {
+func TestAccountForTemplate(t *testing.T) {
 	t.Parallel()
-	if got := accountForTemplate("repository"); got != plugins.AccountRepository {
-		t.Errorf("accountForTemplate(repository) = %v, want AccountRepository", got)
+	for template, want := range map[string]plugins.AccountKind{"repository": plugins.AccountRepository, "classic": plugins.AccountUser} {
+		if got := accountForTemplate(template); got != want {
+			t.Errorf("accountForTemplate(%s) = %q, want %q", template, got, want)
+		}
 	}
 }
 
-func TestAccountForTemplate_Classic(t *testing.T) {
+func TestTargetOutputPath(t *testing.T) {
 	t.Parallel()
-	if got := accountForTemplate("classic"); got != plugins.AccountUser {
-		t.Errorf("accountForTemplate(classic) = %v, want AccountUser", got)
+	dir := t.TempDir()
+	absolute := filepath.Join(dir, "absolute.svg")
+	for name, want := range map[string]string{
+		"-":                  "-",
+		absolute:             absolute,
+		"github-metrics.svg": filepath.Join(dir, "github-metrics.svg"),
+	} {
+		if got := targetOutputPath(&Invocation{OutputFilename: name, OutputDir: dir}); got != want {
+			t.Errorf("targetOutputPath(%q) = %q, want %q", name, got, want)
+		}
 	}
 }
-
-// ---------------------------------------------------------------------------
-// targetOutputPath
-// ---------------------------------------------------------------------------
-
-func TestTargetOutputPath_Stdout(t *testing.T) {
-	t.Parallel()
-	inv := &Invocation{OutputFilename: "-", OutputDir: "/tmp/out"}
-	if got := targetOutputPath(inv); got != "-" {
-		t.Errorf("targetOutputPath with '-' = %q, want %q", got, "-")
-	}
-}
-
-func TestTargetOutputPath_Absolute(t *testing.T) {
-	t.Parallel()
-	inv := &Invocation{OutputFilename: "/absolute/path/out.svg", OutputDir: "/tmp/out"}
-	if got := targetOutputPath(inv); got != "/absolute/path/out.svg" {
-		t.Errorf("targetOutputPath with absolute = %q, want %q", got, "/absolute/path/out.svg")
-	}
-}
-
-func TestTargetOutputPath_Relative(t *testing.T) {
-	t.Parallel()
-	inv := &Invocation{OutputFilename: "github-metrics.svg", OutputDir: "/tmp/out"}
-	want := "/tmp/out/github-metrics.svg"
-	if got := targetOutputPath(inv); got != want {
-		t.Errorf("targetOutputPath with relative = %q, want %q", got, want)
-	}
-}
-
-// ---------------------------------------------------------------------------
-// writeOutputFile
-// ---------------------------------------------------------------------------
 
 func TestWriteOutputFile_Success(t *testing.T) {
 	t.Parallel()

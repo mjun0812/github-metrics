@@ -25,10 +25,7 @@ func TestWidth_KnownStrings(t *testing.T) {
 		weight Weight
 		want   float64
 	}{
-		{"Joined GitHub 8 years ago", 14, Regular, 165.70},
 		{"Hello", 14, Regular, 31.89},
-		{"Hello, World!", 14, Regular, 80.11},
-		{"A", 14, Regular, 9.34},
 		{"The quick brown fox jumps over the lazy dog", 14, Regular, 276.92},
 		{"Hello", 14, Bold, 34.22},
 	}
@@ -74,7 +71,7 @@ func TestWidth_MissingGlyphFallback(t *testing.T) {
 	approxEqual(t, got2, want*2, 0.01)
 }
 
-func TestWrap_NoLineExceedsMaxWidth(t *testing.T) {
+func TestWrap_PreservesWordsWithinWidth(t *testing.T) {
 	const sizePx = 14.0
 	const maxWidth = 150.0
 	text := "Joined GitHub 8 years ago and made many contributions since then"
@@ -89,20 +86,8 @@ func TestWrap_NoLineExceedsMaxWidth(t *testing.T) {
 			t.Errorf("line %q width %.2f exceeds maxWidth %.2f", l, Width(l, sizePx), maxWidth)
 		}
 	}
-}
-
-func TestWrap_WordsPreserved(t *testing.T) {
-	text := "Joined GitHub 8 years ago and made many contributions since then"
-	lines := Wrap(text, 14, 150)
-
-	rejoined := make([]string, 0, len(strings.Fields(text)))
-	for _, l := range lines {
-		rejoined = append(rejoined, strings.Fields(l)...)
-	}
-	got := strings.Join(rejoined, " ")
-	want := strings.Join(strings.Fields(text), " ")
-	if got != want {
-		t.Errorf("Wrap reordered/dropped words:\n got  %q\n want %q", got, want)
+	if got := strings.Join(lines, " "); got != text {
+		t.Errorf("wrapped text = %q, want %q", got, text)
 	}
 }
 

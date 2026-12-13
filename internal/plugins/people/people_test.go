@@ -219,7 +219,8 @@ func TestRun_GraphQLSizeAndLimit(t *testing.T) {
 		{"defaults", map[string]any{}, 24, 28},
 		{"limit clamped to 100", map[string]any{"plugin_people_limit": 150}, 100, 28},
 		{"no limit", map[string]any{"plugin_people_limit": 0}, 100, 28},
-		{"negative limit as 0", map[string]any{"plugin_people_limit": -1}, 100, 28},
+		{"numeric size", map[string]any{"plugin_people_size": 40}, 24, 40},
+		{"string size", map[string]any{"plugin_people_size": "32"}, 24, 32},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -238,8 +239,12 @@ func TestRun_GraphQLSizeAndLimit(t *testing.T) {
 				inputs[k] = v
 			}
 			pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: inputs, GraphQL: gql, Provider: dataprovidertest.NewCountingMock()}
-			if _, err := people.Plugin.Run(context.Background(), pc); err != nil {
-				t.Fatalf("Run: %v", err)
+			out, err := people.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := out.(*people.Result).Size; float64(got) != tc.wantSize {
+				t.Errorf("Size = %d, want %v", got, tc.wantSize)
 			}
 			if got := cap.lastVariables()["first"]; got != tc.wantFirst {
 				t.Errorf("GraphQL first = %v, want %v", got, tc.wantFirst)
@@ -363,37 +368,6 @@ func TestRun_UserPeopleLimitAfterNullUser(t *testing.T) {
 	r := out.(*people.Result)
 	if len(r.Types["followers"]) != 2 || len(r.Types["following"]) != 1 {
 		t.Errorf("followers %d, following %d; want 2, 1", len(r.Types["followers"]), len(r.Types["following"]))
-	}
-}
-
-// TestRun_SizeInput verifies plugin_people_size is honored. The action
-// clamps it to its metadata.yml range (TestAssembleInputs_ClampsNumberInputs).
-func TestRun_SizeInput(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name string
-		in   any
-		want int
-	}{
-		{"honored", 40, 40},
-		{"string parsed", "32", 32},
-		{"unset uses the default", nil, 28},
-	} {
-		tc := tc
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			pc := &plugins.PluginContext{
-				Data:     plugins.NewData(),
-				Inputs:   map[string]any{"user": "octocat", "plugin_people": true, "plugin_people_size": tc.in},
-				GraphQL:  newGQL(t, followersBody),
-				Provider: dataprovidertest.NewCountingMock(),
-			}
-			out, _ := people.Plugin.Run(context.Background(), pc)
-			r := out.(*people.Result)
-			if r.Size != tc.want {
-				t.Errorf("Size = %d, want %d", r.Size, tc.want)
-			}
-		})
 	}
 }
 

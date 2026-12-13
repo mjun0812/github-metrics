@@ -93,79 +93,28 @@ func TestNewInvocation_GitHubRepositoryParsed(t *testing.T) {
 	}
 }
 
-// ---------------------------------------------------------------------------
-// newInvocation: optimize default injection
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// newInvocation: token resolution chain (#647)
-//
-// After the v3.0 removal of --token / --token-env, the binary resolves the
-// GitHub PAT through a single deterministic chain:
-//
-//	inputs["token"] (= INPUT_TOKEN via ParseInputs) > env["GITHUB_TOKEN"]
-//	                                                > empty (delegated to
-//	                                                  TokenValidator stage 1)
-// ---------------------------------------------------------------------------
-
-func TestNewInvocation_Token_InputTokenWinsOverGitHubToken(t *testing.T) {
+func TestNewInvocation_Token(t *testing.T) {
 	t.Parallel()
-	inputs := map[string]any{
-		"user":     "octocat",
-		"token":    "input_token_value",
-		"dryrun":   true,
-		"combined": "yes",
-	}
-	env := map[string]string{"GITHUB_TOKEN": "github_token_value"}
-	inv, err := newInvocation(inputs, env, "/tmp/out")
-	if err != nil {
-		t.Fatalf("newInvocation: %v", err)
-	}
-	if got := inv.Token.Reveal(); got != "input_token_value" {
-		t.Errorf("token = %q, want %q (INPUT_TOKEN must beat GITHUB_TOKEN)",
-			got, "input_token_value")
-	}
-}
-
-func TestNewInvocation_Token_GitHubTokenFallback(t *testing.T) {
-	t.Parallel()
-	inputs := map[string]any{
-		"user":     "octocat",
-		"dryrun":   true,
-		"combined": "yes",
-	} // no inputs["token"]
-	env := map[string]string{"GITHUB_TOKEN": "github_token_value"}
-	inv, err := newInvocation(inputs, env, "/tmp/out")
-	if err != nil {
-		t.Fatalf("newInvocation: %v", err)
-	}
-	if got := inv.Token.Reveal(); got != "github_token_value" {
-		t.Errorf("token = %q, want fallback to GITHUB_TOKEN", got)
-	}
-	// The fallback also seeds inputs["token"] so downstream readers
-	// (banner / validators) see the same resolved value.
-	if got := inv.Inputs["token"]; got != "github_token_value" {
-		t.Errorf("inputs[\"token\"] = %v, want fallback value", got)
-	}
-}
-
-func TestNewInvocation_Token_NeitherSet_DelegatesToValidator(t *testing.T) {
-	t.Parallel()
-	// newInvocation does NOT itself error on a missing token — the
-	// TokenValidator stage 1 surfaces that diagnostic so the
-	// use_mocked_data / MOCKED_TOKEN paths can still bypass it.
-	inputs := map[string]any{
-		"user":     "octocat",
-		"dryrun":   true,
-		"combined": "yes",
-	}
-	env := map[string]string{}
-	inv, err := newInvocation(inputs, env, "/tmp/out")
-	if err != nil {
-		t.Fatalf("newInvocation: %v", err)
-	}
-	if got := inv.Token.Reveal(); got != "" {
-		t.Errorf("token = %q, want empty string (delegated to validator)", got)
+	for _, tc := range []struct{ input, env, want string }{
+		{"input_token", "github_token", "input_token"},
+		{"", "github_token", "github_token"},
+		{"", "", ""},
+	} {
+		inputs := map[string]any{"user": "octocat", "dryrun": true, "combined": "yes"}
+		if tc.input != "" {
+			inputs["token"] = tc.input
+		}
+		env := map[string]string{}
+		if tc.env != "" {
+			env["GITHUB_TOKEN"] = tc.env
+		}
+		inv, err := newInvocation(inputs, env, "/tmp/out")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if inv.Token.Reveal() != tc.want || (tc.want != "" && inv.Inputs["token"] != tc.want) {
+			t.Errorf("input %q and env %q: expected %q in the invocation and inputs", tc.input, tc.env, tc.want)
+		}
 	}
 }
 

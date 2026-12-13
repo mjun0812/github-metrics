@@ -49,11 +49,15 @@ func TestNumericInputs_OutOfRange(t *testing.T) {
 // out-of-range value pushes a section's content outside the viewport
 // the section reported.
 func TestNumericInputs_OutOfRange_ResvgNotClipped(t *testing.T) {
-	r := withResvg(t)
+	rasterizer := withResvg(t)
+	// Different inputs can produce byte-identical cards after clamping.
+	// Compute and bound every case, but rasterize each distinct card once.
+	seen := make(map[string]bool)
 	forEachOutOfRangeInput(t, func(t *testing.T, svg []byte) {
 		// Rasterizing a runaway card would take minutes.
-		if assertBounded(t, svg) {
-			viewport.AssertNotClipped(t, r, svg)
+		if assertBounded(t, svg) && !seen[string(svg)] {
+			seen[string(svg)] = true
+			viewport.AssertNotClipped(t, rasterizer, svg)
 		}
 	})
 }

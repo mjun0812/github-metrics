@@ -39,13 +39,16 @@ func TestInlineImages_ReplacesRemoteAvatar(t *testing.T) {
 	f := newFakeFetcher()
 	in := `<img class="avatar" src="https://avatars.githubusercontent.com/u/1?v=4" width="20" height="20"/>` +
 		`<image class="avatar" href="https://avatars.githubusercontent.com/u/2?v=4" width="20" height="20"/>` +
-		`<image xlink:href="https://avatars.githubusercontent.com/u/3?v=4"/>`
+		`<image xlink:href="https://avatars.githubusercontent.com/u/2?v=4"/>`
 	got, err := InlineImagesStage(context.Background(), f).Run(in)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	if strings.Contains(got, "https://avatars.githubusercontent.com") {
 		t.Errorf("remote URL should be gone; got %q", got)
+	}
+	if calls := f.calls["https://avatars.githubusercontent.com/u/2?v=4"]; calls != 1 {
+		t.Errorf("shared avatar fetched %d times, want 1", calls)
 	}
 	if c := strings.Count(got, `="data:image/png;base64,AAAA"`); c != 3 {
 		t.Errorf("want 3 inlined references, got %d (%q)", c, got)
@@ -64,25 +67,6 @@ func TestInlineImages_UnescapesBeforeFetch(t *testing.T) {
 	}
 	if _, ok := f.calls["https://example/a.png?v=4&s=40"]; !ok {
 		t.Errorf("expected fetch of unescaped URL; calls=%v", f.calls)
-	}
-}
-
-// TestInlineImages_DedupesFetches asserts a URL referenced multiple
-// times is fetched only once but replaced everywhere.
-func TestInlineImages_DedupesFetches(t *testing.T) {
-	t.Parallel()
-	f := newFakeFetcher()
-	url := "https://example/x.png"
-	in := `<img src="` + url + `"/><img src="` + url + `"/>`
-	got, err := InlineImagesStage(context.Background(), f).Run(in)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if n := f.calls[url]; n != 1 {
-		t.Errorf("want 1 fetch, got %d", n)
-	}
-	if c := strings.Count(got, "data:image/png;base64,"); c != 2 {
-		t.Errorf("want 2 inlined occurrences, got %d (%q)", c, got)
 	}
 }
 

@@ -1,7 +1,6 @@
 package render
 
 import (
-	"regexp"
 	"strings"
 	"testing"
 )
@@ -11,25 +10,21 @@ import (
 // collapsing of empty elements into self-closing tags.
 func TestFormatXML_NestedIndentation(t *testing.T) {
 	t.Parallel()
-	in := `<svg><g><path/></g><g></g></svg>`
+	in := `<svg><g><path/></g><g></g><text>hello world</text></svg>`
 	out, err := FormatXML(in)
 	if err != nil {
 		t.Fatalf("FormatXML: %v", err)
 	}
 	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
-	// Expect lines roughly:
-	// <svg>
-	//   <g>
-	//     <path/>
-	//   </g>
-	//   <g/>
-	// </svg>
 	want := []string{
 		"<svg>",
 		"  <g>",
 		"    <path/>",
 		"  </g>",
 		"  <g/>",
+		"  <text>",
+		"    hello world",
+		"  </text>",
 		"</svg>",
 	}
 	if len(lines) != len(want) {
@@ -39,20 +34,6 @@ func TestFormatXML_NestedIndentation(t *testing.T) {
 		if lines[i] != w {
 			t.Errorf("line %d = %q, want %q", i, lines[i], w)
 		}
-	}
-}
-
-// TestFormatXML_TextContent confirms whitespace-only text nodes get
-// dropped and substantive text lands on its own indented line.
-func TestFormatXML_TextContent(t *testing.T) {
-	t.Parallel()
-	in := `<svg><text>hello world</text></svg>`
-	out, err := FormatXML(in)
-	if err != nil {
-		t.Fatalf("FormatXML: %v", err)
-	}
-	if !regexp.MustCompile(`(?m)^    hello world$`).MatchString(out) {
-		t.Errorf("text node inside <svg><text> should be indented four spaces (depth 2); got %q", out)
 	}
 }
 

@@ -107,12 +107,8 @@ func TestCategorize(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v\nwant %v", got, want)
 	}
-}
 
-func TestCategorize_NoMatchesGivesEmptyCategories(t *testing.T) {
-	t.Parallel()
-	src := NewHistoryFixture(t)
-	got, err := categorize(context.Background(), cloneHistory, src, []string{"carol", "mallory"},
+	got, err = categorize(context.Background(), cloneHistory, src, []string{"carol", "mallory"},
 		[]categorySpec{{"Docs", []string{"docs/**"}}})
 	if err != nil {
 		t.Fatalf("categorize: %v", err)

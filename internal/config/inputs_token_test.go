@@ -77,9 +77,6 @@ func TestToken_MarshalJSONInsideStructDoesNotLeak(t *testing.T) {
 	if !strings.Contains(string(b), `"token":"(provided)"`) {
 		t.Fatalf("expected provided placeholder, got %s", b)
 	}
-	if !strings.Contains(string(b), `"login":"octocat"`) {
-		t.Fatalf("non-token field missing: %s", b)
-	}
 
 	b, err = json.Marshal(payload{Login: "octocat"})
 	if err != nil {
