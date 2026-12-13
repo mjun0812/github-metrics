@@ -201,9 +201,9 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	// repositories (about every 5%), so a long run shows it is moving.
 	progressStep := max(len(repos)/20, 1)
 	// finish records one repository's outcome and logs it, without the
-	// repository's name or the URL a *url.Error quotes. hideName keeps
-	// the name out of the output too. err is nil on success. It must be
-	// called with mu held.
+	// repository's name or clone URL. hideName keeps the name out of
+	// the output too. err is nil on success. It must be called with mu
+	// held.
 	finish := func(repo plugins.Repository, hideName bool, stage string, repoStart time.Time, err error) {
 		finished++
 		name := repo.NameWithOwner
@@ -217,7 +217,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			logger.Warn("languages.indepth: repository failed",
 				"stage", stage, "elapsed", elapsed,
 				"finished", finished, "repositories", len(repos),
-				"err", errWithoutURL(err))
+				"err", errForLog(repo, err))
 		} else {
 			count++
 			if !hideName {
@@ -472,19 +472,24 @@ func countLines(content string) int64 {
 	return n
 }
 
-// repoCloneURL returns the HTTPS clone URL the indepth path uses for
-// PlainCloneContext. Falls back to the upstream `URL` when present.
-// errWithoutURL returns err for a log record. A *url.Error, which
-// quotes the URL that often names the repository, is given as its
-// operation and cause.
-func errWithoutURL(err error) string {
+// errForLog returns err for a log record about repo. The log is as
+// public as the workflow run, so repo's name and clone URL, which an
+// error often quotes, are replaced by <repository>. A *url.Error is
+// given as its operation and cause.
+func errForLog(repo plugins.Repository, err error) string {
+	msg := err.Error()
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
-		return urlErr.Op + ": " + urlErr.Err.Error()
+		msg = urlErr.Op + ": " + urlErr.Err.Error()
 	}
-	return err.Error()
+	return strings.NewReplacer(
+		repoCloneURL(repo), "<repository>",
+		repo.NameWithOwner, "<repository>",
+	).Replace(msg)
 }
 
+// repoCloneURL returns the HTTPS clone URL the indepth path uses for
+// PlainCloneContext. Falls back to the upstream `URL` when present.
 func repoCloneURL(r plugins.Repository) string {
 	if r.URL != "" {
 		// GitHub: `https://github.com/owner/name` → `.git`.
