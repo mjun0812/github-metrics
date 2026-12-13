@@ -229,10 +229,10 @@ func TestRun_SectionToggles(t *testing.T) {
 		wantCharts bool
 	}{
 		{
-			name:       "default both on",
+			name:       "default facts on charts off",
 			inputs:     nil,
 			wantFacts:  true,
-			wantCharts: true,
+			wantCharts: false,
 		},
 		{
 			name:       "facts yes charts no",
@@ -367,7 +367,7 @@ func TestRun_LanguageActivity_FromCommits(t *testing.T) {
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":             events,
 		"/repos/octocat/repo/commits/abc123": commit,
-	}, nil)
+	}, map[string]any{"plugin_habits_charts": "yes"})
 	out, err := habits.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -409,7 +409,7 @@ func TestRun_LanguageActivity_ViaCompare(t *testing.T) {
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":                events,
 		"/repos/octocat/repo/compare/aaa...bbb": compare,
-	}, nil)
+	}, map[string]any{"plugin_habits_charts": "yes"})
 	out, err := habits.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -434,7 +434,7 @@ func TestRun_LanguageActivity_ThresholdAndLimit(t *testing.T) {
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":             events,
 		"/repos/octocat/repo/commits/abc123": commit,
-	}, map[string]any{"plugin_habits_languages_threshold": "10%"})
+	}, map[string]any{"plugin_habits_charts": "yes", "plugin_habits_languages_threshold": "10%"})
 	out, _ := habits.Plugin.Run(context.Background(), pc)
 	r := out.(*habits.Result)
 	if len(r.Linguist.Ordered) != 1 || r.Linguist.Ordered[0].Name != "Go" {
@@ -450,7 +450,7 @@ func TestRun_LanguageActivity_NoFiles_NotAvailable(t *testing.T) {
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":             events,
 		"/repos/octocat/repo/commits/abc123": commit,
-	}, nil)
+	}, map[string]any{"plugin_habits_charts": "yes"})
 	out, _ := habits.Plugin.Run(context.Background(), pc)
 	r := out.(*habits.Result)
 	if r.Linguist.Available {

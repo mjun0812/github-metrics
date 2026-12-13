@@ -108,6 +108,7 @@ inputs:
     example: bytes-size, percentage
 
   plugin_languages_indepth:
+    warning: counts every file with a recognized language in each repository's default branch, not only the lines added by your own commits, so totals can differ widely from upstream; a file over 1 MiB adds its bytes but no lines
     description: |
       Indepth mode
 
@@ -120,6 +121,7 @@ inputs:
       - metrics.run.git
 
   plugin_languages_indepth_custom:
+    warning: not implemented
     description: |
       Indepth mode - Custom repositories
 

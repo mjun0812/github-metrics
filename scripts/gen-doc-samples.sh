@@ -281,6 +281,13 @@ for slug in "${PLUGINS[@]}"; do
 			--plugin "chrome_repositories=yes" \
 			--plugin "plugin_${slug}=yes" \
 			--skip-private-repo
+	elif [[ "${slug}" == "habits" ]]; then
+		# Charts are off by default; the sample shows them, as the
+		# usage snippet in docs/plugins/habits.md does.
+		render_one "plugin-${slug}" \
+			--template classic \
+			--plugin "plugin_${slug}=yes" \
+			--plugin "plugin_habits_charts=yes"
 	else
 		render_one "plugin-${slug}" \
 			--template classic \

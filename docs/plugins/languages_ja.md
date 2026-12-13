@@ -25,8 +25,8 @@
 | `plugin_languages_aliases` | 言語表示名のカスタマイズ。 | `` | no | string |
 | `plugin_languages_sections` | 表示するセクション。 | `most-used` | no | array |
 | `plugin_languages_details` | 表示する追加情報。 | `` | no | array |
-| `plugin_languages_indepth` | Indepth モードを有効化します。 | `no` | no | boolean |
-| `plugin_languages_indepth_custom` | Indepth モード — 追加で解析するリポジトリ。 | `` | no | array |
+| `plugin_languages_indepth` | Indepth モードを有効化します。(**自分のコミットで追加した行だけでなく、各リポジトリのデフォルトブランチで言語を判別できた全ファイルを数えるため、集計値がアップストリームと大きく異なることがあります。1 MiB を超えるファイルはバイト数のみ加算され、行数には含まれません**) | `no` | no | boolean |
+| `plugin_languages_indepth_custom` | Indepth モード — 追加で解析するリポジトリ。(**未実装**) | `` | no | array |
 | `plugin_languages_analysis_timeout` | Indepth モード — 解析のタイムアウト。 | `15` | no | number |
 | `plugin_languages_analysis_timeout_repositories` | Indepth モード — 解析のタイムアウト (リポジトリ単位)。 | `7.5` | no | number |
 | `plugin_languages_categories` | Indepth モード — `most-used` セクションで表示するカテゴリ。 | `markup, programming` | no | array |

@@ -46,7 +46,7 @@ help:
 	@echo "  hooks-install       Wire the lefthook git hooks (run once per checkout after \`mise install\`)"
 	@echo "  hooks-run           Run every pre-commit hook over the whole tree"
 	@echo "  hooks-uninstall     Remove the lefthook git hooks"
-	@echo "  check-compat        Diff metadata keys against ./org_repo upstream"
+	@echo "  check-compat        Diff metadata inputs against ./org_repo upstream"
 	@echo "  sync-assets         Sync assets/ from ./org_repo"
 	@echo "  clean               Remove bin/ and other build artifacts"
 

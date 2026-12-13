@@ -16,12 +16,12 @@ This plugin displays stargazers evolution across affiliated repositories.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_stargazers` | Enable stargazers plugin | `no` | no | boolean |
-| `plugin_stargazers_days` | Time range | `14` | no | number |
-| `plugin_stargazers_charts` | Charts | `yes` | no | boolean |
+| `plugin_stargazers_days` | Time range (**not implemented**) | `14` | no | number |
+| `plugin_stargazers_charts` | Charts (**not implemented**) | `yes` | no | boolean |
 | `plugin_stargazers_charts_type` | Charts display type | `classic` | no | string |
 | `plugin_stargazers_worldmap` | Stargazers worldmap | `no` | no | boolean |
-| `plugin_stargazers_worldmap_token` | Stargazers worldmap token | `` | no | token |
-| `plugin_stargazers_worldmap_sample` | Stargazers worldmap sample | `0` | no | number |
+| `plugin_stargazers_worldmap_token` | Stargazers worldmap token (**not implemented**) | `` | no | token |
+| `plugin_stargazers_worldmap_sample` | Stargazers worldmap sample (**not implemented**) | `0` | no | number |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

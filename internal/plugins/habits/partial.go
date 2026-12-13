@@ -47,6 +47,9 @@ const (
 	factFill      = "#777777"
 	factLineTop   = 4.0
 	factLinePitch = 20.0
+	// Room under the last fact when it ends the section: its baseline
+	// sits 2px above the next line, and glyphs reach about 3px below it.
+	factLabelDescent = 1.0
 
 	chartPad = 8.0 // `.chart { padding: 0 8px }`
 
@@ -178,6 +181,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	if r.FactsEnabled && factsHasContent {
 		y = writeFactsBlock(&body, r, hourIdx, dayName, y)
 	}
+	factsEnd := y
 
 	if r.ChartsEnabled && chartsHasContent {
 		if hourIdx >= 0 {
@@ -210,6 +214,9 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 		}
 	}
 
+	if y > 0 && y == factsEnd {
+		y += factLabelDescent
+	}
 	height := int(y)
 	return chrome.WrapSection("habits", height, body.String()), height, nil
 }

@@ -16,30 +16,30 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | `token` | GitHub Personal Access Token (Action mode input). | `` | yes | token |
 | `user` | GitHub username | `` | no | string |
 | `repo` | GitHub repository | `` | no | string |
-| `committer_token` | GitHub Token used to commit metrics | `${{ github.token }}` | no | token |
+| `committer_token` | GitHub Token used to commit metrics (**not implemented**) | `${{ github.token }}` | no | token |
 | `committer_branch` | Target branch | `` | no | string |
 | `committer_message` | Commit message | `Update ${filename} - [Skip GitHub Action]` | no | string |
-| `committer_gist` | Gist id | `` | no | string |
+| `committer_gist` | Gist id (**not implemented**) | `` | no | string |
 | `filename` | Output path | `github-metrics.*` | no | string |
 | `output_dir` | Per-plugin SVG output directory (default mode) | `./metrics-renders/` | no | string |
 | `combined` | Render a single combined SVG instead of per-plugin files | `no` | no | boolean |
 | `markdown` | Markdown template path | `TEMPLATE.md` | no | string |
-| `markdown_cache` | Markdown file cache | `.cache` | no | string |
+| `markdown_cache` | Markdown file cache (**not implemented**) | `.cache` | no | string |
 | `output_action` | Output action - `none`: just create file in `/metrics_renders` directory of action runner - `commit`: push output to `committer_branch` - `pull-request`: push output to a new branch and open a pull request to `committer_branch` - `pull-request-merge`: same as `pull-request` and additionally merge pull request - `pull-request-squash`: same as `pull-request` and additionally squash and merge pull request - `pull-request-rebase`: same as `pull-request` and additionally rebase and merge pull request - `gist`: push output to `committer_gist` | `commit` | no | string |
 | `output_condition` | Output condition - `always`: always try to push changes - `data-changed`: skip changes if no data changed (e.g. like when only metadata changed) | `always` | no | string |
 | `optimize` | Optimization features - `css`: purge and minify CSS styles - `xml`: pretty-print XML (useful to reduce diff) - `svg`: optimization with SVGO (experimental, requires [`experimental_features: --optimize-svg`](/source/plugins/core/README.md#experimental_features)) | `css, xml` | no | array |
-| `setup_community_templates` | Community templates to setup | `` | no | array |
+| `setup_community_templates` | Community templates to setup (**not implemented**) | `` | no | array |
 | `template` | Template | `classic` | no | string |
 | `query` | Query parameters | `{}` | no | json |
-| `extras_css` | Extra CSS | `` | no | string |
-| `extras_js` | Extra JavaScript | `` | no | string |
+| `extras_css` | Extra CSS (**not implemented**) | `` | no | string |
+| `extras_js` | Extra JavaScript (**not implemented**) | `` | no | string |
 | `github_api_rest` | GitHub REST API endpoint | `` | no | string |
 | `github_api_graphql` | GitHub GraphQL API endpoint | `` | no | string |
 | `config_timezone` | Timezone for dates | `` | no | string |
-| `config_order` | Plugin order | `` | no | array |
-| `config_twemoji` | Use twemojis | `no` | no | boolean |
-| `config_gemoji` | Use GitHub custom emojis | `yes` | no | boolean |
-| `config_octicon` | Use GitHub octicons | `no` | no | boolean |
+| `config_order` | Plugin order (**not implemented**) | `` | no | array |
+| `config_twemoji` | Use twemojis (**not implemented**) | `no` | no | boolean |
+| `config_gemoji` | Use GitHub custom emojis (**not implemented**) | `yes` | no | boolean |
+| `config_octicon` | Use GitHub octicons (**not implemented**) | `no` | no | boolean |
 | `config_display` | Display width (for image output formats) | `regular` | no | string |
 | `config_animations` | Use CSS animations | `yes` | no | boolean |
 | `config_base64` | Base64-encoded images | `yes` | no | boolean |
@@ -50,23 +50,23 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | `retries_delay` | Delay between each retry (in seconds, for rendering) | `300` | no | number |
 | `retries_output_action` | Retries in case of failures (for output action) | `5` | no | number |
 | `retries_delay_output_action` | Delay between each retry (in seconds, for output action) | `120` | no | number |
-| `clean_workflows` | Clean previous workflows jobs | `` | no | array |
-| `delay` | Job delay | `0` | no | number |
-| `quota_required_rest` | Minimum GitHub REST API requests quota required to run | `200` | no | number |
-| `quota_required_graphql` | Minimum GitHub GraphQL API requests quota required to run | `200` | no | number |
-| `quota_required_search` | Minimum GitHub Search API requests quota required to run | `0` | no | number |
+| `clean_workflows` | Clean previous workflows jobs (**not implemented**) | `` | no | array |
+| `delay` | Job delay (**not implemented**) | `0` | no | number |
+| `quota_required_rest` | Minimum GitHub REST API requests quota required to run (**not implemented**) | `200` | no | number |
+| `quota_required_graphql` | Minimum GitHub GraphQL API requests quota required to run (**not implemented**) | `200` | no | number |
+| `quota_required_search` | Minimum GitHub Search API requests quota required to run (**not implemented**) | `0` | no | number |
 | `notice_releases` | Notice about new releases of metrics | `yes` | no | boolean |
 | `repositories_skip_private` | Exclude private repositories from every plugin's view (cross-plugin filter). | `no` | no | boolean |
 | `repositories_skipped` | Default skipped repositories | `` | no | array |
 | `users_ignored` | Default ignored users | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
-| `use_prebuilt_image` | Use pre-built docker image from [GitHub container registry](https://github.com/lowlighter/metrics/pkgs/container/metrics) | `yes` | no | boolean |
+| `use_prebuilt_image` | Use pre-built docker image from [GitHub container registry](https://github.com/lowlighter/metrics/pkgs/container/metrics) (**not implemented**) | `yes` | no | boolean |
 | `plugins_errors_fatal` | Fatal plugin errors | `no` | no | boolean |
 | `debug` | Debug mode | `no` | no | boolean |
-| `verify` | SVG validity check | `no` | no | boolean |
+| `verify` | SVG validity check (**not implemented**) | `no` | no | boolean |
 | `debug_flags` | Debug flags - `--cakeday`: simulate registration anniversary - `--halloween`: enable halloween colors *(only first color scheme will be applied if multiple are specified)* - `--winter`: enable winter colors *(only first color scheme will be applied if multiple are specified)* - `--error`: force render error - `--puppeteer-debug`: enable puppeteer debug mode\* - `--puppeteer-disable-headless`: disable puppeteer headless mode *(requires a graphical environment)*\* - `--puppeteer-wait-load`: override puppeteer wait events\* - `--puppeteer-wait-domcontentloaded`: override puppeteer wait events\* - `--puppeteer-wait-networkidle0`: override puppeteer wait events\* - `--puppeteer-wait-networkidle2`: override puppeteer wait events\* | `` | no | array |
-| `debug_print` | Print output in console | `no` | no | boolean |
+| `debug_print` | Print output in console (**not implemented**) | `no` | no | boolean |
 | `dryrun` | Dry-run | `no` | no | boolean |
-| `experimental_features` | Experimental features | `` | no | array |
+| `experimental_features` | Experimental features (**not implemented**) | `` | no | array |
 | `use_mocked_data` | Use mocked data instead of live APIs | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 

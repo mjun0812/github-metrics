@@ -17,12 +17,12 @@ This plugin can display relationships with users, such as followers, sponsors, c
 | ----- | ----------- | ------- | -------- | ---- |
 | `plugin_people` | Enable people plugin | `no` | no | boolean |
 | `plugin_people_limit` | Display limit | `24` | no | number |
-| `plugin_people_identicons` | Force identicons pictures | `no` | no | boolean |
-| `plugin_people_identicons_hide` | Hide identicons pictures | `no` | no | boolean |
+| `plugin_people_identicons` | Force identicons pictures (**not implemented**) | `no` | no | boolean |
+| `plugin_people_identicons_hide` | Hide identicons pictures (**not implemented**) | `no` | no | boolean |
 | `plugin_people_size` | Profile picture display size | `28` | no | number |
 | `plugin_people_types` | Displayed sections | `followers, following` | no | array |
-| `plugin_people_thanks` | Special thanks | `` | no | array |
-| `plugin_people_sponsors_custom` | Custom sponsors | `` | no | array |
+| `plugin_people_thanks` | Special thanks (**not implemented**) | `` | no | array |
+| `plugin_people_sponsors_custom` | Custom sponsors (**not implemented**) | `` | no | array |
 | `plugin_people_shuffle` | Shuffle data | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 

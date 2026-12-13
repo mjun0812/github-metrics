@@ -25,8 +25,8 @@ This plugin can display which languages you use across all repositories you cont
 | `plugin_languages_aliases` | Custom languages names | `` | no | string |
 | `plugin_languages_sections` | Displayed sections | `most-used` | no | array |
 | `plugin_languages_details` | Additional details | `` | no | array |
-| `plugin_languages_indepth` | Indepth mode | `no` | no | boolean |
-| `plugin_languages_indepth_custom` | Indepth mode - Custom repositories | `` | no | array |
+| `plugin_languages_indepth` | Indepth mode (**counts every file with a recognized language in each repository's default branch, not only the lines added by your own commits, so totals can differ widely from upstream; a file over 1 MiB adds its bytes but no lines**) | `no` | no | boolean |
+| `plugin_languages_indepth_custom` | Indepth mode - Custom repositories (**not implemented**) | `` | no | array |
 | `plugin_languages_analysis_timeout` | Indepth mode - Analysis timeout | `15` | no | number |
 | `plugin_languages_analysis_timeout_repositories` | Indepth mode - Analysis timeout (repositories) | `7.5` | no | number |
 | `plugin_languages_categories` | Indepth mode - Displayed categories (most-used section) | `markup, programming` | no | array |
