@@ -39,7 +39,7 @@ func TestComputePerPlugin_HonorsTruthyGates(t *testing.T) {
 			"plugin_stars":     false,
 		},
 	}
-	results, err := engine.ComputePerPlugin(context.Background(), req, newPerPluginTestDeps())
+	results, _, err := engine.ComputePerPlugin(context.Background(), req, newPerPluginTestDeps())
 	if err != nil {
 		t.Fatalf("ComputePerPlugin: %v", err)
 	}
