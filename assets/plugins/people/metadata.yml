@@ -44,7 +44,7 @@ inputs:
 
       Can be used to mask users without a personal profile picture.
 
-      When used with [`plugin_people_identicons`](/source/plugins/people/README.md#plugin_people_identicons), users without a personal profile picture will still be filtered out, but their picture will be replaced by an identicon instead
+      When used with [`plugin_people_identicons`](people.md#plugin_people_identicons), users without a personal profile picture will still be filtered out, but their picture will be replaced by an identicon instead
     type: boolean
     default: no
 
@@ -110,7 +110,7 @@ inputs:
       Custom sponsors
 
       This list can be used to add users from unsupported GitHub sponsors sources.
-      The option [`plugin_people_types`](/source/plugins/people/README.md#plugin_people_types) must contain the `sponsors` section in order for this setting to be effective
+      The option [`plugin_people_types`](people.md#plugin_people_types) must contain the `sponsors` section in order for this setting to be effective
     type: array
     format: comma-separated
     default: ""
@@ -122,6 +122,6 @@ inputs:
       Shuffle data
 
       Can be used to create varied outputs
-      This will fetch additional data (10 times [`plugin_people_limit`](/source/plugins/people/README.md#plugin_people_limit)) to ensure output is always different
+      This will fetch additional data (10 times [`plugin_people_limit`](people.md#plugin_people_limit)) to ensure output is always different
     type: boolean
     default: no

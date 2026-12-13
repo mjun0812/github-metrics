@@ -78,7 +78,7 @@ inputs:
 
       Use achievements names without their rank adjective (i.e. without "great", "super" or "master")
 
-      This option is equivalent to [`plugin_achievements_ignored`](/source/plugins/achievements/README.md#plugin_achievements_ignored) with all existing achievements except the ones listed in this option
+      This option is equivalent to [`plugin_achievements_ignored`](achievements.md#plugin_achievements_ignored) with all existing achievements except the ones listed in this option
     type: array
     format: comma-separated
     default: ""

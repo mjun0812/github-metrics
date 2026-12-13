@@ -15,15 +15,15 @@
 
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_activity` | `activity` プラグインを有効化します。 | `no` | no | boolean |
-| `plugin_activity_limit` | 表示する件数の上限。 | `5` | no | number |
-| `plugin_activity_load` | 読み込むイベント数。 | `300` | no | number |
-| `plugin_activity_days` | 対象とするイベントの最大日数。 | `14` | no | number |
-| `plugin_activity_visibility` | 表示するイベントの公開範囲。 | `all` | no | string |
-| `plugin_activity_timestamps` | イベントごとのタイムスタンプ表示。(**未実装**) | `no` | no | boolean |
-| `plugin_activity_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md) を継承) | `` | no | array |
-| `plugin_activity_ignored` | 集計から除外するユーザー。([`users_ignored`](core.md) を継承) | `` | no | array |
-| `plugin_activity_filter` | 対象とするイベント種別。 | `all` | no | array |
+| <a id="plugin_activity"></a>`plugin_activity` | `activity` プラグインを有効化します。 | `no` | no | boolean |
+| <a id="plugin_activity_limit"></a>`plugin_activity_limit` | 表示する件数の上限。 | `5` | no | number |
+| <a id="plugin_activity_load"></a>`plugin_activity_load` | 読み込むイベント数。 | `300` | no | number |
+| <a id="plugin_activity_days"></a>`plugin_activity_days` | 対象とするイベントの最大日数。 | `14` | no | number |
+| <a id="plugin_activity_visibility"></a>`plugin_activity_visibility` | 表示するイベントの公開範囲。 | `all` | no | string |
+| <a id="plugin_activity_timestamps"></a>`plugin_activity_timestamps` | イベントごとのタイムスタンプ表示。(**未実装**) | `no` | no | boolean |
+| <a id="plugin_activity_skipped"></a>`plugin_activity_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md#repositories_skipped) を継承) | `` | no | array |
+| <a id="plugin_activity_ignored"></a>`plugin_activity_ignored` | 集計から除外するユーザー。([`users_ignored`](core.md#users_ignored) を継承) | `` | no | array |
+| <a id="plugin_activity_filter"></a>`plugin_activity_filter` | 対象とするイベント種別。 | `all` | no | array |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

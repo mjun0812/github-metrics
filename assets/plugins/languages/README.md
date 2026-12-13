@@ -1,6 +1,6 @@
 <!--header-->
 <table>
-  <tr><td colspan="2"><a href="/README.md#-plugins">← Back to plugins index</a></td></tr>
+  <tr><td colspan="2"><a href="/README.md#plugins">← Back to plugins index</a></td></tr>
   <tr><th colspan="2"><h3>🈷️ Languages activity</h3></th></tr>
   <tr><td colspan="2" align="center"><p>This plugin can display which languages you use across all repositories you contributed to.</p>
 </td></tr>
@@ -9,7 +9,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 </td></tr>
   <tr>
     <th rowspan="3">Supported features<br><sub><a href="metadata.yml">→ Full specification</a></sub></th>
-    <td><a href="/source/templates/classic/README.md"><code>📗 Classic template</code></a> <a href="/source/templates/repository/README.md"><code>📘 Repository template</code></a> <a href="/source/templates/terminal/README.md"><code>📙 Terminal template</code></a></td>
+    <td><a href="/assets/templates/classic/README.md"><code>📗 Classic template</code></a> <a href="/assets/templates/repository/README.md"><code>📘 Repository template</code></a> <a href="https://github.com/lowlighter/metrics/blob/master/source/templates/terminal/README.md"><code>📙 Terminal template</code></a></td>
   </tr>
   <tr>
     <td><code>👤 Users</code> <code>👥 Organizations</code> <code>📓 Repositories</code></td>
@@ -94,7 +94,7 @@ All product and company names are trademarks™ or registered® trademarks of th
   <tr>
     <td nowrap="nowrap"><h4><code>plugin_languages_other</code></h4></td>
     <td rowspan="2"><p>Group unknown, ignored and over-limit languages into &quot;Other&quot; category</p>
-<p>If this option is enabled, &quot;Other&quot; category will not be subject to <a href="/source/plugins/languages/README.md#plugin_languages_threshold"><code>plugin_languages_threshold</code></a>.
+<p>If this option is enabled, &quot;Other&quot; category will not be subject to <a href="/docs/plugins/languages.md#plugin_languages_threshold"><code>plugin_languages_threshold</code></a>.
 It will be automatically hidden if empty.</p>
 <img width="900" height="1" alt=""></td>
   </tr>
@@ -126,7 +126,7 @@ It will be automatically hidden if empty.</p>
   <tr>
     <td nowrap="nowrap"><h4><code>plugin_languages_sections</code></h4></td>
     <td rowspan="2"><p>Displayed sections</p>
-<p>Note that <code>recently-used</code> is only available when <a href="/source/plugins/languages/README.md#plugin_languages_indepth"><code>plugin_languages_indepth</code></a> is enabled</p>
+<p>Note that <code>recently-used</code> is only available when <a href="/docs/plugins/languages.md#plugin_languages_indepth"><code>plugin_languages_indepth</code></a> is enabled</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
@@ -139,7 +139,7 @@ It will be automatically hidden if empty.</p>
   <tr>
     <td nowrap="nowrap"><h4><code>plugin_languages_details</code></h4></td>
     <td rowspan="2"><p>Additional details</p>
-<p>Note that <code>lines</code> is only available when <a href="/source/plugins/languages/README.md#plugin_languages_indepth"><code>plugin_languages_indepth</code></a> is enabled</p>
+<p>Note that <code>lines</code> is only available when <a href="/docs/plugins/languages.md#plugin_languages_indepth"><code>plugin_languages_indepth</code></a> is enabled</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
@@ -183,7 +183,7 @@ It will be automatically hidden if empty.</p>
 <p>It is possible to specify repositories that are not hosted on <a href="https://github.com">github.com</a> by passing a full url instead.
 In this case the repository must be accessible directly.</p>
 <blockquote>
-<p>ℹ️ This option bypass <a href="/source/plugins/languages/README.md#plugin_languages_skipped"><code>plugin_languages_skipped</code></a></p>
+<p>ℹ️ This option bypass <a href="/docs/plugins/languages.md#plugin_languages_skipped"><code>plugin_languages_skipped</code></a></p>
 </blockquote>
 <img width="900" height="1" alt=""></td>
   </tr>
@@ -297,7 +297,7 @@ Since git lets you use any email and username for commits, *metrics* may not be 
 
 > ⚠️ Since this mode iterates over **each matching commit of each repository**, it is not suited for large code base, especially those with a large amount of commits and the ones containing binaries. While `plugin_languages_analysis_timeout` and `plugin_languages_analysis_timeout_repositories` can be used to increase the default timeout for analysis, please be responsible and keep this feature disabled if it cannot work on your account to save GitHub resources and our planet 🌏
 
-> ⚠️ Although *metrics* does not send any code to external sources, repositories are temporarily cloned on the GitHub Action runner. It is advised to keep this option disabled when working with sensitive data or company code. Use at your own risk, *metrics* and its authors **cannot** be held responsible for any resulting code leaks. Source code is available for auditing at [analyzers.mjs](/source/plugins/languages/analyzers.mjs).
+> ⚠️ Although *metrics* does not send any code to external sources, repositories are temporarily cloned on the GitHub Action runner. It is advised to keep this option disabled when working with sensitive data or company code. Use at your own risk, *metrics* and its authors **cannot** be held responsible for any resulting code leaks. Source code is available for auditing at [analyzers.mjs](https://github.com/lowlighter/metrics/blob/master/source/plugins/languages/analyzers.mjs).
 
 > 🌐 Web instances must enable this feature in `settings.json`
 

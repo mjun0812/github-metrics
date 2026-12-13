@@ -35,19 +35,19 @@ func Load(fsys fs.FS, dir string) (map[string]Input, error) {
 		return nil, fmt.Errorf("list plugin metadata: %w", err)
 	}
 	out := map[string]Input{}
-	for _, f := range files {
-		raw, err := fs.ReadFile(fsys, f)
+	for _, metadataPath := range files {
+		raw, err := fs.ReadFile(fsys, metadataPath)
 		if err != nil {
-			return nil, fmt.Errorf("read %s: %w", f, err)
+			return nil, fmt.Errorf("read %s: %w", metadataPath, err)
 		}
-		p, err := Parse(raw, false)
+		parsed, err := Parse(raw, false)
 		if err != nil {
-			return nil, fmt.Errorf("parse %s: %w", f, err)
+			return nil, fmt.Errorf("parse %s: %w", metadataPath, err)
 		}
-		plugin := path.Base(path.Dir(f))
-		for key, in := range p.Inputs {
+		plugin := path.Base(path.Dir(metadataPath))
+		for key, in := range parsed.Inputs {
 			if prev, ok := out[key]; ok {
-				return nil, fmt.Errorf("%s: input %s already declared by %s", f, key, prev.Plugin)
+				return nil, fmt.Errorf("%s: input %s already declared by %s", metadataPath, key, prev.Plugin)
 			}
 			in.Plugin = plugin
 			out[key] = in

@@ -15,8 +15,8 @@ This plugin can display commit calendar across several years.
 
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_calendar` | Enable calendar plugin | `no` | no | boolean |
-| `plugin_calendar_limit` | Years to display | `1` | no | number |
+| <a id="plugin_calendar"></a>`plugin_calendar` | Enable calendar plugin | `no` | no | boolean |
+| <a id="plugin_calendar_limit"></a>`plugin_calendar_limit` | Years to display | `1` | no | number |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

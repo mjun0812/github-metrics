@@ -15,13 +15,13 @@ This plugin display repositories contributors from a commit range along with add
 
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_contributors` | Enable contributors plugin | `no` | no | boolean |
-| `plugin_contributors_base` | Base reference | `` | no | string |
-| `plugin_contributors_head` | Head reference | `master` | no | string |
-| `plugin_contributors_ignored` | Ignored users (inherits [`users_ignored`](core.md)) | `` | no | array |
-| `plugin_contributors_contributions` | Contributions count | `no` | no | boolean |
-| `plugin_contributors_sections` | Displayed sections | `contributors` | no | array |
-| `plugin_contributors_categories` | Contribution categories | `{ "📚 Documentation": ["README.md", "docs/**"], "💻 Code": ["source/**", "src/**"], "#️⃣ Others": ["*"] }` | no | json |
+| <a id="plugin_contributors"></a>`plugin_contributors` | Enable contributors plugin | `no` | no | boolean |
+| <a id="plugin_contributors_base"></a>`plugin_contributors_base` | Base reference | `` | no | string |
+| <a id="plugin_contributors_head"></a>`plugin_contributors_head` | Head reference | `master` | no | string |
+| <a id="plugin_contributors_ignored"></a>`plugin_contributors_ignored` | Ignored users (inherits [`users_ignored`](core.md#users_ignored)) | `` | no | array |
+| <a id="plugin_contributors_contributions"></a>`plugin_contributors_contributions` | Contributions count | `no` | no | boolean |
+| <a id="plugin_contributors_sections"></a>`plugin_contributors_sections` | Displayed sections | `contributors` | no | array |
+| <a id="plugin_contributors_categories"></a>`plugin_contributors_categories` | Contribution categories | `{ "📚 Documentation": ["README.md", "docs/**"], "💻 Code": ["source/**", "src/**"], "#️⃣ Others": ["*"] }` | no | json |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

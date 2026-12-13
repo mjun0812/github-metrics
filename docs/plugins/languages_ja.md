@@ -15,24 +15,24 @@
 
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_languages` | `languages` プラグインを有効化します。 | `no` | no | boolean |
-| `plugin_languages_ignored` | 集計から除外する言語。 | `` | no | array |
-| `plugin_languages_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md) を継承) | `` | no | array |
-| `plugin_languages_limit` | 表示する言語数の上限。 | `8` | no | number |
-| `plugin_languages_threshold` | 表示する割合の下限 (パーセント指定)。 | `0%` | no | string |
-| `plugin_languages_other` | 不明・除外対象・上限超過の言語を "Other" カテゴリにまとめます。 | `no` | no | boolean |
-| `plugin_languages_colors` | 言語ごとに使用する色のカスタマイズ。 | `github` | no | array |
-| `plugin_languages_aliases` | 言語表示名のカスタマイズ。 | `` | no | string |
-| `plugin_languages_sections` | 表示するセクション。 | `most-used` | no | array |
-| `plugin_languages_details` | 表示する追加情報。 | `` | no | array |
-| `plugin_languages_indepth` | Indepth モードを有効化します。(**自分のコミットで追加した行だけでなく、各リポジトリのデフォルトブランチで言語を判別できた全ファイルを数えるため、集計値がアップストリームと大きく異なることがあります。1 MiB を超えるファイルはバイト数のみ加算され、行数には含まれません**) | `no` | no | boolean |
-| `plugin_languages_indepth_custom` | Indepth モード — 追加で解析するリポジトリ。(**未実装**) | `` | no | array |
-| `plugin_languages_analysis_timeout` | Indepth モード — 解析のタイムアウト。 | `15` | no | number |
-| `plugin_languages_analysis_timeout_repositories` | Indepth モード — 解析のタイムアウト (リポジトリ単位)。 | `7.5` | no | number |
-| `plugin_languages_categories` | Indepth モード — `most-used` セクションで表示するカテゴリ。 | `markup, programming` | no | array |
-| `plugin_languages_recent_categories` | Indepth モード — `recently-used` セクションで表示するカテゴリ。 | `markup, programming` | no | array |
-| `plugin_languages_recent_load` | Indepth モード — `recently-used` セクションで読み込むイベント数。 | `300` | no | number |
-| `plugin_languages_recent_days` | Indepth モード — `recently-used` セクションでイベントを遡る最大日数。 | `14` | no | number |
+| <a id="plugin_languages"></a>`plugin_languages` | `languages` プラグインを有効化します。 | `no` | no | boolean |
+| <a id="plugin_languages_ignored"></a>`plugin_languages_ignored` | 集計から除外する言語。 | `` | no | array |
+| <a id="plugin_languages_skipped"></a>`plugin_languages_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md#repositories_skipped) を継承) | `` | no | array |
+| <a id="plugin_languages_limit"></a>`plugin_languages_limit` | 表示する言語数の上限。 | `8` | no | number |
+| <a id="plugin_languages_threshold"></a>`plugin_languages_threshold` | 表示する割合の下限 (パーセント指定)。 | `0%` | no | string |
+| <a id="plugin_languages_other"></a>`plugin_languages_other` | 不明・除外対象・上限超過の言語を "Other" カテゴリにまとめます。 | `no` | no | boolean |
+| <a id="plugin_languages_colors"></a>`plugin_languages_colors` | 言語ごとに使用する色のカスタマイズ。 | `github` | no | array |
+| <a id="plugin_languages_aliases"></a>`plugin_languages_aliases` | 言語表示名のカスタマイズ。 | `` | no | string |
+| <a id="plugin_languages_sections"></a>`plugin_languages_sections` | 表示するセクション。 | `most-used` | no | array |
+| <a id="plugin_languages_details"></a>`plugin_languages_details` | 表示する追加情報。 | `` | no | array |
+| <a id="plugin_languages_indepth"></a>`plugin_languages_indepth` | Indepth モードを有効化します。(**自分のコミットで追加した行だけでなく、各リポジトリのデフォルトブランチで言語を判別できた全ファイルを数えるため、集計値がアップストリームと大きく異なることがあります。1 MiB を超えるファイルはバイト数のみ加算され、行数には含まれません**) | `no` | no | boolean |
+| <a id="plugin_languages_indepth_custom"></a>`plugin_languages_indepth_custom` | Indepth モード — 追加で解析するリポジトリ。(**未実装**) | `` | no | array |
+| <a id="plugin_languages_analysis_timeout"></a>`plugin_languages_analysis_timeout` | Indepth モード — 解析のタイムアウト。 | `15` | no | number |
+| <a id="plugin_languages_analysis_timeout_repositories"></a>`plugin_languages_analysis_timeout_repositories` | Indepth モード — 解析のタイムアウト (リポジトリ単位)。 | `7.5` | no | number |
+| <a id="plugin_languages_categories"></a>`plugin_languages_categories` | Indepth モード — `most-used` セクションで表示するカテゴリ。 | `markup, programming` | no | array |
+| <a id="plugin_languages_recent_categories"></a>`plugin_languages_recent_categories` | Indepth モード — `recently-used` セクションで表示するカテゴリ。 | `markup, programming` | no | array |
+| <a id="plugin_languages_recent_load"></a>`plugin_languages_recent_load` | Indepth モード — `recently-used` セクションで読み込むイベント数。 | `300` | no | number |
+| <a id="plugin_languages_recent_days"></a>`plugin_languages_recent_days` | Indepth モード — `recently-used` セクションでイベントを遡る最大日数。 | `14` | no | number |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

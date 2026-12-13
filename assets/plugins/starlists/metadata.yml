@@ -93,7 +93,7 @@ inputs:
 
       Case and emojis insensitive.
 
-      Equivalent to [`plugin_starlists_ignored`](/source/plugins/starlists/README.md#plugin_starlists_ignored) with all star lists except the ones listed in this option
+      Equivalent to [`plugin_starlists_ignored`](starlists.md#plugin_starlists_ignored) with all star lists except the ones listed in this option
     type: array
     format: comma-separated
     default: ""
