@@ -228,17 +228,17 @@ func runWith(ctx context.Context, opts runOptions) error {
 	}
 
 	// 12. Compute + write output.
-	if inv.PerPlugin {
-		if perr := runPerPluginDispatch(ctx, inv, deps); perr != nil {
-			return fmt.Errorf("action: per-plugin dispatch: %w", perr)
-		}
-		return nil
-	}
-
 	// plugins_errors_fatal (default no): when enabled, a plugin error
 	// aborts the run; otherwise the errors are surfaced on the result and
 	// logged as warnings while rendering continues.
 	errorsFatal := pluginutil.ReadBoolDefault(inv.Inputs, "plugins_errors_fatal")
+
+	if inv.PerPlugin {
+		if perr := runPerPluginDispatch(ctx, inv, deps, errorsFatal); perr != nil {
+			return fmt.Errorf("action: per-plugin dispatch: %w", perr)
+		}
+		return nil
+	}
 
 	var res *engine.Result
 	cerr := inv.RetryPolicy.Do(ctx, func() error {
@@ -260,11 +260,7 @@ func runWith(ctx context.Context, opts runOptions) error {
 	if res == nil {
 		return errors.New("action: engine.Compute returned nil result")
 	}
-	// Non-fatal plugin errors (plugins_errors_fatal: no) reach here on the
-	// result; log each so a degraded card is not silently shipped.
-	for _, perr := range res.Errors {
-		slog.Warn("plugin error (render continued)", "err", perr)
-	}
+	logPluginErrors(res.Errors)
 
 	// 13. Write output. ResolveOutputWriter handles both file targets and
 	// the "-" stdout sentinel. Dryrun writes no file, matching upstream;
@@ -435,21 +431,30 @@ func logResolvedSources(sources map[string]string) {
 	slog.Debug("inputs resolved", attrs...)
 }
 
-// runPerPluginDispatch runs ComputePerPlugin and writes one SVG file per
+// runPerPluginDispatch runs ComputePerPlugin under inv.RetryPolicy, as the
+// combined path does for Compute, and writes one SVG file per
 // plugin into inv.OutputDir (none under dryrun). Plugin-local failures (PerPluginResult.Error != nil)
 // log a warning and skip that plugin's file but do not abort the others.
-func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps) error {
-	results, err := engine.ComputePerPlugin(ctx, engine.Request{
-		Login:    inv.Login,
-		Repo:     stringInput(inv.Inputs, "repo", ""),
-		Account:  accountForTemplate(inv.Template),
-		Template: inv.Template,
-		Format:   inv.Format,
-		Inputs:   inv.Inputs,
-	}, deps)
+func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps, errorsFatal bool) error {
+	var results []*engine.PerPluginResult
+	var pluginErrs []error
+	err := inv.RetryPolicy.Do(ctx, func() error {
+		var computeErr error
+		results, pluginErrs, computeErr = engine.ComputePerPlugin(ctx, engine.Request{
+			Login:    inv.Login,
+			Repo:     stringInput(inv.Inputs, "repo", ""),
+			Account:  accountForTemplate(inv.Template),
+			Template: inv.Template,
+			Format:   inv.Format,
+			Inputs:   inv.Inputs,
+			Die:      errorsFatal,
+		}, deps)
+		return computeErr
+	})
 	if err != nil {
 		return err
 	}
+	logPluginErrors(pluginErrs)
 
 	if inv.Dryrun {
 		slog.Info("dryrun: per-plugin output files not written", "dir", inv.OutputDir)
@@ -486,6 +491,14 @@ func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps
 		}
 	}
 	return nil
+}
+
+// logPluginErrors logs the non-fatal plugin errors (plugins_errors_fatal:
+// no) that reach a finished run, so a degraded card is not silently shipped.
+func logPluginErrors(errs []error) {
+	for _, perr := range errs {
+		slog.Warn("plugin error (render continued)", "err", perr)
+	}
 }
 
 // writeOutput writes the rendered body to targetOutputPath(inv). Under
