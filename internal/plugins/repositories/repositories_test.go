@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -283,6 +285,13 @@ func nameList(rs []plugins.Repository) []string {
 // both the Result and the Data so the caller can inspect Errors.
 func runWithStarred(t *testing.T, repos []plugins.Repository, login, body string, status int) (*repositories.Result, *plugins.Data) {
 	t.Helper()
+	return runWithStarredInputs(t, repos, login, body, status, nil)
+}
+
+// runWithStarredInputs is runWithStarred with extra inputs layered over
+// the starred defaults.
+func runWithStarredInputs(t *testing.T, repos []plugins.Repository, login, body string, status int, extra map[string]any) (*repositories.Result, *plugins.Data) {
+	t.Helper()
 	mux := githubapi.NewMockTransport()
 	resp := githubapi.MockResponse{Status: status, Body: []byte(body)}
 	mux.Set("GET", "/users/"+login+"/starred", resp)
@@ -307,6 +316,7 @@ func runWithStarred(t *testing.T, repos []plugins.Repository, login, body string
 		Data: data,
 		REST: rest,
 	}
+	maps.Copy(pc.Inputs, extra)
 	out, err := repositories.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -358,7 +368,7 @@ func TestRun_Starred_MappingCorrectness(t *testing.T) {
 		{"full_name":"acme/secret","description":"private one","html_url":"https://github.com/acme/secret","private":true,"fork":false,"stargazers_count":3,"forks_count":1,"watchers_count":3,"language":"Go"},
 		{"full_name":"forky/clone","description":"forked","html_url":"https://github.com/forky/clone","private":false,"fork":true,"stargazers_count":10,"forks_count":0,"watchers_count":10,"language":""}
 	]`
-	r, _ := runWithStarred(t, octocatRepos(), "octocat", body, 200)
+	r, _ := runWithStarredInputs(t, octocatRepos(), "octocat", body, 200, map[string]any{"repositories_private": "show"})
 	if len(r.Starred) != 2 {
 		t.Fatalf("Starred len = %d, want 2", len(r.Starred))
 	}
@@ -513,5 +523,113 @@ func TestRun_ForksFromAllRepositories(t *testing.T) {
 		if got := slices.Contains(nameList(out.(*repositories.Result).Featured), "octocat/delta"); got != forks {
 			t.Errorf("plugin_repositories_forks=%v: fork featured = %v", forks, got)
 		}
+	}
+}
+
+// reposWithPrivate is octocatRepos plus the private octocat/secret, the
+// most starred of them.
+func reposWithPrivate() []plugins.Repository {
+	return append(octocatRepos(), plugins.Repository{
+		NameWithOwner: "octocat/secret", URL: "https://github.com/octocat/secret", Visibility: "private", Stars: 500,
+	})
+}
+
+// TestRun_PrivateFeaturedAndRandom asserts a private repository from the
+// account list reaches Featured and Random only when
+// repositories_private is show, even when plugin_repositories_featured
+// names it.
+func TestRun_PrivateFeaturedAndRandom(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		inputs map[string]any
+		want   bool
+	}{
+		{"unset", map[string]any{}, false},
+		{"exclude", map[string]any{"repositories_private": "exclude"}, false},
+		{"show", map[string]any{"repositories_private": "show"}, true},
+		{"unset, named in featured", map[string]any{"plugin_repositories_featured": "octocat/secret, octocat/alpha"}, false},
+		{"show, named in featured", map[string]any{"repositories_private": "show", "plugin_repositories_featured": "octocat/secret, octocat/alpha"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			inputs := map[string]any{"plugin_repositories_random": true}
+			maps.Copy(inputs, tc.inputs)
+			r := run(t, reposWithPrivate(), inputs)
+			if got := slices.Contains(nameList(r.Featured), "octocat/secret"); got != tc.want {
+				t.Errorf("octocat/secret in Featured = %v, want %v (Featured = %v)", got, tc.want, nameList(r.Featured))
+			}
+			if got := slices.Contains(nameList(r.Random), "octocat/secret"); got != tc.want {
+				t.Errorf("octocat/secret in Random = %v, want %v (Random = %v)", got, tc.want, nameList(r.Random))
+			}
+			if !slices.Contains(nameList(r.Featured), "octocat/alpha") {
+				t.Errorf("Featured = %v, want the public octocat/alpha kept", nameList(r.Featured))
+			}
+		})
+	}
+}
+
+const pinnedWithPrivate = `{"data":{"viewer":{"pinnedItems":{"totalCount":2,"nodes":[
+	{"__typename":"Repository","nameWithOwner":"octocat/secret","description":null,"url":"https://github.com/octocat/secret","isPrivate":true,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
+	{"__typename":"Repository","nameWithOwner":"octocat/alpha","description":"public","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":100,"forkCount":10,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null}
+]}}}}`
+
+// TestRun_PrivatePinned asserts a private pinned repository is listed
+// only when repositories_private is show.
+func TestRun_PrivatePinned(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode string
+		want []string
+	}{
+		{"", []string{"octocat/alpha"}},
+		{"exclude", []string{"octocat/alpha"}},
+		{"show", []string{"octocat/secret", "octocat/alpha"}},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			gql := mocks.NewGraphQLMux(t)
+			gql.OnBody("ViewerPinnedItems", http.StatusOK, pinnedWithPrivate)
+			data := plugins.NewData()
+			data.Computed.RepositoryList = octocatRepos()
+			inputs := map[string]any{"user": "octocat", "plugin_repositories": true, "plugin_repositories_pinned": true}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(inputs), mocks.WithData(data))
+			out, err := repositories.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if got := nameList(out.(*repositories.Result).Pinned); !slices.Equal(got, tc.want) {
+				t.Errorf("Pinned = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestRun_PrivateStarred asserts a private starred repository is listed
+// only when repositories_private is show.
+func TestRun_PrivateStarred(t *testing.T) {
+	t.Parallel()
+	body := `[
+		{"full_name":"acme/secret","html_url":"https://github.com/acme/secret","private":true,"stargazers_count":3},
+		{"full_name":"golang/go","html_url":"https://github.com/golang/go","private":false,"stargazers_count":118000}
+	]`
+	for _, tc := range []struct {
+		mode string
+		want []string
+	}{
+		{"", []string{"golang/go"}},
+		{"exclude", []string{"golang/go"}},
+		{"show", []string{"acme/secret", "golang/go"}},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			r, _ := runWithStarredInputs(t, octocatRepos(), "octocat", body, http.StatusOK, map[string]any{"repositories_private": tc.mode})
+			if got := nameList(r.Starred); !slices.Equal(got, tc.want) {
+				t.Errorf("Starred = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

@@ -415,3 +415,81 @@ func TestIndepth_CategoriesFilterRankedLanguages(t *testing.T) {
 		})
 	}
 }
+
+// TestIndepth_PrivateRepositoryNames asserts private repositories stay
+// out of Analyzed, Repositories and Errors unless repositories_private
+// is show, while the card still counts every analyzed repository.
+func TestIndepth_PrivateRepositoryNames(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode      string
+		showNames bool
+	}{
+		{"", false},
+		{"show", true},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			base := t.TempDir()
+			srcPublic := makeRepo(t, filepath.Join(base, "public"), map[string]string{"main.go": "package main\n"})
+			srcPrivate := makeRepo(t, filepath.Join(base, "private"), map[string]string{"app.js": "console.log(1)\n"})
+			cln := &fakeCloner{
+				sources: map[string]string{
+					"https://github.com/octocat/alpha.git":  srcPublic,
+					"https://github.com/octocat/secret.git": srcPrivate,
+				},
+				failURLs: map[string]error{
+					"https://github.com/octocat/broken.git": errors.New("clone https://github.com/octocat/broken.git: disk full"),
+				},
+			}
+			repos := []plugins.Repository{
+				{NameWithOwner: "octocat/alpha", Visibility: "public", Languages: []plugins.LanguageStat{{Name: "Go", Size: 10}}},
+				{NameWithOwner: "octocat/secret", Visibility: "private", Languages: []plugins.LanguageStat{{Name: "JavaScript", Size: 10}}},
+				{NameWithOwner: "octocat/broken", Visibility: "private"},
+			}
+			inputs := map[string]any{}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			pc := newIndepthPC(t, cln, repos, inputs)
+			std, err := languages.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("languages Run: %v", err)
+			}
+			out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("indepth Run: %v", err)
+			}
+			r := out.(*languages.IndepthResult)
+
+			if got := contains(r.Analyzed, "octocat/secret"); got != tc.showNames {
+				t.Errorf("Analyzed has octocat/secret = %v, want %v (Analyzed = %v)", got, tc.showNames, r.Analyzed)
+			}
+			if _, got := r.Repositories["octocat/secret"]; got != tc.showNames {
+				t.Errorf("Repositories has octocat/secret = %v, want %v", got, tc.showNames)
+			}
+			if got := anyContains(r.Errors, "octocat/broken"); got != tc.showNames {
+				t.Errorf("Errors name octocat/broken = %v, want %v (Errors = %v)", got, tc.showNames, r.Errors)
+			}
+			if !anyContains(r.Errors, "disk full") {
+				t.Errorf("Errors = %v, want the clone failure kept", r.Errors)
+			}
+			if !contains(r.Analyzed, "octocat/alpha") {
+				t.Errorf("Analyzed = %v, want the public octocat/alpha", r.Analyzed)
+			}
+			if r.Total.Bytes["JavaScript"] == 0 {
+				t.Errorf("Total = %v, want the private repository's JavaScript counted", r.Total.Bytes)
+			}
+
+			pc.Data.SetPlugin(languages.Name, std)
+			pc.Data.SetPlugin(languages.IndepthName, r)
+			card, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs})
+			if err != nil {
+				t.Fatalf("Partial: %v", err)
+			}
+			if !strings.Contains(card, "in 2 analyzed repositories") {
+				t.Errorf("card does not count both analyzed repositories\n%s", card)
+			}
+		})
+	}
+}

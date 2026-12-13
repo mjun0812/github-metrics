@@ -68,8 +68,9 @@ type Starlist struct {
 // Repository is one repo card rendered inside a starlist (upstream EJS
 // `<div class="repositories">` block). It carries only the fields the
 // user.lists GraphQL items already project — name + description; no
-// extra per-repo fetch is performed. IsPrivate is kept internal so the
-// repositories_skip_private filter can drop private repos before render.
+// extra per-repo fetch is performed. IsPrivate is kept internal so
+// private repos can be dropped before render unless repositories_private
+// is show.
 type Repository struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
@@ -95,7 +96,7 @@ type starlistsInputs struct {
 	limit             int
 	limitRepositories int
 	languages         bool
-	skipPrivate       bool
+	hidePrivate       bool
 	shuffle           bool
 }
 
@@ -178,7 +179,7 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 			repos = slices.Clone(repos)
 			p.shuffle(len(repos), func(left, right int) { repos[left], repos[right] = repos[right], repos[left] })
 		}
-		list[i].Repositories = limitRepositories(repos, in.limitRepositories, in.skipPrivate)
+		list[i].Repositories = limitRepositories(repos, in.limitRepositories, in.hidePrivate)
 	}
 
 	if in.languages {
@@ -256,17 +257,16 @@ func analyzeLanguages(ctx context.Context, pc *plugins.PluginContext, list []Sta
 	}
 }
 
-// limitRepositories drops private repos when skipPrivate is set
-// (repositories_skip_private, #656) then truncates to limit. limit <= 0
-// means "unlimited" (see parseInputs). Returns nil when nothing
-// survives so the partial omits the `<div class="repositories">`
-// wrapper entirely.
-func limitRepositories(repos []Repository, limit int, skipPrivate bool) []Repository {
+// limitRepositories drops private repos when hidePrivate is set then
+// truncates to limit. limit <= 0 means "unlimited" (see parseInputs).
+// Returns nil when nothing survives so the partial omits the
+// `<div class="repositories">` wrapper entirely.
+func limitRepositories(repos []Repository, limit int, hidePrivate bool) []Repository {
 	if len(repos) == 0 {
 		return nil
 	}
 	out := repos
-	if skipPrivate {
+	if hidePrivate {
 		out = out[:0:0]
 		for _, r := range repos {
 			if r.IsPrivate {
@@ -357,6 +357,6 @@ func parseInputs(in map[string]any) starlistsInputs {
 	if v, ok := in["plugin_starlists_shuffle_repositories"]; ok {
 		out.shuffle = pluginutil.Truthy(v)
 	}
-	out.skipPrivate = pluginutil.Truthy(in["repositories_skip_private"])
+	out.hidePrivate = pluginutil.HidePrivate(in)
 	return out
 }

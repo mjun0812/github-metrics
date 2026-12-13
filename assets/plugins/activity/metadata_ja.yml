@@ -29,6 +29,8 @@ inputs:
 
       `repo` スコープを含むトークンを使用している場合、非公開活動の表示を切り替えるために利用できます。
 
+      [`repositories_private: show`](/source/plugins/core/README.md#repositories_private) のときだけ効きます。それ以外では非公開のイベントを常に表示しません。
+
   plugin_activity_timestamps:
     description: |
       イベントごとのタイムスタンプ表示。

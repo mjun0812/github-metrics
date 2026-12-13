@@ -524,26 +524,24 @@ inputs:
     type: boolean
     default: yes
 
-  repositories_skip_private:
+  repositories_private:
     description: |
-      Exclude private repositories from every plugin's view (cross-plugin filter).
+      How plugins treat private repositories: `show`, `hide` (count but do not name) or `exclude` (neither count nor name)
 
-      When `yes`, `dataprovider.Provider` drops `isPrivate == true` repositories
-      during the user / organization paging fetch. Consumer plugins
-      (languages / activity / traffic / notable / repositories / stargazers / …)
-      see only the public subset; aggregate counts in `Computed.Repositories`
-      (Count, Stargazers, Forks, Watchers, Releases, Packages, DiskUsage, Forked,
-      Issues, PullRequests) reflect public repos only.
+      Applies to every private repository the token can see
+      - `show`: count private repositories and list them by name
+      - `hide`: count private repositories in totals (repository count, stargazers, languages, traffic views, …) but leave out every row and JSON field that names one
+      - `exclude`: leave private repositories out of both the totals and the rows
 
-      Plugins that fetch outside the provider repo list also honor the
-      flag locally: activity forces its event visibility to `public`, and
-      notable drops `isPrivate` contributions.
+      `exclude` drops private repositories from the account-wide repository list, so plugins built on it (languages, traffic, repositories, …) see only public ones. Plugins that list repositories or events from their own queries (activity, notable, stars, starlists, pinned and starred repositories) drop private entries under both `hide` and `exclude`.
 
-      Repository-mode (`--template repository --repo owner/name`) is NOT
-      affected — the user explicitly named the target repo, so the filter
-      is bypassed even when it points at a private repo.
-    type: boolean
-    default: 'no'
+      The repository template (`--template repository --repo owner/name`) always renders the repository it names, even when it is private.
+    type: string
+    default: hide
+    values:
+      - show
+      - hide
+      - exclude
 
   repositories_skipped:
     description: |

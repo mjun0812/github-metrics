@@ -8,6 +8,7 @@ query UserStarredRepositories($login: String!, $first: Int!) {
           nameWithOwner
           description
           url
+          isPrivate
           isFork
           stargazerCount
           forkCount

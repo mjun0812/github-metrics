@@ -128,10 +128,10 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	skipped := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_notable_skipped")
 	filter := stringInput(pc.Inputs, "plugin_notable_filter")
 	limit := notableLimit(pc.Inputs)
-	// repositories_skip_private (#656) is a cross-plugin filter;
 	// repositoriesContributedTo is fetched here (not via the provider
-	// repo list), so the node-level isPrivate check happens locally.
-	skipPrivate := pluginutil.Truthy(pc.Inputs["repositories_skip_private"])
+	// repo list) and only lists contributions, so hide and exclude both
+	// drop private nodes locally.
+	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
 
 	nodes, truncated, err := fetchNotableRepos(ctx, pc.GraphQL, login, types, &self)
 	if err != nil {
@@ -145,7 +145,7 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		// operators can distinguish a complete list from a page-capped one.
 		pc.Data.AppendError(fmt.Errorf("notable: contributions beyond %d repositories unavailable (page cap reached)", notableMaxPages*notablePageSize))
 	}
-	base.List = collectNotable(nodes, indepth, from, useHandle, skipped, filter, limit, skipPrivate)
+	base.List = collectNotable(nodes, indepth, from, useHandle, skipped, filter, limit, hidePrivate)
 	return base, nil
 }
 
@@ -194,7 +194,7 @@ func collectNotable(
 	skipped pluginutil.RepoSet,
 	filter string,
 	limit int,
-	skipPrivate bool,
+	hidePrivate bool,
 ) []NotableContrib {
 	// Aggregate by chip key (owner segment by default, full handle when
 	// plugin_notable_repositories is enabled), mirroring upstream's
@@ -207,8 +207,7 @@ func collectNotable(
 		if node == nil {
 			continue
 		}
-		// repositories_skip_private: drop private contributions entirely.
-		if skipPrivate && node.IsPrivate {
+		if hidePrivate && node.IsPrivate {
 			continue
 		}
 		// from filter: all / organization / user via isInOrganization.

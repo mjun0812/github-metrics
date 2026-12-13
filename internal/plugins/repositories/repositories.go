@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -82,6 +83,9 @@ type inputs struct {
 	// means "auto-pick from owner-affiliated repos" (Go extension).
 	featured []string
 	limit    int
+	// hidePrivate leaves private repositories out of every section
+	// unless repositories_private is show.
+	hidePrivate bool
 }
 
 func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
@@ -125,6 +129,9 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		if in.skipped.Has(r.NameWithOwner) {
 			continue
 		}
+		if in.hidePrivate && r.IsPrivate() {
+			continue
+		}
 		filtered = append(filtered, r)
 	}
 
@@ -159,12 +166,15 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 				pc.Data.AppendError(xerrors.NewRetryableError(perr))
 				res.Pinned = nil
 			} else {
+				if in.hidePrivate {
+					pinned = slices.DeleteFunc(pinned, plugins.Repository.IsPrivate)
+				}
 				res.Pinned = pinned
 			}
 		}
 	}
 	if in.starred {
-		res.Starred = resolveStarred(ctx, pc, featured, in.limit)
+		res.Starred = resolveStarred(ctx, pc, featured, in.limit, in.hidePrivate)
 	}
 	return res, nil
 }
@@ -182,7 +192,7 @@ const starredFetchTimeout = 30 * time.Second
 //  2. REST nil but login present → fall back to the M4 baseline placeholder
 //     (Featured copy) for test paths and no-token CLI invocations.
 //  3. Login empty → return an empty slice (no network call).
-func resolveStarred(ctx context.Context, pc *plugins.PluginContext, featured []plugins.Repository, limit int) []plugins.Repository {
+func resolveStarred(ctx context.Context, pc *plugins.PluginContext, featured []plugins.Repository, limit int, hidePrivate bool) []plugins.Repository {
 	login := ""
 	if u := resolveUserFromProvider(ctx, pc); u != nil {
 		login = u.Login
@@ -199,7 +209,7 @@ func resolveStarred(ctx context.Context, pc *plugins.PluginContext, featured []p
 
 	reqCtx, cancel := context.WithTimeout(ctx, starredFetchTimeout)
 	defer cancel()
-	starred, err := fetchStarred(reqCtx, pc.REST, login, limit)
+	starred, err := fetchStarred(reqCtx, pc.REST, login, limit, hidePrivate)
 	if err != nil {
 		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("repositories.starred: %w", err)))
 		return nil
@@ -235,10 +245,11 @@ type rawStarredRepo struct {
 }
 
 // fetchStarred calls the REST starred endpoint and returns the mapped
-// repository slice, truncated to limit. Returns an error when the
+// repository slice, without private repositories when hidePrivate is
+// set, truncated to limit. Returns an error when the
 // transport fails or the response status is non-2xx; the caller wraps
 // it in a *RetryableError before recording.
-func fetchStarred(ctx context.Context, rest starredREST, login string, limit int) ([]plugins.Repository, error) {
+func fetchStarred(ctx context.Context, rest starredREST, login string, limit int, hidePrivate bool) ([]plugins.Repository, error) {
 	const perPage = 100
 	path := fmt.Sprintf("/users/%s/starred?per_page=%d&sort=created&direction=desc", login, perPage)
 	body, resp, err := rest.Get(ctx, path, nil)
@@ -254,6 +265,9 @@ func fetchStarred(ctx context.Context, rest starredREST, login string, limit int
 	var raw []rawStarredRepo
 	if err := json.Unmarshal(body, &raw); err != nil {
 		return nil, fmt.Errorf("decode %s: %w", path, err)
+	}
+	if hidePrivate {
+		raw = slices.DeleteFunc(raw, func(r rawStarredRepo) bool { return r.Private })
 	}
 	if limit > 0 && len(raw) > limit {
 		raw = raw[:limit]
@@ -382,6 +396,7 @@ func parseInputs(in map[string]any) inputs {
 		out.affiliations[strings.ToUpper(s)] = struct{}{}
 	}
 	out.featured = pluginutil.ReadCSV(in, "plugin_repositories_featured")
+	out.hidePrivate = pluginutil.HidePrivate(in)
 	if v, ok := pluginutil.ReadInt(in, "plugin_repositories_batch"); ok {
 		out.limit = v
 	}

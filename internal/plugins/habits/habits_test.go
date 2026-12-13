@@ -576,3 +576,44 @@ func TestRun_FromBoundsEvents(t *testing.T) {
 		}
 	}
 }
+
+// TestRun_PrivateCommitErrorName asserts a failed commit fetch for a
+// private push names its repository only when repositories_private is
+// show.
+func TestRun_PrivateCommitErrorName(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode     string
+		showName bool
+	}{
+		{"", false},
+		{"exclude", false},
+		{"show", true},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			events := eventfeed.Feed(eventfeed.Event{
+				Type: "PushEvent", Repo: eventfeed.Repo{Name: "octocat/secret"}, CreatedAt: time.Now().UTC(), Public: false,
+				Payload: &eventfeed.Payload{Commits: []eventfeed.Commit{{SHA: "abc123"}}},
+			})
+			inputs := map[string]any{}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			pc := pcWithRoutes(t, map[string]string{"/users/octocat/events*": events}, inputs)
+			if _, err := habits.Plugin.Run(context.Background(), pc); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			errs := pc.Data.SnapshotErrors()
+			if len(errs) != 1 {
+				t.Fatalf("Data.Errors = %v, want the one failed commit", errs)
+			}
+			if got := strings.Contains(errs[0].Error(), "octocat/secret"); got != tc.showName {
+				t.Errorf("error names octocat/secret = %v, want %v: %v", got, tc.showName, errs[0])
+			}
+			if !tc.showName && !strings.Contains(errs[0].Error(), "private repository") {
+				t.Errorf("error = %v, want it to say private repository", errs[0])
+			}
+		})
+	}
+}

@@ -126,6 +126,9 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	repos := slices.DeleteFunc(slices.Clone(resolveRepositories(ctx, pc)), func(r plugins.Repository) bool {
 		return skipped.Has(r.NameWithOwner)
 	})
+	// A private repository's views count toward Total either way but get
+	// their own row only when repositories_private is show.
+	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
 	views := make(map[string]TrafficView, len(repos))
 	var total TrafficView
 	var mu sync.Mutex
@@ -190,7 +193,9 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 				return nil //nolint:nilerr // intentional: decode failure → drop one repo
 			}
 			mu.Lock()
-			views[repo.NameWithOwner] = TrafficView(raw)
+			if !hidePrivate || !repo.IsPrivate() {
+				views[repo.NameWithOwner] = TrafficView(raw)
+			}
 			total.Count += raw.Count
 			total.Uniques += raw.Uniques
 			mu.Unlock()

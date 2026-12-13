@@ -135,6 +135,11 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		tmpl = t
 	}
 
+	privateMode, modeErr := pluginutil.ReadPrivateMode(req.Inputs)
+	if modeErr != nil {
+		return nil, xerrors.NewInputError("repositories_private", modeErr)
+	}
+
 	data := plugins.NewData()
 	if req.Account != "" {
 		data.Account = req.Account
@@ -175,10 +180,10 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		deps.REST,
 		deps.Logger,
 		dataprovider.Options{
-			// repositories_skip_private (#656) is a cross-plugin filter
-			// honoured by the account-wide paging fetch in fetch.go.
-			// Repo-mode (synthesizeRepoResult) bypasses it.
-			SkipPrivate:  pluginutil.TruthyInput(inputs, "repositories_skip_private"),
+			// Only exclude drops private repositories from the totals; the
+			// other modes count them and leave hiding their names to the
+			// plugins that list them.
+			SkipPrivate:  privateMode == pluginutil.PrivateExclude,
 			IncludeForks: pluginutil.TruthyInput(inputs, "repositories_forks"),
 		},
 	)

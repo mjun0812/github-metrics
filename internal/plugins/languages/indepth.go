@@ -60,6 +60,10 @@ type IndepthResult struct {
 	Other     plugins.LanguageStat   `json:"other,omitempty"`
 	Analyzed  []string               `json:"analyzed"`
 	Errors    []string               `json:"errors,omitempty"`
+	// AnalyzedCount counts every analyzed repository, including the
+	// private ones Analyzed leaves out unless repositories_private is
+	// show, for the card's "N analyzed repositories".
+	AnalyzedCount int `json:"-"`
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
@@ -166,6 +170,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	}
 
 	cln := pickIndepthCloner(pc.Inputs)
+	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
 
 	overall, overallCancel := context.WithTimeout(ctx, in.timeoutTotal)
 	defer overallCancel()
@@ -177,6 +182,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		perRepo  = map[string]LanguageBytes{}
 		errs     []string
 		analyzed []string
+		count    int
 	)
 
 	g, gctx := errgroup.WithContext(overall)
@@ -184,6 +190,16 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 
 	for _, repo := range repos {
 		repo := repo
+		hideName := hidePrivate && repo.IsPrivate()
+		recordError := func(step string, err error) {
+			msg := fmt.Sprintf("%s: %s: %v", repo.NameWithOwner, step, err)
+			if hideName {
+				msg = pluginutil.RedactRepoName(msg, repo.NameWithOwner)
+			}
+			mu.Lock()
+			errs = append(errs, msg)
+			mu.Unlock()
+		}
 		g.Go(func() error {
 			// Honor the overall deadline.
 			select {
@@ -194,9 +210,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 
 			tmp, err := os.MkdirTemp("", "metrics-indepth-")
 			if err != nil {
-				mu.Lock()
-				errs = append(errs, fmt.Sprintf("%s: mkdir: %v", repo.NameWithOwner, err))
-				mu.Unlock()
+				recordError("mkdir", err)
 				return nil
 			}
 			defer func() { _ = os.RemoveAll(tmp) }()
@@ -211,29 +225,28 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			cloneURL := repoCloneURL(repo)
 			cloneDir, err := cln.Clone(repoCtx, tmp, cloneURL)
 			if err != nil {
-				mu.Lock()
-				errs = append(errs, fmt.Sprintf("%s: clone: %v", repo.NameWithOwner, err))
-				mu.Unlock()
+				recordError("clone", err)
 				return nil
 			}
 
 			langs, err := analyzeRepository(repoCtx, cloneDir)
 			if err != nil {
-				mu.Lock()
-				errs = append(errs, fmt.Sprintf("%s: analyze: %v", repo.NameWithOwner, err))
-				mu.Unlock()
+				recordError("analyze", err)
 				return nil
 			}
 
 			mu.Lock()
-			perRepo[repo.NameWithOwner] = langs
 			for lang, n := range langs.Bytes {
 				bytesSum[lang] += n
 			}
 			for lang, n := range langs.Lines {
 				linesSum[lang] += n
 			}
-			analyzed = append(analyzed, repo.NameWithOwner)
+			count++
+			if !hideName {
+				perRepo[repo.NameWithOwner] = langs
+				analyzed = append(analyzed, repo.NameWithOwner)
+			}
 			mu.Unlock()
 			return nil
 		})
@@ -256,12 +269,13 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	bytesSum = aliasTotals(bytesSum, langIn.aliases)
 	linesSum = aliasTotals(linesSum, langIn.aliases)
 	return &IndepthResult{
-		Repositories: perRepo,
-		Total:        LanguageBytes{Bytes: bytesSum, Lines: linesSum},
-		Favorites:    favorites,
-		Other:        other,
-		Analyzed:     analyzed,
-		Errors:       errs,
+		Repositories:  perRepo,
+		Total:         LanguageBytes{Bytes: bytesSum, Lines: linesSum},
+		Favorites:     favorites,
+		Other:         other,
+		Analyzed:      analyzed,
+		Errors:        errs,
+		AnalyzedCount: count,
 	}, nil
 }
 

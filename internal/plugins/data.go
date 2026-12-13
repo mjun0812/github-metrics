@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 )
@@ -356,6 +357,11 @@ type Repository struct {
 	// achievements) aggregate across all repositories.
 	Languages []LanguageStat
 }
+
+// IsPrivate reports whether the repository is private. Visibility is
+// lowercase from the account list and the REST starred list but
+// uppercase from the pinned items query, and empty when unknown.
+func (r Repository) IsPrivate() bool { return strings.EqualFold(r.Visibility, "private") }
 
 // RepositoryLicense is the per-repository license summary surfaced by
 // the repositories plugin card (#466). It mirrors the GitHub GraphQL

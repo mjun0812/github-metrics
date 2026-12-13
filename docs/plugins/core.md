@@ -56,7 +56,7 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | `quota_required_graphql` | Minimum GitHub GraphQL API requests quota required to run | `200` | no | number |
 | `quota_required_search` | Minimum GitHub Search API requests quota required to run | `0` | no | number |
 | `notice_releases` | Notice about new releases of metrics | `yes` | no | boolean |
-| `repositories_skip_private` | Exclude private repositories from every plugin's view (cross-plugin filter). | `no` | no | boolean |
+| `repositories_private` | How plugins treat private repositories: `show`, `hide` (count but do not name) or `exclude` (neither count nor name) | `hide` | no | string |
 | `repositories_skipped` | Default skipped repositories | `` | no | array |
 | `users_ignored` | Default ignored users | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
 | `use_prebuilt_image` | Use pre-built docker image from [GitHub container registry](https://github.com/lowlighter/metrics/pkgs/container/metrics) | `yes` | no | boolean |

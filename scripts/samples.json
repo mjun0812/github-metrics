@@ -7,7 +7,7 @@
   {
     "name": "plugin-activity",
     "mode": "user",
-    "extra": "--template classic --plugin plugin_activity=yes --skip-private-repo"
+    "extra": "--template classic --plugin plugin_activity=yes --plugin repositories_private=exclude"
   },
   {
     "name": "plugin-calendar",
@@ -32,7 +32,7 @@
   {
     "name": "plugin-notable",
     "mode": "user",
-    "extra": "--template classic --plugin plugin_notable=yes --skip-private-repo"
+    "extra": "--template classic --plugin plugin_notable=yes --plugin repositories_private=exclude"
   },
   {
     "name": "plugin-people",
@@ -82,7 +82,7 @@
   {
     "name": "plugin-traffic",
     "mode": "user",
-    "extra": "--template classic --plugin chrome_repositories=yes --plugin plugin_traffic=yes --skip-private-repo"
+    "extra": "--template classic --plugin chrome_repositories=yes --plugin plugin_traffic=yes --plugin repositories_private=exclude"
   },
   {
     "name": "plugin-languages",
@@ -107,7 +107,7 @@
   {
     "name": "plugin-notable-indepth",
     "mode": "user",
-    "extra": "--template classic --plugin plugin_notable=yes --plugin plugin_notable_indepth=yes --plugin plugin_notable_repositories=yes --skip-private-repo"
+    "extra": "--template classic --plugin plugin_notable=yes --plugin plugin_notable_indepth=yes --plugin plugin_notable_repositories=yes --plugin repositories_private=exclude"
   },
   {
     "name": "plugin-languages-details",

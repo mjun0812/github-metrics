@@ -387,7 +387,7 @@ func TestRun_PullRequestStats_FallbackFailsGracefully(t *testing.T) {
 }
 
 // TestRun_VisibilityFilter asserts visibility="private" drops public
-// events.
+// events when repositories_private is show.
 func TestRun_VisibilityFilter(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
@@ -402,6 +402,7 @@ func TestRun_VisibilityFilter(t *testing.T) {
 	)
 	pc := newPC(t, mux, map[string]any{
 		"plugin_activity_visibility": "private",
+		"repositories_private":       "show",
 	})
 	out, _ := activity.Plugin.Run(context.Background(), pc)
 	r := out.(*activity.Result)
@@ -638,11 +639,9 @@ func TestRun_FilterUnknownErrors(t *testing.T) {
 }
 
 // TestRun_VisibilityDefaultIncludesPrivate pins the absent-input
-// default to "all" (assets/plugins/activity/metadata.yml): private
-// events the token can see must be surfaced without an explicit
-// plugin_activity_visibility input. Regression guard for the
-// hardcoded "public" default that hid every private event (found via
-// the #465 DOM-contract failure on the regenerated doc samples).
+// default to "all" (assets/plugins/activity/metadata.yml): with
+// repositories_private: show, private events the token can see must be
+// surfaced without an explicit plugin_activity_visibility input.
 func TestRun_VisibilityDefaultIncludesPrivate(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
@@ -655,7 +654,7 @@ func TestRun_VisibilityDefaultIncludesPrivate(t *testing.T) {
 			ev("PushEvent", "octocat/priv", now.Add(-2*time.Hour), false),
 		),
 	)
-	pc := newPC(t, mux, nil)
+	pc := newPC(t, mux, map[string]any{"repositories_private": "show"})
 	out, _ := activity.Plugin.Run(context.Background(), pc)
 	r := out.(*activity.Result)
 	if len(r.Events) != 2 {
@@ -663,31 +662,34 @@ func TestRun_VisibilityDefaultIncludesPrivate(t *testing.T) {
 	}
 }
 
-// TestRun_SkipPrivateForcesPublicVisibility asserts the cross-plugin
-// repositories_skip_private input (#656) hides private events even
-// though the default visibility is "all".
-func TestRun_SkipPrivateForcesPublicVisibility(t *testing.T) {
+// TestRun_PrivateEvents asserts private events are listed only when
+// repositories_private is show; otherwise they drop even though
+// plugin_activity_visibility asks for all events.
+func TestRun_PrivateEvents(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := mocks.NewRESTMux(t)
-	mux.OnBody(
-		"/users/octocat/events",
-		http.StatusOK,
-		eventsBody(
-			ev("PushEvent", "octocat/pub", now.Add(-1*time.Hour), true),
-			ev("PushEvent", "octocat/priv", now.Add(-2*time.Hour), false),
-		),
-	)
-	pc := newPC(t, mux, map[string]any{
-		"repositories_skip_private": "yes",
-	})
-	out, _ := activity.Plugin.Run(context.Background(), pc)
-	r := out.(*activity.Result)
-	if len(r.Events) != 1 {
-		t.Fatalf("Events len = %d, want 1 (public only); %+v", len(r.Events), r.Events)
-	}
-	if r.Events[0].Repo != "octocat/pub" {
-		t.Errorf("expected public repo only; got %s", r.Events[0].Repo)
+	for _, tc := range []struct {
+		mode string
+		want string
+	}{
+		{"", "octocat/pub"},
+		{"exclude", "octocat/pub"},
+		{"show", "octocat/pub,octocat/priv"},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			inputs := map[string]any{"plugin_activity_visibility": "all"}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			got := runRepos(t, inputs,
+				ev("PushEvent", "octocat/pub", now.Add(-1*time.Hour), true),
+				ev("PushEvent", "octocat/priv", now.Add(-2*time.Hour), false),
+			)
+			if strings.Join(got, ",") != tc.want {
+				t.Errorf("repos = %v, want %s", got, tc.want)
+			}
+		})
 	}
 }
 

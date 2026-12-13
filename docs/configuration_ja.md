@@ -36,26 +36,25 @@
 
 > `chrome_*` の「chrome」は **カードの枠 (UI 用語)** で、ブラウザとは無関係。`lowlighter/metrics` の `base=<csv>` / `plugin_base_<section>` 形式は v3.0 (#649 / #652) で廃止され、受理されない。
 
-その他の主要な core 入力 (`assets/plugins/core/metadata.yml`): `token` (GitHub PAT), `user`, `repo`, `template`, `filename`, `output_dir`, `combined`, `output_action` (commit / pull-request), `output_condition` (`data-changed` 等), `committer_*`, `repositories_skip_private`, `optimize`, `debug_flags`, `github_api_rest` / `github_api_graphql` (GitHub Enterprise 用エンドポイント)。
+その他の主要な core 入力 (`assets/plugins/core/metadata.yml`): `token` (GitHub PAT), `user`, `repo`, `template`, `filename`, `output_dir`, `combined`, `output_action` (commit / pull-request), `output_condition` (`data-changed` 等), `committer_*`, `repositories_private` (`show` / `hide` / `exclude`), `optimize`, `debug_flags`, `github_api_rest` / `github_api_graphql` (GitHub Enterprise 用エンドポイント)。
 
 ## 3. CLI フラグ
 
 `internal/action/cli.go` (`ParseFlags`) が受け付けるフラグ:
 
-| フラグ                          | 対応する入力                | 備考                                          |
-| ------------------------------- | --------------------------- | --------------------------------------------- |
-| `--user <login>`                | `user`                      |                                               |
-| `--template <name>`             | `template`                  | 既定 `classic`                                |
-| `--repo <name>`                 | `repo`                      | `--template=repository` で必須                |
-| `--plugin key=value`            | 任意の入力                  | 繰り返し可。最も強い上書き                    |
-| `--output svg\|png\|jpeg\|json` | `config_output`             | 既定 `svg`                                    |
-| `--filename <path>`             | `filename`                  | `-` で stdout。指定すると `--combined` を含意 |
-| `--output-dir <dir>`            | `output_dir`                | プラグイン別 SVG 出力 (既定モード)            |
-| `--combined`                    | `combined`                  | 単一 SVG モード                               |
-| `--skip-private-repo`           | `repositories_skip_private` | 全プラグインでプライベートリポジトリを除外    |
-| `--config <path>.yaml`          | ([§4](#4---config-yaml))    |                                               |
-| `--dryrun`                      | `dryrun`                    | commit / PR の副作用を抑止                    |
-| `--no-env`                      | —                           | env レイヤを無視                              |
+| フラグ                          | 対応する入力             | 備考                                          |
+| ------------------------------- | ------------------------ | --------------------------------------------- |
+| `--user <login>`                | `user`                   |                                               |
+| `--template <name>`             | `template`               | 既定 `classic`                                |
+| `--repo <name>`                 | `repo`                   | `--template=repository` で必須                |
+| `--plugin key=value`            | 任意の入力               | 繰り返し可。最も強い上書き                    |
+| `--output svg\|png\|jpeg\|json` | `config_output`          | 既定 `svg`                                    |
+| `--filename <path>`             | `filename`               | `-` で stdout。指定すると `--combined` を含意 |
+| `--output-dir <dir>`            | `output_dir`             | プラグイン別 SVG 出力 (既定モード)            |
+| `--combined`                    | `combined`               | 単一 SVG モード                               |
+| `--config <path>.yaml`          | ([§4](#4---config-yaml)) |                                               |
+| `--dryrun`                      | `dryrun`                 | commit / PR の副作用を抑止                    |
+| `--no-env`                      | —                        | env レイヤを無視                              |
 
 ユーザーが明示的に渡したフラグ (`fs.Visit`) のみが env 値を上書きする。例えば `INPUT_TOKEN=secret metrics-cli --dryrun` では `INPUT_TOKEN` はそのまま残る。
 
