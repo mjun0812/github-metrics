@@ -3162,6 +3162,7 @@ type UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEd
 	NameWithOwner   string                                                                                                                                              `json:"nameWithOwner"`
 	Description     *string                                                                                                                                             `json:"description"`
 	Url             string                                                                                                                                              `json:"url"`
+	IsPrivate       bool                                                                                                                                                `json:"isPrivate"`
 	IsFork          bool                                                                                                                                                `json:"isFork"`
 	StargazerCount  int                                                                                                                                                 `json:"stargazerCount"`
 	ForkCount       int                                                                                                                                                 `json:"forkCount"`
@@ -3184,6 +3185,11 @@ func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnecti
 // GetUrl returns UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository.Url, and is useful for accessing the field via an interface.
 func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository) GetUrl() string {
 	return v.Url
+}
+
+// GetIsPrivate returns UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository) GetIsPrivate() bool {
+	return v.IsPrivate
 }
 
 // GetIsFork returns UserStarredRepositoriesUserStarredRepositoriesStarredRepositoryConnectionEdgesStarredRepositoryEdgeNodeRepository.IsFork, and is useful for accessing the field via an interface.
@@ -6015,6 +6021,7 @@ query UserStarredRepositories ($login: String!, $first: Int!) {
 					nameWithOwner
 					description
 					url
+					isPrivate
 					isFork
 					stargazerCount
 					forkCount

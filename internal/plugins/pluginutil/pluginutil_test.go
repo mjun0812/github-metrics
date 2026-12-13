@@ -237,3 +237,53 @@ func TestReadIgnoredUsers(t *testing.T) {
 		})
 	}
 }
+
+func TestReadPrivateMode(t *testing.T) {
+	cases := []struct {
+		name    string
+		in      map[string]any
+		want    pluginutil.PrivateMode
+		wantErr bool
+	}{
+		{"absent", map[string]any{}, pluginutil.PrivateHide, false},
+		{"empty", map[string]any{"repositories_private": ""}, pluginutil.PrivateHide, false},
+		{"show", map[string]any{"repositories_private": "show"}, pluginutil.PrivateShow, false},
+		{"upper-case hide", map[string]any{"repositories_private": "HIDE"}, pluginutil.PrivateHide, false},
+		{"padded exclude", map[string]any{"repositories_private": " exclude "}, pluginutil.PrivateExclude, false},
+		{"unknown", map[string]any{"repositories_private": "bogus"}, "", true},
+		{"not a string", map[string]any{"repositories_private": true}, "", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := pluginutil.ReadPrivateMode(tc.in)
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("ReadPrivateMode = %q, want an error", got)
+				}
+				return
+			}
+			if err != nil || got != tc.want {
+				t.Errorf("ReadPrivateMode = (%q, %v), want (%q, nil)", got, err, tc.want)
+			}
+		})
+	}
+}
+
+func TestHidePrivate(t *testing.T) {
+	for value, want := range map[string]bool{"": true, "show": false, "Show": false, "hide": true, "exclude": true, "bogus": true} {
+		if got := pluginutil.HidePrivate(map[string]any{"repositories_private": value}); got != want {
+			t.Errorf("HidePrivate(%q) = %v, want %v", value, got, want)
+		}
+	}
+	if !pluginutil.HidePrivate(map[string]any{}) {
+		t.Error("HidePrivate without repositories_private = false, want true")
+	}
+}
+
+func TestRedactRepoName(t *testing.T) {
+	msg := `habits: push octocat/secret: httpx: GET http://mock.localhost/repos/octocat/secret/compare/a...b: boom`
+	want := `habits: push private repository: httpx: GET http://mock.localhost/repos/private repository/compare/a...b: boom`
+	if got := pluginutil.RedactRepoName(msg, "octocat/secret"); got != want {
+		t.Errorf("RedactRepoName = %q, want %q", got, want)
+	}
+}

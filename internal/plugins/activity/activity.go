@@ -129,11 +129,11 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if err != nil {
 		return nil, err
 	}
-	// repositories_skip_private (#656) is a cross-plugin filter, but the
-	// activity feed is event-based (not fed by the provider repo list),
-	// so the dataprovider-level filter cannot cover it. Forcing
-	// visibility=public keeps private repo names out of the timeline.
-	if pluginutil.Truthy(pc.Inputs["repositories_skip_private"]) {
+	// The activity feed is event-based (not fed by the provider repo
+	// list) and only lists events, so hide and exclude both force
+	// visibility=public to keep private repo names out of the timeline;
+	// plugin_activity_visibility applies only under show.
+	if pluginutil.HidePrivate(pc.Inputs) {
 		in.visibility = showPublic
 	}
 	// plugin_activity_days 0 lists events of any age. The zero cutoff

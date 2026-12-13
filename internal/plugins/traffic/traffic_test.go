@@ -272,3 +272,44 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 		t.Errorf("REST calls = %d, want 0", n)
 	}
 }
+
+// TestRun_PrivateRepositoryViews asserts a private repository's views
+// count toward Total either way but get their own Views row only when
+// repositories_private is show.
+func TestRun_PrivateRepositoryViews(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode    string
+		wantRow bool
+	}{
+		{"", false},
+		{"show", true},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			mux := scopeMux("repo")
+			mux.SetJSON("GET", "/repos/octocat/alpha/traffic/views", `{"count":100,"uniques":40}`)
+			mux.SetJSON("GET", "/repos/octocat/secret/traffic/views", `{"count":50,"uniques":20}`)
+			data := plugins.NewData()
+			data.Computed.RepositoryList = []plugins.Repository{
+				{NameWithOwner: "octocat/alpha", Visibility: "public"},
+				{NameWithOwner: "octocat/secret", Visibility: "private"},
+			}
+			inputs := map[string]any{"plugin_traffic": true}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			out, _ := traffic.Plugin.Run(context.Background(), &plugins.PluginContext{Data: data, Inputs: inputs, REST: newREST(t, mux)})
+			r := out.(*traffic.Result)
+			if _, ok := r.Views["octocat/secret"]; ok != tc.wantRow {
+				t.Errorf("Views has octocat/secret = %v, want %v (Views = %v)", ok, tc.wantRow, r.Views)
+			}
+			if _, ok := r.Views["octocat/alpha"]; !ok {
+				t.Errorf("Views = %v, want the public octocat/alpha row", r.Views)
+			}
+			if want := (traffic.TrafficView{Count: 150, Uniques: 60}); r.Total != want {
+				t.Errorf("Total = %+v, want %+v", r.Total, want)
+			}
+		})
+	}
+}

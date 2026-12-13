@@ -99,12 +99,16 @@ func (p *starsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, 
 		return &Result{List: []StarredRepo{}, Limit: limit}, nil
 	}
 
+	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
 	list := make([]StarredRepo, 0, len(resp.User.StarredRepositories.Edges))
 	for _, edge := range resp.User.StarredRepositories.Edges {
 		if edge == nil || edge.Node == nil {
 			continue
 		}
 		node := edge.Node
+		if hidePrivate && node.IsPrivate {
+			continue
+		}
 		desc := ""
 		if node.Description != nil {
 			desc = *node.Description

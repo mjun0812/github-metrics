@@ -52,6 +52,8 @@ inputs:
       - `all`: public and private events
       - `public`: public events only
       - `private`: private events only
+
+      Only applies with [`repositories_private: show`](core.md#repositories_private); otherwise private events are always dropped
     type: string
     default: all
     values:

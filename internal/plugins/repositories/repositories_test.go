@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -380,5 +381,88 @@ func TestRun_ForksFromAllRepositories(t *testing.T) {
 		if got := slices.Contains(nameList(out.(*repositories.Result).Featured), "octocat/delta"); got != forks {
 			t.Errorf("plugin_repositories_forks=%v: fork featured = %v", forks, got)
 		}
+	}
+}
+
+// reposWithPrivate is octocatRepos plus the private octocat/secret, the
+// most starred of them.
+func reposWithPrivate() []plugins.Repository {
+	return append(octocatRepos(), plugins.Repository{
+		NameWithOwner: "octocat/secret", URL: "https://github.com/octocat/secret", Visibility: "private", Stars: 500,
+	})
+}
+
+// TestRun_PrivateSections asserts a private repository from the account
+// list reaches Featured, Starred and Random only when
+// repositories_private is show, even when plugin_repositories_featured
+// names it.
+func TestRun_PrivateSections(t *testing.T) {
+	t.Parallel()
+	sections := []struct {
+		name   string
+		inputs map[string]any
+		pick   func(*repositories.Result) []plugins.Repository
+	}{
+		{"featured", map[string]any{}, func(r *repositories.Result) []plugins.Repository { return r.Featured }},
+		{"featured by name", map[string]any{"plugin_repositories_featured": "octocat/secret, octocat/alpha"}, func(r *repositories.Result) []plugins.Repository { return r.Featured }},
+		{"starred", map[string]any{"plugin_repositories_starred": 10}, func(r *repositories.Result) []plugins.Repository { return r.Starred }},
+		{"random", map[string]any{"plugin_repositories_random": 10}, func(r *repositories.Result) []plugins.Repository { return r.Random }},
+	}
+	for _, mode := range []string{"", "hide", "exclude", "show"} {
+		for _, section := range sections {
+			t.Run(section.name+"/mode="+mode, func(t *testing.T) {
+				t.Parallel()
+				inputs := maps.Clone(section.inputs)
+				if mode != "" {
+					inputs["repositories_private"] = mode
+				}
+				names := nameList(section.pick(run(t, reposWithPrivate(), inputs)))
+				if got, want := slices.Contains(names, "octocat/secret"), mode == "show"; got != want {
+					t.Errorf("octocat/secret listed = %v, want %v (%v)", got, want, names)
+				}
+				if !slices.Contains(names, "octocat/alpha") {
+					t.Errorf("%v, want the public octocat/alpha kept", names)
+				}
+			})
+		}
+	}
+}
+
+const pinnedWithPrivate = `{"data":{"viewer":{"pinnedItems":{"totalCount":2,"nodes":[
+	{"__typename":"Repository","nameWithOwner":"octocat/secret","description":null,"url":"https://github.com/octocat/secret","isPrivate":true,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
+	{"__typename":"Repository","nameWithOwner":"octocat/alpha","description":"public","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":100,"forkCount":10,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null}
+]}}}}`
+
+// TestRun_PrivatePinned asserts a private pinned repository is listed
+// only when repositories_private is show.
+func TestRun_PrivatePinned(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode string
+		want []string
+	}{
+		{"", []string{"octocat/alpha"}},
+		{"exclude", []string{"octocat/alpha"}},
+		{"show", []string{"octocat/secret", "octocat/alpha"}},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			gql := mocks.NewGraphQLMux(t)
+			gql.OnBody("ViewerPinnedItems", http.StatusOK, pinnedWithPrivate)
+			data := plugins.NewData()
+			data.Computed.RepositoryList = octocatRepos()
+			inputs := map[string]any{"user": "octocat", "plugin_repositories": true, "plugin_repositories_pinned": true}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(inputs), mocks.WithData(data))
+			out, err := repositories.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if got := nameList(out.(*repositories.Result).Pinned); !slices.Equal(got, tc.want) {
+				t.Errorf("Pinned = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

@@ -274,13 +274,14 @@ echo "== 16 per-plugin single-panel renders (languages handled separately) =="
 # merges into (see docs/plugins/traffic.md).
 for slug in "${PLUGINS[@]}"; do
 	if [[ "${slug}" == "traffic" ]]; then
-		# --skip-private-repo: the #678 per-repo breakdown would otherwise
-		# publish private repository names in the committed sample.
+		# repositories_private=exclude: the #678 per-repo breakdown would
+		# otherwise publish private repository names in the committed
+		# sample, and exclude keeps their views out of the total too.
 		render_one "plugin-${slug}" \
 			--template classic \
 			--plugin "chrome_repositories=yes" \
 			--plugin "plugin_${slug}=yes" \
-			--skip-private-repo
+			--plugin "repositories_private=exclude"
 	elif [[ "${slug}" == "habits" ]]; then
 		# Charts are off by default; the sample shows them, as the
 		# usage snippet in docs/plugins/habits.md does.

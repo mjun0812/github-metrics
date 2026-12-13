@@ -79,6 +79,9 @@ type inputs struct {
 	// means "auto-pick from owner-affiliated repos" (Go extension).
 	featured []string
 	limit    int
+	// hidePrivate leaves private repositories out of every section
+	// unless repositories_private is show.
+	hidePrivate bool
 }
 
 func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
@@ -122,6 +125,9 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		if in.skipped.Has(r.NameWithOwner) {
 			continue
 		}
+		if in.hidePrivate && r.IsPrivate() {
+			continue
+		}
 		filtered = append(filtered, r)
 	}
 
@@ -159,13 +165,16 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 				pc.Data.AppendError(xerrors.NewRetryableError(perr))
 				res.Pinned = nil
 			} else {
+				if in.hidePrivate {
+					pinned = slices.DeleteFunc(pinned, plugins.Repository.IsPrivate)
+				}
 				res.Pinned = pinned
 				markProcessed(processed, pinned)
 			}
 		}
 	}
 	if in.starred > 0 {
-		res.Starred = pickStarred(repos, in.starred, in.includeForks, processed)
+		res.Starred = pickStarred(repos, in.starred, in.includeForks, in.hidePrivate, processed)
 	}
 	if in.random > 0 {
 		shuffled := slices.Clone(filtered)
@@ -185,15 +194,17 @@ const starredCandidatesExtra = 10
 const starredCandidatesMax = 100
 
 // pickStarred returns up to count of the user's repositories with the
-// most stars, forks included only when includeForks is set, skipping
-// those in processed. Like upstream it considers only the
-// min(count+10, 100) repositories with the most stars.
-func pickStarred(repos []plugins.Repository, count int, includeForks bool, processed map[string]struct{}) []plugins.Repository {
+// most stars, forks included only when includeForks is set and private
+// repositories left out when hidePrivate is set, skipping those in
+// processed. Like upstream it considers only the min(count+10, 100)
+// repositories with the most stars.
+func pickStarred(repos []plugins.Repository, count int, includeForks, hidePrivate bool, processed map[string]struct{}) []plugins.Repository {
 	candidates := make([]plugins.Repository, 0, len(repos))
 	for _, repo := range repos {
-		if includeForks || !repo.IsFork {
-			candidates = append(candidates, repo)
+		if (repo.IsFork && !includeForks) || (hidePrivate && repo.IsPrivate()) {
+			continue
 		}
+		candidates = append(candidates, repo)
 	}
 	sortRepositories(candidates, "stars")
 	candidates = candidates[:min(len(candidates), count+starredCandidatesExtra, starredCandidatesMax)]
@@ -308,6 +319,7 @@ func parseInputs(in map[string]any) inputs {
 		out.affiliations[strings.ToUpper(s)] = struct{}{}
 	}
 	out.featured = pluginutil.ReadCSV(in, "plugin_repositories_featured")
+	out.hidePrivate = pluginutil.HidePrivate(in)
 	if v, ok := pluginutil.ReadInt(in, "plugin_repositories_batch"); ok {
 		out.limit = v
 	}

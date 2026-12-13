@@ -154,8 +154,7 @@ func TestRun_Languages(t *testing.T) {
 // TestRun_LimitRepositories — the per-list repositories slice is
 // populated from the navigator and capped by
 // plugin_starlists_limit_repositories. The input is fed as a STRING
-// ("1"), the shape Action mode delivers. repositories_skip_private
-// drops private repos before the cap applies.
+// ("1"), the shape Action mode delivers.
 func TestRun_LimitRepositories(t *testing.T) {
 	t.Parallel()
 	nav := &fakeNavigator{lists: []starlists.Starlist{{
@@ -164,12 +163,11 @@ func TestRun_LimitRepositories(t *testing.T) {
 		URL:   "/stars/octocat/lists/ai",
 		Repositories: []starlists.Repository{
 			{Name: "octocat/pub-a", Description: "first"},
-			{Name: "octocat/priv", Description: "secret", IsPrivate: true},
 			{Name: "octocat/pub-b", Description: "second"},
 		},
 	}}}
 
-	// Cap = 1, private repos kept, unshuffled: expect the first repo only.
+	// Cap = 1, unshuffled: expect the first repo only.
 	pc := newPC(t, nav, map[string]any{
 		"plugin_starlists_limit_repositories":   "1",
 		"plugin_starlists_shuffle_repositories": false,
@@ -191,25 +189,54 @@ func TestRun_LimitRepositories(t *testing.T) {
 	if got[0].Repositories[0].Description != "first" {
 		t.Errorf("Repositories[0].Description = %q, want first", got[0].Repositories[0].Description)
 	}
+}
 
-	// repositories_skip_private drops the private repo, so cap=2 yields
-	// the two public repos (private one excluded, not just truncated).
-	pc2 := newPC(t, nav, map[string]any{
-		"plugin_starlists_limit_repositories": "2",
-		"repositories_skip_private":           true,
-	})
-	out2, err := starlists.Plugin.Run(context.Background(), pc2)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	repos := out2.(*starlists.Result).List[0].Repositories
-	if len(repos) != 2 {
-		t.Fatalf("skip_private Repositories len = %d, want 2", len(repos))
-	}
-	for _, r := range repos {
-		if r.IsPrivate {
-			t.Errorf("private repo %q leaked past repositories_skip_private", r.Name)
-		}
+// TestRun_PrivateRepositories asserts a private repository in a list
+// shows only when repositories_private is show, and that
+// plugin_starlists_limit_repositories caps the repositories left after
+// the private ones are dropped.
+func TestRun_PrivateRepositories(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode string
+		want []string
+	}{
+		{"", []string{"octocat/pub-a", "octocat/pub-b"}},
+		{"exclude", []string{"octocat/pub-a", "octocat/pub-b"}},
+		{"show", []string{"octocat/pub-a", "octocat/priv"}},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			nav := &fakeNavigator{lists: []starlists.Starlist{{
+				Name:  "AI",
+				Count: 3,
+				URL:   "/stars/octocat/lists/ai",
+				Repositories: []starlists.Repository{
+					{Name: "octocat/pub-a", Description: "first"},
+					{Name: "octocat/priv", Description: "secret", IsPrivate: true},
+					{Name: "octocat/pub-b", Description: "second"},
+				},
+			}}}
+			inputs := map[string]any{
+				"plugin_starlists_limit_repositories":   "2",
+				"plugin_starlists_shuffle_repositories": false,
+			}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			out, err := starlists.Plugin.Run(context.Background(), newPC(t, nav, inputs))
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			repos := out.(*starlists.Result).List[0].Repositories
+			got := make([]string, 0, len(repos))
+			for _, repo := range repos {
+				got = append(got, repo.Name)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("Repositories = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 

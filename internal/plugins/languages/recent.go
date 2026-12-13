@@ -214,11 +214,22 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		}
 	}
 
+	// A private push still counts toward the languages but names its
+	// repository in neither Repos nor the fetch errors unless
+	// repositories_private is show.
+	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
 	for _, pe := range pushes {
 		if pe.CreatedAt.Before(cutoff) || in.standard.skipped.Has(pe.Repo.Name) {
 			continue
 		}
-		if _, seen := seenRepos[pe.Repo.Name]; !seen {
+		hideName := hidePrivate && !pe.Public
+		fetchError := func(err error) error {
+			if hideName {
+				return errors.New(pluginutil.RedactRepoName(err.Error(), pe.Repo.Name))
+			}
+			return err
+		}
+		if _, seen := seenRepos[pe.Repo.Name]; !seen && !hideName {
 			seenRepos[pe.Repo.Name] = struct{}{}
 			repos = append(repos, pe.Repo.Name)
 		}
@@ -235,7 +246,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 					// Best-effort: a single commit miss should not abort
 					// the whole walk. Record once on Data.Errors so
 					// callers can see the degraded path.
-					pc.Data.AppendError(fmt.Errorf("languages.recent: commit %s/%s: %w", pe.Repo.Name, sha, err))
+					pc.Data.AppendError(fetchError(fmt.Errorf("languages.recent: commit %s/%s: %w", pe.Repo.Name, sha, err)))
 					continue
 				}
 				commitCount++
@@ -246,8 +257,8 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		files, pushCommits, err := fetchPushFiles(ctx, pc, pe.Repo.Name, pe.BeforeSHA, pe.HeadSHA)
 		if err != nil {
 			// Best-effort: a single push miss should not abort the walk.
-			pc.Data.AppendError(fmt.Errorf("languages.recent: push %s (%s..%s): %w",
-				pe.Repo.Name, shortSHA(pe.BeforeSHA), shortSHA(pe.HeadSHA), err))
+			pc.Data.AppendError(fetchError(fmt.Errorf("languages.recent: push %s (%s..%s): %w",
+				pe.Repo.Name, shortSHA(pe.BeforeSHA), shortSHA(pe.HeadSHA), err)))
 			continue
 		}
 		commitCount += pushCommits

@@ -856,9 +856,9 @@ inputs:
     default: 'no'
     required: false
 
-  repositories_skip_private:
-    description: 'Exclude private repositories from every plugin''s view (cross-plugin filter).'
-    default: 'no'
+  repositories_private:
+    description: 'How plugins treat private repositories: `show`, `hide` (count but do not name) or `exclude` (neither count nor name)'
+    default: 'hide'
     required: false
 
   repositories_skipped:

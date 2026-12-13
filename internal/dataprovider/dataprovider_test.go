@@ -575,8 +575,8 @@ func TestProvider_Forks(t *testing.T) {
 }
 
 // userRepositoriesSkipPrivateFixture is a four-node paging fixture
-// (2 public + 2 private) used by the repositories_skip_private (#656)
-// tests. Each node carries a distinct stargazerCount so the filter's
+// (2 public + 2 private) used by the SkipPrivate
+// (repositories_private: exclude) tests. Each node carries a distinct stargazerCount so the filter's
 // effect on the aggregate (RepositorySummary.Stargazers) is observable
 // and not just a list-length comparison.
 const userRepositoriesSkipPrivateFixture = `{
@@ -652,8 +652,8 @@ const userRepositoriesSkipPrivateFixture = `{
   }
 }`
 
-// TestProvider_SkipPrivate_FiltersFromList guards the
-// repositories_skip_private (#656) acceptance: when the flag is on, the
+// TestProvider_SkipPrivate_FiltersFromList guards
+// repositories_private: exclude: when SkipPrivate is on, the
 // account-wide paging fetch drops isPrivate nodes before they reach the
 // repoPagingState accumulator, so both Repositories() and the aggregates
 // in RepositorySummary() reflect the public-only subset.
