@@ -431,19 +431,26 @@ func logResolvedSources(sources map[string]string) {
 	slog.Debug("inputs resolved", attrs...)
 }
 
-// runPerPluginDispatch runs ComputePerPlugin and writes one SVG file per
+// runPerPluginDispatch runs ComputePerPlugin under inv.RetryPolicy, as the
+// combined path does for Compute, and writes one SVG file per
 // plugin into inv.OutputDir (none under dryrun). Plugin-local failures (PerPluginResult.Error != nil)
 // log a warning and skip that plugin's file but do not abort the others.
 func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps, errorsFatal bool) error {
-	results, pluginErrs, err := engine.ComputePerPlugin(ctx, engine.Request{
-		Login:    inv.Login,
-		Repo:     stringInput(inv.Inputs, "repo", ""),
-		Account:  accountForTemplate(inv.Template),
-		Template: inv.Template,
-		Format:   inv.Format,
-		Inputs:   inv.Inputs,
-		Die:      errorsFatal,
-	}, deps)
+	var results []*engine.PerPluginResult
+	var pluginErrs []error
+	err := inv.RetryPolicy.Do(ctx, func() error {
+		var computeErr error
+		results, pluginErrs, computeErr = engine.ComputePerPlugin(ctx, engine.Request{
+			Login:    inv.Login,
+			Repo:     stringInput(inv.Inputs, "repo", ""),
+			Account:  accountForTemplate(inv.Template),
+			Template: inv.Template,
+			Format:   inv.Format,
+			Inputs:   inv.Inputs,
+			Die:      errorsFatal,
+		}, deps)
+		return computeErr
+	})
 	if err != nil {
 		return err
 	}

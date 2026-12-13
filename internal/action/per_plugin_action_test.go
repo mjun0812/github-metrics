@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
@@ -294,6 +295,103 @@ func TestRunCLIWith_PerPlugin_PluginErrors(t *testing.T) {
 			}
 			if tc.wantWarn && !strings.Contains(logs, "header: ") {
 				t.Errorf("warning does not carry the header error; logs=%s", logs)
+			}
+
+			entries, rerr := os.ReadDir(outDir)
+			if rerr != nil {
+				t.Fatalf("read outDir: %v", rerr)
+			}
+			got := make([]string, 0, len(entries))
+			for _, e := range entries {
+				got = append(got, e.Name())
+			}
+			if strings.Join(got, ",") != strings.Join(tc.wantFiles, ",") {
+				t.Errorf("files in outDir = %v, want %v", got, tc.wantFiles)
+			}
+		})
+	}
+}
+
+// flakyStarsGraphQL serves the fakeGraphQL fixtures but fails the first
+// failures starred-repositories queries, so the stars plugin returns a
+// retryable error until the run has been attempted failures+1 times.
+type flakyStarsGraphQL struct {
+	fakeGraphQL
+	failures     int32
+	starsQueries atomic.Int32
+}
+
+func (f *flakyStarsGraphQL) RoundTrip(req *http.Request) (*http.Response, error) {
+	reqBody, _ := io.ReadAll(req.Body)
+	_ = req.Body.Close()
+	if strings.Contains(string(reqBody), "UserStarredRepositories") && f.starsQueries.Add(1) <= f.failures {
+		return mkRespAction(req, http.StatusInternalServerError, nil, `{"message":"boom"}`), nil
+	}
+	req.Body = io.NopCloser(bytes.NewReader(reqBody))
+	return f.fakeGraphQL.RoundTrip(req)
+}
+
+// TestRunCLIWith_PerPlugin_RetriesFatalPluginErrors verifies that
+// per-plugin mode retries the data collection under the retries input
+// like combined mode does, and only for a plugin error that
+// plugins_errors_fatal made fatal.
+func TestRunCLIWith_PerPlugin_RetriesFatalPluginErrors(t *testing.T) {
+	cases := []struct {
+		name        string
+		fatal       string
+		failures    int32
+		wantErr     bool
+		wantQueries int32
+		wantFiles   []string
+		wantWarn    bool
+	}{
+		{name: "fatal error recovers on retry", fatal: "yes", failures: 1, wantQueries: 2, wantFiles: []string{"header.svg", "stars.svg"}},
+		{name: "fatal error exhausts retries", fatal: "yes", failures: 100, wantErr: true, wantQueries: 3},
+		{name: "non-fatal error is not retried", fatal: "no", failures: 100, wantQueries: 1, wantFiles: []string{"header.svg"}, wantWarn: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			// Disabled t.Parallel: swaps the process-wide slog default.
+			var logBuf bytes.Buffer
+			oldDefault := slog.Default()
+			slog.SetDefault(slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn})))
+			t.Cleanup(func() { slog.SetDefault(oldDefault) })
+
+			gql := &flakyStarsGraphQL{failures: tc.failures}
+			outDir := t.TempDir()
+			cf := &CLIFlags{
+				User:      "octocat",
+				Template:  "classic",
+				Output:    "svg",
+				OutputDir: outDir,
+				Plugins: map[string]string{
+					"plugin_header":        "true",
+					"plugin_stars":         "true",
+					"plugins_errors_fatal": tc.fatal,
+					"retries":              "2",
+					"retries_delay":        "0",
+				},
+			}
+
+			err := runCLIWith(context.Background(), cf, runOptions{
+				Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
+				Stdout:    io.Discard,
+				OutputDir: outDir,
+				BuildDeps: buildDepsWithGraphQL(gql),
+			})
+			if tc.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "stars:") {
+					t.Fatalf("want the stars error, got %v", err)
+				}
+			} else if err != nil {
+				t.Fatalf("runCLIWith per-plugin: %v", err)
+			}
+
+			if got := gql.starsQueries.Load(); got != tc.wantQueries {
+				t.Errorf("starred-repositories queries = %d, want %d", got, tc.wantQueries)
+			}
+			if gotWarn := strings.Contains(logBuf.String(), "plugin error (render continued)"); gotWarn != tc.wantWarn {
+				t.Errorf("plugin error warning logged = %v, want %v; logs=%s", gotWarn, tc.wantWarn, logBuf.String())
 			}
 
 			entries, rerr := os.ReadDir(outDir)
