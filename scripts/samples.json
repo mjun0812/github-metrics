@@ -17,7 +17,7 @@
   {
     "name": "plugin-habits",
     "mode": "user",
-    "extra": "--template classic --plugin plugin_habits=yes"
+    "extra": "--template classic --plugin plugin_habits=yes --plugin plugin_habits_charts=yes"
   },
   {
     "name": "plugin-header",
