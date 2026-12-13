@@ -17,6 +17,7 @@ import (
 	"time"
 
 	gogit "github.com/go-git/go-git/v5"
+	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -377,6 +378,80 @@ func TestIndepth_LogsProgress(t *testing.T) {
 	}
 	if !hasRecord(logs, "level=INFO", "languages.indepth: progress", "finished=2", "repositories=4") {
 		t.Errorf("no progress record at 2 of 4:\n%s", logs)
+	}
+}
+
+// TestIndepth_FailureLogOmitsRepository asserts a failed repository's
+// log record names neither the repository nor its clone URL, however
+// the error quotes them and whichever repositories_private is set, and
+// keeps the cause. The log is as public as the workflow run, so a
+// public repository's name stays out of it too.
+func TestIndepth_FailureLogOmitsRepository(t *testing.T) {
+	t.Parallel()
+	for _, failure := range []struct {
+		name  string
+		err   func(name, cloneURL string) error
+		cause string
+	}{
+		{
+			name:  "plain error quoting the clone URL",
+			err:   func(_, cloneURL string) error { return errors.New("clone " + cloneURL + ": disk full") },
+			cause: "disk full",
+		},
+		{
+			name:  "plain error quoting only the name",
+			err:   func(name, _ string) error { return errors.New(name + ": disk full") },
+			cause: "disk full",
+		},
+		{
+			name: "url error",
+			err: func(_, cloneURL string) error {
+				return &url.Error{Op: "Get", URL: cloneURL + "/info/refs?service=git-upload-pack", Err: errors.New("connection refused")}
+			},
+			cause: `err="Get: connection refused"`,
+		},
+		{
+			name: "unexpected client error wrapping a url error",
+			err: func(_, cloneURL string) error {
+				return plumbing.NewUnexpectedError(&url.Error{Op: "Post", URL: cloneURL + "/git-upload-pack", Err: context.DeadlineExceeded})
+			},
+			cause: "context deadline exceeded",
+		},
+	} {
+		for _, mode := range []string{"", "hide", "show", "exclude"} {
+			t.Run(failure.name+"/mode="+mode, func(t *testing.T) {
+				t.Parallel()
+				repos := []plugins.Repository{
+					{NameWithOwner: "octocat/broken", Visibility: "private"},
+					{NameWithOwner: "octocat/open", Visibility: "public"},
+				}
+				cln := &fakeCloner{failURLs: map[string]error{}}
+				for _, repo := range repos {
+					cloneURL := "https://github.com/" + repo.NameWithOwner + ".git"
+					cln.failURLs[cloneURL] = failure.err(repo.NameWithOwner, cloneURL)
+				}
+				inputs := map[string]any{}
+				if mode != "" {
+					inputs["repositories_private"] = mode
+				}
+				pc := newIndepthPC(t, cln, repos, inputs)
+				var buf bytes.Buffer
+				pc.Logger = slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+
+				if _, err := languages.IndepthPlugin.Run(context.Background(), pc); err != nil {
+					t.Fatalf("Run: %v", err)
+				}
+				logs := buf.String()
+				for _, leaked := range []string{"octocat/broken", "octocat/open", "github.com/octocat"} {
+					if strings.Contains(logs, leaked) {
+						t.Errorf("logs contain %q:\n%s", leaked, logs)
+					}
+				}
+				if count := strings.Count(logs, failure.cause); count != len(repos) {
+					t.Errorf("logs contain the cause %q %d times, want %d:\n%s", failure.cause, count, len(repos), logs)
+				}
+			})
+		}
 	}
 }
 
