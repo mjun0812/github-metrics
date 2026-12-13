@@ -56,6 +56,7 @@ func TestCommitter_EscapesBranchAndFilename(t *testing.T) {
 		Author:    CommitterAuthor{Name: "m", Email: "m@x"},
 		Action:    "commit",
 		Condition: "data-changed",
+		Format:    "svg",
 		Body:      []byte(sampleSVG),
 	}
 	if err := committer.Run(context.Background()); err != nil {

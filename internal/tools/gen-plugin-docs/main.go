@@ -173,6 +173,7 @@ type pluginInput struct {
 	Default     any    `yaml:"default"`
 	Required    bool   `yaml:"required"`
 	Inherits    string `yaml:"inherits"`
+	Warning     string `yaml:"warning"`
 }
 
 // loadMetadata parses assets/plugins/<slug>/metadata.yml. Inputs are
@@ -466,14 +467,20 @@ func renderPluginPageLocale(slug string, meta pluginMetadata, inputKeys []string
 		b.WriteString("    user: <your-login>\n")
 		b.WriteString("    token: ${{ secrets.METRICS_TOKEN }}\n")
 		fmt.Fprintf(&b, "    plugin_%s: yes\n", slug)
+		for _, extra := range usageInputs[slug] {
+			fmt.Fprintf(&b, "    %s: %s\n", extra.key, extra.value)
+		}
 		b.WriteString("```\n\n")
 		fmt.Fprintf(&b, "### %s\n\n", ls.CLISubheading)
 		b.WriteString("```sh\n")
 		b.WriteString("# export GITHUB_TOKEN=$(gh auth token)\n")
 		b.WriteString("metrics-cli --user <your-login> \\\n")
 		b.WriteString("  --output svg --filename - \\\n")
-		fmt.Fprintf(&b, "  --plugin plugin_%s=yes\n", slug)
-		b.WriteString("```\n")
+		fmt.Fprintf(&b, "  --plugin plugin_%s=yes", slug)
+		for _, extra := range usageInputs[slug] {
+			fmt.Fprintf(&b, " \\\n  --plugin %s=%s", extra.key, extra.value)
+		}
+		b.WriteString("\n```\n")
 	}
 	b.WriteString("<!-- AUTOGEN_END: usage-snippet -->\n\n")
 
@@ -513,7 +520,22 @@ func renderPluginPageLocale(slug string, meta pluginMetadata, inputKeys []string
 	return b.String()
 }
 
-// formatInputRow renders a single row in the input config table.
+// usageInput is an input set alongside plugin_<slug> in a plugin's
+// usage snippet.
+type usageInput struct {
+	key, value string
+}
+
+// usageInputs lists, per plugin slug, the inputs its usage snippet sets
+// besides plugin_<slug>, so the snippet produces the page's sample:
+// habits charts are off by default, and the sample shows them.
+var usageInputs = map[string][]usageInput{
+	"habits": {{key: "plugin_habits_charts", value: "yes"}},
+}
+
+// formatInputRow renders a single row in the input config table. The
+// input cell carries an anchor named after the input, so metadata
+// descriptions can link to an input as `<slug>.md#<input>`.
 func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 	desc := firstParagraph(in.Description)
 	desc = strings.ReplaceAll(desc, "\n", " ")
@@ -522,7 +544,14 @@ func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 		desc = ls.NoDescriptionPlaceholder
 	}
 	if in.Inherits != "" {
-		desc += fmt.Sprintf(ls.InheritsNote, "[`"+in.Inherits+"`](core.md)")
+		desc += fmt.Sprintf(ls.InheritsNote, "[`"+in.Inherits+"`](core.md#"+in.Inherits+")")
+	}
+	if in.Warning != "" {
+		warning := in.Warning
+		if tr, ok := ls.Warnings[warning]; ok {
+			warning = tr
+		}
+		desc += fmt.Sprintf(ls.WarningNote, warning)
 	}
 
 	def := formatDefault(in.Default)
@@ -540,7 +569,7 @@ func formatInputRow(key string, in pluginInput, ls localeStrings) string {
 	if typ == "" {
 		typ = "string"
 	}
-	return fmt.Sprintf("| `%s` | %s | `%s` | %s | %s |\n", key, desc, def, req, typ)
+	return fmt.Sprintf("| <a id=\"%s\"></a>`%s` | %s | `%s` | %s | %s |\n", key, key, desc, def, req, typ)
 }
 
 func formatDefault(d any) string {

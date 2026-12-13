@@ -15,13 +15,13 @@ This plugin displays several highlights about what an account has achieved on Gi
 
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_achievements` | Enable achievements plugin | `no` | no | boolean |
-| `plugin_achievements_threshold` | Rank threshold filter | `C` | no | string |
-| `plugin_achievements_secrets` | Secrets achievements | `yes` | no | boolean |
-| `plugin_achievements_display` | Display style | `detailed` | no | string |
-| `plugin_achievements_limit` | Display limit | `0` | no | number |
-| `plugin_achievements_ignored` | Ignored achievements | `` | no | array |
-| `plugin_achievements_only` | Showcased achievements | `` | no | array |
+| <a id="plugin_achievements"></a>`plugin_achievements` | Enable achievements plugin | `no` | no | boolean |
+| <a id="plugin_achievements_threshold"></a>`plugin_achievements_threshold` | Rank threshold filter | `C` | no | string |
+| <a id="plugin_achievements_secrets"></a>`plugin_achievements_secrets` | Secrets achievements (**not implemented**) | `yes` | no | boolean |
+| <a id="plugin_achievements_display"></a>`plugin_achievements_display` | Display style | `detailed` | no | string |
+| <a id="plugin_achievements_limit"></a>`plugin_achievements_limit` | Display limit | `0` | no | number |
+| <a id="plugin_achievements_ignored"></a>`plugin_achievements_ignored` | Ignored achievements | `` | no | array |
+| <a id="plugin_achievements_only"></a>`plugin_achievements_only` | Showcased achievements | `` | no | array |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

@@ -288,3 +288,38 @@ func TestNewCommitter_UsesOutputRetryPolicy(t *testing.T) {
 		t.Errorf("Committer.Policy = %+v, want OutputRetryPolicy %+v", c.Policy, inv.OutputRetryPolicy)
 	}
 }
+
+// TestNewInvocation_BranchDefaultsToWorkflowRef verifies committer_branch
+// defaults to the branch in GITHUB_REF, as upstream, while an explicit
+// input wins and a non-branch ref leaves the default branch.
+func TestNewInvocation_BranchDefaultsToWorkflowRef(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		input, ref, want string
+	}{
+		"branch ref":   {ref: "refs/heads/metrics", want: "metrics"},
+		"input wins":   {input: "main", ref: "refs/heads/metrics", want: "main"},
+		"tag ref":      {ref: "refs/tags/v1"},
+		"pull request": {ref: "refs/pull/7/merge"},
+		"no ref":       {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inputs := map[string]any{"user": "octocat", "combined": "yes"}
+			if tc.input != "" {
+				inputs["committer_branch"] = tc.input
+			}
+			env := map[string]string{"GITHUB_REPOSITORY": "o/r"}
+			if tc.ref != "" {
+				env["GITHUB_REF"] = tc.ref
+			}
+			inv, err := newInvocation(inputs, env, "/tmp/out")
+			if err != nil {
+				t.Fatalf("newInvocation: %v", err)
+			}
+			if inv.Branch != tc.want {
+				t.Errorf("Branch = %q, want %q", inv.Branch, tc.want)
+			}
+		})
+	}
+}

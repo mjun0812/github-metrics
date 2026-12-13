@@ -1,6 +1,7 @@
 package people_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -202,9 +203,9 @@ func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
 
 // TestRun_GraphQLSizeAndLimit asserts the GraphQL `first` / `size`
 // arguments sent upstream. The defaults follow the upstream metadata.yml
-// (plugin_people_size: 28, plugin_people_limit: 24), and a limit outside
-// 0..100 is clamped because GitHub rejects such a connection `first`,
-// which would blank the whole section.
+// (plugin_people_size: 28, plugin_people_limit: 24). GitHub rejects a
+// connection `first` over 100, so a larger limit, or 0 (no limit), is
+// fetched in pages of 100.
 func TestRun_GraphQLSizeAndLimit(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
@@ -215,7 +216,8 @@ func TestRun_GraphQLSizeAndLimit(t *testing.T) {
 	}{
 		{"defaults", map[string]any{}, 24, 28},
 		{"limit clamped to 100", map[string]any{"plugin_people_limit": 150}, 100, 28},
-		{"negative limit clamped to 0", map[string]any{"plugin_people_limit": -1}, 0, 28},
+		{"no limit", map[string]any{"plugin_people_limit": 0}, 100, 28},
+		{"negative limit as 0", map[string]any{"plugin_people_limit": -1}, 100, 28},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -244,6 +246,78 @@ func TestRun_GraphQLSizeAndLimit(t *testing.T) {
 				t.Errorf("GraphQL size = %v, want %v", got, tc.wantSize)
 			}
 		})
+	}
+}
+
+// pagingMux serves followers in two pages and following in one, keyed
+// by each connection's cursor, and records every request's variables.
+type pagingMux struct {
+	mu   sync.Mutex
+	vars []map[string]any
+}
+
+func (p *pagingMux) RoundTrip(req *http.Request) (*http.Response, error) {
+	raw, _ := io.ReadAll(req.Body)
+	var payload struct {
+		Variables map[string]any `json:"variables"`
+	}
+	_ = json.Unmarshal(raw, &payload)
+	variables := payload.Variables
+	p.mu.Lock()
+	p.vars = append(p.vars, variables)
+	p.mu.Unlock()
+	user := map[string]any{}
+	if variables["followers"] == true {
+		if variables["followersAfter"] == nil {
+			user["followers"] = json.RawMessage(`{"totalCount":3,"pageInfo":{"hasNextPage":true,"endCursor":"f1"},"nodes":[{"login":"a"},{"login":"b"}]}`)
+		} else {
+			user["followers"] = json.RawMessage(`{"totalCount":3,"pageInfo":{"hasNextPage":false,"endCursor":"f2"},"nodes":[{"login":"c"}]}`)
+		}
+	}
+	if variables["following"] == true {
+		user["following"] = json.RawMessage(`{"totalCount":1,"pageInfo":{"hasNextPage":false,"endCursor":"g1"},"nodes":[{"login":"x"}]}`)
+	}
+	body, _ := json.Marshal(map[string]any{"data": map[string]any{"user": user}})
+	header := http.Header{}
+	header.Set("Content-Type", "application/json")
+	return &http.Response{StatusCode: http.StatusOK, Header: header, Body: io.NopCloser(bytes.NewReader(body)), Request: req}, nil
+}
+
+// TestRun_PagesUserPeople — as upstream, followers and following are
+// paged until each has plugin_people_limit people, and 0 fetches all.
+func TestRun_PagesUserPeople(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		limit, followers, requests int
+	}{
+		{0, 3, 2},
+		{3, 3, 2},
+		{2, 2, 1},
+	} {
+		mux := &pagingMux{}
+		gql, err := githubapi.NewGraphQL(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost/graphql",
+			httpx.Options{Transport: mux, DisableRetries: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		pc := &plugins.PluginContext{Data: plugins.NewData(), GraphQL: gql, Inputs: map[string]any{
+			"user": "octocat", "plugin_people": true, "plugin_people_limit": tc.limit,
+		}}
+		out, err := people.Plugin.Run(context.Background(), pc)
+		if err != nil {
+			t.Fatalf("limit %d: Run: %v", tc.limit, err)
+		}
+		r := out.(*people.Result)
+		if len(r.Types["followers"]) != tc.followers || len(r.Types["following"]) != 1 || r.Counts["followers"] != 3 {
+			t.Errorf("limit %d: followers %d, following %d, count %d; want %d, 1, 3",
+				tc.limit, len(r.Types["followers"]), len(r.Types["following"]), r.Counts["followers"], tc.followers)
+		}
+		if len(mux.vars) != tc.requests {
+			t.Fatalf("limit %d: %d requests, want %d", tc.limit, len(mux.vars), tc.requests)
+		}
+		if tc.requests == 2 && (mux.vars[1]["following"] != false || mux.vars[1]["followersAfter"] != "f1") {
+			t.Errorf("limit %d: second request %v, want only followers after f1", tc.limit, mux.vars[1])
+		}
 	}
 }
 

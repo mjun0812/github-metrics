@@ -344,7 +344,7 @@ inputs:
 
   plugin_habits_charts:
     description: 'Charts'
-    default: 'yes'
+    default: 'no'
     required: false
 
   plugin_habits_charts_type:
@@ -618,6 +618,11 @@ inputs:
   plugin_repositories_affiliations:
     description: 'Repositories affiliations'
     default: 'owner'
+    required: false
+
+  plugin_repositories_batch:
+    description: 'Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](repositories.md#plugin_repositories_featured), which are not limited by this input'
+    default: '6'
     required: false
 
   plugin_repositories_featured:

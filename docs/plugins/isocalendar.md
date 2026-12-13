@@ -15,8 +15,8 @@ This plugin displays an isometric view of a user commit calendar along with a fe
 
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_isocalendar` | Enable isocalendar plugin | `no` | no | boolean |
-| `plugin_isocalendar_duration` | Time range | `half-year` | no | string |
+| <a id="plugin_isocalendar"></a>`plugin_isocalendar` | Enable isocalendar plugin | `no` | no | boolean |
+| <a id="plugin_isocalendar_duration"></a>`plugin_isocalendar_duration` | Time range | `half-year` | no | string |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

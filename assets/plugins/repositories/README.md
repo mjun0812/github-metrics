@@ -1,6 +1,6 @@
 <!--header-->
 <table>
-  <tr><td colspan="2"><a href="/README.md#-plugins">← Back to plugins index</a></td></tr>
+  <tr><td colspan="2"><a href="/README.md#plugins">← Back to plugins index</a></td></tr>
   <tr><th colspan="2"><h3>📓 Featured repositories</h3></th></tr>
   <tr><td colspan="2" align="center"><p>This plugin displays a list of chosen featured repositories.</p>
 <p>Since it is possible to <a href="https://docs.github.com/en/account-and-profile/setting-up-and-managing-your-github-profile/customizing-your-profile/pinning-items-to-your-profile">pin repositories</a> on GitHub, this plugin is mostly intended for external usage.</p>
@@ -14,7 +14,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 </td></tr>
   <tr>
     <th rowspan="3">Supported features<br><sub><a href="metadata.yml">→ Full specification</a></sub></th>
-    <td><a href="/source/templates/classic/README.md"><code>📗 Classic template</code></a></td>
+    <td><a href="/assets/templates/classic/README.md"><code>📗 Classic template</code></a></td>
   </tr>
   <tr>
     <td><code>👤 Users</code> <code>👥 Organizations</code></td>
@@ -52,7 +52,7 @@ All product and company names are trademarks™ or registered® trademarks of th
   <tr>
     <td nowrap="nowrap"><h4><code>plugin_repositories_featured</code></h4></td>
     <td rowspan="2"><p>Featured repositories</p>
-<p>Current <a href="/source/plugins/core/README.md#user"><code>user</code></a> will be used when no owner is specified</p>
+<p>Current <a href="/docs/plugins/core.md#user"><code>user</code></a> will be used when no owner is specified</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
@@ -130,7 +130,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 <li><code>organization_member</code>: repositories from an organization where user is a member</li>
 </ul>
 <p>Set to <code>&quot;&quot;</code> to disable and fetch all repositories related to given account.</p>
-<p>This option changes which repositories will be fetched by <a href="/source/plugins/projects/README.md#plugin_repositories_starred"><code>plugin_repositories_starred</code></a> and <a href="/source/plugins/projects/README.md#plugin_repositories_random"><code>plugin_repositories_random</code></a> options</p>
+<p>This option changes which repositories will be fetched by <a href="/docs/plugins/repositories.md#plugin_repositories_starred"><code>plugin_repositories_starred</code></a> and <a href="/docs/plugins/repositories.md#plugin_repositories_random"><code>plugin_repositories_random</code></a> options</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>

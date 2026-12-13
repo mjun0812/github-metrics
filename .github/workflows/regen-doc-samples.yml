@@ -49,26 +49,26 @@ on:
   workflow_dispatch:
     inputs:
       user:
-        description: 'GitHub user for renders (METRICS_DOC_USER)'
+        description: "GitHub user for renders (METRICS_DOC_USER)"
         required: false
-        default: 'mjun0812'
+        default: "mjun0812"
       repo:
-        description: 'GitHub repo for repository-mode renders (METRICS_DOC_REPO)'
+        description: "GitHub repo for repository-mode renders (METRICS_DOC_REPO)"
         required: false
-        default: 'flash-attention-prebuild-wheels'
+        default: "flash-attention-prebuild-wheels"
       tag:
-        description: 'GHCR image tag (e.g. latest, v1.0.0); ignored when `branch` is set'
+        description: "GHCR image tag (e.g. latest, v1.0.0); ignored when `branch` is set"
         required: false
-        default: 'latest'
+        default: "latest"
       branch:
-        description: 'Branch to build a preview image from (overrides `tag`; pushes preview-<sha7> to GHCR, auto-deleted after run)'
+        description: "Branch to build a preview image from (overrides `tag`; pushes preview-<sha7> to GHCR, auto-deleted after run)"
         required: false
-        default: ''
+        default: ""
 
 permissions:
-  contents: write       # git push (new branch + commit)
-  pull-requests: write  # PR creation via the REST API
-  packages: write       # GHCR pull AND push+delete (for `branch` preview build)
+  contents: write # git push (new branch + commit)
+  pull-requests: write # PR creation via the REST API
+  packages: write # GHCR pull AND push+delete (for `branch` preview build)
 
 env:
   GO_VERSION: "1.26.12"

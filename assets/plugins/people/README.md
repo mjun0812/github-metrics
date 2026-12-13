@@ -1,6 +1,6 @@
 <!--header-->
 <table>
-  <tr><td colspan="2"><a href="/README.md#-plugins">← Back to plugins index</a></td></tr>
+  <tr><td colspan="2"><a href="/README.md#plugins">← Back to plugins index</a></td></tr>
   <tr><th colspan="2"><h3>🧑‍🤝‍🧑 People</h3></th></tr>
   <tr><td colspan="2" align="center"><p>This plugin can display relationships with users, such as followers, sponsors, contributors, stargazers, watchers, members, etc.</p>
 </td></tr>
@@ -9,7 +9,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 </td></tr>
   <tr>
     <th rowspan="3">Supported features<br><sub><a href="metadata.yml">→ Full specification</a></sub></th>
-    <td><a href="/source/templates/classic/README.md"><code>📗 Classic template</code></a> <a href="/source/templates/repository/README.md"><code>📘 Repository template</code></a></td>
+    <td><a href="/assets/templates/classic/README.md"><code>📗 Classic template</code></a> <a href="/assets/templates/repository/README.md"><code>📘 Repository template</code></a></td>
   </tr>
   <tr>
     <td><code>👤 Users</code> <code>👥 Organizations</code> <code>📓 Repositories</code></td>
@@ -72,7 +72,7 @@ All product and company names are trademarks™ or registered® trademarks of th
     <td nowrap="nowrap"><h4><code>plugin_people_identicons_hide</code></h4></td>
     <td rowspan="2"><p>Hide identicons pictures</p>
 <p>Can be used to mask users without a personal profile picture.</p>
-<p>When used with <a href="/source/plugins/people/README.md#plugin_people_identicons"><code>plugin_people_identicons</code></a>, users without a personal profile picture will still be filtered out, but their picture will be replaced by an identicon instead</p>
+<p>When used with <a href="/docs/plugins/people.md#plugin_people_identicons"><code>plugin_people_identicons</code></a>, users without a personal profile picture will still be filtered out, but their picture will be replaced by an identicon instead</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
@@ -138,7 +138,7 @@ All product and company names are trademarks™ or registered® trademarks of th
     <td nowrap="nowrap"><h4><code>plugin_people_sponsors_custom</code></h4></td>
     <td rowspan="2"><p>Custom sponsors</p>
 <p>This list can be used to add users from unsupported GitHub sponsors sources.
-The option <a href="/source/plugins/people/README.md#plugin_people_types"><code>plugin_people_types</code></a> must contain the <code>sponsors</code> section in order for this setting to be effective</p>
+The option <a href="/docs/plugins/people.md#plugin_people_types"><code>plugin_people_types</code></a> must contain the <code>sponsors</code> section in order for this setting to be effective</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
@@ -151,7 +151,7 @@ The option <a href="/source/plugins/people/README.md#plugin_people_types"><code>
     <td nowrap="nowrap"><h4><code>plugin_people_shuffle</code></h4></td>
     <td rowspan="2"><p>Shuffle data</p>
 <p>Can be used to create varied outputs
-This will fetch additional data (10 times <a href="/source/plugins/people/README.md#plugin_people_limit"><code>plugin_people_limit</code></a>) to ensure output is always different</p>
+This will fetch additional data (10 times <a href="/docs/plugins/people.md#plugin_people_limit"><code>plugin_people_limit</code></a>) to ensure output is always different</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
