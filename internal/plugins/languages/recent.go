@@ -216,15 +216,15 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 
 	// A push to a hidden repository still counts toward the languages,
 	// but the repository is fetched by ID and named in neither Repos nor
-	// the fetch errors.
+	// the fetch errors, which pe.FetchError words without its commits
+	// either.
 	for _, pe := range pushes {
 		if pe.CreatedAt.Before(cutoff) || in.standard.skipped.HasEvent(pe.Repo) {
 			continue
 		}
 		repoPath := "/repos/" + pe.Repo.Name
-		fetchError := func(err error) error { return err }
 		if hidden := pe.Repo.Hidden; hidden != nil {
-			repoPath, fetchError = hidden.RESTPath(), hidden.Error
+			repoPath = hidden.RESTPath()
 		}
 		if _, seen := seenRepos[pe.Repo.Name]; !seen && pe.Repo.Hidden == nil {
 			seenRepos[pe.Repo.Name] = struct{}{}
@@ -243,7 +243,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 					// Best-effort: a single commit miss should not abort
 					// the whole walk. Record once on Data.Errors so
 					// callers can see the degraded path.
-					pc.Data.AppendError(fetchError(fmt.Errorf("languages.recent: commit %s/%s: %w", pe.Repo.Label(), sha, err)))
+					pc.Data.AppendError(pe.FetchError(fmt.Errorf("languages.recent: commit %s/%s: %w", pe.Repo.Label(), sha, err)))
 					continue
 				}
 				commitCount++
@@ -254,8 +254,8 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		files, pushCommits, err := fetchPushFiles(ctx, pc, repoPath, pe.BeforeSHA, pe.HeadSHA)
 		if err != nil {
 			// Best-effort: a single push miss should not abort the walk.
-			pc.Data.AppendError(fetchError(fmt.Errorf("languages.recent: push %s (%s..%s): %w",
-				pe.Repo.Label(), shortSHA(pe.BeforeSHA), shortSHA(pe.HeadSHA), err)))
+			pc.Data.AppendError(pe.FetchError(fmt.Errorf("languages.recent: push %s (%s..%s): %w",
+				pe.Repo.Label(), plugins.ShortSHA(pe.BeforeSHA), plugins.ShortSHA(pe.HeadSHA), err)))
 			continue
 		}
 		commitCount += pushCommits
@@ -369,13 +369,6 @@ func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repoPath, 
 		return nil, fmt.Errorf("languages.recent: decode commit: %w", err)
 	}
 	return c.Files, nil
-}
-
-func shortSHA(sha string) string {
-	if len(sha) > 7 {
-		return sha[:7]
-	}
-	return sha
 }
 
 // rawCompare is the subset of the /compare response we consume: the

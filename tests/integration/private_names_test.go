@@ -29,12 +29,40 @@ import (
 // an output, a log record or an error means a private repository leaked.
 const privateMarker = "hushhush"
 
+// The commit SHAs the private pushes of privateNamesEvents name, in the
+// 40 hex digits GitHub gives. Each starts with seven digits of its own,
+// so finding one, or its seven-digit abbreviation, in an output, a log
+// record or an error means a private commit leaked.
+var (
+	privateCommitSHA    = fakeSHA("c0ffee1")
+	privateBeforeSHA    = fakeSHA("bad1dea")
+	privateHeadSHA      = fakeSHA("decade5")
+	privateNewBranchSHA = fakeSHA("facade7")
+)
+
+// privateSHAs lists every form of the SHAs above that must not leak: the
+// full SHA and its abbreviation.
+var privateSHAs = []string{
+	privateCommitSHA, privateCommitSHA[:7],
+	privateBeforeSHA, privateBeforeSHA[:7],
+	privateHeadSHA, privateHeadSHA[:7],
+	privateNewBranchSHA, privateNewBranchSHA[:7],
+}
+
+// fakeSHA pads prefix with zeros to the 40 digits of a SHA-1.
+func fakeSHA(prefix string) string {
+	return prefix + strings.Repeat("0", 40-len(prefix))
+}
+
 // TestPrivateNames_NotLeaked runs every plugin against a fixture whose
-// private repositories are named after privateMarker. While
-// repositories_private is hide or exclude, the marker must appear in no
-// SVG, JSON, log record or error, in combined and per-plugin output.
-// Under show it must appear, which shows the fixture reaches the paths
-// that could leak it.
+// private repositories are named after privateMarker and whose private
+// pushes fail to fetch, with the commit SHAs privateSHAs. While
+// repositories_private is hide or exclude, neither the marker nor a SHA
+// may appear in any SVG, JSON, log record or error, in combined and
+// per-plugin output, and the errors still say which fetch of which
+// plugin failed and why. Under show the marker and the SHAs must
+// appear, which shows the fixture reaches the paths that could leak
+// them.
 func TestPrivateNames_NotLeaked(t *testing.T) {
 	t.Parallel()
 	for _, mode := range []string{"hide", "exclude", "show"} {
@@ -44,8 +72,16 @@ func TestPrivateNames_NotLeaked(t *testing.T) {
 			check := func(what, text string) {
 				t.Helper()
 				seen.WriteString(text)
-				if mode != "show" && strings.Contains(text, privateMarker) {
-					t.Errorf("%s names a private repository:\n%s", what, markerContext(text))
+				if mode == "show" {
+					return
+				}
+				if strings.Contains(text, privateMarker) {
+					t.Errorf("%s names a private repository:\n%s", what, markerContext(text, privateMarker))
+				}
+				for _, sha := range privateSHAs {
+					if strings.Contains(text, sha) {
+						t.Errorf("%s names the private commit %s:\n%s", what, sha, markerContext(text, sha))
+					}
 				}
 			}
 			for _, format := range []string{"svg", "json"} {
@@ -90,17 +126,32 @@ func TestPrivateNames_NotLeaked(t *testing.T) {
 			if mode == "show" && !strings.Contains(seen.String(), privateMarker) {
 				t.Errorf("show mode never names a private repository; the fixture does not reach them")
 			}
+			if mode == "show" {
+				for _, sha := range []string{privateCommitSHA, privateBeforeSHA, privateHeadSHA, privateNewBranchSHA} {
+					if !strings.Contains(seen.String(), sha) {
+						t.Errorf("show mode never names the private commit %s; the fixture does not reach it", sha)
+					}
+				}
+			}
+			for _, want := range []string{
+				"habits: commit", "habits: push", "languages.recent: commit", "languages.recent: push",
+				"connection reset by peer", "Internal Server Error",
+			} {
+				if !strings.Contains(seen.String(), want) {
+					t.Errorf("no output or error says %q, which the failed private fetches report", want)
+				}
+			}
 		})
 	}
 }
 
-// markerContext returns the lines of text that contain privateMarker.
-func markerContext(text string) string {
+// markerContext returns the lines of text that contain marker.
+func markerContext(text, marker string) string {
 	var out []string
 	for line := range strings.SplitSeq(text, "\n") {
-		if strings.Contains(line, privateMarker) {
+		if strings.Contains(line, marker) {
 			if len(line) > 300 {
-				i := max(strings.Index(line, privateMarker)-150, 0)
+				i := max(strings.Index(line, marker)-150, 0)
 				line = "..." + line[i:min(i+300, len(line))] + "..."
 			}
 			out = append(out, line)
@@ -202,8 +253,10 @@ var privateNamesRepoIDs = map[string]string{
 }
 
 // privateNamesREST serves the events feed and the per-repository REST
-// endpoints, by name or by ID alike. A commit named "broken" fails in
-// transport, so the error quotes the request URL.
+// endpoints, by name or by ID alike. The requests that name
+// privateCommitSHA or privateBeforeSHA fail in transport, and the one
+// that names privateNewBranchSHA answers 500, so each error quotes the
+// request URL.
 type privateNamesREST struct{}
 
 func (privateNamesREST) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -219,8 +272,10 @@ func (privateNamesREST) RoundTrip(req *http.Request) (*http.Response, error) {
 		return resp, nil
 	case path == "/users/octocat/events":
 		return jsonResponse(req, http.StatusOK, privateNamesEvents()), nil
-	case strings.HasSuffix(path, "/commits/broken"):
+	case strings.HasSuffix(path, "/commits/"+privateCommitSHA), strings.Contains(path, "/compare/"+privateBeforeSHA+"..."):
 		return nil, errors.New("connection reset by peer")
+	case strings.HasSuffix(path, "/commits/"+privateNewBranchSHA):
+		return jsonResponse(req, http.StatusInternalServerError, `{"message":"boom"}`), nil
 	case strings.Contains(path, "/commits/"), strings.Contains(path, "/compare/"):
 		return jsonResponse(req, http.StatusOK, privateNamesFiles(path)), nil
 	case strings.HasSuffix(path, "/traffic/views"):
@@ -256,12 +311,14 @@ func privateNamesEvents() string {
 	at := func(hour int) string { return day.Add(time.Duration(hour) * time.Hour).Format(time.RFC3339) }
 	return `[
 		{"type":"PushEvent","public":true,"created_at":"` + at(9) + `","repo":{"id":9001,"name":"octocat/alpha","url":"https://api.github.com/repos/octocat/alpha"},"payload":{"before":"a0","head":"a1","commits":[{"sha":"a1","author":{"email":"octocat@example.com"}}]}},
-		{"type":"PushEvent","public":false,"created_at":"` + at(10) + `","repo":{"id":4294967397,"name":"octocat/hushhush-api","url":"https://api.github.com/repos/octocat/hushhush-api"},"payload":{"before":"h0","head":"h1","commits":[{"sha":"h1","author":{"email":"octocat@example.com"}},{"sha":"broken","author":{"email":"octocat@example.com"}}]}},
+		{"type":"PushEvent","public":false,"created_at":"` + at(10) + `","repo":{"id":4294967397,"name":"octocat/hushhush-api","url":"https://api.github.com/repos/octocat/hushhush-api"},"payload":{"before":"h0","head":"h1","commits":[{"sha":"h1","author":{"email":"octocat@example.com"}},{"sha":"` + privateCommitSHA + `","author":{"email":"octocat@example.com"}}]}},
 		{"type":"PushEvent","public":false,"created_at":"` + at(11) + `","repo":{"id":4294967398,"name":"octocat/hushhush-web","url":"https://api.github.com/repos/octocat/hushhush-web"},"payload":{"before":"w0","head":"w1"}},
 		{"type":"PushEvent","public":false,"created_at":"` + at(12) + `","repo":{"id":4294967399,"name":"octocat/quietskip","url":"https://api.github.com/repos/octocat/quietskip"},"payload":{"before":"q0","head":"q1","commits":[{"sha":"q1","author":{"email":"octocat@example.com"}}]}},
 		{"type":"PullRequestEvent","public":false,"created_at":"` + at(13) + `","repo":{"id":4294967397,"name":"octocat/hushhush-api","url":"https://api.github.com/repos/octocat/hushhush-api"},"payload":{"action":"opened","number":7,"pull_request":{"number":7,"user":{"login":"octocat"}}}},
 		{"type":"IssuesEvent","public":false,"created_at":"` + at(14) + `","repo":{"id":4294967398,"name":"octocat/hushhush-web","url":"https://api.github.com/repos/octocat/hushhush-web"},"payload":{"action":"opened","issue":{"number":3,"user":{"login":"octocat"}}}},
-		{"type":"CreateEvent","public":true,"created_at":"` + at(15) + `","repo":{"id":9001,"name":"octocat/alpha","url":"https://api.github.com/repos/octocat/alpha"},"payload":{"ref_type":"branch","ref":"main"}}
+		{"type":"CreateEvent","public":true,"created_at":"` + at(15) + `","repo":{"id":9001,"name":"octocat/alpha","url":"https://api.github.com/repos/octocat/alpha"},"payload":{"ref_type":"branch","ref":"main"}},
+		{"type":"PushEvent","public":false,"created_at":"` + at(16) + `","repo":{"id":4294967397,"name":"octocat/hushhush-api","url":"https://api.github.com/repos/octocat/hushhush-api"},"payload":{"before":"` + privateBeforeSHA + `","head":"` + privateHeadSHA + `"}},
+		{"type":"PushEvent","public":false,"created_at":"` + at(17) + `","repo":{"id":4294967398,"name":"octocat/hushhush-web","url":"https://api.github.com/repos/octocat/hushhush-web"},"payload":{"before":"` + strings.Repeat("0", 40) + `","head":"` + privateNewBranchSHA + `"}}
 	]`
 }
 

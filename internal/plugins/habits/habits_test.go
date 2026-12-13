@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -552,6 +553,119 @@ func TestRun_FromBoundsEvents(t *testing.T) {
 		}
 		if !tc.skipped && r.Charts.Hours[14] != tc.pushes {
 			t.Errorf("from %d: Hours[14] = %d, want %d pushes", tc.from, r.Charts.Hours[14], tc.pushes)
+		}
+	}
+}
+
+// TestRun_PrivateFetchErrorCommits asserts a failed commit or compare
+// fetch for a push says which fetch failed and why, and gives the SHAs of
+// a private push only when repositories_private is show or the repository
+// is public. The 500 answers quote the request URL, which names the SHAs
+// a second time.
+func TestRun_PrivateFetchErrorCommits(t *testing.T) {
+	t.Parallel()
+	const (
+		commitSHA = "c0ffee1000000000000000000000000000000000"
+		beforeSHA = "bad1dea000000000000000000000000000000000"
+		headSHA   = "decade5000000000000000000000000000000000"
+	)
+	const mock = "http://mock.localhost"
+	commits := eventfeed.Payload{Commits: []eventfeed.Commit{{SHA: commitSHA}}}
+	compare := eventfeed.Payload{Before: beforeSHA, Head: headSHA}
+	for _, kind := range []struct {
+		name            string
+		payload         eventfeed.Payload
+		status          int
+		path            string // under the repository
+		hidden, visible string
+	}{
+		{
+			name:    "commit, 404",
+			payload: commits,
+			status:  http.StatusNotFound,
+			path:    "/commits/" + commitSHA,
+			hidden:  "habits: commit private repository/private commit: habits: status 404",
+			visible: "habits: commit octocat/secret/" + commitSHA + ": habits: status 404",
+		},
+		{
+			name:    "commit, 500",
+			payload: commits,
+			status:  http.StatusInternalServerError,
+			path:    "/commits/" + commitSHA,
+			hidden: "habits: commit private repository/private commit: httpx: GET " + mock +
+				"/repos/private repository/commits/private commit: giving up after 1 attempt(s): status Internal Server Error",
+			visible: "habits: commit octocat/secret/" + commitSHA + ": httpx: GET " + mock +
+				"/repos/octocat/secret/commits/" + commitSHA + ": giving up after 1 attempt(s): status Internal Server Error",
+		},
+		{
+			name:    "push, 404",
+			payload: compare,
+			status:  http.StatusNotFound,
+			path:    "/compare/" + beforeSHA + "..." + headSHA,
+			hidden:  "habits: push private repository: habits: status 404",
+			visible: "habits: push octocat/secret: habits: status 404",
+		},
+		{
+			name:    "push, 500",
+			payload: compare,
+			status:  http.StatusInternalServerError,
+			path:    "/compare/" + beforeSHA + "..." + headSHA,
+			hidden: "habits: push private repository: httpx: GET " + mock +
+				"/repos/private repository/compare/private commit...private commit: giving up after 1 attempt(s): status Internal Server Error",
+			visible: "habits: push octocat/secret: httpx: GET " + mock +
+				"/repos/octocat/secret/compare/" + beforeSHA + "..." + headSHA + ": giving up after 1 attempt(s): status Internal Server Error",
+		},
+	} {
+		for _, tc := range []struct {
+			name   string
+			mode   string
+			public bool
+			hidden bool
+		}{
+			{"hide", "", false, true},
+			{"exclude", "exclude", false, true},
+			{"show", "show", false, false},
+			{"public", "", true, false},
+		} {
+			t.Run(kind.name+", "+tc.name, func(t *testing.T) {
+				t.Parallel()
+				events := eventfeed.Feed(eventfeed.Event{
+					Type: "PushEvent", Repo: eventfeed.Repo{ID: 7, Name: "octocat/secret"}, CreatedAt: time.Now().UTC(),
+					Public: tc.public, Payload: &kind.payload,
+				})
+				inputs := map[string]any{"plugin_habits_charts": "yes"}
+				if tc.mode != "" {
+					inputs["repositories_private"] = tc.mode
+				}
+				// A route nobody sets answers 404.
+				mux := githubapi.NewMockTransport()
+				mux.SetJSON("GET", "/users/octocat/events*", events)
+				if kind.status != http.StatusNotFound {
+					for _, repoPath := range []string{"/repos/octocat/secret", "/repositories/7"} {
+						mux.Set("GET", repoPath+kind.path, githubapi.MockResponse{Status: kind.status})
+					}
+				}
+				pc := pcWithRoutes(t, nil, inputs)
+				var err error
+				pc.REST, err = githubapi.NewREST(config.NewToken("MOCKED_TOKEN"), mock, httpx.Options{Transport: mux, DisableRetries: true})
+				if err != nil {
+					t.Fatalf("NewREST: %v", err)
+				}
+				pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, nil, dataprovider.Options{
+					HidePrivate: pluginutil.HidePrivate(pc.Inputs),
+				})
+				if _, err = habits.Plugin.Run(context.Background(), pc); err != nil {
+					t.Fatalf("Run: %v", err)
+				}
+				want := kind.visible
+				if tc.hidden {
+					want = kind.hidden
+				}
+				errs := pc.Data.SnapshotErrors()
+				if len(errs) != 1 || errs[0].Error() != want {
+					t.Errorf("Data.Errors = %v, want the one error %q", errs, want)
+				}
+			})
 		}
 	}
 }

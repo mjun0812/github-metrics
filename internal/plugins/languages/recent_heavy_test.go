@@ -664,3 +664,102 @@ func TestRecentRun_PrivateRepositoryNames(t *testing.T) {
 		})
 	}
 }
+
+// TestRecentRun_PrivateFetchErrorCommits asserts a failed commit or
+// compare fetch for a push says which fetch failed and why, and gives the
+// SHAs of a private push only when repositories_private is show or the
+// repository is public. The transport failures quote the request URL,
+// which names the SHAs a second time.
+func TestRecentRun_PrivateFetchErrorCommits(t *testing.T) {
+	t.Parallel()
+	const (
+		commitSHA = "c0ffee1000000000000000000000000000000000"
+		beforeSHA = "bad1dea000000000000000000000000000000000"
+		headSHA   = "decade5000000000000000000000000000000000"
+	)
+	const mock = "http://mock.localhost"
+	for _, kind := range []struct {
+		name            string
+		payload         string
+		failure         error  // nil answers 404
+		path            string // under the repository
+		hidden, visible string
+	}{
+		{
+			name:    "commit, status",
+			payload: fmt.Sprintf(`{"commits":[{"sha":%q}]}`, commitSHA),
+			hidden:  "languages.recent: commit private repository/private commit: languages.recent: status 404",
+			visible: "languages.recent: commit octocat/secret/" + commitSHA + ": languages.recent: status 404",
+		},
+		{
+			name:    "commit, transport",
+			payload: fmt.Sprintf(`{"commits":[{"sha":%q}]}`, commitSHA),
+			failure: errors.New("connection reset by peer"),
+			path:    "/commits/" + commitSHA,
+			hidden: "languages.recent: commit private repository/private commit: httpx: GET " + mock + "/repos/private repository/commits/private commit: " +
+				`giving up after 1 attempt(s): Get "` + mock + `/repos/private repository/commits/private commit": connection reset by peer`,
+			visible: "languages.recent: commit octocat/secret/" + commitSHA + ": httpx: GET " + mock + "/repos/octocat/secret/commits/" + commitSHA + ": " +
+				`giving up after 1 attempt(s): Get "` + mock + `/repos/octocat/secret/commits/` + commitSHA + `": connection reset by peer`,
+		},
+		{
+			name:    "push, status",
+			payload: fmt.Sprintf(`{"before":%q,"head":%q}`, beforeSHA, headSHA),
+			hidden:  "languages.recent: push private repository (private commit..private commit): languages.recent: status 404",
+			visible: "languages.recent: push octocat/secret (bad1dea..decade5): languages.recent: status 404",
+		},
+		{
+			name:    "push, transport",
+			payload: fmt.Sprintf(`{"before":%q,"head":%q}`, beforeSHA, headSHA),
+			failure: errors.New("connection reset by peer"),
+			path:    "/compare/" + beforeSHA + "..." + headSHA,
+			hidden: "languages.recent: push private repository (private commit..private commit): httpx: GET " + mock + "/repos/private repository/compare/private commit...private commit: " +
+				`giving up after 1 attempt(s): Get "` + mock + `/repos/private repository/compare/private commit...private commit": connection reset by peer`,
+			visible: "languages.recent: push octocat/secret (bad1dea..decade5): httpx: GET " + mock + "/repos/octocat/secret/compare/" + beforeSHA + "..." + headSHA + ": " +
+				`giving up after 1 attempt(s): Get "` + mock + `/repos/octocat/secret/compare/` + beforeSHA + "..." + headSHA + `": connection reset by peer`,
+		},
+	} {
+		for _, tc := range []struct {
+			name   string
+			mode   string
+			public bool
+			hidden bool
+		}{
+			{"hide", "", false, true},
+			{"exclude", "exclude", false, true},
+			{"show", "show", false, false},
+			{"public", "", true, false},
+		} {
+			t.Run(kind.name+", "+tc.name, func(t *testing.T) {
+				t.Parallel()
+				mux := newRESTMux()
+				mux.on("/users/octocat/events", http.StatusOK, fmt.Sprintf(
+					`[{"type":"PushEvent","public":%t,"repo":{"id":7,"name":"octocat/secret"},"created_at":%q,"payload":%s}]`,
+					tc.public, time.Now().UTC().Add(-time.Hour).Format(time.RFC3339), kind.payload))
+				if kind.failure != nil {
+					for _, repoPath := range []string{"/repos/octocat/secret", "/repositories/7"} {
+						mux.resp[repoPath+kind.path] = restResp{err: kind.failure}
+					}
+				}
+				inputs := map[string]any{}
+				if tc.mode != "" {
+					inputs["repositories_private"] = tc.mode
+				}
+				pc := newPC(t, mux, inputs)
+				pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, nil, dataprovider.Options{
+					HidePrivate: pluginutil.HidePrivate(pc.Inputs),
+				})
+				if _, err := languages.RecentPlugin.Run(context.Background(), pc); err != nil {
+					t.Fatalf("Run: %v", err)
+				}
+				want := kind.visible
+				if tc.hidden {
+					want = kind.hidden
+				}
+				errs := pc.Data.SnapshotErrors()
+				if len(errs) != 1 || errs[0].Error() != want {
+					t.Errorf("Data.Errors = %v, want the one error %q", errs, want)
+				}
+			})
+		}
+	}
+}
