@@ -71,8 +71,8 @@ func langDotOcticon(color string) string {
 // #466: the per-card "created <date>" label plus the license / issue /
 // pull-request counters mirror upstream repositories.ejs. The license
 // label follows upstream `f.license` (nickname → spdxId → name) via
-// plugins.RepositoryLicense.Label. REST-sourced starred repos leave
-// CreatedAt / License zero, so those fragments are simply skipped.
+// plugins.RepositoryLicense.Label. A repository with a zero CreatedAt
+// or nil License skips that fragment.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
 	if pc == nil || pc.Data == nil {
 		return "", 0, nil
@@ -174,8 +174,8 @@ func writeRepoCard(body *strings.Builder, repo plugins.Repository, top float64) 
 // formatCreated mirrors upstream repositories/index.mjs `format()` date
 // logic, producing the per-card "created <date>" label. now is injected
 // so the relative-age branches are deterministic in tests. A zero t
-// (e.g. REST-sourced starred repos that never fetched createdAt) returns
-// "" so the caller skips the span entirely.
+// (createdAt not fetched) returns "" so the caller skips the span
+// entirely.
 //
 // Branches (upstream parity):
 //   - < 1 day  → "N hour(s) ago"   (hours rounded up)

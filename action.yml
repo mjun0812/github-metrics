@@ -620,6 +620,11 @@ inputs:
     default: 'owner'
     required: false
 
+  plugin_repositories_batch:
+    description: 'Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](/source/plugins/repositories/README.md#plugin_repositories_featured), which are not limited by this input'
+    default: '6'
+    required: false
+
   plugin_repositories_featured:
     description: 'Featured repositories'
     required: false

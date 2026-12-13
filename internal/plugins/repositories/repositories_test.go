@@ -2,20 +2,18 @@ package repositories_test
 
 import (
 	"context"
-	"errors"
 	"flag"
+	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
-	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
-	xerrors "github.com/mjun0812/github-metrics/internal/errors"
-	"github.com/mjun0812/github-metrics/internal/githubapi"
-	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/repositories"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -91,33 +89,40 @@ func TestRun_FeaturedDescByStars(t *testing.T) {
 // "owner/repo" or bare "repo" names overrides the auto-list, the output
 // order follows the input order (not the sort key), and unknown repos
 // are silently dropped.
-// TestRun_Random checks plugin_repositories_random fills Random with
-// Featured reordered by the plugin's shuffler, here one that reverses
-// it, and only when set.
+// reverseShuffle is a shuffler that reverses the order, so the Random
+// section is predictable.
+func reverseShuffle(n int, swap func(i, j int)) {
+	for i := 0; i < n/2; i++ {
+		swap(i, n-1-i)
+	}
+}
+
+// TestRun_Random checks plugin_repositories_random is the number of the
+// user's repositories shown in shuffled order, as upstream: 0 turns the
+// section off, plugin_repositories_batch does not cap it, and
+// repositories already in the starred section are skipped.
 func TestRun_Random(t *testing.T) {
 	t.Parallel()
-	reverse := func(n int, swap func(i, j int)) {
-		for i := 0; i < n/2; i++ {
-			swap(i, n-1-i)
-		}
-	}
 	for _, tc := range []struct {
-		random any
-		want   []string
+		name string
+		in   map[string]any
+		want []string
 	}{
-		{true, []string{"octocat/epsilon", "octocat/beta", "octocat/alpha", "octocat/gamma"}},
-		{"yes", []string{"octocat/epsilon", "octocat/beta", "octocat/alpha", "octocat/gamma"}},
-		{false, nil},
+		{"two", map[string]any{"plugin_repositories_random": 2}, []string{"octocat/epsilon", "octocat/beta"}},
+		{"string", map[string]any{"plugin_repositories_random": "3"}, []string{"octocat/epsilon", "octocat/beta", "octocat/alpha"}},
+		{"more than repositories", map[string]any{"plugin_repositories_random": 10}, []string{"octocat/epsilon", "octocat/beta", "octocat/alpha", "octocat/gamma"}},
+		{"zero", map[string]any{"plugin_repositories_random": 0}, nil},
+		{"batch does not cap", map[string]any{"plugin_repositories_random": 3, "plugin_repositories_batch": 1}, []string{"octocat/epsilon", "octocat/beta", "octocat/alpha"}},
+		{"skips starred", map[string]any{"plugin_repositories_random": 4, "plugin_repositories_starred": 1}, []string{"octocat/epsilon", "octocat/beta", "octocat/alpha"}},
 	} {
 		data := plugins.NewData()
 		data.Computed.RepositoryList = octocatRepos()
-		pc := &plugins.PluginContext{
-			Inputs: map[string]any{"plugin_repositories": true, "plugin_repositories_random": tc.random},
-			Data:   data,
-		}
-		out, err := repositories.NewPluginWithShuffle(reverse).Run(context.Background(), pc)
+		inputs := map[string]any{"plugin_repositories": true}
+		maps.Copy(inputs, tc.in)
+		pc := &plugins.PluginContext{Inputs: inputs, Data: data}
+		out, err := repositories.NewPluginWithShuffle(reverseShuffle).Run(context.Background(), pc)
 		if err != nil {
-			t.Fatalf("random=%v: Run: %v", tc.random, err)
+			t.Fatalf("%s: Run: %v", tc.name, err)
 		}
 		r := out.(*repositories.Result)
 		var got []string
@@ -125,10 +130,7 @@ func TestRun_Random(t *testing.T) {
 			got = nameList(r.Random)
 		}
 		if !reflect.DeepEqual(got, tc.want) {
-			t.Errorf("random=%v: Random = %v, want %v", tc.random, got, tc.want)
-		}
-		if want := []string{"octocat/gamma", "octocat/alpha", "octocat/beta", "octocat/epsilon"}; !reflect.DeepEqual(nameList(r.Featured), want) {
-			t.Errorf("random=%v: Featured = %v, want it unshuffled %v", tc.random, nameList(r.Featured), want)
+			t.Errorf("%s: Random = %#v, want %#v", tc.name, got, tc.want)
 		}
 	}
 }
@@ -276,193 +278,58 @@ func nameList(rs []plugins.Repository) []string {
 	return out
 }
 
-// === 012 starred fetch tests =========================================
-
-// runWithStarred is like run() but injects a *githubapi.REST built from
-// MockTransport so the live fetchStarred path is exercised. Returns
-// both the Result and the Data so the caller can inspect Errors.
-func runWithStarred(t *testing.T, repos []plugins.Repository, login, body string, status int) (*repositories.Result, *plugins.Data) {
-	t.Helper()
-	mux := githubapi.NewMockTransport()
-	resp := githubapi.MockResponse{Status: status, Body: []byte(body)}
-	mux.Set("GET", "/users/"+login+"/starred", resp)
-	mux.Set("GET", "/users/"+login+"/starred*", resp)
-	rest, err := githubapi.NewREST(
-		config.NewToken("MOCKED_TOKEN"),
-		"http://mock.localhost",
-		httpx.Options{Transport: mux, DisableRetries: true},
-	)
-	if err != nil {
-		t.Fatalf("NewREST: %v", err)
-	}
-	data := plugins.NewData()
-	data.Computed.RepositoryList = repos
-	data.User = &plugins.User{Login: login}
-	pc := &plugins.PluginContext{
-		Inputs: map[string]any{
-			"plugin_repositories":         true,
-			"plugin_repositories_starred": true,
-			"plugin_repositories_limit":   4,
-		},
-		Data: data,
-		REST: rest,
-	}
-	out, err := repositories.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	return out.(*repositories.Result), data
-}
-
-const starredFixtureFourRepos = `[
-	{"full_name":"sindresorhus/awesome","description":"Awesome lists","html_url":"https://github.com/sindresorhus/awesome","private":false,"fork":false,"stargazers_count":250000,"forks_count":24000,"watchers_count":250000,"language":"Markdown"},
-	{"full_name":"golang/go","description":"The Go programming language","html_url":"https://github.com/golang/go","private":false,"fork":false,"stargazers_count":118000,"forks_count":17500,"watchers_count":118000,"language":"Go"},
-	{"full_name":"rust-lang/rust","description":"Empowering everyone","html_url":"https://github.com/rust-lang/rust","private":false,"fork":false,"stargazers_count":92000,"forks_count":12000,"watchers_count":92000,"language":"Rust"},
-	{"full_name":"torvalds/linux","description":"Linux kernel source tree","html_url":"https://github.com/torvalds/linux","private":false,"fork":false,"stargazers_count":170000,"forks_count":54000,"watchers_count":170000,"language":"C"}
-]`
-
-// TC-001: Happy path — 4 starred repos returned, distinct from Featured.
-func TestRun_Starred_HappyPath(t *testing.T) {
+// TestRun_Starred checks plugin_repositories_starred is the number of
+// the user's own repositories with the most stars, as upstream: 0 turns
+// the section off, plugin_repositories_batch does not cap it, forks
+// follow plugin_repositories_forks, and explicitly featured repositories
+// are skipped.
+func TestRun_Starred(t *testing.T) {
 	t.Parallel()
-	r, data := runWithStarred(t, octocatRepos(), "octocat", starredFixtureFourRepos, 200)
-	if len(r.Starred) != 4 {
-		t.Fatalf("Starred len = %d, want 4", len(r.Starred))
-	}
-	wantFirst := "sindresorhus/awesome"
-	if r.Starred[0].NameWithOwner != wantFirst {
-		t.Errorf("Starred[0] = %q, want %q", r.Starred[0].NameWithOwner, wantFirst)
-	}
-	// SC-001: at least one Starred entry must not match any Featured entry.
-	featured := map[string]bool{}
-	for _, f := range r.Featured {
-		featured[f.NameWithOwner] = true
-	}
-	overlap := 0
-	for _, s := range r.Starred {
-		if featured[s.NameWithOwner] {
-			overlap++
+	for _, tc := range []struct {
+		name string
+		in   map[string]any
+		want []string
+	}{
+		{"two", map[string]any{"plugin_repositories_starred": 2}, []string{"octocat/gamma", "octocat/alpha"}},
+		{"string", map[string]any{"plugin_repositories_starred": "3"}, []string{"octocat/gamma", "octocat/alpha", "octocat/beta"}},
+		{"zero", map[string]any{"plugin_repositories_starred": 0}, nil},
+		{"batch does not cap", map[string]any{"plugin_repositories_starred": 3, "plugin_repositories_batch": 1}, []string{"octocat/gamma", "octocat/alpha", "octocat/beta"}},
+		{"without forks", map[string]any{"plugin_repositories_starred": 10}, []string{"octocat/gamma", "octocat/alpha", "octocat/beta", "octocat/epsilon"}},
+		{"with forks", map[string]any{"plugin_repositories_starred": 10, "plugin_repositories_forks": true}, []string{"octocat/gamma", "octocat/alpha", "octocat/beta", "octocat/epsilon", "octocat/delta"}},
+		{"skips featured", map[string]any{"plugin_repositories_starred": 2, "plugin_repositories_featured": "octocat/gamma"}, []string{"octocat/alpha", "octocat/beta"}},
+	} {
+		r := run(t, octocatRepos(), tc.in)
+		var got []string
+		if r.Starred != nil {
+			got = nameList(r.Starred)
+		}
+		if !reflect.DeepEqual(got, tc.want) {
+			t.Errorf("%s: Starred = %#v, want %#v", tc.name, got, tc.want)
 		}
 	}
-	if overlap == len(r.Starred) {
-		t.Errorf("all Starred entries overlap with Featured — fetch likely returned the placeholder")
-	}
-	if errs := data.SnapshotErrors(); len(errs) != 0 {
-		t.Errorf("unexpected Data.Errors: %v", errs)
-	}
 }
 
-// TC-002: Mapping correctness — private + fork + language fields land on Repository.
-func TestRun_Starred_MappingCorrectness(t *testing.T) {
+// TestRun_StarredCandidates checks the starred section, like upstream's
+// query, considers only the starred count plus 10 repositories with the
+// most stars, so it is empty when all of those are already featured.
+func TestRun_StarredCandidates(t *testing.T) {
 	t.Parallel()
-	body := `[
-		{"full_name":"acme/secret","description":"private one","html_url":"https://github.com/acme/secret","private":true,"fork":false,"stargazers_count":3,"forks_count":1,"watchers_count":3,"language":"Go"},
-		{"full_name":"forky/clone","description":"forked","html_url":"https://github.com/forky/clone","private":false,"fork":true,"stargazers_count":10,"forks_count":0,"watchers_count":10,"language":""}
-	]`
-	r, _ := runWithStarred(t, octocatRepos(), "octocat", body, 200)
-	if len(r.Starred) != 2 {
-		t.Fatalf("Starred len = %d, want 2", len(r.Starred))
+	const total = 12
+	repos := make([]plugins.Repository, 0, total)
+	featured := make([]string, 0, total)
+	for index := range total {
+		name := fmt.Sprintf("octocat/repo%02d", index)
+		repos = append(repos, plugins.Repository{NameWithOwner: name, Stars: total - index})
+		if index < total-1 {
+			featured = append(featured, name)
+		}
 	}
-	if r.Starred[0].Visibility != "private" {
-		t.Errorf("Starred[0].Visibility = %q, want private", r.Starred[0].Visibility)
-	}
-	if r.Starred[0].Language == nil || r.Starred[0].Language.Name != "Go" {
-		t.Errorf("Starred[0].Language = %+v, want {Name:Go}", r.Starred[0].Language)
-	}
-	if !r.Starred[1].IsFork {
-		t.Errorf("Starred[1].IsFork = false, want true")
-	}
-	if r.Starred[1].Language != nil {
-		t.Errorf("Starred[1].Language = %+v, want nil for empty language string", r.Starred[1].Language)
-	}
-}
-
-// TC-003: Network failure (5xx) — Starred is nil, RetryableError recorded.
-func TestRun_Starred_NetworkFailure(t *testing.T) {
-	t.Parallel()
-	r, data := runWithStarred(t, octocatRepos(), "octocat", `{"message":"boom"}`, 502)
-	if r.Starred != nil {
-		t.Errorf("Starred = %v, want nil on 5xx", r.Starred)
-	}
-	errs := data.SnapshotErrors()
-	if len(errs) != 1 {
-		t.Fatalf("Data.Errors len = %d, want 1: %v", len(errs), errs)
-	}
-	var rerr *xerrors.RetryableError
-	if !errors.As(errs[0], &rerr) {
-		t.Errorf("error not *RetryableError: %T %v", errs[0], errs[0])
-	}
-	// Featured must remain populated even when Starred fails (SC-003).
-	if len(r.Featured) == 0 {
-		t.Errorf("Featured emptied as side-effect of Starred failure")
-	}
-}
-
-// TC-004: Empty user login → no HTTP call, Starred is empty slice.
-func TestRun_Starred_EmptyLogin(t *testing.T) {
-	t.Parallel()
-	mux := githubapi.NewMockTransport()
-	rest, err := githubapi.NewREST(
-		config.NewToken("MOCKED_TOKEN"),
-		"http://mock.localhost",
-		httpx.Options{Transport: mux, DisableRetries: true},
-	)
-	if err != nil {
-		t.Fatalf("NewREST: %v", err)
-	}
-	data := plugins.NewData()
-	data.Computed.RepositoryList = octocatRepos()
-	data.User = &plugins.User{Login: ""} // empty login
-	pc := &plugins.PluginContext{
-		Inputs: map[string]any{
-			"plugin_repositories":         true,
-			"plugin_repositories_starred": true,
-		},
-		Data: data,
-		REST: rest,
-	}
-	out, err := repositories.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	r := out.(*repositories.Result)
-	if r.Starred == nil || len(r.Starred) != 0 {
-		t.Errorf("Starred = %v, want empty slice []", r.Starred)
-	}
-	if calls := mux.Calls(); len(calls) != 0 {
-		t.Errorf("unexpected HTTP calls: %+v", calls)
-	}
-}
-
-// TC-006: REST nil + starred enabled → fall back to placeholder (FR-006).
-//
-// This preserves existing M4 tests that construct a PluginContext
-// without a REST client; they still expect Starred to be populated as
-// a Featured copy.
-func TestRun_Starred_RESTNilFallback(t *testing.T) {
-	t.Parallel()
-	data := plugins.NewData()
-	data.Computed.RepositoryList = octocatRepos()
-	data.User = &plugins.User{Login: "octocat"}
-	pc := &plugins.PluginContext{
-		Inputs: map[string]any{
-			"plugin_repositories":         true,
-			"plugin_repositories_starred": true,
-		},
-		Data: data,
-		// REST: nil — placeholder fallback path
-	}
-	out, err := repositories.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	r := out.(*repositories.Result)
-	if len(r.Starred) == 0 {
-		t.Errorf("Starred empty under REST-nil fallback; expected Featured copy")
-	}
-	// Featured-copy means the names overlap exactly with Featured.
-	if !reflect.DeepEqual(nameList(r.Starred), nameList(r.Featured)) {
-		t.Errorf("Starred should equal Featured under fallback\nStarred=%v\nFeatured=%v",
-			nameList(r.Starred), nameList(r.Featured))
+	r := run(t, repos, map[string]any{
+		"plugin_repositories_starred":  1,
+		"plugin_repositories_featured": strings.Join(featured, ","),
+	})
+	if len(r.Starred) != 0 {
+		t.Errorf("Starred = %v, want none: the 11 candidates are all featured", nameList(r.Starred))
 	}
 }
 

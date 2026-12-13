@@ -5,6 +5,8 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -448,5 +450,180 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	}
 	if n := rest.TotalCalls(); n != 0 {
 		t.Errorf("REST calls = %d, want 0", n)
+	}
+}
+
+// orgData mimics an organization with values that put each
+// organization achievement on a known tier. Thresholds mirror upstream
+// organizations.mjs.
+func orgData() *plugins.Data {
+	data := plugins.NewData()
+	data.Account = plugins.AccountOrganization
+	data.Organization = &plugins.Organization{
+		Login:        "octo-org",
+		CreatedAt:    time.Now().AddDate(-4, 0, 0), // member: B (3..5)
+		Packages:     25,                           // packagers: B (20..50)
+		Sponsoring:   12,                           // sponsors: A (10..20)
+		MembersCount: 150,                          // organization: B (100..500)
+	}
+	data.Computed = plugins.Computed{
+		Repositories: plugins.ComputedRepositories{Count: 60}, // developers: B (50..100)
+		RepositoryList: []plugins.Repository{
+			{NameWithOwner: "octo-org/alpha", Stars: 6000, Forks: 700, Languages: []plugins.LanguageStat{{Name: "Go"}}},
+			{NameWithOwner: "octo-org/beta", Stars: 10, Forks: 2, IsFork: true, Languages: []plugins.LanguageStat{{Name: "C"}}},
+			// max stars 6000 → maintainers: B (5000..10000)
+			// max forks 700 → inspirers: B (500..1000)
+			// 2 languages → polyglots: C (1..8)
+			// 1 fork → forkers: C (1..10)
+		},
+	}
+	data.Computed.AllRepositoryList = data.Computed.RepositoryList
+	return data
+}
+
+// TestRun_Organization_UsesOrganizationList — an organization ranks
+// against upstream's organization list, not the user list.
+func TestRun_Organization_UsesOrganizationList(t *testing.T) {
+	res := run(t, orgData(), map[string]any{"plugin_achievements_threshold": "X"})
+	want := map[string]string{
+		"developers":   "B",
+		"forkers":      "C",
+		"packagers":    "B",
+		"maintainers":  "B",
+		"inspirers":    "B",
+		"polyglots":    "C",
+		"sponsors":     "A",
+		"organization": "B",
+		"member":       "B",
+	}
+	if len(res.Ranks) != len(want) {
+		t.Errorf("ranks = %v, want the %d organization achievements", res.Ranks, len(want))
+	}
+	for id, rank := range want {
+		if got := res.Ranks[id]; got != rank {
+			t.Errorf("rank[%s] = %q, want %q", id, got, rank)
+		}
+	}
+	for _, ach := range res.List {
+		if ach.ID == "organization" && ach.Description != "Has 150 members" {
+			t.Errorf("organization description = %q", ach.Description)
+		}
+	}
+}
+
+// TestRun_Organization_FiltersMatchUserAliases — plugin_achievements_only
+// and plugin_achievements_ignored select an organization achievement by
+// its plural id or by the singular user id of the same metric.
+func TestRun_Organization_FiltersMatchUserAliases(t *testing.T) {
+	ids := func(res *achievements.Result) []string {
+		out := make([]string, 0, len(res.List))
+		for _, ach := range res.List {
+			out = append(out, ach.ID)
+		}
+		sort.Strings(out)
+		return out
+	}
+
+	res := run(t, orgData(), map[string]any{
+		"plugin_achievements_threshold": "X",
+		"plugin_achievements_only":      "developer,sponsors,organization",
+	})
+	if got, want := ids(res), []string{"developers", "organization", "sponsors"}; !slices.Equal(got, want) {
+		t.Errorf("only: ids = %v, want %v", got, want)
+	}
+
+	res = run(t, orgData(), map[string]any{
+		"plugin_achievements_threshold": "X",
+		"plugin_achievements_ignored":   "developer,forkers,polyglot",
+	})
+	for _, ach := range res.List {
+		switch ach.ID {
+		case "developers", "forkers", "polyglots":
+			t.Errorf("ignored: %s still listed", ach.ID)
+		}
+	}
+	if len(res.List) != 6 {
+		t.Errorf("ignored: ids = %v, want the 6 remaining organization achievements", ids(res))
+	}
+}
+
+// orgProvider answers the lookups achievements makes for an
+// organization; the embedded Provider is nil, so any other method
+// panics.
+type orgProvider struct {
+	plugins.Provider
+	data *plugins.Data
+}
+
+func (stub orgProvider) Profile(context.Context) (*plugins.Profile, error) {
+	return &plugins.Profile{Kind: plugins.ProfileKindOrganization, Organization: stub.data.Organization}, nil
+}
+
+func (stub orgProvider) Organization(context.Context) (*plugins.Organization, error) {
+	return stub.data.Organization, nil
+}
+
+func (stub orgProvider) RepositorySummary(context.Context) (*plugins.ComputedRepositories, error) {
+	return &stub.data.Computed.Repositories, nil
+}
+
+func (stub orgProvider) Repositories(context.Context) ([]plugins.Repository, error) {
+	return stub.data.Computed.RepositoryList, nil
+}
+
+func (stub orgProvider) AllRepositories(context.Context) ([]plugins.Repository, error) {
+	return stub.data.Computed.AllRepositoryList, nil
+}
+
+// TestRun_Organization_FromProvider — the organization list is chosen
+// from the provider's profile, and its values come from the provider's
+// Organization payload, without calling UserContributions.
+func TestRun_Organization_FromProvider(t *testing.T) {
+	pc := &plugins.PluginContext{
+		Inputs:   map[string]any{"plugin_achievements": true, "plugin_achievements_only": "organization,sponsors"},
+		Data:     plugins.NewData(),
+		Provider: orgProvider{data: orgData()},
+	}
+	out, err := achievements.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	res := out.(*achievements.Result)
+	if res.Skipped {
+		t.Fatalf("skipped: %s", res.SkippedReason)
+	}
+	got := make([]string, 0, len(res.List))
+	for _, ach := range res.List {
+		got = append(got, ach.ID+"="+ach.Rank)
+	}
+	if strings.Join(got, ",") != "sponsors=A,organization=B" {
+		t.Errorf("list = %v, want [sponsors=A organization=B]", got)
+	}
+}
+
+// TestPartial_OrganizationIcons — every organization achievement
+// renders its upstream icon rather than the trophy fallback.
+func TestPartial_OrganizationIcons(t *testing.T) {
+	t.Parallel()
+	ids := map[string]string{
+		"developers":   `d="M20 24l-3.397`,
+		"polyglots":    `d="M17.135 7.988`,
+		"organization": `d="M6 42c.45-3.415`,
+	}
+	for id, path := range ids {
+		res := &achievements.Result{
+			Display: "detailed",
+			List:    []achievements.Achievement{{ID: id, Rank: "B", Title: id, Description: "x", Value: 1}},
+			Ranks:   map[string]string{id: "B"},
+		}
+		data := plugins.NewData()
+		data.SetPlugin(achievements.Name, res)
+		got, _, err := achievements.Partial(context.Background(), &templates.PartialContext{Data: data})
+		if err != nil {
+			t.Fatalf("Partial(%s): %v", id, err)
+		}
+		if !strings.Contains(got, path) {
+			t.Errorf("%s: missing upstream icon path %q", id, path)
+		}
 	}
 }

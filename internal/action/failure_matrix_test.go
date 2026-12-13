@@ -55,7 +55,7 @@ func (f *failureMatrixREST) RoundTrip(req *http.Request) (*http.Response, error)
 	case "pr_creation_422_conflict":
 		if method == http.MethodPost && strings.HasSuffix(path, "/pulls") {
 			return mkRespFailure(req, http.StatusUnprocessableEntity, h,
-				`{"message":"A pull request already exists"}`), nil
+				`{"message":"Validation Failed"}`), nil
 		}
 	case "merge_409_conflict":
 		if strings.HasSuffix(path, "/merge") {
@@ -68,6 +68,8 @@ func (f *failureMatrixREST) RoundTrip(req *http.Request) (*http.Response, error)
 	switch {
 	case strings.HasSuffix(path, "/repos/o/r"):
 		return mkRespFailure(req, http.StatusOK, h, `{"default_branch":"main"}`), nil
+	case method == http.MethodGet && strings.Contains(path, "/git/ref/heads/"):
+		return mkRespFailure(req, http.StatusNotFound, h, `{"message":"Not Found"}`), nil
 	case method == http.MethodGet && strings.Contains(path, "/git/refs/heads/"):
 		branch := strings.TrimPrefix(path, "/repos/o/r/git/refs/heads/")
 		if branch == "main" {

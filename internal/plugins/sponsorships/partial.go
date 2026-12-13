@@ -5,7 +5,9 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/render/fontmetrics"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
@@ -59,7 +61,7 @@ func Partial(ctx context.Context, pc *templates.PartialContext) (string, int, er
 	for _, section := range sections {
 		switch section {
 		case sectionAmount:
-			m, h := renderAmountSection(r, user, y)
+			m, h := renderAmountSection(r, user, plugins.TimezoneOf(pc.Data), y)
 			body.WriteString(m)
 			y += h
 		case sectionSponsorships:
@@ -89,8 +91,9 @@ const (
 )
 
 // renderAmountSection renders the "amount" branch: a heart image and the
-// bold total-spend sentence flowed to its right, inside a grey box.
-func renderAmountSection(r *Result, user string, top float64) (string, float64) {
+// bold total-spend sentence flowed to its right, inside a grey box. The
+// start date is shown in location.
+func renderAmountSection(r *Result, user string, location *time.Location, top float64) (string, float64) {
 	image := r.Image
 	if image == "" {
 		image = amountImageURL
@@ -102,7 +105,7 @@ func renderAmountSection(r *Result, user string, top float64) (string, float64) 
 
 	date := ""
 	if r.Started != nil {
-		date = r.Started.Format("January 2, 2006")
+		date = r.Started.In(location).Format("January 2, 2006")
 	}
 	words := amountWords(user, formatUSD(r.Amount), date)
 	flow, flowH := flowRich(words, textX, boxTop+shipPadY, textW)

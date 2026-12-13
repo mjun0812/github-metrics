@@ -107,8 +107,8 @@ func TestRunWith_WriteOutputError(t *testing.T) {
 			"GITHUB_ACTOR=octocat",
 			"INPUT_USER=octocat",
 			"INPUT_TOKEN=ghp_mock_pat_valid",
-			"INPUT_DRYRUN=yes",
-			// Combined mode so we exercise writeOutputFile (the test's
+			"INPUT_OUTPUT_ACTION=none",
+			// Combined mode so we exercise writeOutput (the test's
 			// blocker path is a file, breaking mkdir on the single
 			// output path with the expected "write output" wording).
 			"INPUT_COMBINED=yes",
