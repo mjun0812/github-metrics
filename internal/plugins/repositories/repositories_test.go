@@ -70,7 +70,7 @@ func run(t *testing.T, repos []plugins.Repository, in map[string]any) *repositor
 // TestRun_FeaturedDescByStars asserts default sort is by Stars desc.
 func TestRun_FeaturedDescByStars(t *testing.T) {
 	t.Parallel()
-	r := run(t, octocatRepos(), nil)
+	r := run(t, octocatRepos(), map[string]any{"plugin_repositories_order": "stars"})
 	if r.Skipped {
 		t.Fatalf("unexpected Skipped: %+v", r)
 	}
@@ -118,7 +118,7 @@ func TestRun_Random(t *testing.T) {
 	} {
 		data := plugins.NewData()
 		data.Computed.RepositoryList = octocatRepos()
-		inputs := map[string]any{"plugin_repositories": true}
+		inputs := map[string]any{"plugin_repositories": true, "plugin_repositories_order": "stars"}
 		maps.Copy(inputs, tc.in)
 		pc := &plugins.PluginContext{Inputs: inputs, Data: data}
 		out, err := repositories.NewPluginWithShuffle(reverseShuffle).Run(context.Background(), pc)

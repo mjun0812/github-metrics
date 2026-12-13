@@ -170,3 +170,62 @@ func TestDispatch_UnknownFormat(t *testing.T) {
 		t.Errorf("expected *UnsupportedFormatError, got %T: %v", err, err)
 	}
 }
+
+// sizedTemplate emits an SVG with root dimensions for padding to grow.
+type sizedTemplate struct{ stubTemplate }
+
+func (sizedTemplate) Run(_ context.Context, _ *templates.PartialContext) (string, error) {
+	return `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="100" viewBox="0 0 480 100"></svg>`, nil
+}
+
+// paddingRecorder records the padding spec Resize receives.
+type paddingRecorder struct {
+	render.FakeRenderer
+	padding []string
+}
+
+func (r *paddingRecorder) Resize(ctx context.Context, in string, opts render.ResizeOpts) (render.ResizeResult, error) {
+	r.padding = opts.Padding
+	return r.FakeRenderer.Resize(ctx, in, opts)
+}
+
+// config_padding grows the SVG output, leaves it as it is when unset or
+// "0", and reaches the renderer for raster output.
+func TestDispatch_ConfigPadding(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		padding any
+		height  string
+	}{
+		{nil, `height="100"`},
+		{"0", `height="100"`},
+		{"0, 10 + 50%", `height="160"`},
+	} {
+		inputs := map[string]any{}
+		if tc.padding != nil {
+			inputs["config_padding"] = tc.padding
+		}
+		out, _, err := dispatchOutput(context.Background(),
+			Request{Format: "svg", Template: "stub", Inputs: inputs},
+			Deps{Logger: slog.Default()}, sizedTemplate{}, plugins.NewData(),
+			&templates.PartialContext{Logger: slog.Default()}, &Result{})
+		if err != nil {
+			t.Fatalf("padding %v: %v", tc.padding, err)
+		}
+		if !bytes.Contains(out, []byte(tc.height)) {
+			t.Errorf("padding %v: output %q, want %s", tc.padding, out, tc.height)
+		}
+	}
+
+	rec := &paddingRecorder{}
+	_, _, err := dispatchOutput(context.Background(),
+		Request{Format: "png", Template: "stub", Inputs: map[string]any{"config_padding": "0, 10 + 50%"}},
+		Deps{Logger: slog.Default(), Render: rec}, sizedTemplate{}, plugins.NewData(),
+		&templates.PartialContext{Logger: slog.Default()}, &Result{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rec.padding) != 1 || rec.padding[0] != "0, 10 + 50%" {
+		t.Errorf("renderer padding = %q, want the config_padding input", rec.padding)
+	}
+}

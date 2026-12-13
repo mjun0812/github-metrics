@@ -8,3 +8,10 @@ import "github.com/mjun0812/github-metrics/internal/plugins"
 func NewPluginWithShuffle(shuffle func(n int, swap func(i, j int))) plugins.Plugin {
 	return &starlistsPlugin{shuffle: shuffle}
 }
+
+// FetchSizes returns the lists and repositories per list the GraphQL
+// navigator for pc fetches.
+func FetchSizes(pc *plugins.PluginContext) (lists, repositories int) {
+	nav := pickNavigator(pc, "octocat", parseInputs(pc.Inputs)).(*graphqlNavigator)
+	return nav.listsFirst, nav.itemsFirst
+}

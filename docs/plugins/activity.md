@@ -16,9 +16,9 @@ This plugin displays recent activity on GitHub.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_activity"></a>`plugin_activity` | Enable activity plugin | `no` | no | boolean |
-| <a id="plugin_activity_limit"></a>`plugin_activity_limit` | Display limit | `5` | no | number |
-| <a id="plugin_activity_load"></a>`plugin_activity_load` | Events to load | `300` | no | number |
-| <a id="plugin_activity_days"></a>`plugin_activity_days` | Events maximum age | `14` | no | number |
+| <a id="plugin_activity_limit"></a>`plugin_activity_limit` | Display limit | `5` | no | number (1–300) |
+| <a id="plugin_activity_load"></a>`plugin_activity_load` | Events to load | `300` | no | number (100–300) |
+| <a id="plugin_activity_days"></a>`plugin_activity_days` | Events maximum age | `14` | no | number (0–365; 0: no limit) |
 | <a id="plugin_activity_visibility"></a>`plugin_activity_visibility` | Events visibility | `all` | no | string |
 | <a id="plugin_activity_timestamps"></a>`plugin_activity_timestamps` | Events timestamps (**not implemented**) | `no` | no | boolean |
 | <a id="plugin_activity_skipped"></a>`plugin_activity_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped)) | `` | no | array |

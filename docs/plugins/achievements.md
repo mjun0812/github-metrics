@@ -19,7 +19,7 @@ This plugin displays several highlights about what an account has achieved on Gi
 | <a id="plugin_achievements_threshold"></a>`plugin_achievements_threshold` | Rank threshold filter | `C` | no | string |
 | <a id="plugin_achievements_secrets"></a>`plugin_achievements_secrets` | Secrets achievements (**not implemented**) | `yes` | no | boolean |
 | <a id="plugin_achievements_display"></a>`plugin_achievements_display` | Display style | `detailed` | no | string |
-| <a id="plugin_achievements_limit"></a>`plugin_achievements_limit` | Display limit | `0` | no | number |
+| <a id="plugin_achievements_limit"></a>`plugin_achievements_limit` | Display limit | `0` | no | number (≥ 0; 0: no limit) |
 | <a id="plugin_achievements_ignored"></a>`plugin_achievements_ignored` | Ignored achievements | `` | no | array |
 | <a id="plugin_achievements_only"></a>`plugin_achievements_only` | Showcased achievements | `` | no | array |
 <!-- AUTOGEN_END: config-table -->

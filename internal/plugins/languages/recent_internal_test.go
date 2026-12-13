@@ -98,8 +98,8 @@ func TestParseRecentInputsNegativeLoadFallsBack(t *testing.T) {
 	in := parseRecentInputs(map[string]any{
 		"plugin_languages_recent_load": -1,
 	})
-	if in.load != 100 {
-		t.Errorf("load = %d, want default 100 for negative input", in.load)
+	if in.load != 300 {
+		t.Errorf("load = %d, want the metadata default 300 for negative input", in.load)
 	}
 }
 

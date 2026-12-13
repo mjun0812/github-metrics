@@ -67,6 +67,18 @@ inputs:
     type: string
     default: Update ${filename} - [Skip GitHub Action]
 
+  committer_author:
+    description: |
+      Commit author name
+    type: string
+    default: metrics[bot]
+
+  committer_email:
+    description: |
+      Commit author email
+    type: string
+    default: metrics@noreply.localhost
+
   committer_gist:
     warning: not implemented
     description: |
@@ -244,7 +256,7 @@ inputs:
       Can be used to support [GitHub enterprises server](https://github.com/enterprise).
       Leave empty to use default endpoint.
     type: string
-    default: ""
+    default: https://api.github.com
     example: https://api.github.com
     global: yes
 
@@ -257,7 +269,7 @@ inputs:
 
       > ℹ️ GraphQL octokit will automatically append `/graphql` to provided endpoint
     type: string
-    default: ""
+    default: https://api.github.com
     example: https://api.github.com
     global: yes
 
@@ -380,7 +392,7 @@ inputs:
 
       Percentage are relative to computed dimensions
     type: string
-    default: 0, 8 + 11%
+    default: "0"
 
   config_rate_limit_guard:
     description: |

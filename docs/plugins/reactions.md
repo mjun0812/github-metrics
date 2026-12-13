@@ -16,11 +16,11 @@ This plugin displays overall user reactions on recent issues, comments and discu
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_reactions"></a>`plugin_reactions` | Enable reactions plugin | `no` | no | boolean |
-| <a id="plugin_reactions_limit"></a>`plugin_reactions_limit` | Display limit (issues and pull requests comments) | `200` | no | number |
-| <a id="plugin_reactions_limit_issues"></a>`plugin_reactions_limit_issues` | Display limit (issues and pull requests, first comment) | `100` | no | number |
-| <a id="plugin_reactions_limit_discussions"></a>`plugin_reactions_limit_discussions` | Display limit (discussions, first comment) (**not implemented**) | `100` | no | number |
-| <a id="plugin_reactions_limit_discussions_comments"></a>`plugin_reactions_limit_discussions_comments` | Display limit (discussions comments) (**not implemented**) | `100` | no | number |
-| <a id="plugin_reactions_days"></a>`plugin_reactions_days` | Comments maximum age (**not implemented**) | `0` | no | number |
+| <a id="plugin_reactions_limit"></a>`plugin_reactions_limit` | Display limit (issues and pull requests comments) | `200` | no | number (0–1000) |
+| <a id="plugin_reactions_limit_issues"></a>`plugin_reactions_limit_issues` | Display limit (issues and pull requests, first comment) | `100` | no | number (0–1000) |
+| <a id="plugin_reactions_limit_discussions"></a>`plugin_reactions_limit_discussions` | Display limit (discussions, first comment) (**not implemented**) | `100` | no | number (0–1000) |
+| <a id="plugin_reactions_limit_discussions_comments"></a>`plugin_reactions_limit_discussions_comments` | Display limit (discussions comments) (**not implemented**) | `100` | no | number (0–1000) |
+| <a id="plugin_reactions_days"></a>`plugin_reactions_days` | Comments maximum age (**not implemented**) | `0` | no | number (≥ 0; 0: no limit) |
 | <a id="plugin_reactions_display"></a>`plugin_reactions_display` | Display mode | `absolute` | no | string |
 | <a id="plugin_reactions_details"></a>`plugin_reactions_details` | Additional details | `` | no | array |
 | <a id="plugin_reactions_ignored"></a>`plugin_reactions_ignored` | Ignored users (inherits [`users_ignored`](core.md#users_ignored)) | `` | no | array |

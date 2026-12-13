@@ -206,6 +206,13 @@ var (
 	svgViewBoxRe = regexp.MustCompile(`(\bviewBox=")([^"]*)(")`)
 )
 
+// PadSVG applies the config_padding spec to an SVG, as Resize does
+// before rasterizing; an empty or zero spec returns svg unchanged.
+func PadSVG(svg string, spec []string, log *slog.Logger) string {
+	out, _, _ := applyPadding(svg, parsePadding(spec, log))
+	return out
+}
+
 // applyPadding expands the rasterized canvas per the parsed padding
 // spec. The height is already finalized in the SVG, so this is pure
 // arithmetic — no browser measurement. With the default (empty / "0")

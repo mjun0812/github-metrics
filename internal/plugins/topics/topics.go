@@ -220,22 +220,12 @@ func parseInputs(in map[string]any) topicsInputs {
 	// declared contract (#672): ParseInputs does not inject metadata
 	// defaults, so this literal IS the effective default.
 	out := topicsInputs{
-		mode:  "starred",
-		limit: 15,
-		sort:  "stars",
-	}
-	if v, ok := in["plugin_topics_mode"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			out.mode = s
-		}
+		mode:  pluginutil.ReadStringDefault(in, "plugin_topics_mode"),
+		limit: pluginutil.DefaultInt("plugin_topics_limit"),
+		sort:  pluginutil.ReadStringDefault(in, "plugin_topics_sort"),
 	}
 	if v, ok := pluginutil.ReadInt(in, "plugin_topics_limit"); ok {
 		out.limit = v
-	}
-	if v, ok := in["plugin_topics_sort"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			out.sort = s
-		}
 	}
 	return out
 }

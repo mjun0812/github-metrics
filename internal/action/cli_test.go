@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
 
 func TestParseFlags_AllRecognized(t *testing.T) {
@@ -254,7 +256,7 @@ func TestApplyFlagsOver_ExplicitFalseBools(t *testing.T) {
 	inputs := map[string]any{"dryrun": true, "combined": true}
 	cf.applyFlagsOver(inputs)
 	for _, key := range []string{"dryrun", "combined"} {
-		if boolInput(inputs, key, true) {
+		if pluginutil.ReadBoolDefault(inputs, key) {
 			t.Errorf("%s = %v, want false from the explicit flag", key, inputs[key])
 		}
 	}
@@ -266,7 +268,7 @@ func TestApplyFlagsOver_ExplicitFalseBools(t *testing.T) {
 	inputs = map[string]any{}
 	cf.applyFlagsOver(inputs)
 	for _, key := range []string{"dryrun", "combined"} {
-		if !boolInput(inputs, key, false) {
+		if !pluginutil.ReadBoolDefault(inputs, key) {
 			t.Errorf("%s = %v, want true from the bare flag", key, inputs[key])
 		}
 	}

@@ -21,6 +21,7 @@ This plugin displays badges for notable contributions on repositories.
 | <a id="plugin_notable_from"></a>`plugin_notable_from` | Repository owner account type filter | `organization` | no | string |
 | <a id="plugin_notable_repositories"></a>`plugin_notable_repositories` | Repository name | `no` | no | boolean |
 | <a id="plugin_notable_indepth"></a>`plugin_notable_indepth` | Indepth mode | `no` | no | boolean |
+| <a id="plugin_notable_limit"></a>`plugin_notable_limit` | Maximum number of contributions | `5` | no | number |
 | <a id="plugin_notable_types"></a>`plugin_notable_types` | Contribution types filter | `commit` | no | array |
 | <a id="plugin_notable_self"></a>`plugin_notable_self` | Include own repositories | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->

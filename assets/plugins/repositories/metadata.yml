@@ -59,6 +59,7 @@ inputs:
     max: 100
 
   plugin_repositories_order:
+    warning: read as the sort (stars, forks or watchers) of automatically listed featured repositories, not the section order, so the default leaves them unsorted; an explicit featured list keeps its own order
     description: |
       Featured repositories display order
     type: array

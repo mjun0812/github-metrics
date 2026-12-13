@@ -152,6 +152,7 @@ func TestRunWith_QuotaInsufficientSkips(t *testing.T) {
 	t.Parallel()
 	rest := newFakeREST()
 	rest.rateBody = `{"resources":{"core":{"remaining":0,"limit":5000,"reset":0},"graphql":{"remaining":5000,"limit":5000,"reset":0},"search":{"remaining":30,"limit":30,"reset":0}}}`
+	outDir := t.TempDir()
 	err := runWith(context.Background(), runOptions{
 		Env: []string{
 			"GITHUB_REPOSITORY=mjun0812/test-repo",
@@ -159,9 +160,10 @@ func TestRunWith_QuotaInsufficientSkips(t *testing.T) {
 			"INPUT_USER=octocat",
 			"INPUT_TOKEN=ghp_mock_pat_valid",
 			"INPUT_DRYRUN=yes",
+			"INPUT_OUTPUT_DIR=" + outDir,
 		},
 		Stdout:    io.Discard,
-		OutputDir: t.TempDir(),
+		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
 	})
 	if err != nil {

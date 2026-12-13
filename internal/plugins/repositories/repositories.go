@@ -297,15 +297,10 @@ func selectFeatured(pool []plugins.Repository, ids []string, user *plugins.User)
 
 func parseInputs(in map[string]any) inputs {
 	out := inputs{
-		order:        "stars",
-		limit:        6,
+		order:        pluginutil.ReadStringDefault(in, "plugin_repositories_order"),
+		limit:        pluginutil.ReadIntDefault(in, "plugin_repositories_batch"),
 		affiliations: map[string]struct{}{},
 		skipped:      pluginutil.ReadSkippedRepos(in, "plugin_repositories_skipped"),
-	}
-	if v, ok := in["plugin_repositories_order"]; ok {
-		if s, ok := v.(string); ok && s != "" {
-			out.order = s
-		}
 	}
 	if v, ok := in["plugin_repositories_pinned"]; ok {
 		out.pinned = pluginutil.Truthy(v)
@@ -320,9 +315,6 @@ func parseInputs(in map[string]any) inputs {
 	}
 	out.featured = pluginutil.ReadCSV(in, "plugin_repositories_featured")
 	out.hidePrivate = pluginutil.HidePrivate(in)
-	if v, ok := pluginutil.ReadInt(in, "plugin_repositories_batch"); ok {
-		out.limit = v
-	}
 	return out
 }
 
