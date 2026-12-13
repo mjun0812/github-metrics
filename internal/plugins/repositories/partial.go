@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -90,24 +91,24 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	header, y := chrome.SVGSectionHeader(reposHeaderOcticon, "Featured repositories")
 	body.WriteString(header)
 
-	seen := make(map[string]struct{}, len(r.Featured)+len(r.Pinned))
-	for _, repo := range r.Featured {
-		seen[repo.NameWithOwner] = struct{}{}
-		y += writeRepoCard(&body, repo, y)
+	// The pinned cards share the featured section, as upstream
+	// iterates a single `list` of featured + pinned items. Like
+	// upstream's `order.indexOf` sort, a section Order leaves out comes
+	// first, and a repository in both sections is drawn only in the one
+	// drawn first. The no-token test path sets `r.Pinned = r.Featured`,
+	// which the dedupe collapses to a no-op.
+	sections := [][]plugins.Repository{r.Featured, r.Pinned}
+	if slices.Index(r.Order, "pinned") < slices.Index(r.Order, "featured") {
+		sections = [][]plugins.Repository{r.Pinned, r.Featured}
 	}
-	// #555: when `plugin_repositories_pinned` is enabled, append the
-	// pinned items after Featured, deduping by NameWithOwner. Mirrors
-	// upstream `org_repo/source/templates/classic/partials/repositories.ejs`
-	// which iterates a single `list` that accumulates featured + pinned
-	// items (`plugins/repositories/index.mjs` push loop). The no-token
-	// test path sets `r.Pinned = r.Featured`, which the dedupe collapses
-	// to a no-op so legacy fixtures stay byte-identical.
-	for _, repo := range r.Pinned {
-		if _, dup := seen[repo.NameWithOwner]; dup {
-			continue
+	drawn := make(map[string]struct{}, len(r.Featured)+len(r.Pinned))
+	for _, section := range sections {
+		for _, repo := range section {
+			if _, dup := drawn[repo.NameWithOwner]; !dup {
+				y += writeRepoCard(&body, repo, y)
+			}
 		}
-		seen[repo.NameWithOwner] = struct{}{}
-		y += writeRepoCard(&body, repo, y)
+		markProcessed(drawn, section)
 	}
 
 	height := int(y)

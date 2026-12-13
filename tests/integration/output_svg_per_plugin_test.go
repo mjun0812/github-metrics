@@ -132,7 +132,7 @@ var perPluginCases = []perPluginCase{
 			"ViewerPinnedItems": `{"data":{"viewer":{"pinnedItems":{"totalCount":0,"nodes":[]}}}}`,
 		},
 		extraInputs: map[string]any{
-			"plugin_repositories_pinned": "yes",
+			"plugin_repositories_pinned": 6,
 		},
 		restSetup: func(m *mocks.RESTMux) {
 			// repositories.starred fetches /users/{login}/starred when enabled

@@ -1,14 +1,18 @@
 package action
 
 import (
+	"context"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
 	"gopkg.in/yaml.v3"
 
 	"github.com/mjun0812/github-metrics/internal/metadata"
+	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/repositories"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
 )
 
@@ -256,6 +260,36 @@ func TestAssembleInputs_FillsDefaults(t *testing.T) {
 		if _, ok := inputs[key]; ok {
 			t.Errorf("%s filled in; base and chrome inputs must stay unset", key)
 		}
+	}
+}
+
+// With the inputs a CLI run assembles, plugin_repositories_order holds
+// its section-order default, and the automatically listed featured
+// repositories still come out most-starred first.
+func TestAssembleInputs_RepositoriesFeaturedByStars(t *testing.T) {
+	t.Parallel()
+	cf := &CLIFlags{NoEnv: true, User: "octocat", Plugins: map[string]string{"plugin_repositories": "yes"}}
+	inputs, _, err := assembleInputs(cf, map[string]string{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{
+		{NameWithOwner: "octocat/alpha", Stars: 100},
+		{NameWithOwner: "octocat/beta", Stars: 80},
+		{NameWithOwner: "octocat/gamma", Stars: 200},
+	}
+	out, err := repositories.Plugin.Run(context.Background(), &plugins.PluginContext{Inputs: inputs, Data: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	featured := out.(*repositories.Result).Featured
+	names := make([]string, 0, len(featured))
+	for _, repo := range featured {
+		names = append(names, repo.NameWithOwner)
+	}
+	if want := []string{"octocat/gamma", "octocat/alpha", "octocat/beta"}; !slices.Equal(names, want) {
+		t.Errorf("featured = %v with plugin_repositories_order %#v, want %v", names, inputs["plugin_repositories_order"], want)
 	}
 }
 
