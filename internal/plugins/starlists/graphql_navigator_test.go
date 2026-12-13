@@ -3,6 +3,8 @@ package starlists_test
 import (
 	"context"
 	"errors"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
@@ -16,6 +18,9 @@ type fakeGQL struct {
 	calls int
 	resp  *githubapi.UserListsResponse
 	err   error
+	// pages answers UserListItems by the cursor it is called with.
+	pages map[string]*githubapi.UserListItemsResponse
+	after []string
 }
 
 func (f *fakeGQL) UserLists(_ context.Context, _ string, _, _ int) (*githubapi.UserListsResponse, error) {
@@ -24,6 +29,11 @@ func (f *fakeGQL) UserLists(_ context.Context, _ string, _, _ int) (*githubapi.U
 		return nil, f.err
 	}
 	return f.resp, nil
+}
+
+func (f *fakeGQL) UserListItems(_ context.Context, _ string, _ int, after *string) (*githubapi.UserListItemsResponse, error) {
+	f.after = append(f.after, *after)
+	return f.pages[*after], nil
 }
 
 func strPtr(s string) *string { return &s }
@@ -98,8 +108,8 @@ func TestGraphQLNavigator_FetchListsAndRepos(t *testing.T) {
 	if len(repos) != 2 {
 		t.Fatalf("len(repos) = %d, want 2", len(repos))
 	}
-	if repos[0] != "octocat/repo-a" {
-		t.Errorf("repos[0] = %q, want octocat/repo-a", repos[0])
+	if repos[0].Name != "octocat/repo-a" {
+		t.Errorf("repos[0] = %q, want octocat/repo-a", repos[0].Name)
 	}
 
 	// Second FetchLists must not re-call the client (cache hit).
@@ -143,5 +153,100 @@ func TestGraphQLNavigator_NilUser(t *testing.T) {
 	}
 	if len(lists) != 0 {
 		t.Errorf("len(lists) = %d, want 0", len(lists))
+	}
+}
+
+// itemsPage builds a UserListItems page of repositories, each written
+// "owner/name:Language", continuing at next when it is not empty.
+func itemsPage(next string, repos ...string) *githubapi.UserListItemsResponse {
+	nodes := make([]githubapi.UserListItemsNodeUserListItemsUserListItemsConnectionNodesUserListItems, 0, len(repos))
+	for _, repo := range repos {
+		name, lang, _ := strings.Cut(repo, ":")
+		node := &githubapi.UserListItemsNodeUserListItemsUserListItemsConnectionNodesRepository{NameWithOwner: name}
+		if lang != "" {
+			node.PrimaryLanguage = &githubapi.UserListItemsNodeUserListItemsUserListItemsConnectionNodesRepositoryPrimaryLanguage{Name: lang, Color: strPtr("#" + lang)}
+		}
+		nodes = append(nodes, node)
+	}
+	info := &githubapi.UserListItemsNodeUserListItemsUserListItemsConnectionPageInfo{}
+	if next != "" {
+		info.HasNextPage, info.EndCursor = true, strPtr(next)
+	}
+	var node githubapi.UserListItemsNode = &githubapi.UserListItemsNodeUserList{
+		Items: &githubapi.UserListItemsNodeUserListItemsUserListItemsConnection{PageInfo: info, Nodes: nodes},
+	}
+	return &githubapi.UserListItemsResponse{Node: &node}
+}
+
+// TestGraphQLNavigator_FetchReposPagesPastFirstPage asserts FetchRepos
+// returns every repository of a list longer than the page UserLists
+// returned, with its primary language, paging from that page's cursor,
+// while FetchLists keeps only the first page.
+func TestGraphQLNavigator_FetchReposPagesPastFirstPage(t *testing.T) {
+	t.Parallel()
+	resp := sampleResponse()
+	first := resp.User.Lists.Nodes[0]
+	first.Id = "UL_1"
+	first.Items.PageInfo = &githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionPageInfo{HasNextPage: true, EndCursor: strPtr("c1")}
+	first.Items.Nodes[0].(*githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository).PrimaryLanguage = &githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepositoryPrimaryLanguage{Name: "Go", Color: strPtr("#Go")}
+	fake := &fakeGQL{resp: resp, pages: map[string]*githubapi.UserListItemsResponse{
+		"c1": itemsPage("c2", "octocat/repo-c:Rust"),
+		"c2": itemsPage("", "octocat/repo-d"),
+	}}
+	nav := starlists.NewGraphQLNavigator(fake, "octocat", 10, 2)
+	lists, err := nav.FetchLists(context.Background(), "")
+	if err != nil {
+		t.Fatalf("FetchLists: %v", err)
+	}
+	repos, err := nav.FetchRepos(context.Background(), lists[0].URL)
+	if err != nil {
+		t.Fatalf("FetchRepos: %v", err)
+	}
+	want := []starlists.ListedRepository{
+		{Name: "octocat/repo-a", Language: "Go", Color: "#Go"},
+		{Name: "octocat/repo-b"},
+		{Name: "octocat/repo-c", Language: "Rust", Color: "#Rust"},
+		{Name: "octocat/repo-d"},
+	}
+	if !slices.Equal(repos, want) {
+		t.Errorf("FetchRepos = %+v, want %+v", repos, want)
+	}
+	if want := []string{"c1", "c2"}; !slices.Equal(fake.after, want) {
+		t.Errorf("UserListItems cursors = %v, want %v", fake.after, want)
+	}
+	if len(lists[0].Repositories) != 2 {
+		t.Errorf("FetchLists repositories = %d, want the first page's 2", len(lists[0].Repositories))
+	}
+	again, err := nav.FetchRepos(context.Background(), lists[0].URL)
+	if err != nil || len(again) != 4 || len(fake.after) != 2 {
+		t.Errorf("second FetchRepos = %v, %v after %d page fetches; want the 4 cached repositories, no new fetch", again, err, len(fake.after))
+	}
+	if other, _ := nav.FetchRepos(context.Background(), lists[1].URL); len(other) != 1 || len(fake.after) != 2 {
+		t.Errorf("complete list FetchRepos = %v after %d page fetches; want 1 repository, no fetch", other, len(fake.after))
+	}
+}
+
+// TestGraphQLNavigator_FetchReposMissingPageFails asserts a later page
+// without the list, or without its items, fails FetchRepos instead of
+// returning the list cut short.
+func TestGraphQLNavigator_FetchReposMissingPageFails(t *testing.T) {
+	t.Parallel()
+	var noItems githubapi.UserListItemsNode = &githubapi.UserListItemsNodeUserList{}
+	for name, page := range map[string]*githubapi.UserListItemsResponse{
+		"no list":  {},
+		"no items": {Node: &noItems},
+	} {
+		resp := sampleResponse()
+		first := resp.User.Lists.Nodes[0]
+		first.Id = "UL_1"
+		first.Items.PageInfo = &githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionPageInfo{HasNextPage: true, EndCursor: strPtr("c1")}
+		nav := starlists.NewGraphQLNavigator(&fakeGQL{resp: resp, pages: map[string]*githubapi.UserListItemsResponse{"c1": page}}, "octocat", 10, 2)
+		lists, err := nav.FetchLists(context.Background(), "")
+		if err != nil {
+			t.Fatalf("%s: FetchLists: %v", name, err)
+		}
+		if repos, err := nav.FetchRepos(context.Background(), lists[0].URL); err == nil {
+			t.Errorf("%s: FetchRepos = %+v, want an error", name, repos)
+		}
 	}
 }

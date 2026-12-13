@@ -59,9 +59,11 @@ func (f *fakeStarlistsNavigator) FetchLists(_ context.Context, _ string) ([]star
 	return []starlists.Starlist{}, nil
 }
 
-func (f *fakeStarlistsNavigator) FetchRepos(_ context.Context, _ string) ([]string, error) {
-	return []string{}, nil
+func (f *fakeStarlistsNavigator) FetchRepos(_ context.Context, _ string) ([]starlists.ListedRepository, error) {
+	return []starlists.ListedRepository{}, nil
 }
+
+var _ starlists.Navigator = (*fakeStarlistsNavigator)(nil)
 
 type perPluginCase struct {
 	name        string
