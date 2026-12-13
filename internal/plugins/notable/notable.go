@@ -127,10 +127,10 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	limit := notableLimit(pc.Inputs)
 	// repositoriesContributedTo is fetched here (not via the provider
 	// repo list) and only lists contributions, so hide and exclude both
-	// drop private nodes locally.
+	// drop private nodes as they are fetched.
 	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
 
-	nodes, truncated, err := fetchNotableRepos(ctx, pc.GraphQL, login, types, &self)
+	nodes, truncated, err := fetchNotableRepos(ctx, pc.GraphQL, login, types, &self, hidePrivate)
 	if err != nil {
 		base.Skipped = true
 		base.SkippedReason = "GraphQL fetch failed"
@@ -142,7 +142,7 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		// operators can distinguish a complete list from a page-capped one.
 		pc.Data.AppendError(fmt.Errorf("notable: contributions beyond %d repositories unavailable (page cap reached)", notableMaxPages*notablePageSize))
 	}
-	base.List = collectNotable(nodes, indepth, from, useHandle, skipped, filter, limit, hidePrivate)
+	base.List = collectNotable(nodes, indepth, from, useHandle, skipped, filter, limit)
 	return base, nil
 }
 
@@ -156,13 +156,15 @@ const notableMaxPages = 10
 // STARGAZERS DESC) following pageInfo.hasNextPage / endCursor, mirroring
 // upstream source/plugins/notable/index.mjs's do-while paging. It stops
 // at the last page or notableMaxPages, whichever comes first; truncated
-// reports the cap-hit case (more pages remained unfetched).
+// reports the cap-hit case (more pages remained unfetched). With
+// hidePrivate, private repositories are left out.
 func fetchNotableRepos(
 	ctx context.Context,
 	gql *githubapi.GraphQL,
 	login string,
 	types []githubapi.RepositoryContributionType,
 	self *bool,
+	hidePrivate bool,
 ) (nodes []*notableRepoNode, truncated bool, err error) {
 	var cursor *string
 	for page := 0; page < notableMaxPages; page++ {
@@ -174,7 +176,12 @@ func fetchNotableRepos(
 			return nodes, false, nil
 		}
 		conn := resp.User.RepositoriesContributedTo
-		nodes = append(nodes, conn.Nodes...)
+		for _, node := range conn.Nodes {
+			if node != nil && hidePrivate && node.IsPrivate {
+				continue
+			}
+			nodes = append(nodes, node)
+		}
 		if conn.PageInfo == nil || !conn.PageInfo.HasNextPage || conn.PageInfo.EndCursor == nil {
 			return nodes, false, nil
 		}
@@ -188,10 +195,9 @@ func collectNotable(
 	indepth bool,
 	from string,
 	useHandle bool,
-	skipped pluginutil.RepoSet,
+	skipped pluginutil.SkippedRepos,
 	filter string,
 	limit int,
-	hidePrivate bool,
 ) []NotableContrib {
 	// Aggregate by chip key (owner segment by default, full handle when
 	// plugin_notable_repositories is enabled), mirroring upstream's
@@ -202,9 +208,6 @@ func collectNotable(
 
 	for _, node := range nodes {
 		if node == nil {
-			continue
-		}
-		if hidePrivate && node.IsPrivate {
 			continue
 		}
 		// from filter: all / organization / user via isInOrganization.

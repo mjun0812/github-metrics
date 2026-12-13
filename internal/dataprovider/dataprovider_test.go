@@ -587,7 +587,7 @@ const userRepositoriesSkipPrivateFixture = `{
         "pageInfo": {"hasNextPage": false, "endCursor": null},
         "nodes": [
           {
-            "databaseId": 1, "id": "R1", "name": "pub-a",
+            "fullDatabaseId": "1", "id": "R1", "name": "pub-a",
             "nameWithOwner": "octocat/pub-a", "description": null,
             "url": "https://example.invalid/pub-a",
             "isPrivate": false, "isFork": false,
@@ -602,7 +602,7 @@ const userRepositoriesSkipPrivateFixture = `{
             "deployments": {"totalCount": 0}, "licenseInfo": null
           },
           {
-            "databaseId": 2, "id": "R2", "name": "priv-a",
+            "fullDatabaseId": "2", "id": "R2", "name": "priv-a",
             "nameWithOwner": "octocat/priv-a", "description": null,
             "url": "https://example.invalid/priv-a",
             "isPrivate": true, "isFork": false,
@@ -617,7 +617,7 @@ const userRepositoriesSkipPrivateFixture = `{
             "deployments": {"totalCount": 0}, "licenseInfo": null
           },
           {
-            "databaseId": 3, "id": "R3", "name": "pub-b",
+            "fullDatabaseId": "3", "id": "R3", "name": "pub-b",
             "nameWithOwner": "octocat/pub-b", "description": null,
             "url": "https://example.invalid/pub-b",
             "isPrivate": false, "isFork": false,
@@ -632,7 +632,7 @@ const userRepositoriesSkipPrivateFixture = `{
             "deployments": {"totalCount": 0}, "licenseInfo": null
           },
           {
-            "databaseId": 4, "id": "R4", "name": "priv-b",
+            "fullDatabaseId": "4", "id": "R4", "name": "priv-b",
             "nameWithOwner": "octocat/priv-b", "description": null,
             "url": "https://example.invalid/priv-b",
             "isPrivate": true, "isFork": false,
@@ -731,6 +731,132 @@ func TestProvider_SkipPrivate_DefaultOffIncludesPrivate(t *testing.T) {
 	// 10 + 100 + 20 + 200 = 330 — every node contributes.
 	if got, want := summary.Stargazers, 330; got != want {
 		t.Errorf("Stargazers = %d, want %d (no nodes filtered out)", got, want)
+	}
+}
+
+// TestProvider_HidePrivate_RemovesNames asserts that with HidePrivate
+// the private repositories of the account-wide list keep counting but
+// reach plugins without their name, description or URL, by ID and the
+// inputs skipping them; CloneHidden clones one from its URL and words
+// the repository as plugins.PrivateRepoLabel in its error.
+func TestProvider_HidePrivate_RemovesNames(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", userRepositoriesSkipPrivateFixture)
+	p := newProviderWithOpts(t, tr, dataprovider.Options{
+		HidePrivate: true,
+		SkippedBy:   func(name string) []string { return []string{"skipped:" + name} },
+	})
+
+	repos, err := p.Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	if len(repos) != 4 {
+		t.Fatalf("len(Repositories) = %d, want 4 (hidden repositories still listed)", len(repos))
+	}
+	var hidden []*plugins.HiddenRepository
+	for _, r := range repos {
+		if !r.IsPrivate() {
+			if r.Hidden != nil || !strings.HasPrefix(r.NameWithOwner, "octocat/pub-") {
+				t.Errorf("public repository = %+v, want it by name", r)
+			}
+			continue
+		}
+		if r.NameWithOwner != "" || r.Description != "" || r.URL != "" || r.Hidden == nil {
+			t.Errorf("private repository = %+v, want no name, description or URL", r)
+			continue
+		}
+		hidden = append(hidden, r.Hidden)
+	}
+	if len(hidden) != 2 || hidden[0].ID != "2" || hidden[1].ID != "4" ||
+		!slices.Equal(hidden[0].SkippedBy, []string{"skipped:octocat/priv-a"}) {
+		t.Fatalf("hidden = %+v, want IDs 2 and 4 with the inputs skipping them", hidden)
+	}
+	summary, err := p.RepositorySummary(context.Background())
+	if err != nil || summary.Count != 4 || summary.Stargazers != 330 {
+		t.Errorf("RepositorySummary = %+v, %v, want the private repositories counted", summary, err)
+	}
+
+	var cloned string
+	dir, err := p.CloneHidden(context.Background(), hidden[0], "/tmp/dst", func(_ context.Context, dst, url string) (string, error) {
+		cloned = url
+		return dst, nil
+	})
+	if err != nil || dir != "/tmp/dst" || cloned != "https://example.invalid/priv-a.git" {
+		t.Errorf("CloneHidden = %q, %v from %q, want /tmp/dst from https://example.invalid/priv-a.git", dir, err, cloned)
+	}
+	_, err = p.CloneHidden(context.Background(), hidden[1], "/tmp/dst", func(context.Context, string, string) (string, error) {
+		return "", errors.New(`unexpected client error: Post "https://github.com/octocat/priv-b.git/git-upload-pack": reset`)
+	})
+	want := `unexpected client error: Post "https://github.com/private repository.git/git-upload-pack": reset`
+	if err == nil || err.Error() != want {
+		t.Errorf("CloneHidden error = %v, want %q", err, want)
+	}
+	if _, err := p.CloneHidden(context.Background(), &plugins.HiddenRepository{ID: "2"}, "/tmp/dst", nil); err == nil {
+		t.Error("CloneHidden of a repository the list did not return succeeded, want an error")
+	}
+}
+
+// TestProvider_HidePrivate_IDsBeyond32Bits asserts that hidden
+// repositories whose IDs exceed 32 bits, for which GitHub returns a
+// null databaseId, keep their REST paths and clone sources apart.
+func TestProvider_HidePrivate_IDsBeyond32Bits(t *testing.T) {
+	t.Parallel()
+	fixture := strings.NewReplacer(
+		`"fullDatabaseId": "2",`, `"databaseId": null, "fullDatabaseId": "4294967298",`,
+		`"fullDatabaseId": "4",`, `"databaseId": null, "fullDatabaseId": "4294967300",`,
+	).Replace(userRepositoriesSkipPrivateFixture)
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", fixture)
+	p := newProviderWithOpts(t, tr, dataprovider.Options{HidePrivate: true})
+
+	repos, err := p.Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	var paths, cloned []string
+	for _, r := range repos {
+		if r.Hidden == nil {
+			continue
+		}
+		paths = append(paths, r.Hidden.RESTPath())
+		_, err := p.CloneHidden(context.Background(), r.Hidden, "/tmp/dst", func(_ context.Context, dst, url string) (string, error) {
+			cloned = append(cloned, url)
+			return dst, nil
+		})
+		if err != nil {
+			t.Fatalf("CloneHidden: %v", err)
+		}
+	}
+	if want := []string{"/repositories/4294967298", "/repositories/4294967300"}; !slices.Equal(paths, want) {
+		t.Errorf("RESTPath = %q, want %q", paths, want)
+	}
+	if want := []string{"https://example.invalid/priv-a.git", "https://example.invalid/priv-b.git"}; !slices.Equal(cloned, want) {
+		t.Errorf("CloneHidden cloned %q, want %q", cloned, want)
+	}
+}
+
+// TestProvider_HidePrivate_RepoModeKeepsName asserts the repository the
+// repository template names keeps its name under HidePrivate.
+func TestProvider_HidePrivate_RepoModeKeepsName(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("Repository", repositorySecretResponseBody)
+	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{Transport: tr, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	p := dataprovider.New("octocat", "secret", gql, nil, nil, dataprovider.Options{HidePrivate: true})
+	repos, err := p.Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	if len(repos) != 1 || repos[0].NameWithOwner != "octocat/secret" || repos[0].Hidden != nil {
+		t.Errorf("Repositories = %+v, want octocat/secret by name", repos)
 	}
 }
 

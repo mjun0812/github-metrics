@@ -39,6 +39,9 @@ type graphqlNavigator struct {
 	login      string
 	listsFirst int
 	itemsFirst int
+	// hidePrivate removes the name and description of every private
+	// repository as it is fetched.
+	hidePrivate bool
 
 	once  sync.Once
 	mu    sync.Mutex
@@ -54,14 +57,17 @@ type graphqlNavigator struct {
 // GraphQL client. login must match the user the plugin is rendering
 // for. listsFirst caps the number of lists fetched; itemsFirst caps
 // the items per list (GitHub's GraphQL `first` limit is 100).
-func NewGraphQLNavigator(client graphqlClient, login string, listsFirst, itemsFirst int) Navigator {
+// hidePrivate removes the name and description of every private
+// repository, which stays in the lists without them.
+func NewGraphQLNavigator(client graphqlClient, login string, listsFirst, itemsFirst int, hidePrivate bool) Navigator {
 	return &graphqlNavigator{
-		client:     client,
-		login:      login,
-		listsFirst: listsFirst,
-		itemsFirst: itemsFirst,
-		byURL:      map[string][]ListedRepository{},
-		more:       map[string]nextPage{},
+		client:      client,
+		login:       login,
+		listsFirst:  listsFirst,
+		itemsFirst:  itemsFirst,
+		hidePrivate: hidePrivate,
+		byURL:       map[string][]ListedRepository{},
+		more:        map[string]nextPage{},
 	}
 }
 
@@ -107,19 +113,19 @@ func (n *graphqlNavigator) load(ctx context.Context) error {
 					// list — other concrete types (none today) are
 					// silently dropped.
 					if repo, ok := item.(*githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository); ok && repo != nil {
+						name, repoDesc := repo.NameWithOwner, deref(repo.Description)
+						if n.hidePrivate && repo.IsPrivate {
+							name, repoDesc = "", ""
+						}
 						if repo.NameWithOwner != "" {
-							listed := ListedRepository{Name: repo.NameWithOwner, IsPrivate: repo.IsPrivate}
+							listed := ListedRepository{Name: name, IsPrivate: repo.IsPrivate}
 							if lang := repo.PrimaryLanguage; lang != nil {
 								listed.Language, listed.Color = lang.Name, deref(lang.Color)
 							}
 							repos = append(repos, listed)
 						}
-						repoDesc := ""
-						if repo.Description != nil {
-							repoDesc = *repo.Description
-						}
 						repositories = append(repositories, Repository{
-							Name:        repo.NameWithOwner,
+							Name:        name,
 							Description: repoDesc,
 							IsPrivate:   repo.IsPrivate,
 						})
@@ -220,6 +226,9 @@ func (n *graphqlNavigator) fetchRest(ctx context.Context, page nextPage) ([]List
 				continue
 			}
 			listed := ListedRepository{Name: repo.NameWithOwner, IsPrivate: repo.IsPrivate}
+			if n.hidePrivate && repo.IsPrivate {
+				listed.Name = ""
+			}
 			if lang := repo.PrimaryLanguage; lang != nil {
 				listed.Language, listed.Color = lang.Name, deref(lang.Color)
 			}

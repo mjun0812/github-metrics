@@ -82,7 +82,7 @@ func sampleResponse() *githubapi.UserListsResponse {
 func TestGraphQLNavigator_FetchListsAndRepos(t *testing.T) {
 	t.Parallel()
 	gql := &fakeGQL{resp: sampleResponse()}
-	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50)
+	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50, false)
 
 	lists, err := nav.FetchLists(context.Background(), "")
 	if err != nil {
@@ -125,7 +125,7 @@ func TestGraphQLNavigator_FetchListsAndRepos(t *testing.T) {
 func TestGraphQLNavigator_Error(t *testing.T) {
 	t.Parallel()
 	gql := &fakeGQL{err: errors.New("502 bad gateway")}
-	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50)
+	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50, false)
 
 	_, err := nav.FetchLists(context.Background(), "")
 	if err == nil {
@@ -146,7 +146,7 @@ func TestGraphQLNavigator_Error(t *testing.T) {
 func TestGraphQLNavigator_NilUser(t *testing.T) {
 	t.Parallel()
 	gql := &fakeGQL{resp: &githubapi.UserListsResponse{}}
-	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50)
+	nav := starlists.NewGraphQLNavigator(gql, "octocat", 10, 50, false)
 	lists, err := nav.FetchLists(context.Background(), "")
 	if err != nil {
 		t.Fatalf("FetchLists: %v", err)
@@ -193,7 +193,7 @@ func TestGraphQLNavigator_FetchReposPagesPastFirstPage(t *testing.T) {
 		"c1": itemsPage("c2", "octocat/repo-c:Rust"),
 		"c2": itemsPage("", "octocat/repo-d"),
 	}}
-	nav := starlists.NewGraphQLNavigator(fake, "octocat", 10, 2)
+	nav := starlists.NewGraphQLNavigator(fake, "octocat", 10, 2, false)
 	lists, err := nav.FetchLists(context.Background(), "")
 	if err != nil {
 		t.Fatalf("FetchLists: %v", err)
@@ -240,7 +240,7 @@ func TestGraphQLNavigator_FetchReposMissingPageFails(t *testing.T) {
 		first := resp.User.Lists.Nodes[0]
 		first.Id = "UL_1"
 		first.Items.PageInfo = &githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionPageInfo{HasNextPage: true, EndCursor: strPtr("c1")}
-		nav := starlists.NewGraphQLNavigator(&fakeGQL{resp: resp, pages: map[string]*githubapi.UserListItemsResponse{"c1": page}}, "octocat", 10, 2)
+		nav := starlists.NewGraphQLNavigator(&fakeGQL{resp: resp, pages: map[string]*githubapi.UserListItemsResponse{"c1": page}}, "octocat", 10, 2, false)
 		lists, err := nav.FetchLists(context.Background(), "")
 		if err != nil {
 			t.Fatalf("%s: FetchLists: %v", name, err)

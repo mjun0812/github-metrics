@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -131,13 +132,16 @@ func (p *Provider) fetchEventsPage(ctx context.Context, feed *eventsFeed) error 
 	if err := json.Unmarshal(body, &batch); err != nil {
 		return fmt.Errorf("dataprovider: decode events: %w", err)
 	}
-	for _, e := range batch {
-		ev, known := e.event()
+	for _, raw := range batch {
+		ev, known := raw.event()
 		if !known {
-			if _, seen := feed.unknown[e.Type]; !seen {
-				feed.unknown[e.Type] = struct{}{}
-				p.logger.Warn("dataprovider: undocumented event type; treating it as Other", "type", e.Type)
+			if _, seen := feed.unknown[raw.Type]; !seen {
+				feed.unknown[raw.Type] = struct{}{}
+				p.logger.Warn("dataprovider: undocumented event type; treating it as Other", "type", raw.Type)
 			}
+		}
+		if p.hidePrivate && !ev.Public {
+			ev.Repo = plugins.EventRepo{Hidden: p.hidden(raw.Repo.Name, strconv.FormatInt(raw.Repo.ID, 10))}
 		}
 		feed.list = append(feed.list, ev)
 	}
@@ -153,6 +157,7 @@ type rawEvent struct {
 	CreatedAt time.Time `json:"created_at"`
 	Public    bool      `json:"public"`
 	Repo      struct {
+		ID   int64  `json:"id"`
 		Name string `json:"name"`
 	} `json:"repo"`
 	Payload struct {

@@ -180,10 +180,12 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		deps.REST,
 		deps.Logger,
 		dataprovider.Options{
-			// Only exclude drops private repositories from the totals; the
-			// other modes count them and leave hiding their names to the
-			// plugins that list them.
+			// Only exclude drops private repositories from the totals;
+			// hide counts them too. Both keep their names from plugins,
+			// which leave out the rows of private repositories.
 			SkipPrivate:  privateMode == pluginutil.PrivateExclude,
+			HidePrivate:  privateMode != pluginutil.PrivateShow,
+			SkippedBy:    func(nameWithOwner string) []string { return pluginutil.SkippedBy(inputs, nameWithOwner) },
 			IncludeForks: pluginutil.TruthyInput(inputs, "repositories_forks"),
 		},
 	)

@@ -22,6 +22,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/languages"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
 
 // restMux is a tiny HTTP transport that returns canned responses keyed
@@ -590,7 +591,8 @@ func TestRecentRun_PartialEvents(t *testing.T) {
 
 // TestRecentRun_PrivateRepositoryNames asserts private pushes still
 // count toward the languages but name their repository in neither Repos
-// nor the commit fetch errors unless repositories_private is show.
+// nor the commit fetch errors unless repositories_private is show. The
+// provider then hides the repository, which is fetched by ID.
 func TestRecentRun_PrivateRepositoryNames(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -604,24 +606,31 @@ func TestRecentRun_PrivateRepositoryNames(t *testing.T) {
 		t.Run("mode="+tc.mode, func(t *testing.T) {
 			t.Parallel()
 			now := time.Now().UTC()
-			event := func(repo string, public bool, sha string) string {
-				return fmt.Sprintf(`{"type":"PushEvent","public":%t,"repo":{"name":%q},"created_at":%q,"payload":{"commits":[{"sha":%q}]}}`,
-					public, repo, now.Add(-time.Hour).Format(time.RFC3339), sha)
+			event := func(id int, repo string, public bool, sha string) string {
+				return fmt.Sprintf(`{"type":"PushEvent","public":%t,"repo":{"id":%d,"name":%q},"created_at":%q,"payload":{"commits":[{"sha":%q}]}}`,
+					public, id, repo, now.Add(-time.Hour).Format(time.RFC3339), sha)
 			}
 			mux := newRESTMux()
 			mux.on("/users/octocat/events", http.StatusOK, "["+strings.Join([]string{
-				event("octocat/alpha", true, "sha1"),
-				event("octocat/hidden", false, "sha2"),
-				event("octocat/secret", false, "sha3"),
+				event(1, "octocat/alpha", true, "sha1"),
+				event(2, "octocat/hidden", false, "sha2"),
+				event(3, "octocat/secret", false, "sha3"),
 			}, ",")+"]")
 			mux.on("/repos/octocat/alpha/commits/sha1", http.StatusOK, commitBody(file("main.go", 100, 0)))
-			mux.on("/repos/octocat/hidden/commits/sha2", http.StatusOK, commitBody(file("app.js", 80, 0)))
-			mux.on("/repos/octocat/secret/commits/sha3", http.StatusNotFound, `{"message":"Not Found"}`)
+			for _, path := range []string{"/repos/octocat/hidden", "/repositories/2"} {
+				mux.on(path+"/commits/sha2", http.StatusOK, commitBody(file("app.js", 80, 0)))
+			}
+			for _, path := range []string{"/repos/octocat/secret", "/repositories/3"} {
+				mux.on(path+"/commits/sha3", http.StatusNotFound, `{"message":"Not Found"}`)
+			}
 			inputs := map[string]any{}
 			if tc.mode != "" {
 				inputs["repositories_private"] = tc.mode
 			}
 			pc := newPC(t, mux, inputs)
+			pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, nil, dataprovider.Options{
+				HidePrivate: pluginutil.HidePrivate(pc.Inputs),
+			})
 			out, err := languages.RecentPlugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatalf("Run: %v", err)

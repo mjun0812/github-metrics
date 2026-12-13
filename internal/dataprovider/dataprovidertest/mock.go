@@ -8,6 +8,7 @@ package dataprovidertest
 
 import (
 	"context"
+	"errors"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
@@ -34,6 +35,7 @@ type CountingMock struct {
 	CachedCalendarFn    func() (*plugins.ContributionCalendar, bool)
 	RepoFn              func(ctx context.Context) (*plugins.Repo, error)
 	EventsFn            func(ctx context.Context, limit int) ([]plugins.Event, error)
+	CloneHiddenFn       func(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error)
 }
 
 // NewCountingMock returns a CountingMock with all optional overrides unset.
@@ -168,6 +170,14 @@ func (m *CountingMock) Events(ctx context.Context, limit int) ([]plugins.Event, 
 		return m.EventsFn(ctx, limit)
 	}
 	return []plugins.Event{}, nil
+}
+
+// CloneHidden implements plugins.Provider.
+func (m *CountingMock) CloneHidden(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error) {
+	if m.CloneHiddenFn != nil {
+		return m.CloneHiddenFn(ctx, hidden, dst, clone)
+	}
+	return "", errors.New("dataprovidertest: CloneHidden not configured")
 }
 
 // FromData returns a CountingMock that answers from data, read at call

@@ -92,7 +92,16 @@ type Provider interface {
 	// Repo returns the single repository payload for the M7 repository
 	// template, or (nil, nil) when the Provider is not in repository mode.
 	Repo(ctx context.Context) (*Repo, error)
+	// CloneHidden clones the hidden repository of one that Repositories
+	// returned by passing its URL, which the plugin data does not carry,
+	// to clone. clone sees the URL; the error CloneHidden returns names
+	// the repository PrivateRepoLabel.
+	CloneHidden(ctx context.Context, hidden *HiddenRepository, dst string, clone CloneFunc) (string, error)
 }
+
+// CloneFunc clones the repository at url into dst and returns the
+// clone's directory.
+type CloneFunc func(ctx context.Context, dst, url string) (string, error)
 
 // ProfileKind discriminates the union value carried by Profile.
 type ProfileKind string

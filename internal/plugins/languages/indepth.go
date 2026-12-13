@@ -206,14 +206,9 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	// held.
 	finish := func(repo plugins.Repository, hideName bool, stage string, repoStart time.Time, err error) {
 		finished++
-		name := repo.NameWithOwner
 		elapsed := time.Since(repoStart).Round(time.Millisecond)
 		if err != nil {
-			msg := fmt.Sprintf("%s: %s: %v", name, stage, err)
-			if hideName {
-				msg = pluginutil.RedactRepoName(msg, name)
-			}
-			errs = append(errs, msg)
+			errs = append(errs, fmt.Sprintf("%s: %s: %v", repo.Label(), stage, err))
 			logger.Warn("languages.indepth: repository failed",
 				"stage", stage, "elapsed", elapsed,
 				"finished", finished, "repositories", len(repos),
@@ -221,7 +216,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		} else {
 			count++
 			if !hideName {
-				analyzed = append(analyzed, name)
+				analyzed = append(analyzed, repo.NameWithOwner)
 			}
 			logger.Debug("languages.indepth: repository analyzed",
 				"elapsed", elapsed,
@@ -271,8 +266,14 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			}
 			defer cancel()
 
-			cloneURL := repoCloneURL(repo)
-			cloneDir, err := cln.Clone(repoCtx, tmp, cloneURL)
+			// The repository data of a hidden repository has no URL; the
+			// provider hands it to the cloner.
+			var cloneDir string
+			if repo.Hidden != nil {
+				cloneDir, err = pc.Provider.CloneHidden(repoCtx, repo.Hidden, tmp, cln.Clone)
+			} else {
+				cloneDir, err = cln.Clone(repoCtx, tmp, repo.CloneURL())
+			}
 			if err != nil {
 				mu.Lock()
 				finish(repo, hideName, "clone", repoStart, err)
@@ -474,31 +475,22 @@ func countLines(content string) int64 {
 
 // errForLog returns err for a log record about repo. The log is as
 // public as the workflow run, so repo's name and clone URL, which an
-// error often quotes, are replaced by <repository>. A *url.Error is
-// given as its operation and cause.
+// error often quotes, are replaced by <repository>; the error about a
+// hidden repository names neither. A *url.Error is given as its
+// operation and cause.
 func errForLog(repo plugins.Repository, err error) string {
 	msg := err.Error()
 	var urlErr *url.Error
 	if errors.As(err, &urlErr) {
 		msg = urlErr.Op + ": " + urlErr.Err.Error()
 	}
+	if repo.Hidden != nil {
+		return msg
+	}
 	return strings.NewReplacer(
-		repoCloneURL(repo), "<repository>",
+		repo.CloneURL(), "<repository>",
 		repo.NameWithOwner, "<repository>",
 	).Replace(msg)
-}
-
-// repoCloneURL returns the HTTPS clone URL the indepth path uses for
-// PlainCloneContext. Falls back to the upstream `URL` when present.
-func repoCloneURL(r plugins.Repository) string {
-	if r.URL != "" {
-		// GitHub: `https://github.com/owner/name` → `.git`.
-		if strings.HasSuffix(r.URL, ".git") {
-			return r.URL
-		}
-		return r.URL + ".git"
-	}
-	return "https://github.com/" + r.NameWithOwner + ".git"
 }
 
 func parseIndepthInputs(in map[string]any) indepthInputs {

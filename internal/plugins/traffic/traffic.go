@@ -123,9 +123,7 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	}
 
 	skipped := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_traffic_skipped")
-	repos := slices.DeleteFunc(slices.Clone(resolveRepositories(ctx, pc)), func(r plugins.Repository) bool {
-		return skipped.Has(r.NameWithOwner)
-	})
+	repos := slices.DeleteFunc(slices.Clone(resolveRepositories(ctx, pc)), skipped.HasRepository)
 	// A private repository's views count toward Total either way but get
 	// their own row only when repositories_private is show.
 	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
@@ -154,8 +152,11 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	for _, repo := range repos {
 		repo := repo
 		g.Go(func() error {
-			path := fmt.Sprintf("/repos/%s/traffic/views", urlPath(repo.NameWithOwner))
-			body, resp, err := pc.REST.Get(gctx, path, nil)
+			repoPath := "/repos/" + urlPath(repo.NameWithOwner)
+			if repo.Hidden != nil {
+				repoPath = repo.Hidden.RESTPath()
+			}
+			body, resp, err := pc.REST.Get(gctx, repoPath+"/traffic/views", nil)
 			if err != nil {
 				// Transport error or rate-limit retry exhaustion.
 				// Use errors.As to detect *httpx.RateLimitedError (set by the

@@ -17,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 
 	"golang.org/x/sync/singleflight"
@@ -58,6 +59,15 @@ type Provider struct {
 	skipPrivate bool
 	// includeForks keeps forks in Repositories and RepositorySummary.
 	includeForks bool
+	// hidePrivate removes the names of private repositories; see
+	// Options.HidePrivate.
+	hidePrivate bool
+	skippedBy   func(nameWithOwner string) []string
+	// hiddenClones maps each hidden repository the repository list
+	// returned to where CloneHidden clones it from. It is keyed by the
+	// pointer Repository.Hidden carries, so no two hidden repositories
+	// share an entry, whatever their IDs.
+	hiddenClones sync.Map // *plugins.HiddenRepository -> hiddenClone
 
 	group singleflight.Group
 	cache sync.Map // string -> *result
@@ -75,6 +85,15 @@ type Options struct {
 	// IncludeForks keeps forks in the account-wide repository list and
 	// totals (repositories_forks); AllRepositories has them either way.
 	IncludeForks bool
+	// HidePrivate (repositories_private: hide or exclude) removes the
+	// name, owner, description and URL of every private repository in
+	// the account-wide list and the events feed, which then carry a
+	// plugins.HiddenRepository. The repository the repository template
+	// names keeps its name.
+	HidePrivate bool
+	// SkippedBy returns the inputs inheriting repositories_skipped that
+	// name a repository, for HiddenRepository.SkippedBy. nil skips none.
+	SkippedBy func(nameWithOwner string) []string
 }
 
 // result is the cached value behind a cache key. Both Value and Err are
@@ -103,7 +122,53 @@ func New(login, repo string, gql *githubapi.GraphQL, rest *githubapi.REST, logge
 		logger:       logger,
 		skipPrivate:  opts.SkipPrivate,
 		includeForks: opts.IncludeForks,
+		hidePrivate:  opts.HidePrivate,
+		skippedBy:    opts.SkippedBy,
 	}
+}
+
+// hidden returns what plugins get of the private repository
+// nameWithOwner, whose GitHub ID is id.
+func (p *Provider) hidden(nameWithOwner, id string) *plugins.HiddenRepository {
+	hidden := &plugins.HiddenRepository{ID: id}
+	if p.skippedBy != nil {
+		hidden.SkippedBy = p.skippedBy(nameWithOwner)
+	}
+	return hidden
+}
+
+// hideRepository removes the name, description and URL of repo, a
+// private repository of the account-wide list whose GitHub ID
+// (fullDatabaseId) is id, while HidePrivate is set, keeping its clone
+// URL for CloneHidden.
+func (p *Provider) hideRepository(repo plugins.Repository, id *string) plugins.Repository {
+	if !p.hidePrivate || !repo.IsPrivate() {
+		return repo
+	}
+	repo.Hidden = p.hidden(repo.NameWithOwner, derefString(id))
+	p.hiddenClones.Store(repo.Hidden, hiddenClone{name: repo.NameWithOwner, url: repo.CloneURL()})
+	repo.NameWithOwner, repo.Description, repo.URL = "", "", ""
+	return repo
+}
+
+// hiddenClone is where CloneHidden clones a hidden repository from.
+type hiddenClone struct {
+	name string
+	url  string
+}
+
+// CloneHidden implements plugins.Provider.
+func (p *Provider) CloneHidden(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error) {
+	v, ok := p.hiddenClones.Load(hidden)
+	if !ok {
+		return "", errors.New("dataprovider: not a repository of the account")
+	}
+	src := v.(hiddenClone)
+	dir, err := clone(ctx, dst, src.url)
+	if err != nil {
+		return "", errors.New(strings.ReplaceAll(err.Error(), src.name, plugins.PrivateRepoLabel))
+	}
+	return dir, nil
 }
 
 // ErrWrongAccountKind is returned by Provider.User / Provider.Organization
