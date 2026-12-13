@@ -121,18 +121,28 @@ func TestGraphQL_NotNeededTokenOmitsAuth(t *testing.T) {
 	}
 }
 
-// TestNewGraphQL_Endpoint checks /graphql is appended to an endpoint
-// that does not end with it, as upstream's octokit does for
-// github_api_graphql, and an empty one gives DefaultGraphQLURL.
+// TestNewGraphQL_Endpoint checks /graphql is appended to the path of an
+// endpoint that does not end with it, as upstream's octokit does for
+// github_api_graphql, keeping any query string and fragment after it,
+// and an empty one gives DefaultGraphQLURL.
 func TestNewGraphQL_Endpoint(t *testing.T) {
 	t.Parallel()
 	for in, want := range map[string]string{
-		"":                                 githubapi.DefaultGraphQLURL,
-		"https://api.github.com":           "https://api.github.com/graphql",
-		"https://api.github.com/":          "https://api.github.com/graphql",
-		"https://api.github.com/graphql":   "https://api.github.com/graphql",
-		"https://ghe.example/api":          "https://ghe.example/api/graphql",
-		"https://ghe.example/api/graphql/": "https://ghe.example/api/graphql",
+		"":                                      githubapi.DefaultGraphQLURL,
+		"https://api.github.com":                "https://api.github.com/graphql",
+		"https://api.github.com/":               "https://api.github.com/graphql",
+		"https://api.github.com/graphql":        "https://api.github.com/graphql",
+		"https://ghe.example/api":               "https://ghe.example/api/graphql",
+		"https://ghe.example/api/graphql/":      "https://ghe.example/api/graphql",
+		"https://ghe.example/api?foo=bar":       "https://ghe.example/api/graphql?foo=bar",
+		"https://ghe.example/api/?foo=bar":      "https://ghe.example/api/graphql?foo=bar",
+		"https://ghe.example?foo=bar":           "https://ghe.example/graphql?foo=bar",
+		"https://ghe.example/api#section":       "https://ghe.example/api/graphql#section",
+		"https://ghe.example/api?foo=bar#frag":  "https://ghe.example/api/graphql?foo=bar#frag",
+		"https://ghe.example/api/graphql?x=1":   "https://ghe.example/api/graphql?x=1",
+		"https://ghe.example/api/graphql/?x=1":  "https://ghe.example/api/graphql?x=1",
+		"https://ghe.example/api/graphql#frag":  "https://ghe.example/api/graphql#frag",
+		"https://ghe.example/api?next=/graphql": "https://ghe.example/api/graphql?next=/graphql",
 	} {
 		g, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), in, httpx.Options{DisableRetries: true})
 		if err != nil {
