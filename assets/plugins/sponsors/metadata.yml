@@ -38,7 +38,7 @@ inputs:
     description: |
       Past sponsorships
 
-      A [`token`](/source/plugins/core/README.md#token) from target [`user`](/source/plugins/core/README.md#user) must be specified to use this feature, as past sponsorships are gathered from sponsors activity which is private data.
+      A [`token`](core.md#token) from target [`user`](core.md#user) must be specified to use this feature, as past sponsorships are gathered from sponsors activity which is private data.
 
       > ⚠️ Past sponsorships does not respect sponsors privacy because of current GitHub API limitations. This may be fixed in a future release.
     type: boolean

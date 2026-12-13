@@ -1,6 +1,6 @@
 <!--header-->
 <table>
-  <tr><td colspan="2"><a href="/README.md#-plugins">← Back to plugins index</a></td></tr>
+  <tr><td colspan="2"><a href="/README.md#plugins">← Back to plugins index</a></td></tr>
   <tr><th colspan="2"><h3>📆 Commit calendar</h3></th></tr>
   <tr><td colspan="2" align="center"><p>This plugin can display commit calendar across several years.</p>
 </td></tr>
@@ -9,7 +9,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 </td></tr>
   <tr>
     <th rowspan="3">Supported features<br><sub><a href="metadata.yml">→ Full specification</a></sub></th>
-    <td><a href="/source/templates/classic/README.md"><code>📗 Classic template</code></a></td>
+    <td><a href="/assets/templates/classic/README.md"><code>📗 Classic template</code></a></td>
   </tr>
   <tr>
     <td><code>👤 Users</code></td>

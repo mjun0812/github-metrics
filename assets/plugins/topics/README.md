@@ -1,6 +1,6 @@
 <!--header-->
 <table>
-  <tr><td colspan="2"><a href="/README.md#-plugins">← Back to plugins index</a></td></tr>
+  <tr><td colspan="2"><a href="/README.md#plugins">← Back to plugins index</a></td></tr>
   <tr><th colspan="2"><h3>📌 Starred topics</h3></th></tr>
   <tr><td colspan="2" align="center"><p>This plugin displays <a href="https://github.com/stars?filter=topics">starred topics</a>.</p>
 <p>Check out <a href="https://github.com/topics">GitHub topics</a> to search interesting topics.</p>
@@ -10,7 +10,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 </td></tr>
   <tr>
     <th rowspan="3">Supported features<br><sub><a href="metadata.yml">→ Full specification</a></sub></th>
-    <td><a href="/source/templates/classic/README.md"><code>📗 Classic template</code></a> <a href="/source/templates/markdown/README.md"><code>📒 Markdown template</code></a></td>
+    <td><a href="/assets/templates/classic/README.md"><code>📗 Classic template</code></a> <a href="https://github.com/lowlighter/metrics/blob/master/source/templates/markdown/README.md"><code>📒 Markdown template</code></a></td>
   </tr>
   <tr>
     <td><code>👤 Users</code></td>

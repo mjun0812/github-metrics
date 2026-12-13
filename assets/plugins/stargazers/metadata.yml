@@ -22,6 +22,7 @@ inputs:
     default: no
 
   plugin_stargazers_days:
+    warning: not implemented
     description: |
       Time range
 
@@ -32,6 +33,7 @@ inputs:
     default: 14
 
   plugin_stargazers_charts:
+    warning: not implemented
     description: |
       Charts
 
@@ -66,12 +68,14 @@ inputs:
       - metrics.npm.optional.d3
 
   plugin_stargazers_worldmap_token:
+    warning: not implemented
     description: |
       Stargazers worldmap token
     type: token
     default: ""
 
   plugin_stargazers_worldmap_sample:
+    warning: not implemented
     description: |
       Stargazers worldmap sample
 

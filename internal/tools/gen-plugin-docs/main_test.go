@@ -420,8 +420,8 @@ func TestFormatInputRow_Inherits(t *testing.T) {
 		in   pluginInput
 		want string
 	}{
-		{enStrings, in, "| `plugin_x_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md)) | `` | no | array |\n"},
-		{jaStrings, ja, "| `plugin_x_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md) を継承) | `` | no | array |\n"},
+		{enStrings, in, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped)) | `` | no | array |\n"},
+		{jaStrings, ja, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md#repositories_skipped) を継承) | `` | no | array |\n"},
 	}
 	for _, tc := range cases {
 		if got := formatInputRow("plugin_x_skipped", tc.in, tc.ls); got != tc.want {
@@ -431,5 +431,46 @@ func TestFormatInputRow_Inherits(t *testing.T) {
 	plain := pluginInput{Description: "Skipped repositories", Type: "array"}
 	if got := formatInputRow("plugin_x_skipped", plain, enStrings); strings.Contains(got, "inherits") {
 		t.Errorf("input without inherits mentions it: %q", got)
+	}
+}
+
+// An input's warning follows its description, translated when the
+// locale lists it.
+func TestFormatInputRow_Warning(t *testing.T) {
+	t.Parallel()
+	in := pluginInput{Description: "Thanks", Type: "array", Warning: "not implemented"}
+	ja := in
+	ja.Description = "感謝"
+	for _, tc := range []struct {
+		ls   localeStrings
+		in   pluginInput
+		want string
+	}{
+		{enStrings, in, "| <a id=\"plugin_x_thanks\"></a>`plugin_x_thanks` | Thanks (**not implemented**) | `` | no | array |\n"},
+		{jaStrings, ja, "| <a id=\"plugin_x_thanks\"></a>`plugin_x_thanks` | 感謝(**未実装**) | `` | no | array |\n"},
+	} {
+		if got := formatInputRow("plugin_x_thanks", tc.in, tc.ls); got != tc.want {
+			t.Errorf("%s: got %q, want %q", tc.ls.Code, got, tc.want)
+		}
+	}
+	in.Warning = ""
+	if got := formatInputRow("plugin_x_thanks", in, enStrings); strings.Contains(got, "**") {
+		t.Errorf("input without a warning shows one: %q", got)
+	}
+}
+
+// The habits usage snippet enables charts, which are off by default,
+// in both the Action and CLI forms, so it produces the page's sample.
+func TestRenderPluginPage_UsageInputs(t *testing.T) {
+	t.Parallel()
+	meta := pluginMetadata{Name: "habits", Description: "Coding habits."}
+	got := renderPluginPageLocale("habits", meta, nil, nil, enStrings)
+	for _, want := range []string{
+		"    plugin_habits: yes\n    plugin_habits_charts: yes\n",
+		"  --plugin plugin_habits=yes \\\n  --plugin plugin_habits_charts=yes\n```",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("rendered page missing %q in:\n%s", want, got)
+		}
 	}
 }

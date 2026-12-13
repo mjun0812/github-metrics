@@ -53,7 +53,7 @@
 | `--output-dir <dir>`            | `output_dir`             | プラグイン別 SVG 出力 (既定モード)            |
 | `--combined`                    | `combined`               | 単一 SVG モード                               |
 | `--config <path>.yaml`          | ([§4](#4---config-yaml)) |                                               |
-| `--dryrun`                      | `dryrun`                 | commit / PR の副作用を抑止                    |
+| `--dryrun`                      | `dryrun`                 | 出力ファイル・commit / PR なし (`-` は出力)   |
 | `--no-env`                      | —                        | env レイヤを無視                              |
 
 ユーザーが明示的に渡したフラグ (`fs.Visit`) のみが env 値を上書きする。例えば `INPUT_TOKEN=secret metrics-cli --dryrun` では `INPUT_TOKEN` はそのまま残る。

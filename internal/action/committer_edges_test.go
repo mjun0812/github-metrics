@@ -32,6 +32,25 @@ func (s staticRoundTripper) RoundTrip(req *http.Request) (*http.Response, error)
 	}, s.err
 }
 
+// headMissingRoundTripper answers the lookup of the "head" branch ref
+// with 404 and passes every other request to next.
+type headMissingRoundTripper struct {
+	next http.RoundTripper
+}
+
+func (h headMissingRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.Method == http.MethodGet && strings.HasSuffix(req.URL.Path, "/git/ref/heads/head") {
+		return &http.Response{
+			StatusCode: http.StatusNotFound,
+			Status:     http.StatusText(http.StatusNotFound),
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body:       io.NopCloser(strings.NewReader(`{"message":"Not Found"}`)),
+			Request:    req,
+		}, nil
+	}
+	return h.next.RoundTrip(req)
+}
+
 type branchPostStatusRoundTripper struct{}
 
 func (branchPostStatusRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -197,15 +216,20 @@ func TestCommitter_BranchAndPRErrors(t *testing.T) {
 		RepoName:  "r",
 		Message:   "metrics",
 	}
-	if err := c.createBranchFromBase(context.Background(), "", "head"); err == nil {
+	if err := c.ensureHeadBranch(context.Background(), "main", "head"); err == nil {
+		t.Fatalf("expected head branch lookup error")
+	}
+
+	c.REST = newRESTPR(t, headMissingRoundTripper{next: staticRoundTripper{status: http.StatusInternalServerError, body: `{}`}})
+	if err := c.ensureHeadBranch(context.Background(), "", "head"); err == nil {
 		t.Fatalf("expected resolve default branch error")
 	}
-	if err := c.createBranchFromBase(context.Background(), "main", "head"); err == nil {
+	if err := c.ensureHeadBranch(context.Background(), "main", "head"); err == nil {
 		t.Fatalf("expected fetch branch sha error")
 	}
 
-	c.REST = newRESTPR(t, branchPostStatusRoundTripper{})
-	if err := c.createBranchFromBase(context.Background(), "main", "head"); err == nil {
+	c.REST = newRESTPR(t, headMissingRoundTripper{next: branchPostStatusRoundTripper{}})
+	if err := c.ensureHeadBranch(context.Background(), "main", "head"); err == nil {
 		t.Fatalf("expected create branch status error")
 	}
 
@@ -215,7 +239,7 @@ func TestCommitter_BranchAndPRErrors(t *testing.T) {
 	}
 
 	c.REST = newRESTPR(t, staticRoundTripper{status: http.StatusOK, body: `{}`})
-	if _, _, err := c.createPullRequest(context.Background(), "main", "head"); err == nil {
+	if _, err := c.createPullRequest(context.Background(), "main", "head"); err == nil {
 		t.Fatalf("expected create pull request status error")
 	}
 }

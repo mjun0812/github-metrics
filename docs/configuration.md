@@ -53,7 +53,7 @@ Flags accepted by `internal/action/cli.go` (`ParseFlags`):
 | `--output-dir <dir>`            | `output_dir`             | Per-plugin SVG output (default mode)          |
 | `--combined`                    | `combined`               | Single-SVG mode                               |
 | `--config <path>.yaml`          | ([§4](#4---config-yaml)) |                                               |
-| `--dryrun`                      | `dryrun`                 | Suppresses commit / PR side effects           |
+| `--dryrun`                      | `dryrun`                 | Skips file, commit and PR; `-` still prints   |
 | `--no-env`                      | —                        | Ignores the env layer                         |
 
 Only flags the user explicitly passed (`fs.Visit`) override env values. For example, with `INPUT_TOKEN=secret metrics-cli --dryrun`, `INPUT_TOKEN` is left untouched.

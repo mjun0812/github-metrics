@@ -53,7 +53,7 @@ inputs:
       - `public`: public events only
       - `private`: private events only
 
-      Only applies with [`repositories_private: show`](/source/plugins/core/README.md#repositories_private); otherwise private events are always dropped
+      Only applies with [`repositories_private: show`](core.md#repositories_private); otherwise private events are always dropped
     type: string
     default: all
     values:
@@ -62,6 +62,7 @@ inputs:
       - all
 
   plugin_activity_timestamps:
+    warning: not implemented
     description: |
       Events timestamps
     type: boolean

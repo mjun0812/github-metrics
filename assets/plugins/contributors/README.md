@@ -1,6 +1,6 @@
 <!--header-->
 <table>
-  <tr><td colspan="2"><a href="/README.md#-plugins">← Back to plugins index</a></td></tr>
+  <tr><td colspan="2"><a href="/README.md#plugins">← Back to plugins index</a></td></tr>
   <tr><th colspan="2"><h3>🏅 Repository contributors</h3></th></tr>
   <tr><td colspan="2" align="center"><p>This plugin display repositories contributors from a commit range along with additional stats.</p>
 </td></tr>
@@ -9,7 +9,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 </td></tr>
   <tr>
     <th rowspan="3">Supported features<br><sub><a href="metadata.yml">→ Full specification</a></sub></th>
-    <td><a href="/source/templates/repository/README.md"><code>📘 Repository template</code></a></td>
+    <td><a href="/assets/templates/repository/README.md"><code>📘 Repository template</code></a></td>
   </tr>
   <tr>
     <td><code>📓 Repositories</code></td>
@@ -92,7 +92,7 @@ All product and company names are trademarks™ or registered® trademarks of th
     <td rowspan="2"><p>Displayed sections</p>
 <ul>
 <li><code>contributors</code>: all contributors</li>
-<li><code>categories</code>: contributors sorted by contributions categories (must be configured with <a href="/source/plugins/contributors/README.md#plugin_contributors_categories"><code>plugin_contributors_categories</code></a>)</li>
+<li><code>categories</code>: contributors sorted by contributions categories (must be configured with <a href="/docs/plugins/contributors.md#plugin_contributors_categories"><code>plugin_contributors_categories</code></a>)</li>
 </ul>
 <img width="900" height="1" alt=""></td>
   </tr>
@@ -106,7 +106,7 @@ All product and company names are trademarks™ or registered® trademarks of th
   <tr>
     <td nowrap="nowrap"><h4><code>plugin_contributors_categories</code></h4></td>
     <td rowspan="2"><p>Contribution categories</p>
-<p>This option requires <a href="/source/plugins/contributors/README.md#plugin_contributors_sections"><code>plugin_contributors_sections</code></a> to have <code>categories</code> in it to be effective.
+<p>This option requires <a href="/docs/plugins/contributors.md#plugin_contributors_sections"><code>plugin_contributors_sections</code></a> to have <code>categories</code> in it to be effective.
 Pass a JSON object mapping category with file globs</p>
 <img width="900" height="1" alt=""></td>
   </tr>

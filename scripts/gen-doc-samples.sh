@@ -164,7 +164,7 @@ render_one() {
 			--user "$USER" \
 			--output svg \
 			--filename "/out/${outfile}" \
-			--dryrun \
+			--plugin output_action=none \
 			"$@" >/dev/null 2>"${WORKDIR}/${outfile}.log" && [[ -s "$tmp_raw" ]]; then
 			ok=1
 			break
@@ -232,7 +232,7 @@ render_one_repo() {
 			--template repository \
 			--output svg \
 			--filename "/out/${outfile}" \
-			--dryrun \
+			--plugin output_action=none \
 			"$@" >/dev/null 2>"${WORKDIR}/${outfile}.log" && [[ -s "$tmp_raw" ]]; then
 			ok=1
 			break
@@ -282,6 +282,13 @@ for slug in "${PLUGINS[@]}"; do
 			--plugin "chrome_repositories=yes" \
 			--plugin "plugin_${slug}=yes" \
 			--plugin "repositories_private=exclude"
+	elif [[ "${slug}" == "habits" ]]; then
+		# Charts are off by default; the sample shows them, as the
+		# usage snippet in docs/plugins/habits.md does.
+		render_one "plugin-${slug}" \
+			--template classic \
+			--plugin "plugin_${slug}=yes" \
+			--plugin "plugin_habits_charts=yes"
 	else
 		render_one "plugin-${slug}" \
 			--template classic \
