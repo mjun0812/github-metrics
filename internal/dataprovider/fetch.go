@@ -303,11 +303,11 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 // centric plugins (languages / activity / stargazers / ...) then operate
 // in repo scope without special-casing.
 //
-// repositories_skip_private is intentionally NOT honoured here: the user
-// explicitly named the target repo via `--repo owner/name`, so honouring
-// the cross-plugin private filter would silently erase the single repo
-// they asked for. The filter only governs the implicit account-wide
-// paging walk (fetchOneRepoPage).
+// SkipPrivate (repositories_private: exclude) is intentionally NOT
+// honoured here: the user explicitly named the target repo via
+// `--repo owner/name`, so dropping it would silently erase the single
+// repo they asked for. The filter only governs the implicit
+// account-wide paging walk (fetchOneRepoPage).
 func (p *Provider) synthesizeRepoResult(ctx context.Context) (*repoResult, error) {
 	r, err := p.fetchRepo(ctx)
 	if err != nil {
@@ -421,14 +421,13 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			if node == nil {
 				continue
 			}
-			// repositories_skip_private: drop private nodes before
+			// repositories_private: exclude drops private nodes before
 			// they reach the accumulator so both Computed.RepositoryList
 			// AND every aggregate counter reflect the public subset.
-			// Note: the totalCount above is the unfiltered server-side
-			// total — we overwrite it with len(state.acc) at the end so
-			// state.count matches the visible list. We do this only
-			// when filtering is active so the unfiltered code path is
-			// byte-identical to the previous behavior.
+			// The totalCount above is the unfiltered server-side total,
+			// so while filtering it is overwritten with len(state.all)
+			// at the end to match the visible list; otherwise it stays
+			// the server-side total.
 			if p.skipPrivate && node.IsPrivate {
 				continue
 			}
@@ -496,7 +495,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 		if node == nil {
 			continue
 		}
-		// repositories_skip_private: see the symmetric user-branch
+		// repositories_private: exclude, see the symmetric user-branch
 		// comment above. Same rationale — drop private nodes before
 		// the accumulator so both list and aggregates exclude them.
 		if p.skipPrivate && node.IsPrivate {

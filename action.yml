@@ -344,7 +344,7 @@ inputs:
 
   plugin_habits_charts:
     description: 'Charts'
-    default: 'yes'
+    default: 'no'
     required: false
 
   plugin_habits_charts_type:
@@ -620,6 +620,11 @@ inputs:
     default: 'owner'
     required: false
 
+  plugin_repositories_batch:
+    description: 'Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](repositories.md#plugin_repositories_featured), which are not limited by this input'
+    default: '6'
+    required: false
+
   plugin_repositories_featured:
     description: 'Featured repositories'
     required: false
@@ -851,9 +856,9 @@ inputs:
     default: 'no'
     required: false
 
-  repositories_skip_private:
-    description: 'Exclude private repositories from every plugin''s view (cross-plugin filter).'
-    default: 'no'
+  repositories_private:
+    description: 'How plugins treat private repositories: `show`, `hide` (count but do not name) or `exclude` (neither count nor name)'
+    default: 'hide'
     required: false
 
   repositories_skipped:

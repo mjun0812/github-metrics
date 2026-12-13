@@ -57,27 +57,27 @@ GraphQL に相当するエンドポイントが存在しないため REST を使
 
 REST に相当するエンドポイントが存在しないため GraphQL を使用。
 
-| フィールド / クエリ                                        | 取得情報                                                              | 使用プラグイン                  |
-| ---------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------- |
-| `User(login)`                                              | ユーザー基本情報 (名前 / bio / アバター / フォロワー数等)             | base                            |
-| `Organization(login)`                                      | 組織基本情報                                                          | base                            |
-| `Repository(owner, repo)`                                  | 単一リポジトリ詳細                                                    | base                            |
-| `UserRepositories(login, first, after)`                    | ユーザーのリポジトリ一覧 (ページネーション付き)                       | base                            |
-| `user.contributionsCollection.contributionCalendar`        | コントリビューションカレンダー (週別 / 日別カウント、REST では非公開) | calendar / isocalendar / header |
-| `user.contributionsCollection.*`                           | コミット / Issue / PR / Review の年別統計                             | base                            |
-| `user.repositoriesContributedTo(orderBy: STARGAZERS_DESC)` | コントリビュートした他者リポジトリ一覧                                | notable                         |
-| `user.followers(first: limit)`                             | フォロワー一覧                                                        | people                          |
-| `user.following(first: limit)`                             | フォロー中一覧                                                        | people                          |
-| `user.issues.reactions.content`                            | Issue のリアクション集計                                              | reactions                       |
-| `user.issueComments.reactions.content`                     | Issue コメントのリアクション集計                                      | reactions                       |
-| `user.issues.reactions.user.login`                         | リアクションしたユーザー (`plugin_reactions_ignored` 用)              | reactions                       |
-| `user.issueComments.reactions.user.login`                  | リアクションしたユーザー (`plugin_reactions_ignored` 用)              | reactions                       |
-| `viewer.sponsorshipsAsMaintainer(first: limit)`            | スポンサー一覧 (tier / 開始日)                                        | sponsors                        |
-| `viewer.sponsorshipsAsSponsor(first: limit)`               | スポンサーしている維持者一覧 (tier / 総額)                            | sponsorships                    |
-| `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | リポジトリのスターガザー時系列                                    | stargazers                      |
-| `user.lists` / `list.items.repository`                     | Star Lists 一覧＋各リスト内リポジトリ (REST に対応エンドポイントなし) | starlists                       |
-| `user.starredRepositories(orderBy: STARRED_AT_DESC)`       | スターしたリポジトリ一覧 (言語 / ライセンス / 統計付き)               | stars                           |
-| `viewer.pinnedItems(first: 6, types: [REPOSITORY])`        | プロフィールにピン留めされたリポジトリ一覧                            | repositories(pinned)            |
+| フィールド / クエリ                                            | 取得情報                                                              | 使用プラグイン                  |
+| -------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------- |
+| `User(login)`                                                  | ユーザー基本情報 (名前 / bio / アバター / フォロワー数等)             | base                            |
+| `Organization(login)`                                          | 組織基本情報                                                          | base                            |
+| `Repository(owner, repo)`                                      | 単一リポジトリ詳細                                                    | base                            |
+| `UserRepositories(login, first, after)`                        | ユーザーのリポジトリ一覧 (ページネーション付き)                       | base                            |
+| `user.contributionsCollection.contributionCalendar`            | コントリビューションカレンダー (週別 / 日別カウント、REST では非公開) | calendar / isocalendar / header |
+| `user.contributionsCollection.*`                               | コミット / Issue / PR / Review の年別統計                             | base                            |
+| `user.repositoriesContributedTo(orderBy: STARGAZERS_DESC)`     | コントリビュートした他者リポジトリ一覧                                | notable                         |
+| `user.followers(first: limit)`                                 | フォロワー一覧                                                        | people                          |
+| `user.following(first: limit)`                                 | フォロー中一覧                                                        | people                          |
+| `user.issues.reactions.content`                                | Issue のリアクション集計                                              | reactions                       |
+| `user.issueComments.reactions.content`                         | Issue コメントのリアクション集計                                      | reactions                       |
+| `user.issues.reactions.user.login`                             | リアクションしたユーザー (`plugin_reactions_ignored` 用)              | reactions                       |
+| `user.issueComments.reactions.user.login`                      | リアクションしたユーザー (`plugin_reactions_ignored` 用)              | reactions                       |
+| `viewer.sponsorshipsAsMaintainer(first: limit)`                | スポンサー一覧 (tier / 開始日)                                        | sponsors                        |
+| `viewer.sponsorshipsAsSponsor(first: limit)`                   | スポンサーしている維持者一覧 (tier / 総額)                            | sponsorships                    |
+| `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | リポジトリのスターガザー時系列                                        | stargazers                      |
+| `user.lists` / `list.items.repository`                         | Star Lists 一覧＋各リスト内リポジトリ (REST に対応エンドポイントなし) | starlists                       |
+| `user.starredRepositories(orderBy: STARRED_AT_DESC)`           | スターしたリポジトリ一覧 (言語 / ライセンス / 統計付き)               | stars                           |
+| `viewer.pinnedItems(first: 6, types: [REPOSITORY])`            | プロフィールにピン留めされたリポジトリ一覧                            | repositories(pinned)            |
 
 ### 2.3 HTML スクレイピング
 

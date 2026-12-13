@@ -5,6 +5,7 @@
 package pluginutil
 
 import (
+	"fmt"
 	"maps"
 	"strconv"
 	"strings"
@@ -244,6 +245,63 @@ func LoginFromInputs(in map[string]any) string {
 		return v
 	}
 	return ""
+}
+
+// PrivateMode is how the repositories_private input treats private
+// repositories.
+type PrivateMode string
+
+// PrivateMode values.
+const (
+	// PrivateShow counts private repositories and names them.
+	PrivateShow PrivateMode = "show"
+	// PrivateHide counts private repositories but leaves out every row
+	// that names one.
+	PrivateHide PrivateMode = "hide"
+	// PrivateExclude leaves private repositories out of the totals and
+	// the rows.
+	PrivateExclude PrivateMode = "exclude"
+)
+
+// ReadPrivateMode reads repositories_private, ignoring case and
+// surrounding whitespace. A missing or empty value is PrivateHide; any
+// other value outside the three modes is an error.
+func ReadPrivateMode(in map[string]any) (PrivateMode, error) {
+	v := in["repositories_private"]
+	text, ok := v.(string)
+	if !ok && v != nil {
+		return "", fmt.Errorf("repositories_private: want a string, got %T", v)
+	}
+	if text = strings.TrimSpace(text); text == "" {
+		return PrivateHide, nil
+	}
+	mode := PrivateMode(strings.ToLower(text))
+	switch mode {
+	case PrivateShow, PrivateHide, PrivateExclude:
+		return mode, nil
+	}
+	return "", fmt.Errorf("repositories_private: unknown value %q (want one of %s, %s, %s)",
+		text, PrivateShow, PrivateHide, PrivateExclude)
+}
+
+// HidePrivate reports whether plugins leave out the rows that name a
+// private repository, which every mode but PrivateShow does. The engine
+// rejects an invalid repositories_private before plugins run, so an
+// invalid value hides here.
+func HidePrivate(in map[string]any) bool {
+	mode, err := ReadPrivateMode(in)
+	return err != nil || mode != PrivateShow
+}
+
+// PrivateRepoLabel stands in for a private repository's name in
+// messages while names are hidden.
+const PrivateRepoLabel = "private repository"
+
+// RedactRepoName replaces every occurrence of repo in message with
+// PrivateRepoLabel. Fetch errors embed the request URL, so the name can
+// appear past the part the caller formatted.
+func RedactRepoName(message, repo string) string {
+	return strings.ReplaceAll(message, repo, PrivateRepoLabel)
 }
 
 // ExtrasEnabled gates a "show by default unless the user explicitly

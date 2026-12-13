@@ -43,36 +43,24 @@ func TestParseFlags_DefaultsApplied(t *testing.T) {
 	}
 }
 
-func TestParseFlags_SkipPrivateRepo(t *testing.T) {
+// TestParseFlags_RepositoriesPrivate asserts private repositories are
+// configured through --plugin repositories_private=<mode>; there is no
+// dedicated flag.
+func TestParseFlags_RepositoriesPrivate(t *testing.T) {
 	t.Parallel()
-	cf, err := ParseFlags([]string{"--user", "x", "--skip-private-repo"})
+	if _, err := ParseFlags([]string{"--skip-private-repo"}); err == nil {
+		t.Error("ParseFlags(--skip-private-repo) succeeded, want an unknown flag error")
+	}
+	cf, err := ParseFlags([]string{"--user", "x", "--plugin", "repositories_private=exclude"})
 	if err != nil {
 		t.Fatalf("ParseFlags: %v", err)
-	}
-	if !cf.SkipPrivateRepo {
-		t.Errorf("--skip-private-repo not parsed: %+v", cf)
 	}
 	inputs, err := cf.ToInvocation(map[string]string{})
 	if err != nil {
 		t.Fatalf("ToInvocation: %v", err)
 	}
-	if inputs["repositories_skip_private"] != true {
-		t.Errorf("repositories_skip_private = %v, want true", inputs["repositories_skip_private"])
-	}
-
-	cf, err = ParseFlags([]string{"--user", "x"})
-	if err != nil {
-		t.Fatalf("ParseFlags: %v", err)
-	}
-	if cf.SkipPrivateRepo {
-		t.Errorf("SkipPrivateRepo must default to false")
-	}
-	inputs, err = cf.ToInvocation(map[string]string{})
-	if err != nil {
-		t.Fatalf("ToInvocation: %v", err)
-	}
-	if _, ok := inputs["repositories_skip_private"]; ok {
-		t.Errorf("repositories_skip_private must not be set without the flag; got %v", inputs["repositories_skip_private"])
+	if inputs["repositories_private"] != "exclude" {
+		t.Errorf("repositories_private = %v, want exclude", inputs["repositories_private"])
 	}
 }
 
@@ -252,4 +240,34 @@ func equalAny(got, want any) bool {
 		}
 	}
 	return got == want
+}
+
+// TestApplyFlagsOver_ExplicitFalseBools verifies that an explicit
+// `--flag=false` overrides a true value from the env / YAML layer
+// instead of being recorded as true.
+func TestApplyFlagsOver_ExplicitFalseBools(t *testing.T) {
+	t.Parallel()
+	cf, err := ParseFlags([]string{"--dryrun=false", "--combined=false"})
+	if err != nil {
+		t.Fatalf("ParseFlags: %v", err)
+	}
+	inputs := map[string]any{"dryrun": true, "combined": true}
+	cf.applyFlagsOver(inputs)
+	for _, key := range []string{"dryrun", "combined"} {
+		if boolInput(inputs, key, true) {
+			t.Errorf("%s = %v, want false from the explicit flag", key, inputs[key])
+		}
+	}
+
+	cf, err = ParseFlags([]string{"--dryrun", "--combined"})
+	if err != nil {
+		t.Fatalf("ParseFlags: %v", err)
+	}
+	inputs = map[string]any{}
+	cf.applyFlagsOver(inputs)
+	for _, key := range []string{"dryrun", "combined"} {
+		if !boolInput(inputs, key, false) {
+			t.Errorf("%s = %v, want true from the bare flag", key, inputs[key])
+		}
+	}
 }

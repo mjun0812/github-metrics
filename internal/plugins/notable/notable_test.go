@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -221,37 +222,37 @@ func TestRun_SkippedAcceptsJSONArray(t *testing.T) {
 	}
 }
 
-// TestRun_SkipPrivateDropsPrivateContributions asserts the cross-plugin
-// repositories_skip_private input (#656) drops isPrivate nodes from the
-// contributions list.
-func TestRun_SkipPrivateDropsPrivateContributions(t *testing.T) {
+// TestRun_PrivateContributions asserts a contribution to a private
+// repository is listed only when repositories_private is show.
+func TestRun_PrivateContributions(t *testing.T) {
 	t.Parallel()
-	r, _ := runWithGraphQL(t, map[string]any{
-		"user":                        "octocat",
-		"plugin_notable":              true,
-		"plugin_notable_repositories": true,
-		"repositories_skip_private":   "yes",
-	}, notableGraphQLMixedVisibilityBody)
-	if len(r.List) != 1 {
-		t.Fatalf("List len = %d, want 1 (public only): %+v", len(r.List), r.List)
-	}
-	if r.List[0].Name != "huggingface/accelerate" {
-		t.Errorf("Name = %q, want huggingface/accelerate", r.List[0].Name)
-	}
-}
-
-// TestRun_SkipPrivateDefaultOffKeepsPrivateContributions pins the
-// default: without the flag, private contributions the token can see
-// stay in the list.
-func TestRun_SkipPrivateDefaultOffKeepsPrivateContributions(t *testing.T) {
-	t.Parallel()
-	r, _ := runWithGraphQL(t, map[string]any{
-		"user":                        "octocat",
-		"plugin_notable":              true,
-		"plugin_notable_repositories": true,
-	}, notableGraphQLMixedVisibilityBody)
-	if len(r.List) != 2 {
-		t.Fatalf("List len = %d, want 2 (public + private): %+v", len(r.List), r.List)
+	for _, tc := range []struct {
+		mode string
+		want []string
+	}{
+		{"", []string{"huggingface/accelerate"}},
+		{"exclude", []string{"huggingface/accelerate"}},
+		{"show", []string{"huggingface/accelerate", "acme/secret-tool"}},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			inputs := map[string]any{
+				"user":                        "octocat",
+				"plugin_notable":              true,
+				"plugin_notable_repositories": true,
+			}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			r, _ := runWithGraphQL(t, inputs, notableGraphQLMixedVisibilityBody)
+			got := make([]string, 0, len(r.List))
+			for _, contrib := range r.List {
+				got = append(got, contrib.Name)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("List = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }
 
@@ -629,8 +630,8 @@ const notableGraphQLContributionsBody = `{
 }`
 
 // notableGraphQLMixedVisibilityBody mixes one public and one private
-// organization-owned repository so the repositories_skip_private filter
-// can be exercised.
+// organization-owned repository so the repositories_private filter can
+// be exercised.
 const notableGraphQLMixedVisibilityBody = `{
   "data": {
     "user": {

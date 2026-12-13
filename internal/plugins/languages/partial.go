@@ -388,7 +388,7 @@ func buildIndepthSummary(pc *templates.PartialContext) (string, bool) {
 	if totalBytes <= 0 {
 		return "", false
 	}
-	analyzed := len(r.Analyzed)
+	analyzed := r.AnalyzedCount
 	return fmt.Sprintf(
 		"estimation from %s of code in %d analyzed repositor%s",
 		formatBytes(totalBytes), analyzed, pluralRepository(analyzed),

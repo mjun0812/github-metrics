@@ -185,11 +185,12 @@ func (g *GraphQL) UserReactions(ctx context.Context, login string, issuesFirst, 
 	return UserReactions(ctx, g.client, login, issuesFirst, commentsFirst)
 }
 
-// UserFollowers fetches the user's followers + following pages.
-// Consumed by the "people" plugin. size bounds the fetched avatar
-// resolution via avatarUrl(size:) so embedded base64 stays small.
-func (g *GraphQL) UserFollowers(ctx context.Context, login string, first, size int) (*UserFollowersResponse, error) {
-	return UserFollowers(ctx, g.client, login, first, size)
+// UserFollowers fetches a page of the user's followers and of whom they
+// follow, each only when asked for and after its own cursor. Consumed
+// by the "people" plugin. size bounds the fetched avatar resolution via
+// avatarUrl(size:) so embedded base64 stays small.
+func (g *GraphQL) UserFollowers(ctx context.Context, login string, first, size int, followers bool, followersAfter *string, following bool, followingAfter *string) (*UserFollowersResponse, error) {
+	return UserFollowers(ctx, g.client, login, first, size, followers, followersAfter, following, followingAfter)
 }
 
 // ViewerSponsors fetches sponsorshipsAsMaintainer (active + past) and

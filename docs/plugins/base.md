@@ -18,8 +18,8 @@ read aggregated data from the shared `dataprovider.Provider`
 
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_base` | Enable base plugin (compat master switch; prefer the per-section `chrome_*` booleans). | `no` | no | boolean |
-| `repositories_forks` | Include forks | `no` | no | boolean |
+| <a id="plugin_base"></a>`plugin_base` | Enable base plugin (compat master switch; prefer the per-section `chrome_*` booleans). | `no` | no | boolean |
+| <a id="repositories_forks"></a>`repositories_forks` | Include forks | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

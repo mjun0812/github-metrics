@@ -36,26 +36,25 @@ Because a single binary serves both the Action and the CLI (#646), both go throu
 
 > The "chrome" in `chrome_*` is **a UI term for the card's frame**, unrelated to browsers. The `lowlighter/metrics` `base=<csv>` / `plugin_base_<section>` forms were removed in v3.0 (#649 / #652) and are no longer accepted.
 
-Other major core inputs (`assets/plugins/core/metadata.yml`): `token` (GitHub PAT), `user`, `repo`, `template`, `filename`, `output_dir`, `combined`, `output_action` (commit / pull-request), `output_condition` (`data-changed`, etc.), `committer_*`, `repositories_skip_private`, `optimize`, `debug_flags`, `github_api_rest` / `github_api_graphql` (endpoints for GitHub Enterprise).
+Other major core inputs (`assets/plugins/core/metadata.yml`): `token` (GitHub PAT), `user`, `repo`, `template`, `filename`, `output_dir`, `combined`, `output_action` (commit / pull-request), `output_condition` (`data-changed`, etc.), `committer_*`, `repositories_private` (`show` / `hide` / `exclude`), `optimize`, `debug_flags`, `github_api_rest` / `github_api_graphql` (endpoints for GitHub Enterprise).
 
 ## 3. CLI flags
 
 Flags accepted by `internal/action/cli.go` (`ParseFlags`):
 
-| Flag                            | Corresponding input         | Notes                                         |
-| ------------------------------- | --------------------------- | --------------------------------------------- |
-| `--user <login>`                | `user`                      |                                               |
-| `--template <name>`             | `template`                  | Default `classic`                             |
-| `--repo <name>`                 | `repo`                      | Required with `--template=repository`         |
-| `--plugin key=value`            | Any input                   | Repeatable. Strongest override                |
-| `--output svg\|png\|jpeg\|json` | `config_output`             | Default `svg`                                 |
-| `--filename <path>`             | `filename`                  | `-` for stdout. Implies `--combined` when set |
-| `--output-dir <dir>`            | `output_dir`                | Per-plugin SVG output (default mode)          |
-| `--combined`                    | `combined`                  | Single-SVG mode                               |
-| `--skip-private-repo`           | `repositories_skip_private` | Excludes private repositories in all plugins  |
-| `--config <path>.yaml`          | ([§4](#4---config-yaml))    |                                               |
-| `--dryrun`                      | `dryrun`                    | Suppresses commit / PR side effects           |
-| `--no-env`                      | —                           | Ignores the env layer                         |
+| Flag                            | Corresponding input      | Notes                                         |
+| ------------------------------- | ------------------------ | --------------------------------------------- |
+| `--user <login>`                | `user`                   |                                               |
+| `--template <name>`             | `template`               | Default `classic`                             |
+| `--repo <name>`                 | `repo`                   | Required with `--template=repository`         |
+| `--plugin key=value`            | Any input                | Repeatable. Strongest override                |
+| `--output svg\|png\|jpeg\|json` | `config_output`          | Default `svg`                                 |
+| `--filename <path>`             | `filename`               | `-` for stdout. Implies `--combined` when set |
+| `--output-dir <dir>`            | `output_dir`             | Per-plugin SVG output (default mode)          |
+| `--combined`                    | `combined`               | Single-SVG mode                               |
+| `--config <path>.yaml`          | ([§4](#4---config-yaml)) |                                               |
+| `--dryrun`                      | `dryrun`                 | Skips file, commit and PR; `-` still prints   |
+| `--no-env`                      | —                        | Ignores the env layer                         |
 
 Only flags the user explicitly passed (`fs.Visit`) override env values. For example, with `INPUT_TOKEN=secret metrics-cli --dryrun`, `INPUT_TOKEN` is left untouched.
 

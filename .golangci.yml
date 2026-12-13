@@ -1,8 +1,8 @@
 # golangci-lint configuration for github-metrics (v2 schema).
 #
 # Run locally with `make lint` or via the pre-commit hook
-# (lefthook.yml). Keep this file in sync with the
-# .github/workflows/go-ci.yml pin so local and CI verdicts match.
+# (lefthook.yml). Keep this file in sync with the golangci-lint pin in
+# mise.toml, which local hooks and CI both install.
 
 version: "2"
 

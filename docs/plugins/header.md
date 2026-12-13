@@ -16,7 +16,7 @@ follower count, and a 2-week contribution calendar mini-bar.
 
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_header` | Enable header plugin | `no` | no | boolean |
+| <a id="plugin_header"></a>`plugin_header` | Enable header plugin | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

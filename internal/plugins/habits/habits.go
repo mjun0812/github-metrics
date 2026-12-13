@@ -9,6 +9,7 @@ package habits
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -100,7 +101,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		return nil, nil
 	}
 	factsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_facts", true)
-	chartsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_charts", true)
+	chartsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_charts", false)
 	skipped := func(reason string) *Result {
 		return &Result{
 			Skipped:       true,
@@ -148,6 +149,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	cutoff := time.Now().UTC().AddDate(0, 0, -days)
+	location := plugins.TimezoneOf(pc.Data)
 	var charts HabitCharts
 	commitsInWindow := 0
 	windowEvents := make([]plugins.Event, 0, len(events))
@@ -155,10 +157,13 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		if e.CreatedAt.IsZero() {
 			continue
 		}
-		hour := e.CreatedAt.UTC().Hour()
+		// Buckets use the configured timezone, as upstream shifts
+		// created_at by data.config.timezone.offset.
+		local := e.CreatedAt.In(location)
+		hour := local.Hour()
 		// time.Weekday: Sunday=0 ... Saturday=6, matching upstream's
 		// getDay() indexing and partial.go's Sun-first dayNames.
-		wd := int(e.CreatedAt.UTC().Weekday())
+		wd := int(local.Weekday())
 		charts.Hours[hour]++
 		charts.Days[wd]++
 		if e.CreatedAt.After(cutoff) {
@@ -225,15 +230,24 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 		}
 	}
 
+	// A private push's fetch error names its repository only when
+	// repositories_private is show.
+	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
 	for _, e := range events {
 		if e.Repo.Name == "" {
 			continue
+		}
+		fetchError := func(err error) error {
+			if hidePrivate && !e.Public {
+				return errors.New(pluginutil.RedactRepoName(err.Error(), e.Repo.Name))
+			}
+			return err
 		}
 		if shas := e.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
 				files, err := fetchCommitFiles(ctx, pc, e.Repo.Name, sha)
 				if err != nil {
-					pc.Data.AppendError(fmt.Errorf("habits: commit %s/%s: %w", e.Repo.Name, sha, err))
+					pc.Data.AppendError(fetchError(fmt.Errorf("habits: commit %s/%s: %w", e.Repo.Name, sha, err)))
 					continue
 				}
 				accumulate(files)
@@ -242,7 +256,7 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 		}
 		files, err := fetchPushFiles(ctx, pc, e.Repo.Name, e.BeforeSHA, e.HeadSHA)
 		if err != nil {
-			pc.Data.AppendError(fmt.Errorf("habits: push %s: %w", e.Repo.Name, err))
+			pc.Data.AppendError(fetchError(fmt.Errorf("habits: push %s: %w", e.Repo.Name, err)))
 			continue
 		}
 		accumulate(files)

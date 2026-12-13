@@ -1,6 +1,6 @@
 <!--header-->
 <table>
-  <tr><td colspan="2"><a href="/README.md#-plugins">← Back to plugins index</a></td></tr>
+  <tr><td colspan="2"><a href="/README.md#plugins">← Back to plugins index</a></td></tr>
   <tr><th colspan="2"><h3>🎩 Notable contributions</h3></th></tr>
   <tr><td colspan="2" align="center"><p>This plugin displays badges for notable contributions on repositories.</p>
 </td></tr>
@@ -9,7 +9,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 </td></tr>
   <tr>
     <th rowspan="3">Supported features<br><sub><a href="metadata.yml">→ Full specification</a></sub></th>
-    <td><a href="/source/templates/classic/README.md"><code>📗 Classic template</code></a></td>
+    <td><a href="/assets/templates/classic/README.md"><code>📗 Classic template</code></a></td>
   </tr>
   <tr>
     <td><code>👤 Users</code></td>
@@ -49,7 +49,7 @@ All product and company names are trademarks™ or registered® trademarks of th
     <td rowspan="2"><p>Query filter</p>
 <p>Based on <a href="https://docs.github.com/en/search-github/getting-started-with-searching-on-github/understanding-the-search-syntax">GitHub search syntax</a>.
 Supported fields are <code>stars</code>, <code>forks</code> and <code>watchers</code></p>
-<p>If <a href="/source/plugins/notable/README.md#plugin_notable_indepth"><code>plugin_notable_indepth</code></a> is enabled, <code>commits</code>, <code>commits.user</code>, <code>commits.user%</code> and <code>maintainer</code> fields are also supported.
+<p>If <a href="/docs/plugins/notable.md#plugin_notable_indepth"><code>plugin_notable_indepth</code></a> is enabled, <code>commits</code>, <code>commits.user</code>, <code>commits.user%</code> and <code>maintainer</code> fields are also supported.
 Some repositories may not be able to reported advanced stats and in the case the default behaviour will be to bypass filtering</p>
 <img width="900" height="1" alt=""></td>
   </tr>

@@ -57,27 +57,27 @@ REST is used because no equivalent GraphQL endpoint exists.
 
 GraphQL is used because no equivalent REST endpoint exists.
 
-| Field / Query                                              | Data Retrieved                                                             | Plugins Using It                |
-| ---------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
-| `User(login)`                                              | Basic user information (name, bio, avatar, follower count, etc.)           | base                            |
-| `Organization(login)`                                      | Basic organization information                                             | base                            |
-| `Repository(owner, repo)`                                  | Details of a single repository                                             | base                            |
-| `UserRepositories(login, first, after)`                    | List of the user's repositories (with pagination)                          | base                            |
-| `user.contributionsCollection.contributionCalendar`        | Contribution calendar (counts by week and day) — not exposed via REST      | calendar / isocalendar / header |
-| `user.contributionsCollection.*`                           | Yearly statistics for commits / issues / PRs / reviews                     | base                            |
-| `user.repositoriesContributedTo(orderBy: STARGAZERS_DESC)` | List of other people's repositories the user has contributed to            | notable                         |
-| `user.followers(first: limit)`                             | List of followers                                                          | people                          |
-| `user.following(first: limit)`                             | List of accounts the user is following                                     | people                          |
-| `user.issues.reactions.content`                            | Aggregated reactions on issues                                             | reactions                       |
-| `user.issueComments.reactions.content`                     | Aggregated reactions on issue comments                                     | reactions                       |
-| `user.issues.reactions.user.login`                         | Reaction authors, for `plugin_reactions_ignored`                           | reactions                       |
-| `user.issueComments.reactions.user.login`                  | Reaction authors, for `plugin_reactions_ignored`                           | reactions                       |
-| `viewer.sponsorshipsAsMaintainer(first: limit)`            | List of sponsors (tier, start date)                                        | sponsors                        |
-| `viewer.sponsorshipsAsSponsor(first: limit)`               | List of maintainers the user sponsors (tier, total amount)                 | sponsorships                    |
-| `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | Time series of a repository's stargazers                               | stargazers                      |
-| `user.lists` / `list.items.repository`                     | List of Star Lists plus the repositories in each list — no REST equivalent | starlists                       |
-| `user.starredRepositories(orderBy: STARRED_AT_DESC)`       | List of starred repositories (with language, license, stats)               | stars                           |
-| `viewer.pinnedItems(first: 6, types: [REPOSITORY])`        | List of repositories pinned on the profile                                 | repositories(pinned)            |
+| Field / Query                                                  | Data Retrieved                                                             | Plugins Using It                |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------- | ------------------------------- |
+| `User(login)`                                                  | Basic user information (name, bio, avatar, follower count, etc.)           | base                            |
+| `Organization(login)`                                          | Basic organization information                                             | base                            |
+| `Repository(owner, repo)`                                      | Details of a single repository                                             | base                            |
+| `UserRepositories(login, first, after)`                        | List of the user's repositories (with pagination)                          | base                            |
+| `user.contributionsCollection.contributionCalendar`            | Contribution calendar (counts by week and day) — not exposed via REST      | calendar / isocalendar / header |
+| `user.contributionsCollection.*`                               | Yearly statistics for commits / issues / PRs / reviews                     | base                            |
+| `user.repositoriesContributedTo(orderBy: STARGAZERS_DESC)`     | List of other people's repositories the user has contributed to            | notable                         |
+| `user.followers(first: limit)`                                 | List of followers                                                          | people                          |
+| `user.following(first: limit)`                                 | List of accounts the user is following                                     | people                          |
+| `user.issues.reactions.content`                                | Aggregated reactions on issues                                             | reactions                       |
+| `user.issueComments.reactions.content`                         | Aggregated reactions on issue comments                                     | reactions                       |
+| `user.issues.reactions.user.login`                             | Reaction authors, for `plugin_reactions_ignored`                           | reactions                       |
+| `user.issueComments.reactions.user.login`                      | Reaction authors, for `plugin_reactions_ignored`                           | reactions                       |
+| `viewer.sponsorshipsAsMaintainer(first: limit)`                | List of sponsors (tier, start date)                                        | sponsors                        |
+| `viewer.sponsorshipsAsSponsor(first: limit)`                   | List of maintainers the user sponsors (tier, total amount)                 | sponsorships                    |
+| `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | Time series of a repository's stargazers                                   | stargazers                      |
+| `user.lists` / `list.items.repository`                         | List of Star Lists plus the repositories in each list — no REST equivalent | starlists                       |
+| `user.starredRepositories(orderBy: STARRED_AT_DESC)`           | List of starred repositories (with language, license, stats)               | stars                           |
+| `viewer.pinnedItems(first: 6, types: [REPOSITORY])`            | List of repositories pinned on the profile                                 | repositories(pinned)            |
 
 ### 2.3 HTML Scraping
 

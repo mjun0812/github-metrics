@@ -34,6 +34,7 @@ inputs:
     max: 1000
 
   plugin_reactions_limit_discussions:
+    warning: not implemented
     description: |
       Display limit (discussions, first comment)
     type: number
@@ -42,6 +43,7 @@ inputs:
     max: 1000
 
   plugin_reactions_limit_discussions_comments:
+    warning: not implemented
     description: |
       Display limit (discussions comments)
     type: number
@@ -50,6 +52,7 @@ inputs:
     max: 1000
 
   plugin_reactions_days:
+    warning: not implemented
     description: |
       Comments maximum age
     type: number

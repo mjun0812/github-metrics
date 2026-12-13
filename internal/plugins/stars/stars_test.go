@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -292,5 +293,48 @@ func TestPartial_RelativeStarredDateBoundaries(t *testing.T) {
 	}
 	if strings.Contains(got, "0 hour ago") {
 		t.Fatalf("clamped future timestamp must read '0 hours ago' (plural), got %s", got)
+	}
+}
+
+// TestRun_PrivateStarred asserts a private starred repository is listed
+// only when repositories_private is show.
+func TestRun_PrivateStarred(t *testing.T) {
+	t.Parallel()
+	body := `{"data":{"user":{"starredRepositories":{"totalCount":2,"edges":[
+		{"starredAt":"2026-05-10T00:00:00Z","node":{"nameWithOwner":"acme/secret","description":null,"url":"https://github.com/acme/secret","isPrivate":true,"isFork":false,"stargazerCount":1,"forkCount":0,"primaryLanguage":null,"licenseInfo":null,"issues":{"totalCount":0},"pullRequests":{"totalCount":0}}},
+		{"starredAt":"2026-05-09T00:00:00Z","node":{"nameWithOwner":"alice/x","description":null,"url":"https://github.com/alice/x","isPrivate":false,"isFork":false,"stargazerCount":100,"forkCount":1,"primaryLanguage":null,"licenseInfo":null,"issues":{"totalCount":0},"pullRequests":{"totalCount":0}}}
+	]}}}}`
+	for _, tc := range []struct {
+		mode string
+		want []string
+	}{
+		{"", []string{"alice/x"}},
+		{"exclude", []string{"alice/x"}},
+		{"show", []string{"acme/secret", "alice/x"}},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			inputs := map[string]any{"user": "octocat", "plugin_stars": true}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			pc := &plugins.PluginContext{
+				Data:    plugins.NewData(),
+				Inputs:  inputs,
+				GraphQL: newGQL(t, &graphqlMux{body: body}),
+			}
+			out, err := stars.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			list := out.(*stars.Result).List
+			got := make([]string, 0, len(list))
+			for _, repo := range list {
+				got = append(got, repo.NameWithOwner)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("List = %v, want %v", got, tc.want)
+			}
+		})
 	}
 }

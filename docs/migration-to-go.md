@@ -65,12 +65,12 @@ GraphQL API (`user.lists`), so no browser is required.
 
 ### 2.3 Output formats (4)
 
-| Format | CLI flag        | Notes                                     |
-| ------ | --------------- | ----------------------------------------- |
-| SVG    | `--output svg`  | Default                                   |
-| JSON   | `--output json` | Same shape as `lowlighter/metrics`        |
-| PNG    | `--output png`  | Rasterizes the native SVG with resvg      |
-| JPEG   | `--output jpeg` | Re-encodes the resvg PNG to JPEG in Go    |
+| Format | CLI flag        | Notes                                  |
+| ------ | --------------- | -------------------------------------- |
+| SVG    | `--output svg`  | Default                                |
+| JSON   | `--output json` | Same shape as `lowlighter/metrics`     |
+| PNG    | `--output png`  | Rasterizes the native SVG with resvg   |
+| JPEG   | `--output jpeg` | Re-encodes the resvg PNG to JPEG in Go |
 
 > **No browser is required for rendering.**
 > `lowlighter/metrics` uses Headless Chromium (puppeteer) to measure the final SVG

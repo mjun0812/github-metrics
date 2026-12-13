@@ -190,41 +190,14 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	if needFollowers || needFollowing {
-		// GitHub's GraphQL connections reject first > 100 with
-		// EXCESSIVE_PAGINATION and a negative first outright, either of
-		// which fails the entire query and blanks the section, so clamp
-		// the connection size to the 0..100 range GitHub accepts (#472).
-		first := min(max(limit, 0), 100)
-		resp, err := pc.GraphQL.UserFollowers(ctx, login, first, size)
-		if err != nil {
+		if err := fetchUserPeople(ctx, pc.GraphQL, login, limit, size, needFollowers, needFollowing, out, counts); err != nil {
 			return nil, xerrors.NewRetryableError(fmt.Errorf("people: %w", err))
-		}
-		if resp != nil && resp.User != nil {
-			if needFollowers && resp.User.Followers != nil {
-				out["followers"] = toPeople(resp.User.Followers.Nodes)
-				counts["followers"] = resp.User.Followers.TotalCount
-			}
-			if needFollowing && resp.User.Following != nil {
-				out["following"] = toPeople(resp.User.Following.Nodes)
-				counts["following"] = resp.User.Following.TotalCount
-			}
 		}
 	}
 
 	if needMembers {
-		first := limit
-		if first > 100 {
-			first = 100
-		}
-		if first > 0 {
-			resp, err := pc.GraphQL.OrganizationMembers(ctx, login, first, nil)
-			if err != nil {
-				return nil, xerrors.NewRetryableError(fmt.Errorf("people: members: %w", err))
-			}
-			if resp != nil && resp.Organization != nil && resp.Organization.MembersWithRole != nil {
-				out["members"] = toPeople(resp.Organization.MembersWithRole.Nodes)
-				counts["members"] = resp.Organization.MembersWithRole.TotalCount
-			}
+		if err := fetchMembers(ctx, pc.GraphQL, login, limit, out, counts); err != nil {
+			return nil, xerrors.NewRetryableError(fmt.Errorf("people: members: %w", err))
 		}
 	}
 
@@ -257,6 +230,95 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	return &Result{Mode: plugins.AggregationMode(pc.Data), Size: size, Types: out, Order: order, Counts: counts}, nil
+}
+
+// fetchUserPeople pages followers and following, as upstream, until
+// each has limit people or runs out; a limit of 0 fetches them all.
+// GitHub rejects a page over 100 (#472).
+func fetchUserPeople(ctx context.Context, gql *githubapi.GraphQL, login string, limit, size int, followers, following bool, out map[string][]Person, counts map[string]int) error {
+	first := 100
+	if limit > 0 && limit < first {
+		first = limit
+	}
+	// add records a page of typ and reports whether to fetch the next.
+	add := func(typ string, people []Person, total int, after *string) bool {
+		if out[typ] == nil {
+			out[typ] = []Person{}
+		}
+		out[typ] = append(out[typ], people...)
+		counts[typ] = total
+		return after != nil && (limit <= 0 || len(out[typ]) < limit)
+	}
+	var followersAfter, followingAfter *string
+	for followers || following {
+		resp, err := gql.UserFollowers(ctx, login, first, size, followers, followersAfter, following, followingAfter)
+		if err != nil {
+			return err
+		}
+		if resp == nil || resp.User == nil {
+			return nil
+		}
+		if connection := resp.User.Followers; followers && connection != nil {
+			followersAfter = nil
+			if connection.PageInfo != nil && connection.PageInfo.HasNextPage {
+				followersAfter = connection.PageInfo.EndCursor
+			}
+			followers = add("followers", toPeople(connection.Nodes), connection.TotalCount, followersAfter)
+		} else {
+			followers = false
+		}
+		if connection := resp.User.Following; following && connection != nil {
+			followingAfter = nil
+			if connection.PageInfo != nil && connection.PageInfo.HasNextPage {
+				followingAfter = connection.PageInfo.EndCursor
+			}
+			following = add("following", toPeople(connection.Nodes), connection.TotalCount, followingAfter)
+		} else {
+			following = false
+		}
+	}
+	for _, typ := range []string{"followers", "following"} {
+		if limit > 0 && len(out[typ]) > limit {
+			out[typ] = out[typ][:limit]
+		}
+	}
+	return nil
+}
+
+// fetchMembers pages through an organization's members until limit is
+// met, or through all of them when limit is 0, as upstream does.
+func fetchMembers(ctx context.Context, gql *githubapi.GraphQL, login string, limit int, out map[string][]Person, counts map[string]int) error {
+	first := 100
+	if limit > 0 && limit < first {
+		first = limit
+	}
+	var after *string
+	for {
+		resp, err := gql.OrganizationMembers(ctx, login, first, after)
+		if err != nil {
+			return err
+		}
+		if resp == nil || resp.Organization == nil || resp.Organization.MembersWithRole == nil {
+			break
+		}
+		connection := resp.Organization.MembersWithRole
+		if out["members"] == nil {
+			out["members"] = []Person{}
+		}
+		out["members"] = append(out["members"], toPeople(connection.Nodes)...)
+		counts["members"] = connection.TotalCount
+		if connection.PageInfo == nil || !connection.PageInfo.HasNextPage || connection.PageInfo.EndCursor == nil {
+			break
+		}
+		if limit > 0 && len(out["members"]) >= limit {
+			break
+		}
+		after = connection.PageInfo.EndCursor
+	}
+	if limit > 0 && len(out["members"]) > limit {
+		out["members"] = out["members"][:limit]
+	}
+	return nil
 }
 
 func isRepositoryPeopleType(t string) bool {

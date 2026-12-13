@@ -50,10 +50,11 @@ type Provider struct {
 	rest   *githubapi.REST
 	logger *slog.Logger
 
-	// skipPrivate, when true, instructs the repository paging fetch
-	// (fetchOneRepoPage) to drop nodes with isPrivate == true before
-	// they reach the accumulator. Repo-mode (synthesizeRepoResult)
-	// bypasses the filter — the user explicitly named the repo.
+	// skipPrivate (repositories_private: exclude), when true, instructs
+	// the repository paging fetch (fetchOneRepoPage) to drop nodes with
+	// isPrivate == true before they reach the accumulator. Repo-mode
+	// (synthesizeRepoResult) bypasses the filter — the user explicitly
+	// named the repo.
 	skipPrivate bool
 	// includeForks keeps forks in Repositories and RepositorySummary.
 	includeForks bool

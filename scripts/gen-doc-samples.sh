@@ -164,7 +164,7 @@ render_one() {
 			--user "$USER" \
 			--output svg \
 			--filename "/out/${outfile}" \
-			--dryrun \
+			--plugin output_action=none \
 			"$@" >/dev/null 2>"${WORKDIR}/${outfile}.log" && [[ -s "$tmp_raw" ]]; then
 			ok=1
 			break
@@ -232,7 +232,7 @@ render_one_repo() {
 			--template repository \
 			--output svg \
 			--filename "/out/${outfile}" \
-			--dryrun \
+			--plugin output_action=none \
 			"$@" >/dev/null 2>"${WORKDIR}/${outfile}.log" && [[ -s "$tmp_raw" ]]; then
 			ok=1
 			break
@@ -274,13 +274,21 @@ echo "== 16 per-plugin single-panel renders (languages handled separately) =="
 # merges into (see docs/plugins/traffic.md).
 for slug in "${PLUGINS[@]}"; do
 	if [[ "${slug}" == "traffic" ]]; then
-		# --skip-private-repo: the #678 per-repo breakdown would otherwise
-		# publish private repository names in the committed sample.
+		# repositories_private=exclude: the #678 per-repo breakdown would
+		# otherwise publish private repository names in the committed
+		# sample, and exclude keeps their views out of the total too.
 		render_one "plugin-${slug}" \
 			--template classic \
 			--plugin "chrome_repositories=yes" \
 			--plugin "plugin_${slug}=yes" \
-			--skip-private-repo
+			--plugin "repositories_private=exclude"
+	elif [[ "${slug}" == "habits" ]]; then
+		# Charts are off by default; the sample shows them, as the
+		# usage snippet in docs/plugins/habits.md does.
+		render_one "plugin-${slug}" \
+			--template classic \
+			--plugin "plugin_${slug}=yes" \
+			--plugin "plugin_habits_charts=yes"
 	else
 		render_one "plugin-${slug}" \
 			--template classic \

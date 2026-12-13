@@ -37,12 +37,6 @@ type CLIFlags struct {
 	Combined  bool              // --combined (opt into single-SVG mode)
 	NoEnv     bool              // --no-env (skip INPUT_*/INPUTS env layer; CLI flags only)
 
-	// SkipPrivateRepo is the dedicated CLI surface for the core input
-	// `repositories_skip_private`. Equivalent to
-	// `--plugin repositories_skip_private=yes` but avoids threading a
-	// core-level filter through the per-plugin flag namespace.
-	SkipPrivateRepo bool // --skip-private-repo
-
 	// setFlags records which flags were explicitly provided on the
 	// command line (populated via fs.Visit in ParseFlags). The unified
 	// pipeline uses it to decide whether to override env-provided
@@ -74,11 +68,10 @@ func ParseFlags(args []string) (*CLIFlags, error) {
 	fs.StringVar(&cf.Template, "template", "", "template name (default: classic)")
 	fs.StringVar(&cf.Output, "output", "", "output format: svg|png|jpeg|json")
 	fs.StringVar(&cf.Filename, "filename", "", "output path; '-' for stdout")
-	fs.BoolVar(&cf.Dryrun, "dryrun", false, "skip commit/PR output_action side effects")
+	fs.BoolVar(&cf.Dryrun, "dryrun", false, "skip writing the output file (stdout via --filename - still prints) and commit/PR output_action side effects")
 	fs.StringVar(&cf.OutputDir, "output-dir", "", "directory for per-plugin SVG output (default mode)")
 	fs.BoolVar(&cf.Combined, "combined", false, "render a single combined SVG instead of per-plugin files")
 	fs.BoolVar(&cf.NoEnv, "no-env", false, "ignore INPUT_*/INPUTS env vars; resolve inputs from CLI flags only")
-	fs.BoolVar(&cf.SkipPrivateRepo, "skip-private-repo", false, "exclude private repositories across all plugins (sets repositories_skip_private=yes)")
 
 	fs.Var(&pluginFlag{m: cf.Plugins}, "plugin", "key=value plugin input (repeatable)")
 
@@ -158,22 +151,16 @@ func (c *CLIFlags) applyFlagsOver(inputs map[string]any) []string {
 		set("filename", c.Filename)
 	}
 	if wasSet("dryrun", c.Dryrun) {
-		set("dryrun", true)
+		set("dryrun", c.Dryrun)
 	}
 	if wasSet("output-dir", c.OutputDir != "") {
 		set("output_dir", c.OutputDir)
 	}
 	if wasSet("combined", c.Combined) {
-		set("combined", true)
-	}
-	if wasSet("skip-private-repo", c.SkipPrivateRepo) {
-		set("repositories_skip_private", true)
+		set("combined", c.Combined)
 	}
 	// --plugin key=value entries always overlay; each Set call already
-	// reflects an explicit user intent at the flag layer. This runs
-	// AFTER the dedicated flag above so an explicit
-	// `--plugin repositories_skip_private=no` still wins as an escape
-	// hatch.
+	// reflects an explicit user intent at the flag layer.
 	for k, v := range c.Plugins {
 		set(k, v)
 	}

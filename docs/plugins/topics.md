@@ -15,10 +15,10 @@ This plugin displays [starred topics](https://github.com/stars?filter=topics).
 
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
-| `plugin_topics` | Enable topics plugin | `no` | no | boolean |
-| `plugin_topics_mode` | Display mode | `starred` | no | string |
-| `plugin_topics_sort` | Sorting method | `stars` | no | string |
-| `plugin_topics_limit` | Display limit | `15` | no | number |
+| <a id="plugin_topics"></a>`plugin_topics` | Enable topics plugin | `no` | no | boolean |
+| <a id="plugin_topics_mode"></a>`plugin_topics_mode` | Display mode | `starred` | no | string |
+| <a id="plugin_topics_sort"></a>`plugin_topics_sort` | Sorting method | `stars` | no | string |
+| <a id="plugin_topics_limit"></a>`plugin_topics_limit` | Display limit | `15` | no | number |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

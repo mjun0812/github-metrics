@@ -124,6 +124,11 @@ func TestHashComparator_Equal_404IsNewFile(t *testing.T) {
 	if eq {
 		t.Errorf("404 should be treated as 'changed'; got eq=true")
 	}
+
+	cmp.NewBody = []byte(" \n")
+	if eq, err := cmp.Equal(context.Background()); err != nil || !eq {
+		t.Errorf("404 with an empty render = (%v, %v), want unchanged as upstream", eq, err)
+	}
 }
 
 func TestHashComparator_Equal_5xxRetryable(t *testing.T) {

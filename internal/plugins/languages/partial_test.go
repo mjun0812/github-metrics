@@ -178,8 +178,9 @@ func TestPartial_Languages_Indepth(t *testing.T) {
 		Colors:    map[string]string{"Go": "#00ADD8"},
 	})
 	data.SetPlugin(languages.IndepthName, &languages.IndepthResult{
-		Total:    languages.LanguageBytes{Bytes: map[string]int64{"Go": 5000, "Rust": 2500, "Python": 2500}},
-		Analyzed: []string{"octocat/svc"},
+		Total:         languages.LanguageBytes{Bytes: map[string]int64{"Go": 5000, "Rust": 2500, "Python": 2500}},
+		Analyzed:      []string{"octocat/svc"},
+		AnalyzedCount: 1,
 	})
 	pc := &templates.PartialContext{Data: data}
 	got, _, err := languages.Partial(context.Background(), pc)
@@ -231,7 +232,8 @@ func TestPartial_Languages_IndepthDrivesRows(t *testing.T) {
 			{Name: "Go", Color: "#00ADD8", Size: 750, Value: 0.625},
 			{Name: "JavaScript", Color: "#f1e05a", Size: 450, Value: 0.375},
 		},
-		Analyzed: []string{"octocat/alpha"},
+		Analyzed:      []string{"octocat/alpha"},
+		AnalyzedCount: 1,
 	})
 	got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data})
 	if err != nil {

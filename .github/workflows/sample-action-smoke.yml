@@ -28,9 +28,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'The published release tag to smoke-test (e.g. v1.0.0).'
+        description: "The published release tag to smoke-test (e.g. v1.0.0)."
         required: true
-        default: 'v1.0.0'
+        default: "v1.0.0"
 
 jobs:
   smoke-x86:
@@ -51,7 +51,7 @@ jobs:
           # silently dropped it (surfaced by actionlint once `uses: ./`
           # made the input list checkable).
           config_output: svg
-          dryrun: 'yes'
+          dryrun: "yes"
 
       # Real file-write smoke. `dryrun: yes` above skips the
       # `output_action` write-back, so this second invocation is what

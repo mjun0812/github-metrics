@@ -120,6 +120,31 @@ func TestRun_PushEventsBuildHistograms(t *testing.T) {
 	}
 }
 
+// TestRun_HistogramsUseConfiguredTimezone checks that hour and weekday
+// buckets follow config_timezone: 20:00Z Saturday is 05:00 Sunday in
+// Asia/Tokyo.
+func TestRun_HistogramsUseConfiguredTimezone(t *testing.T) {
+	t.Parallel()
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	when := time.Date(2026, 5, 16, 20, 0, 0, 0, time.UTC) // Saturday 20h UTC
+	pc := pcWith(t, eventfeed.Feed(ev("PushEvent", when)), nil)
+	pc.Data.Config.Timezone = plugins.TimezoneConfig{Name: "Asia/Tokyo", Location: tokyo}
+	out, _ := habits.Plugin.Run(context.Background(), pc)
+	result := out.(*habits.Result)
+	if result.Skipped {
+		t.Fatalf("unexpected Skipped")
+	}
+	if result.Charts.Hours[5] != 1 {
+		t.Errorf("Hours[5] = %d, want 1 (Hours = %v)", result.Charts.Hours[5], result.Charts.Hours)
+	}
+	if result.Charts.Days[int(time.Sunday)] != 1 {
+		t.Errorf("Days[Sunday] = %d, want 1 (Days = %v)", result.Charts.Days[int(time.Sunday)], result.Charts.Days)
+	}
+}
+
 func TestRun_NonPushFiltered(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)
@@ -204,10 +229,10 @@ func TestRun_SectionToggles(t *testing.T) {
 		wantCharts bool
 	}{
 		{
-			name:       "default both on",
+			name:       "default facts on charts off",
 			inputs:     nil,
 			wantFacts:  true,
-			wantCharts: true,
+			wantCharts: false,
 		},
 		{
 			name:       "facts yes charts no",
@@ -342,7 +367,7 @@ func TestRun_LanguageActivity_FromCommits(t *testing.T) {
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":             events,
 		"/repos/octocat/repo/commits/abc123": commit,
-	}, nil)
+	}, map[string]any{"plugin_habits_charts": "yes"})
 	out, err := habits.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -384,7 +409,7 @@ func TestRun_LanguageActivity_ViaCompare(t *testing.T) {
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":                events,
 		"/repos/octocat/repo/compare/aaa...bbb": compare,
-	}, nil)
+	}, map[string]any{"plugin_habits_charts": "yes"})
 	out, err := habits.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -409,7 +434,7 @@ func TestRun_LanguageActivity_ThresholdAndLimit(t *testing.T) {
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":             events,
 		"/repos/octocat/repo/commits/abc123": commit,
-	}, map[string]any{"plugin_habits_languages_threshold": "10%"})
+	}, map[string]any{"plugin_habits_charts": "yes", "plugin_habits_languages_threshold": "10%"})
 	out, _ := habits.Plugin.Run(context.Background(), pc)
 	r := out.(*habits.Result)
 	if len(r.Linguist.Ordered) != 1 || r.Linguist.Ordered[0].Name != "Go" {
@@ -425,7 +450,7 @@ func TestRun_LanguageActivity_NoFiles_NotAvailable(t *testing.T) {
 	pc := pcWithRoutes(t, map[string]string{
 		"/users/octocat/events*":             events,
 		"/repos/octocat/repo/commits/abc123": commit,
-	}, nil)
+	}, map[string]any{"plugin_habits_charts": "yes"})
 	out, _ := habits.Plugin.Run(context.Background(), pc)
 	r := out.(*habits.Result)
 	if r.Linguist.Available {
@@ -549,5 +574,46 @@ func TestRun_FromBoundsEvents(t *testing.T) {
 		if !tc.skipped && r.Charts.Hours[14] != tc.pushes {
 			t.Errorf("from %d: Hours[14] = %d, want %d pushes", tc.from, r.Charts.Hours[14], tc.pushes)
 		}
+	}
+}
+
+// TestRun_PrivateCommitErrorName asserts a failed commit fetch for a
+// private push names its repository only when repositories_private is
+// show.
+func TestRun_PrivateCommitErrorName(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode     string
+		showName bool
+	}{
+		{"", false},
+		{"exclude", false},
+		{"show", true},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			events := eventfeed.Feed(eventfeed.Event{
+				Type: "PushEvent", Repo: eventfeed.Repo{Name: "octocat/secret"}, CreatedAt: time.Now().UTC(), Public: false,
+				Payload: &eventfeed.Payload{Commits: []eventfeed.Commit{{SHA: "abc123"}}},
+			})
+			inputs := map[string]any{"plugin_habits_charts": "yes"}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			pc := pcWithRoutes(t, map[string]string{"/users/octocat/events*": events}, inputs)
+			if _, err := habits.Plugin.Run(context.Background(), pc); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			errs := pc.Data.SnapshotErrors()
+			if len(errs) != 1 {
+				t.Fatalf("Data.Errors = %v, want the one failed commit", errs)
+			}
+			if got := strings.Contains(errs[0].Error(), "octocat/secret"); got != tc.showName {
+				t.Errorf("error names octocat/secret = %v, want %v: %v", got, tc.showName, errs[0])
+			}
+			if !tc.showName && !strings.Contains(errs[0].Error(), "private repository") {
+				t.Errorf("error = %v, want it to say private repository", errs[0])
+			}
+		})
 	}
 }
