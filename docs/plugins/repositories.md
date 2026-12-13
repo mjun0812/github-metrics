@@ -22,7 +22,7 @@ This plugin displays a list of chosen featured repositories.
 | <a id="plugin_repositories_random"></a>`plugin_repositories_random` | Featured random repositories | `0` | no | number |
 | <a id="plugin_repositories_order"></a>`plugin_repositories_order` | Featured repositories display order | `featured, pinned, starred, random` | no | array |
 | <a id="plugin_repositories_forks"></a>`plugin_repositories_forks` | Include repositories forks | `no` | no | boolean |
-| <a id="plugin_repositories_batch"></a>`plugin_repositories_batch` | Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](/source/plugins/repositories/README.md#plugin_repositories_featured), which are not limited by this input | `6` | no | number |
+| <a id="plugin_repositories_batch"></a>`plugin_repositories_batch` | Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](repositories.md#plugin_repositories_featured), which are not limited by this input | `6` | no | number |
 | <a id="plugin_repositories_skipped"></a>`plugin_repositories_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped)) | `` | no | array |
 | <a id="plugin_repositories_affiliations"></a>`plugin_repositories_affiliations` | Repositories affiliations | `owner` | no | array |
 <!-- AUTOGEN_END: config-table -->
