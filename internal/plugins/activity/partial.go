@@ -114,7 +114,8 @@ func itoa(v float64) string { return strconv.Itoa(int(math.Round(v))) }
 // per event. Each event carries a field line (event-type octicon +
 // "${verb} in ${repo}" with the repo in link-blue), an optional PR
 // details line ("N file(s) changed ++A --D" with the diff volume in a
-// code chip), and an optional timestamp line. Octicons and verbs come
+// code chip), and an optional timestamp line in the configured
+// timezone. Octicons and verbs come
 // from eventOcticonAndVerb, by the event's plugin_activity_filter
 // category. Returns the markup and the pixel height it consumes.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
@@ -129,6 +130,8 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	if !ok || r == nil || r.Skipped {
 		return "", 0, nil
 	}
+
+	location := pc.Data.Config.Timezone.Loc()
 
 	var body strings.Builder
 	header, y := chrome.SVGSectionHeader(pulseOcticon, "Recent activity")
@@ -146,7 +149,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 		octicon, verb := eventOcticonAndVerb(e.Type)
 		dateStr := ""
 		if !e.Date.IsZero() {
-			dateStr = e.Date.UTC().Format("2006-01-02")
+			dateStr = e.Date.In(location).Format("2006-01-02")
 		}
 
 		var g strings.Builder

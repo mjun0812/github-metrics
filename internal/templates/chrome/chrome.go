@@ -183,15 +183,17 @@ func MetadataFooter(pc *templates.PartialContext, sections map[string]struct{}, 
 		return "", 0
 	}
 	tz := ""
+	location := time.UTC
 	if pc != nil && pc.Data != nil {
 		tz = pc.Data.Config.Timezone.Name
+		location = pc.Data.Config.Timezone.Loc()
 	}
 
 	var rows []string
 	if opts.IncludePrivateNotice && pc != nil && pc.Data != nil && pc.Data.Account == plugins.AccountUser {
 		rows = append(rows, "These metrics include private contributions")
 	}
-	stamp := time.Now().UTC().Format(time.RFC3339)
+	stamp := time.Now().In(location).Format(time.RFC3339)
 	if tz != "" && tz != "UTC" {
 		rows = append(rows, fmt.Sprintf("Last updated %s (timezone %s) with mjun0812/github-metrics@%s",
 			stamp, tz, engine.Version()))

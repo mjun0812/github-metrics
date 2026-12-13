@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/sponsorships"
@@ -81,5 +82,34 @@ func TestPartial_SponsorshipsOnly(t *testing.T) {
 	}
 	if !strings.Contains(out, `href="https://github.com/alice.png?size=64"`) {
 		t.Errorf("expected alice avatar img\ngot: %s", out)
+	}
+}
+
+// TestPartial_StartedUsesConfiguredTimezone checks that the "since" date
+// renders in config_timezone rather than UTC.
+func TestPartial_StartedUsesConfiguredTimezone(t *testing.T) {
+	t.Parallel()
+	tokyo, err := time.LoadLocation("Asia/Tokyo")
+	if err != nil {
+		t.Fatalf("LoadLocation: %v", err)
+	}
+	started := time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC)
+	data := plugins.NewData()
+	data.User = &plugins.User{Login: "octocat"}
+	data.Config.Timezone = plugins.TimezoneConfig{Name: "Asia/Tokyo", Location: tokyo}
+	data.SetPlugin(sponsorships.Name, &sponsorships.Result{
+		Active:   []sponsorships.Sponsored{},
+		Sections: []string{"amount"},
+		Amount:   10,
+		Started:  &started,
+	})
+	out, _, err := sponsorships.Partial(context.Background(), &templates.PartialContext{Data: data})
+	if err != nil {
+		t.Fatalf("Partial: %v", err)
+	}
+	// The flow layout emits each word of the date as its own bold tspan.
+	if !strings.Contains(out, ">January</tspan> <tspan font-weight=\"bold\">1,</tspan> <tspan font-weight=\"bold\">2027.") ||
+		strings.Contains(out, ">December</tspan>") {
+		t.Errorf("started date not rendered in Asia/Tokyo:\n%s", out)
 	}
 }

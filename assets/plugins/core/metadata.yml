@@ -259,6 +259,8 @@ inputs:
     description: |
       Timezone for dates
 
+      Applies to the footer timestamp, habits hour/weekday charts, activity dates and the sponsorships start date. Unknown names, and `Local`, fall back to UTC.
+
       See [list of supported timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)
     type: string
     default: ""

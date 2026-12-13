@@ -3,6 +3,7 @@ package core_test
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/core"
@@ -24,6 +25,9 @@ func TestCore_Run_ResolvesAsiaTokyoTimezone(t *testing.T) {
 	if pc.Data.Config.Timezone.Error != nil {
 		t.Fatalf("Timezone.Error = %v, want nil", pc.Data.Config.Timezone.Error)
 	}
+	if got := pc.Data.Config.Timezone.Loc().String(); got != "Asia/Tokyo" {
+		t.Fatalf("Timezone.Loc() = %q, want Asia/Tokyo", got)
+	}
 }
 
 func TestCore_Run_TimezoneFallsBackToUTC(t *testing.T) {
@@ -35,6 +39,7 @@ func TestCore_Run_TimezoneFallsBackToUTC(t *testing.T) {
 	}{
 		"missing":      {inputs: map[string]any{}},
 		"invalid IANA": {inputs: map[string]any{"config_timezone": "Not/AZone"}, wantErr: true},
+		"Go Local":     {inputs: map[string]any{"config_timezone": "Local"}, wantErr: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -47,6 +52,9 @@ func TestCore_Run_TimezoneFallsBackToUTC(t *testing.T) {
 			}
 			if (pc.Data.Config.Timezone.Error != nil) != tc.wantErr {
 				t.Fatalf("Timezone.Error = %v, wantErr %v", pc.Data.Config.Timezone.Error, tc.wantErr)
+			}
+			if pc.Data.Config.Timezone.Loc() != time.UTC {
+				t.Fatalf("Timezone.Loc() = %v, want UTC", pc.Data.Config.Timezone.Loc())
 			}
 		})
 	}
