@@ -205,6 +205,349 @@ func (v *OrganizationOrganizationSponsorshipsAsSponsorSponsorshipConnection) Get
 	return v.TotalCount
 }
 
+// OrganizationPinnedItemsOrganization includes the requested fields of the GraphQL type Organization.
+type OrganizationPinnedItemsOrganization struct {
+	PinnedItems *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection `json:"pinnedItems"`
+}
+
+// GetPinnedItems returns OrganizationPinnedItemsOrganization.PinnedItems, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganization) GetPinnedItems() *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection {
+	return v.PinnedItems
+}
+
+// OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection includes the requested fields of the GraphQL type PinnableItemConnection.
+type OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection struct {
+	Nodes []OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem `json:"-"`
+}
+
+// GetNodes returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection) GetNodes() []OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem {
+	return v.Nodes
+}
+
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection
+		Nodes []json.RawMessage `json:"nodes"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.Nodes
+		src := firstPass.Nodes
+		*dst = make(
+			[]OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem,
+			len(src))
+		for i, src := range src {
+			dst := &(*dst)[i]
+			if len(src) != 0 && string(src) != "null" {
+				err = __unmarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem(
+					src, dst)
+				if err != nil {
+					return fmt.Errorf(
+						"unable to unmarshal OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection.Nodes: %w", err)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection struct {
+	Nodes []json.RawMessage `json:"nodes"`
+}
+
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection) __premarshalJSON() (*__premarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection, error) {
+	var retval __premarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection
+
+	{
+
+		dst := &retval.Nodes
+		src := v.Nodes
+		*dst = make(
+			[]json.RawMessage,
+			len(src))
+		for i, src := range src {
+			dst := &(*dst)[i]
+			var err error
+			*dst, err = __marshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem(
+				&src)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"unable to marshal OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnection.Nodes: %w", err)
+			}
+		}
+	}
+	return &retval, nil
+}
+
+// OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist includes the requested fields of the GraphQL type Gist.
+type OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist struct {
+	Typename *string `json:"__typename"`
+}
+
+// GetTypename returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist.Typename, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist) GetTypename() *string {
+	return v.Typename
+}
+
+// OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem includes the requested fields of the GraphQL interface PinnableItem.
+//
+// OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem is implemented by the following types:
+// OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist
+// OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository
+type OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem interface {
+	implementsGraphQLInterfaceOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem()
+	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
+	GetTypename() *string
+}
+
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist) implementsGraphQLInterfaceOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem() {
+}
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) implementsGraphQLInterfaceOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem() {
+}
+
+func __unmarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem(b []byte, v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem) error {
+	if string(b) == "null" {
+		return nil
+	}
+
+	var tn struct {
+		TypeName string `json:"__typename"`
+	}
+	err := json.Unmarshal(b, &tn)
+	if err != nil {
+		return err
+	}
+
+	switch tn.TypeName {
+	case "Gist":
+		*v = new(OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist)
+		return json.Unmarshal(b, *v)
+	case "Repository":
+		*v = new(OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository)
+		return json.Unmarshal(b, *v)
+	case "":
+		return fmt.Errorf(
+			"response was missing PinnableItem.__typename")
+	default:
+		return fmt.Errorf(
+			`unexpected concrete type for OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem: "%v"`, tn.TypeName)
+	}
+}
+
+func __marshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem(v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem) ([]byte, error) {
+
+	var typename string
+	switch v := (*v).(type) {
+	case *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist:
+		typename = "Gist"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesGist
+		}{typename, v}
+		return json.Marshal(result)
+	case *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository:
+		typename = "Repository"
+
+		premarshaled, err := v.__premarshalJSON()
+		if err != nil {
+			return nil, err
+		}
+		result := struct {
+			TypeName string `json:"__typename"`
+			*__premarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository
+		}{typename, premarshaled}
+		return json.Marshal(result)
+	case nil:
+		return []byte("null"), nil
+	default:
+		return nil, fmt.Errorf(
+			`unexpected concrete type for OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesPinnableItem: "%T"`, v)
+	}
+}
+
+// OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
+type OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository struct {
+	Typename         *string `json:"__typename"`
+	PinnedRepository `json:"-"`
+}
+
+// GetTypename returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.Typename, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetTypename() *string {
+	return v.Typename
+}
+
+// GetNameWithOwner returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetNameWithOwner() string {
+	return v.PinnedRepository.NameWithOwner
+}
+
+// GetDescription returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.Description, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetDescription() *string {
+	return v.PinnedRepository.Description
+}
+
+// GetUrl returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.Url, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetUrl() string {
+	return v.PinnedRepository.Url
+}
+
+// GetIsPrivate returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetIsPrivate() bool {
+	return v.PinnedRepository.IsPrivate
+}
+
+// GetIsFork returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.IsFork, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetIsFork() bool {
+	return v.PinnedRepository.IsFork
+}
+
+// GetCreatedAt returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.CreatedAt, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetCreatedAt() time.Time {
+	return v.PinnedRepository.CreatedAt
+}
+
+// GetStargazerCount returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.StargazerCount, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetStargazerCount() int {
+	return v.PinnedRepository.StargazerCount
+}
+
+// GetForkCount returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.ForkCount, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetForkCount() int {
+	return v.PinnedRepository.ForkCount
+}
+
+// GetIssues returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.Issues, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetIssues() *PinnedRepositoryIssuesIssueConnection {
+	return v.PinnedRepository.Issues
+}
+
+// GetPullRequests returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.PullRequests, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetPullRequests() *PinnedRepositoryPullRequestsPullRequestConnection {
+	return v.PinnedRepository.PullRequests
+}
+
+// GetLicenseInfo returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.LicenseInfo, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetLicenseInfo() *PinnedRepositoryLicenseInfoLicense {
+	return v.PinnedRepository.LicenseInfo
+}
+
+// GetPrimaryLanguage returns OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository.PrimaryLanguage, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) GetPrimaryLanguage() *PinnedRepositoryPrimaryLanguage {
+	return v.PinnedRepository.PrimaryLanguage
+}
+
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.PinnedRepository)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository struct {
+	Typename *string `json:"__typename"`
+
+	NameWithOwner string `json:"nameWithOwner"`
+
+	Description *string `json:"description"`
+
+	Url string `json:"url"`
+
+	IsPrivate bool `json:"isPrivate"`
+
+	IsFork bool `json:"isFork"`
+
+	CreatedAt time.Time `json:"createdAt"`
+
+	StargazerCount int `json:"stargazerCount"`
+
+	ForkCount int `json:"forkCount"`
+
+	Issues *PinnedRepositoryIssuesIssueConnection `json:"issues"`
+
+	PullRequests *PinnedRepositoryPullRequestsPullRequestConnection `json:"pullRequests"`
+
+	LicenseInfo *PinnedRepositoryLicenseInfoLicense `json:"licenseInfo"`
+
+	PrimaryLanguage *PinnedRepositoryPrimaryLanguage `json:"primaryLanguage"`
+}
+
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository) __premarshalJSON() (*__premarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository, error) {
+	var retval __premarshalOrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository
+
+	retval.Typename = v.Typename
+	retval.NameWithOwner = v.PinnedRepository.NameWithOwner
+	retval.Description = v.PinnedRepository.Description
+	retval.Url = v.PinnedRepository.Url
+	retval.IsPrivate = v.PinnedRepository.IsPrivate
+	retval.IsFork = v.PinnedRepository.IsFork
+	retval.CreatedAt = v.PinnedRepository.CreatedAt
+	retval.StargazerCount = v.PinnedRepository.StargazerCount
+	retval.ForkCount = v.PinnedRepository.ForkCount
+	retval.Issues = v.PinnedRepository.Issues
+	retval.PullRequests = v.PinnedRepository.PullRequests
+	retval.LicenseInfo = v.PinnedRepository.LicenseInfo
+	retval.PrimaryLanguage = v.PinnedRepository.PrimaryLanguage
+	return &retval, nil
+}
+
+// OrganizationPinnedItemsResponse is returned by OrganizationPinnedItems on success.
+type OrganizationPinnedItemsResponse struct {
+	Organization *OrganizationPinnedItemsOrganization `json:"organization"`
+}
+
+// GetOrganization returns OrganizationPinnedItemsResponse.Organization, and is useful for accessing the field via an interface.
+func (v *OrganizationPinnedItemsResponse) GetOrganization() *OrganizationPinnedItemsOrganization {
+	return v.Organization
+}
+
 // OrganizationRepositoriesOrganization includes the requested fields of the GraphQL type Organization.
 type OrganizationRepositoriesOrganization struct {
 	Repositories *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnection `json:"repositories"`
@@ -835,6 +1178,106 @@ func (v *OwnerStargazersReposResponse) __premarshalJSON() (*__premarshalOwnerSta
 	}
 	return &retval, nil
 }
+
+// PinnedRepository includes the GraphQL fields of Repository requested by the fragment PinnedRepository.
+type PinnedRepository struct {
+	NameWithOwner   string                                             `json:"nameWithOwner"`
+	Description     *string                                            `json:"description"`
+	Url             string                                             `json:"url"`
+	IsPrivate       bool                                               `json:"isPrivate"`
+	IsFork          bool                                               `json:"isFork"`
+	CreatedAt       time.Time                                          `json:"createdAt"`
+	StargazerCount  int                                                `json:"stargazerCount"`
+	ForkCount       int                                                `json:"forkCount"`
+	Issues          *PinnedRepositoryIssuesIssueConnection             `json:"issues"`
+	PullRequests    *PinnedRepositoryPullRequestsPullRequestConnection `json:"pullRequests"`
+	LicenseInfo     *PinnedRepositoryLicenseInfoLicense                `json:"licenseInfo"`
+	PrimaryLanguage *PinnedRepositoryPrimaryLanguage                   `json:"primaryLanguage"`
+}
+
+// GetNameWithOwner returns PinnedRepository.NameWithOwner, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetNameWithOwner() string { return v.NameWithOwner }
+
+// GetDescription returns PinnedRepository.Description, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetDescription() *string { return v.Description }
+
+// GetUrl returns PinnedRepository.Url, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetUrl() string { return v.Url }
+
+// GetIsPrivate returns PinnedRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetIsPrivate() bool { return v.IsPrivate }
+
+// GetIsFork returns PinnedRepository.IsFork, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetIsFork() bool { return v.IsFork }
+
+// GetCreatedAt returns PinnedRepository.CreatedAt, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetCreatedAt() time.Time { return v.CreatedAt }
+
+// GetStargazerCount returns PinnedRepository.StargazerCount, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetStargazerCount() int { return v.StargazerCount }
+
+// GetForkCount returns PinnedRepository.ForkCount, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetForkCount() int { return v.ForkCount }
+
+// GetIssues returns PinnedRepository.Issues, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetIssues() *PinnedRepositoryIssuesIssueConnection { return v.Issues }
+
+// GetPullRequests returns PinnedRepository.PullRequests, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetPullRequests() *PinnedRepositoryPullRequestsPullRequestConnection {
+	return v.PullRequests
+}
+
+// GetLicenseInfo returns PinnedRepository.LicenseInfo, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetLicenseInfo() *PinnedRepositoryLicenseInfoLicense { return v.LicenseInfo }
+
+// GetPrimaryLanguage returns PinnedRepository.PrimaryLanguage, and is useful for accessing the field via an interface.
+func (v *PinnedRepository) GetPrimaryLanguage() *PinnedRepositoryPrimaryLanguage {
+	return v.PrimaryLanguage
+}
+
+// PinnedRepositoryIssuesIssueConnection includes the requested fields of the GraphQL type IssueConnection.
+type PinnedRepositoryIssuesIssueConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns PinnedRepositoryIssuesIssueConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *PinnedRepositoryIssuesIssueConnection) GetTotalCount() int { return v.TotalCount }
+
+// PinnedRepositoryLicenseInfoLicense includes the requested fields of the GraphQL type License.
+type PinnedRepositoryLicenseInfoLicense struct {
+	Name     string  `json:"name"`
+	SpdxId   *string `json:"spdxId"`
+	Nickname *string `json:"nickname"`
+}
+
+// GetName returns PinnedRepositoryLicenseInfoLicense.Name, and is useful for accessing the field via an interface.
+func (v *PinnedRepositoryLicenseInfoLicense) GetName() string { return v.Name }
+
+// GetSpdxId returns PinnedRepositoryLicenseInfoLicense.SpdxId, and is useful for accessing the field via an interface.
+func (v *PinnedRepositoryLicenseInfoLicense) GetSpdxId() *string { return v.SpdxId }
+
+// GetNickname returns PinnedRepositoryLicenseInfoLicense.Nickname, and is useful for accessing the field via an interface.
+func (v *PinnedRepositoryLicenseInfoLicense) GetNickname() *string { return v.Nickname }
+
+// PinnedRepositoryPrimaryLanguage includes the requested fields of the GraphQL type Language.
+type PinnedRepositoryPrimaryLanguage struct {
+	Name  string  `json:"name"`
+	Color *string `json:"color"`
+}
+
+// GetName returns PinnedRepositoryPrimaryLanguage.Name, and is useful for accessing the field via an interface.
+func (v *PinnedRepositoryPrimaryLanguage) GetName() string { return v.Name }
+
+// GetColor returns PinnedRepositoryPrimaryLanguage.Color, and is useful for accessing the field via an interface.
+func (v *PinnedRepositoryPrimaryLanguage) GetColor() *string { return v.Color }
+
+// PinnedRepositoryPullRequestsPullRequestConnection includes the requested fields of the GraphQL type PullRequestConnection.
+type PinnedRepositoryPullRequestsPullRequestConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns PinnedRepositoryPullRequestsPullRequestConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *PinnedRepositoryPullRequestsPullRequestConnection) GetTotalCount() int { return v.TotalCount }
 
 type ReactionContent string
 
@@ -2963,6 +3406,347 @@ func (v *UserNotableUserRepositoriesContributedToRepositoryConnectionPageInfo) G
 	return v.EndCursor
 }
 
+// UserPinnedItemsResponse is returned by UserPinnedItems on success.
+type UserPinnedItemsResponse struct {
+	User *UserPinnedItemsUser `json:"user"`
+}
+
+// GetUser returns UserPinnedItemsResponse.User, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsResponse) GetUser() *UserPinnedItemsUser { return v.User }
+
+// UserPinnedItemsUser includes the requested fields of the GraphQL type User.
+type UserPinnedItemsUser struct {
+	PinnedItems *UserPinnedItemsUserPinnedItemsPinnableItemConnection `json:"pinnedItems"`
+}
+
+// GetPinnedItems returns UserPinnedItemsUser.PinnedItems, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUser) GetPinnedItems() *UserPinnedItemsUserPinnedItemsPinnableItemConnection {
+	return v.PinnedItems
+}
+
+// UserPinnedItemsUserPinnedItemsPinnableItemConnection includes the requested fields of the GraphQL type PinnableItemConnection.
+type UserPinnedItemsUserPinnedItemsPinnableItemConnection struct {
+	Nodes []UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem `json:"-"`
+}
+
+// GetNodes returns UserPinnedItemsUserPinnedItemsPinnableItemConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnection) GetNodes() []UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem {
+	return v.Nodes
+}
+
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnection) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*UserPinnedItemsUserPinnedItemsPinnableItemConnection
+		Nodes []json.RawMessage `json:"nodes"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.UserPinnedItemsUserPinnedItemsPinnableItemConnection = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.Nodes
+		src := firstPass.Nodes
+		*dst = make(
+			[]UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem,
+			len(src))
+		for i, src := range src {
+			dst := &(*dst)[i]
+			if len(src) != 0 && string(src) != "null" {
+				err = __unmarshalUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem(
+					src, dst)
+				if err != nil {
+					return fmt.Errorf(
+						"unable to unmarshal UserPinnedItemsUserPinnedItemsPinnableItemConnection.Nodes: %w", err)
+				}
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshalUserPinnedItemsUserPinnedItemsPinnableItemConnection struct {
+	Nodes []json.RawMessage `json:"nodes"`
+}
+
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnection) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnection) __premarshalJSON() (*__premarshalUserPinnedItemsUserPinnedItemsPinnableItemConnection, error) {
+	var retval __premarshalUserPinnedItemsUserPinnedItemsPinnableItemConnection
+
+	{
+
+		dst := &retval.Nodes
+		src := v.Nodes
+		*dst = make(
+			[]json.RawMessage,
+			len(src))
+		for i, src := range src {
+			dst := &(*dst)[i]
+			var err error
+			*dst, err = __marshalUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem(
+				&src)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"unable to marshal UserPinnedItemsUserPinnedItemsPinnableItemConnection.Nodes: %w", err)
+			}
+		}
+	}
+	return &retval, nil
+}
+
+// UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist includes the requested fields of the GraphQL type Gist.
+type UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist struct {
+	Typename *string `json:"__typename"`
+}
+
+// GetTypename returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist.Typename, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist) GetTypename() *string {
+	return v.Typename
+}
+
+// UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem includes the requested fields of the GraphQL interface PinnableItem.
+//
+// UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem is implemented by the following types:
+// UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist
+// UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository
+type UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem interface {
+	implementsGraphQLInterfaceUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem()
+	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
+	GetTypename() *string
+}
+
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist) implementsGraphQLInterfaceUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem() {
+}
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) implementsGraphQLInterfaceUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem() {
+}
+
+func __unmarshalUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem(b []byte, v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem) error {
+	if string(b) == "null" {
+		return nil
+	}
+
+	var tn struct {
+		TypeName string `json:"__typename"`
+	}
+	err := json.Unmarshal(b, &tn)
+	if err != nil {
+		return err
+	}
+
+	switch tn.TypeName {
+	case "Gist":
+		*v = new(UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist)
+		return json.Unmarshal(b, *v)
+	case "Repository":
+		*v = new(UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository)
+		return json.Unmarshal(b, *v)
+	case "":
+		return fmt.Errorf(
+			"response was missing PinnableItem.__typename")
+	default:
+		return fmt.Errorf(
+			`unexpected concrete type for UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem: "%v"`, tn.TypeName)
+	}
+}
+
+func __marshalUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem(v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem) ([]byte, error) {
+
+	var typename string
+	switch v := (*v).(type) {
+	case *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist:
+		typename = "Gist"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesGist
+		}{typename, v}
+		return json.Marshal(result)
+	case *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository:
+		typename = "Repository"
+
+		premarshaled, err := v.__premarshalJSON()
+		if err != nil {
+			return nil, err
+		}
+		result := struct {
+			TypeName string `json:"__typename"`
+			*__premarshalUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository
+		}{typename, premarshaled}
+		return json.Marshal(result)
+	case nil:
+		return []byte("null"), nil
+	default:
+		return nil, fmt.Errorf(
+			`unexpected concrete type for UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesPinnableItem: "%T"`, v)
+	}
+}
+
+// UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
+type UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository struct {
+	Typename         *string `json:"__typename"`
+	PinnedRepository `json:"-"`
+}
+
+// GetTypename returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.Typename, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetTypename() *string {
+	return v.Typename
+}
+
+// GetNameWithOwner returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetNameWithOwner() string {
+	return v.PinnedRepository.NameWithOwner
+}
+
+// GetDescription returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.Description, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetDescription() *string {
+	return v.PinnedRepository.Description
+}
+
+// GetUrl returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.Url, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetUrl() string {
+	return v.PinnedRepository.Url
+}
+
+// GetIsPrivate returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetIsPrivate() bool {
+	return v.PinnedRepository.IsPrivate
+}
+
+// GetIsFork returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.IsFork, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetIsFork() bool {
+	return v.PinnedRepository.IsFork
+}
+
+// GetCreatedAt returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.CreatedAt, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetCreatedAt() time.Time {
+	return v.PinnedRepository.CreatedAt
+}
+
+// GetStargazerCount returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.StargazerCount, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetStargazerCount() int {
+	return v.PinnedRepository.StargazerCount
+}
+
+// GetForkCount returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.ForkCount, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetForkCount() int {
+	return v.PinnedRepository.ForkCount
+}
+
+// GetIssues returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.Issues, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetIssues() *PinnedRepositoryIssuesIssueConnection {
+	return v.PinnedRepository.Issues
+}
+
+// GetPullRequests returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.PullRequests, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetPullRequests() *PinnedRepositoryPullRequestsPullRequestConnection {
+	return v.PinnedRepository.PullRequests
+}
+
+// GetLicenseInfo returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.LicenseInfo, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetLicenseInfo() *PinnedRepositoryLicenseInfoLicense {
+	return v.PinnedRepository.LicenseInfo
+}
+
+// GetPrimaryLanguage returns UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository.PrimaryLanguage, and is useful for accessing the field via an interface.
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) GetPrimaryLanguage() *PinnedRepositoryPrimaryLanguage {
+	return v.PinnedRepository.PrimaryLanguage
+}
+
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	err = json.Unmarshal(
+		b, &v.PinnedRepository)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+type __premarshalUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository struct {
+	Typename *string `json:"__typename"`
+
+	NameWithOwner string `json:"nameWithOwner"`
+
+	Description *string `json:"description"`
+
+	Url string `json:"url"`
+
+	IsPrivate bool `json:"isPrivate"`
+
+	IsFork bool `json:"isFork"`
+
+	CreatedAt time.Time `json:"createdAt"`
+
+	StargazerCount int `json:"stargazerCount"`
+
+	ForkCount int `json:"forkCount"`
+
+	Issues *PinnedRepositoryIssuesIssueConnection `json:"issues"`
+
+	PullRequests *PinnedRepositoryPullRequestsPullRequestConnection `json:"pullRequests"`
+
+	LicenseInfo *PinnedRepositoryLicenseInfoLicense `json:"licenseInfo"`
+
+	PrimaryLanguage *PinnedRepositoryPrimaryLanguage `json:"primaryLanguage"`
+}
+
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository) __premarshalJSON() (*__premarshalUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository, error) {
+	var retval __premarshalUserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository
+
+	retval.Typename = v.Typename
+	retval.NameWithOwner = v.PinnedRepository.NameWithOwner
+	retval.Description = v.PinnedRepository.Description
+	retval.Url = v.PinnedRepository.Url
+	retval.IsPrivate = v.PinnedRepository.IsPrivate
+	retval.IsFork = v.PinnedRepository.IsFork
+	retval.CreatedAt = v.PinnedRepository.CreatedAt
+	retval.StargazerCount = v.PinnedRepository.StargazerCount
+	retval.ForkCount = v.PinnedRepository.ForkCount
+	retval.Issues = v.PinnedRepository.Issues
+	retval.PullRequests = v.PinnedRepository.PullRequests
+	retval.LicenseInfo = v.PinnedRepository.LicenseInfo
+	retval.PrimaryLanguage = v.PinnedRepository.PrimaryLanguage
+	return &retval, nil
+}
+
 // UserReactionsResponse is returned by UserReactions on success.
 type UserReactionsResponse struct {
 	User *UserReactionsUser `json:"user"`
@@ -3923,341 +4707,6 @@ type UserUserWatchingRepositoryConnection struct {
 // GetTotalCount returns UserUserWatchingRepositoryConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *UserUserWatchingRepositoryConnection) GetTotalCount() int { return v.TotalCount }
 
-// ViewerPinnedItemsResponse is returned by ViewerPinnedItems on success.
-type ViewerPinnedItemsResponse struct {
-	Viewer *ViewerPinnedItemsViewerUser `json:"viewer"`
-}
-
-// GetViewer returns ViewerPinnedItemsResponse.Viewer, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsResponse) GetViewer() *ViewerPinnedItemsViewerUser { return v.Viewer }
-
-// ViewerPinnedItemsViewerUser includes the requested fields of the GraphQL type User.
-type ViewerPinnedItemsViewerUser struct {
-	PinnedItems *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection `json:"pinnedItems"`
-}
-
-// GetPinnedItems returns ViewerPinnedItemsViewerUser.PinnedItems, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUser) GetPinnedItems() *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection {
-	return v.PinnedItems
-}
-
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection includes the requested fields of the GraphQL type PinnableItemConnection.
-type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection struct {
-	TotalCount int                                                                             `json:"totalCount"`
-	Nodes      []ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem `json:"-"`
-}
-
-// GetTotalCount returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection.TotalCount, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection) GetTotalCount() int {
-	return v.TotalCount
-}
-
-// GetNodes returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection.Nodes, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection) GetNodes() []ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem {
-	return v.Nodes
-}
-
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection) UnmarshalJSON(b []byte) error {
-
-	if string(b) == "null" {
-		return nil
-	}
-
-	var firstPass struct {
-		*ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection
-		Nodes []json.RawMessage `json:"nodes"`
-		graphql.NoUnmarshalJSON
-	}
-	firstPass.ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection = v
-
-	err := json.Unmarshal(b, &firstPass)
-	if err != nil {
-		return err
-	}
-
-	{
-		dst := &v.Nodes
-		src := firstPass.Nodes
-		*dst = make(
-			[]ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem,
-			len(src))
-		for i, src := range src {
-			dst := &(*dst)[i]
-			if len(src) != 0 && string(src) != "null" {
-				err = __unmarshalViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem(
-					src, dst)
-				if err != nil {
-					return fmt.Errorf(
-						"unable to unmarshal ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection.Nodes: %w", err)
-				}
-			}
-		}
-	}
-	return nil
-}
-
-type __premarshalViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection struct {
-	TotalCount int `json:"totalCount"`
-
-	Nodes []json.RawMessage `json:"nodes"`
-}
-
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection) MarshalJSON() ([]byte, error) {
-	premarshaled, err := v.__premarshalJSON()
-	if err != nil {
-		return nil, err
-	}
-	return json.Marshal(premarshaled)
-}
-
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection) __premarshalJSON() (*__premarshalViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection, error) {
-	var retval __premarshalViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection
-
-	retval.TotalCount = v.TotalCount
-	{
-
-		dst := &retval.Nodes
-		src := v.Nodes
-		*dst = make(
-			[]json.RawMessage,
-			len(src))
-		for i, src := range src {
-			dst := &(*dst)[i]
-			var err error
-			*dst, err = __marshalViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem(
-				&src)
-			if err != nil {
-				return nil, fmt.Errorf(
-					"unable to marshal ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnection.Nodes: %w", err)
-			}
-		}
-	}
-	return &retval, nil
-}
-
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist includes the requested fields of the GraphQL type Gist.
-type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist struct {
-	Typename *string `json:"__typename"`
-}
-
-// GetTypename returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist.Typename, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist) GetTypename() *string {
-	return v.Typename
-}
-
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem includes the requested fields of the GraphQL interface PinnableItem.
-//
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem is implemented by the following types:
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository
-type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem interface {
-	implementsGraphQLInterfaceViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem()
-	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
-	GetTypename() *string
-}
-
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist) implementsGraphQLInterfaceViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem() {
-}
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) implementsGraphQLInterfaceViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem() {
-}
-
-func __unmarshalViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem(b []byte, v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem) error {
-	if string(b) == "null" {
-		return nil
-	}
-
-	var tn struct {
-		TypeName string `json:"__typename"`
-	}
-	err := json.Unmarshal(b, &tn)
-	if err != nil {
-		return err
-	}
-
-	switch tn.TypeName {
-	case "Gist":
-		*v = new(ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist)
-		return json.Unmarshal(b, *v)
-	case "Repository":
-		*v = new(ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository)
-		return json.Unmarshal(b, *v)
-	case "":
-		return fmt.Errorf(
-			"response was missing PinnableItem.__typename")
-	default:
-		return fmt.Errorf(
-			`unexpected concrete type for ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem: "%v"`, tn.TypeName)
-	}
-}
-
-func __marshalViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem(v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem) ([]byte, error) {
-
-	var typename string
-	switch v := (*v).(type) {
-	case *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist:
-		typename = "Gist"
-
-		result := struct {
-			TypeName string `json:"__typename"`
-			*ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesGist
-		}{typename, v}
-		return json.Marshal(result)
-	case *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository:
-		typename = "Repository"
-
-		result := struct {
-			TypeName string `json:"__typename"`
-			*ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository
-		}{typename, v}
-		return json.Marshal(result)
-	case nil:
-		return []byte("null"), nil
-	default:
-		return nil, fmt.Errorf(
-			`unexpected concrete type for ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem: "%T"`, v)
-	}
-}
-
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
-type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository struct {
-	Typename        *string                                                                                                       `json:"__typename"`
-	NameWithOwner   string                                                                                                        `json:"nameWithOwner"`
-	Description     *string                                                                                                       `json:"description"`
-	Url             string                                                                                                        `json:"url"`
-	IsPrivate       bool                                                                                                          `json:"isPrivate"`
-	IsFork          bool                                                                                                          `json:"isFork"`
-	CreatedAt       time.Time                                                                                                     `json:"createdAt"`
-	StargazerCount  int                                                                                                           `json:"stargazerCount"`
-	ForkCount       int                                                                                                           `json:"forkCount"`
-	Issues          *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryIssuesIssueConnection             `json:"issues"`
-	PullRequests    *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPullRequestsPullRequestConnection `json:"pullRequests"`
-	LicenseInfo     *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense                `json:"licenseInfo"`
-	PrimaryLanguage *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPrimaryLanguage                   `json:"primaryLanguage"`
-}
-
-// GetTypename returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.Typename, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetTypename() *string {
-	return v.Typename
-}
-
-// GetNameWithOwner returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetNameWithOwner() string {
-	return v.NameWithOwner
-}
-
-// GetDescription returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.Description, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetDescription() *string {
-	return v.Description
-}
-
-// GetUrl returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.Url, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetUrl() string {
-	return v.Url
-}
-
-// GetIsPrivate returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.IsPrivate, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetIsPrivate() bool {
-	return v.IsPrivate
-}
-
-// GetIsFork returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.IsFork, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetIsFork() bool {
-	return v.IsFork
-}
-
-// GetCreatedAt returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.CreatedAt, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetCreatedAt() time.Time {
-	return v.CreatedAt
-}
-
-// GetStargazerCount returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.StargazerCount, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetStargazerCount() int {
-	return v.StargazerCount
-}
-
-// GetForkCount returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.ForkCount, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetForkCount() int {
-	return v.ForkCount
-}
-
-// GetIssues returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.Issues, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetIssues() *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryIssuesIssueConnection {
-	return v.Issues
-}
-
-// GetPullRequests returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.PullRequests, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetPullRequests() *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPullRequestsPullRequestConnection {
-	return v.PullRequests
-}
-
-// GetLicenseInfo returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.LicenseInfo, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetLicenseInfo() *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense {
-	return v.LicenseInfo
-}
-
-// GetPrimaryLanguage returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository.PrimaryLanguage, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository) GetPrimaryLanguage() *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPrimaryLanguage {
-	return v.PrimaryLanguage
-}
-
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryIssuesIssueConnection includes the requested fields of the GraphQL type IssueConnection.
-type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryIssuesIssueConnection struct {
-	TotalCount int `json:"totalCount"`
-}
-
-// GetTotalCount returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryIssuesIssueConnection.TotalCount, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryIssuesIssueConnection) GetTotalCount() int {
-	return v.TotalCount
-}
-
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense includes the requested fields of the GraphQL type License.
-type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense struct {
-	Name     string  `json:"name"`
-	SpdxId   *string `json:"spdxId"`
-	Nickname *string `json:"nickname"`
-}
-
-// GetName returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense.Name, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense) GetName() string {
-	return v.Name
-}
-
-// GetSpdxId returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense.SpdxId, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense) GetSpdxId() *string {
-	return v.SpdxId
-}
-
-// GetNickname returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense.Nickname, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryLicenseInfoLicense) GetNickname() *string {
-	return v.Nickname
-}
-
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPrimaryLanguage includes the requested fields of the GraphQL type Language.
-type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPrimaryLanguage struct {
-	Name  string  `json:"name"`
-	Color *string `json:"color"`
-}
-
-// GetName returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPrimaryLanguage.Name, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPrimaryLanguage) GetName() string {
-	return v.Name
-}
-
-// GetColor returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPrimaryLanguage.Color, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPrimaryLanguage) GetColor() *string {
-	return v.Color
-}
-
-// ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPullRequestsPullRequestConnection includes the requested fields of the GraphQL type PullRequestConnection.
-type ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPullRequestsPullRequestConnection struct {
-	TotalCount int `json:"totalCount"`
-}
-
-// GetTotalCount returns ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPullRequestsPullRequestConnection.TotalCount, and is useful for accessing the field via an interface.
-func (v *ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepositoryPullRequestsPullRequestConnection) GetTotalCount() int {
-	return v.TotalCount
-}
-
 // ViewerSponsorsResponse is returned by ViewerSponsors on success.
 type ViewerSponsorsResponse struct {
 	Viewer *ViewerSponsorsViewerUser `json:"viewer"`
@@ -5069,6 +5518,18 @@ func (v *__OrganizationMembersInput) GetSize() int { return v.Size }
 // GetAfter returns __OrganizationMembersInput.After, and is useful for accessing the field via an interface.
 func (v *__OrganizationMembersInput) GetAfter() *string { return v.After }
 
+// __OrganizationPinnedItemsInput is used internally by genqlient
+type __OrganizationPinnedItemsInput struct {
+	Login string `json:"login"`
+	First int    `json:"first"`
+}
+
+// GetLogin returns __OrganizationPinnedItemsInput.Login, and is useful for accessing the field via an interface.
+func (v *__OrganizationPinnedItemsInput) GetLogin() string { return v.Login }
+
+// GetFirst returns __OrganizationPinnedItemsInput.First, and is useful for accessing the field via an interface.
+func (v *__OrganizationPinnedItemsInput) GetFirst() int { return v.First }
+
 // __OrganizationRepositoriesInput is used internally by genqlient
 type __OrganizationRepositoriesInput struct {
 	Login string  `json:"login"`
@@ -5273,6 +5734,18 @@ func (v *__UserNotableInput) GetTypes() []RepositoryContributionType { return v.
 // GetSelf returns __UserNotableInput.Self, and is useful for accessing the field via an interface.
 func (v *__UserNotableInput) GetSelf() *bool { return v.Self }
 
+// __UserPinnedItemsInput is used internally by genqlient
+type __UserPinnedItemsInput struct {
+	Login string `json:"login"`
+	First int    `json:"first"`
+}
+
+// GetLogin returns __UserPinnedItemsInput.Login, and is useful for accessing the field via an interface.
+func (v *__UserPinnedItemsInput) GetLogin() string { return v.Login }
+
+// GetFirst returns __UserPinnedItemsInput.First, and is useful for accessing the field via an interface.
+func (v *__UserPinnedItemsInput) GetFirst() int { return v.First }
+
 // __UserReactionsInput is used internally by genqlient
 type __UserReactionsInput struct {
 	Login         string `json:"login"`
@@ -5332,14 +5805,6 @@ func (v *__UserStarredRepositoriesInput) GetLogin() string { return v.Login }
 
 // GetFirst returns __UserStarredRepositoriesInput.First, and is useful for accessing the field via an interface.
 func (v *__UserStarredRepositoriesInput) GetFirst() int { return v.First }
-
-// __ViewerPinnedItemsInput is used internally by genqlient
-type __ViewerPinnedItemsInput struct {
-	First int `json:"first"`
-}
-
-// GetFirst returns __ViewerPinnedItemsInput.First, and is useful for accessing the field via an interface.
-func (v *__ViewerPinnedItemsInput) GetFirst() int { return v.First }
 
 // __ViewerSponsorsInput is used internally by genqlient
 type __ViewerSponsorsInput struct {
@@ -5458,6 +5923,72 @@ func OrganizationMembers(
 	}
 
 	data_ = &OrganizationMembersResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by OrganizationPinnedItems.
+const OrganizationPinnedItems_Operation = `
+query OrganizationPinnedItems ($login: String!, $first: Int!) {
+	organization(login: $login) {
+		pinnedItems(first: $first, types: [REPOSITORY]) {
+			nodes {
+				__typename
+				... PinnedRepository
+			}
+		}
+	}
+}
+fragment PinnedRepository on Repository {
+	nameWithOwner
+	description
+	url
+	isPrivate
+	isFork
+	createdAt
+	stargazerCount
+	forkCount
+	issues(states: OPEN) {
+		totalCount
+	}
+	pullRequests(states: OPEN) {
+		totalCount
+	}
+	licenseInfo {
+		name
+		spdxId
+		nickname
+	}
+	primaryLanguage {
+		name
+		color
+	}
+}
+`
+
+func OrganizationPinnedItems(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	login string,
+	first int,
+) (data_ *OrganizationPinnedItemsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "OrganizationPinnedItems",
+		Query:  OrganizationPinnedItems_Operation,
+		Variables: &__OrganizationPinnedItemsInput{
+			Login: login,
+			First: first,
+		},
+	}
+
+	data_ = &OrganizationPinnedItemsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -6311,6 +6842,72 @@ func UserNotable(
 	return data_, err_
 }
 
+// The query executed by UserPinnedItems.
+const UserPinnedItems_Operation = `
+query UserPinnedItems ($login: String!, $first: Int!) {
+	user(login: $login) {
+		pinnedItems(first: $first, types: [REPOSITORY]) {
+			nodes {
+				__typename
+				... PinnedRepository
+			}
+		}
+	}
+}
+fragment PinnedRepository on Repository {
+	nameWithOwner
+	description
+	url
+	isPrivate
+	isFork
+	createdAt
+	stargazerCount
+	forkCount
+	issues(states: OPEN) {
+		totalCount
+	}
+	pullRequests(states: OPEN) {
+		totalCount
+	}
+	licenseInfo {
+		name
+		spdxId
+		nickname
+	}
+	primaryLanguage {
+		name
+		color
+	}
+}
+`
+
+func UserPinnedItems(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	login string,
+	first int,
+) (data_ *UserPinnedItemsResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UserPinnedItems",
+		Query:  UserPinnedItems_Operation,
+		Variables: &__UserPinnedItemsInput{
+			Login: login,
+			First: first,
+		},
+	}
+
+	data_ = &UserPinnedItemsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
 // The query executed by UserReactions.
 const UserReactions_Operation = `
 query UserReactions ($login: String!, $issuesFirst: Int!, $commentsFirst: Int!, $withIssues: Boolean!, $withComments: Boolean!) {
@@ -6572,70 +7169,6 @@ func UserStarredRepositories(
 	}
 
 	data_ = &UserStarredRepositoriesResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
-// The query executed by ViewerPinnedItems.
-const ViewerPinnedItems_Operation = `
-query ViewerPinnedItems ($first: Int!) {
-	viewer {
-		pinnedItems(first: $first, types: [REPOSITORY]) {
-			totalCount
-			nodes {
-				__typename
-				... on Repository {
-					nameWithOwner
-					description
-					url
-					isPrivate
-					isFork
-					createdAt
-					stargazerCount
-					forkCount
-					issues(states: OPEN) {
-						totalCount
-					}
-					pullRequests(states: OPEN) {
-						totalCount
-					}
-					licenseInfo {
-						name
-						spdxId
-						nickname
-					}
-					primaryLanguage {
-						name
-						color
-					}
-				}
-			}
-		}
-	}
-}
-`
-
-func ViewerPinnedItems(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	first int,
-) (data_ *ViewerPinnedItemsResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "ViewerPinnedItems",
-		Query:  ViewerPinnedItems_Operation,
-		Variables: &__ViewerPinnedItemsInput{
-			First: first,
-		},
-	}
-
-	data_ = &ViewerPinnedItemsResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

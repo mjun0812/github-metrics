@@ -1,0 +1,36 @@
+query UserPinnedItems($login: String!, $first: Int!) {
+  user(login: $login) {
+    pinnedItems(first: $first, types: [REPOSITORY]) {
+      nodes {
+        __typename
+        ...PinnedRepository
+      }
+    }
+  }
+}
+
+fragment PinnedRepository on Repository {
+  nameWithOwner
+  description
+  url
+  isPrivate
+  isFork
+  createdAt
+  stargazerCount
+  forkCount
+  issues(states: OPEN) {
+    totalCount
+  }
+  pullRequests(states: OPEN) {
+    totalCount
+  }
+  licenseInfo {
+    name
+    spdxId
+    nickname
+  }
+  primaryLanguage {
+    name
+    color
+  }
+}

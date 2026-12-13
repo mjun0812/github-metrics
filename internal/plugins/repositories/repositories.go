@@ -5,8 +5,8 @@
 //
 // MVP scope (Phase 3 US1):
 //   - Featured: filter by `_forks` / `_skipped` and sort by stars.
-//   - Pinned: the first `_pinned` repositories the viewer pinned that
-//     are not explicitly featured, as upstream.
+//   - Pinned: the first `_pinned` repositories the rendered account
+//     pinned that are not explicitly featured, as upstream.
 //   - Starred: the `_starred` count of the user's own repositories
 //     with the most stars, as upstream.
 //   - Random: the `_random` count of the user's own repositories, in
@@ -158,10 +158,9 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		markProcessed(processed, featured)
 	}
 	if in.pinned > 0 {
-		// Spec 013: real viewer.pinnedItems GraphQL fetch. When the
-		// GraphQL client is unavailable (test paths / dryrun-no-token CLI)
-		// the Featured repositories stand in for the pinned ones, counted
-		// and de-duplicated in the same way.
+		// When the GraphQL client is unavailable (test paths /
+		// dryrun-no-token CLI) the Featured repositories stand in for the
+		// pinned ones, counted and de-duplicated in the same way.
 		if pc.GraphQL == nil {
 			res.Pinned = takeUnprocessed(featured, in.pinned, processed)
 		} else {
@@ -314,38 +313,50 @@ func parseInputs(in map[string]any) inputs {
 	return out
 }
 
-// fetchPinned executes the spec-013 viewer.pinnedItems GraphQL query
-// and maps each Repository node to a plugins.Repository. Gist nodes
-// (the other PinnableItem variant) are skipped — the union path is
-// covered by the schema for exhaustiveness but the projection only
-// emits repository fields.
+// fetchPinned reads the repositories the rendered account pinned on its
+// profile: user.pinnedItems for a user, organization.pinnedItems for an
+// organization, since user(login:) does not resolve an organization.
+// Gist nodes (the other PinnableItem variant) are skipped.
 func fetchPinned(ctx context.Context, pc *plugins.PluginContext) ([]plugins.Repository, error) {
-	resp, err := pc.GraphQL.ViewerPinnedItems(ctx, 6)
-	if err != nil {
-		return nil, err
-	}
-	if resp == nil || resp.Viewer == nil || resp.Viewer.PinnedItems == nil {
-		return []plugins.Repository{}, nil
-	}
-	out := make([]plugins.Repository, 0, len(resp.Viewer.PinnedItems.Nodes))
-	for _, n := range resp.Viewer.PinnedItems.Nodes {
-		if n == nil {
-			continue
+	login := pluginutil.LoginFromInputs(pc.Inputs)
+	var pinned []*githubapi.PinnedRepository
+	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
+		resp, err := pc.GraphQL.OrganizationPinnedItems(ctx, login, pinnedFetchCount)
+		if err != nil {
+			return nil, err
 		}
-		repo, ok := pinnableToRepository(n)
-		if !ok {
-			continue
+		if resp.Organization != nil && resp.Organization.PinnedItems != nil {
+			for _, node := range resp.Organization.PinnedItems.Nodes {
+				if repo, ok := node.(*githubapi.OrganizationPinnedItemsOrganizationPinnedItemsPinnableItemConnectionNodesRepository); ok {
+					pinned = append(pinned, &repo.PinnedRepository)
+				}
+			}
 		}
-		out = append(out, repo)
+	} else {
+		resp, err := pc.GraphQL.UserPinnedItems(ctx, login, pinnedFetchCount)
+		if err != nil {
+			return nil, err
+		}
+		if resp.User != nil && resp.User.PinnedItems != nil {
+			for _, node := range resp.User.PinnedItems.Nodes {
+				if repo, ok := node.(*githubapi.UserPinnedItemsUserPinnedItemsPinnableItemConnectionNodesRepository); ok {
+					pinned = append(pinned, &repo.PinnedRepository)
+				}
+			}
+		}
+	}
+	out := make([]plugins.Repository, 0, len(pinned))
+	for _, repo := range pinned {
+		out = append(out, pinnedToRepository(repo))
 	}
 	return out, nil
 }
 
-func pinnableToRepository(node githubapi.ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesPinnableItem) (plugins.Repository, bool) {
-	r, ok := node.(*githubapi.ViewerPinnedItemsViewerUserPinnedItemsPinnableItemConnectionNodesRepository)
-	if !ok {
-		return plugins.Repository{}, false
-	}
+// pinnedFetchCount is how many pinned repositories upstream fetches,
+// GitHub's limit on pinned items.
+const pinnedFetchCount = 6
+
+func pinnedToRepository(r *githubapi.PinnedRepository) plugins.Repository {
 	desc := ""
 	if r.Description != nil {
 		desc = *r.Description
@@ -387,7 +398,7 @@ func pinnableToRepository(node githubapi.ViewerPinnedItemsViewerUserPinnedItemsP
 		}
 		repo.Language = &plugins.LanguageStat{Name: r.PrimaryLanguage.Name, Color: color}
 	}
-	return repo, true
+	return repo
 }
 
 // resolveRepositoryList reads the paged repository accumulator via the

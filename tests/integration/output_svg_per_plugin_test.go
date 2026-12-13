@@ -129,7 +129,7 @@ var perPluginCases = []perPluginCase{
 		name: "repositories",
 		slug: "repositories",
 		fixtures: map[string]string{
-			"ViewerPinnedItems": `{"data":{"viewer":{"pinnedItems":{"totalCount":0,"nodes":[]}}}}`,
+			"UserPinnedItems": `{"data":{"user":{"pinnedItems":{"nodes":[]}}}}`,
 		},
 		extraInputs: map[string]any{
 			"plugin_repositories_pinned": 6,

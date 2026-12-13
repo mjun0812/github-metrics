@@ -1,0 +1,10 @@
+query OrganizationPinnedItems($login: String!, $first: Int!) {
+  organization(login: $login) {
+    pinnedItems(first: $first, types: [REPOSITORY]) {
+      nodes {
+        __typename
+        ...PinnedRepository
+      }
+    }
+  }
+}

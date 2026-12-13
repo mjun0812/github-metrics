@@ -77,7 +77,7 @@ GraphQL is used because no equivalent REST endpoint exists.
 | `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | Time series of a repository's stargazers                                   | stargazers                      |
 | `user.lists` / `list.items.repository`                         | List of Star Lists plus the repositories in each list — no REST equivalent | starlists                       |
 | `user.starredRepositories(orderBy: STARRED_AT_DESC)`           | List of starred repositories (with language, license, stats)               | stars                           |
-| `viewer.pinnedItems(first: 6, types: [REPOSITORY])`            | List of repositories pinned on the profile                                 | repositories(pinned)            |
+| `user.pinnedItems` / `organization.pinnedItems`                | List of repositories pinned on the profile                                 | repositories(pinned)            |
 
 ### 2.3 HTML Scraping
 
