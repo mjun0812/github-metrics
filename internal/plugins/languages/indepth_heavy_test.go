@@ -3,11 +3,16 @@
 package languages_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -296,6 +301,188 @@ func TestIndepth_CloneFailure(t *testing.T) {
 	}
 }
 
+// hasRecord reports whether one log line contains every fragment.
+func hasRecord(logs string, fragments ...string) bool {
+	for line := range strings.Lines(logs) {
+		found := true
+		for _, fragment := range fragments {
+			if !strings.Contains(line, fragment) {
+				found = false
+				break
+			}
+		}
+		if found {
+			return true
+		}
+	}
+	return false
+}
+
+// TestIndepth_LogsProgress asserts a run logs its start, each
+// repository's outcome without its name (a failure at Warn with its
+// stage and error, without the URL it quotes), progress at Info while
+// repositories remain, and a summary.
+func TestIndepth_LogsProgress(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	src := makeRepo(t, filepath.Join(base, "src"), map[string]string{"main.go": "package main\n"})
+	cln := &fakeCloner{
+		sources: map[string]string{
+			"https://github.com/octocat/a.git": src,
+			"https://github.com/octocat/b.git": src,
+		},
+		failURLs: map[string]error{
+			"https://github.com/octocat/bad.git":    errors.New("disk full"),
+			"https://github.com/octocat/denied.git": &url.Error{Op: "Get", URL: "https://github.com/octocat/denied.git/info/refs", Err: errors.New("denied")},
+		},
+	}
+	repos := []plugins.Repository{
+		{NameWithOwner: "octocat/a"},
+		{NameWithOwner: "octocat/bad"},
+		{NameWithOwner: "octocat/b"},
+		{NameWithOwner: "octocat/denied"},
+	}
+	pc := newIndepthPC(t, cln, repos, nil)
+	var buf bytes.Buffer
+	pc.Logger = slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug}))
+
+	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if result := out.(*languages.IndepthResult); !anyContains(result.Errors, "octocat/denied: clone: Get \"https://github.com/octocat/denied.git/info/refs\": denied") {
+		t.Errorf("Errors = %q, want octocat/denied's clone failure", result.Errors)
+	}
+	logs := buf.String()
+	for _, rec := range [][]string{
+		{"level=INFO", "analyzing repositories", "repositories=4", "concurrency=", "timeout_total="},
+		{"level=WARN", "repository failed", "stage=clone", "elapsed=", "disk full"},
+		{"level=WARN", "repository failed", "stage=clone", "elapsed=", `err="Get: denied"`},
+		{"level=INFO", "languages.indepth: finished", "analyzed=2", "failed=2", "not_started=0", "elapsed="},
+	} {
+		if !hasRecord(logs, rec...) {
+			t.Errorf("no record with %q:\n%s", rec, logs)
+		}
+	}
+	if count := strings.Count(logs, `msg="languages.indepth: repository analyzed"`); count != 2 {
+		t.Errorf("analyzed records = %d, want 2:\n%s", count, logs)
+	}
+	if strings.Contains(logs, " repository=") || strings.Contains(logs, "octocat/denied") {
+		t.Errorf("logs name a repository:\n%s", logs)
+	}
+	// One progress record per finished repository (5% of 4 rounds down
+	// to a step of 1), except the last, which the summary covers.
+	if count := strings.Count(logs, `msg="languages.indepth: progress"`); count != 3 {
+		t.Errorf("progress records = %d, want 3:\n%s", count, logs)
+	}
+	if !hasRecord(logs, "level=INFO", "languages.indepth: progress", "finished=2", "repositories=4") {
+		t.Errorf("no progress record at 2 of 4:\n%s", logs)
+	}
+}
+
+// TestIndepth_TimeoutKeepsStartedWork asserts the overall timeout only
+// stops repositories from starting: those already being analyzed finish
+// and are kept, and the rest are reported in Errors and at Warn.
+func TestIndepth_TimeoutKeepsStartedWork(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	src := makeRepo(t, filepath.Join(base, "src"), map[string]string{"main.go": "package main\n"})
+	repos := make([]plugins.Repository, 6)
+	sources := map[string]string{}
+	for idx := range repos {
+		name := "octocat/r" + strconv.Itoa(idx)
+		repos[idx] = plugins.Repository{NameWithOwner: name}
+		sources["https://github.com/"+name+".git"] = src
+	}
+	// Each clone outlasts the overall timeout, so only the first
+	// batch of concurrent repositories (4) starts. The timeout leaves
+	// those 4 a second to start, so a slow runner does not skip one,
+	// and the clones end after it has expired, so the other 2 never
+	// start.
+	cln := &fakeCloner{sources: sources, delay: 1500 * time.Millisecond}
+	pc := newIndepthPC(t, cln, repos, map[string]any{"plugin_languages_analysis_timeout": "1s"})
+	var buf bytes.Buffer
+	pc.Logger = slog.New(slog.NewTextHandler(&buf, nil))
+
+	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*languages.IndepthResult)
+	if len(result.Analyzed) != 4 || result.Total.Bytes["Go"] == 0 {
+		t.Errorf("Analyzed = %v, Go bytes = %d; want the 4 started repositories kept", result.Analyzed, result.Total.Bytes["Go"])
+	}
+	if !anyContains(result.Errors, "2 of 6 repositories not analyzed: analysis timeout (1s) reached") {
+		t.Errorf("Errors = %v, want the 2 not started reported", result.Errors)
+	}
+	if !hasRecord(buf.String(), "level=WARN", "languages.indepth: finished", "repositories=6", "analyzed=4", "failed=0", "not_started=2") {
+		t.Errorf("no Warn summary with not_started=2:\n%s", buf.String())
+	}
+}
+
+// TestIndepth_CancelIsNotReportedAsTimeout asserts repositories left
+// unstarted because the caller canceled are reported with the
+// cancellation, not as the overall timeout.
+func TestIndepth_CancelIsNotReportedAsTimeout(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	src := makeRepo(t, filepath.Join(base, "src"), map[string]string{"main.go": "package main\n"})
+	repos := make([]plugins.Repository, 6)
+	sources := map[string]string{}
+	for idx := range repos {
+		name := "octocat/r" + strconv.Itoa(idx)
+		repos[idx] = plugins.Repository{NameWithOwner: name}
+		sources["https://github.com/"+name+".git"] = src
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	// The first clone cancels the run; the clones then wait for it, so
+	// the repositories after the first batch never start.
+	cln := &fakeCloner{sources: sources, delay: time.Minute, cloneCallback: func(context.Context, string) { cancel() }}
+	pc := newIndepthPC(t, cln, repos, nil)
+
+	out, err := languages.IndepthPlugin.Run(ctx, pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*languages.IndepthResult)
+	if !anyContains(result.Errors, "repositories not analyzed: context canceled") {
+		t.Errorf("Errors = %q, want the unstarted repositories reported as canceled", result.Errors)
+	}
+	if anyContains(result.Errors, "analysis timeout") {
+		t.Errorf("Errors = %q, want no timeout reported", result.Errors)
+	}
+}
+
+// TestIndepth_RepoTimeoutZeroDisables asserts a repository timeout of 0
+// gives the clone no deadline, as upstream's "zero: disable", while a
+// positive one does.
+func TestIndepth_RepoTimeoutZeroDisables(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	src := makeRepo(t, filepath.Join(base, "src"), map[string]string{"main.go": "package main\n"})
+	for timeout, wantDeadline := range map[string]bool{"0": false, "1m": true} {
+		var hasDeadline bool
+		cln := &fakeCloner{
+			sources:       map[string]string{"https://github.com/octocat/slow.git": src},
+			cloneCallback: func(ctx context.Context, _ string) { _, hasDeadline = ctx.Deadline() },
+		}
+		pc := newIndepthPC(t, cln, []plugins.Repository{{NameWithOwner: "octocat/slow"}},
+			map[string]any{"plugin_languages_analysis_timeout_repositories": timeout})
+
+		out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if result := out.(*languages.IndepthResult); len(result.Analyzed) != 1 {
+			t.Errorf("timeout %s: Analyzed = %v, Errors = %v; want octocat/slow analyzed", timeout, result.Analyzed, result.Errors)
+		}
+		if hasDeadline != wantDeadline {
+			t.Errorf("timeout %s: clone context has deadline = %v, want %v", timeout, hasDeadline, wantDeadline)
+		}
+	}
+}
+
 func contains(xs []string, want string) bool {
 	for _, x := range xs {
 		if x == want {
@@ -413,6 +600,59 @@ func TestIndepth_CategoriesFilterRankedLanguages(t *testing.T) {
 				t.Errorf("JSON in favorites = %v, want %v (favorites %+v)", gotJSON, tc.wantJSON, r.Favorites)
 			}
 		})
+	}
+}
+
+// lockingCloner fails each clone after leaving a directory under dst
+// that cannot be emptied, so dst cannot be removed. It records each
+// such directory, for the test to unlock.
+type lockingCloner struct {
+	mu     sync.Mutex
+	locked []string
+}
+
+func (cloner *lockingCloner) Clone(_ context.Context, dst, _ string) (string, error) {
+	locked := filepath.Join(dst, "locked")
+	if err := os.MkdirAll(locked, 0o755); err != nil {
+		return "", err
+	}
+	if err := os.WriteFile(filepath.Join(locked, "file"), []byte("x"), 0o644); err != nil {
+		return "", err
+	}
+	if err := os.Chmod(locked, 0o500); err != nil {
+		return "", err
+	}
+	cloner.mu.Lock()
+	cloner.locked = append(cloner.locked, locked)
+	cloner.mu.Unlock()
+	return "", errors.New("denied")
+}
+
+// TestIndepth_CleanupFailureWarns asserts a temporary clone that cannot
+// be removed is logged at Warn with its directory.
+func TestIndepth_CleanupFailureWarns(t *testing.T) {
+	t.Parallel()
+	if os.Geteuid() == 0 {
+		t.Skip("root removes directories it cannot write to")
+	}
+	cln := &lockingCloner{}
+	t.Cleanup(func() {
+		for _, locked := range cln.locked {
+			_ = os.Chmod(locked, 0o755)
+			_ = os.RemoveAll(filepath.Dir(locked))
+		}
+	})
+	pc := newIndepthPC(t, cln, []plugins.Repository{{NameWithOwner: "octocat/a"}}, nil)
+	var buf bytes.Buffer
+	pc.Logger = slog.New(slog.NewTextHandler(&buf, nil))
+	if _, err := languages.IndepthPlugin.Run(context.Background(), pc); err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if len(cln.locked) != 1 {
+		t.Fatalf("clones = %d, want 1", len(cln.locked))
+	}
+	if !hasRecord(buf.String(), "level=WARN", "temporary clone not removed", "dir="+filepath.Dir(cln.locked[0]), "permission denied") {
+		t.Errorf("no Warn record for the temporary clone:\n%s", buf.String())
 	}
 }
 
