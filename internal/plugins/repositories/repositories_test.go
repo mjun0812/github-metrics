@@ -67,21 +67,23 @@ func run(t *testing.T, repos []plugins.Repository, in map[string]any) *repositor
 	return out.(*repositories.Result)
 }
 
-// TestRun_FeaturedDescByStars asserts default sort is by Stars desc.
-func TestRun_FeaturedDescByStars(t *testing.T) {
+// TestRun_FeaturedByStars asserts the automatically listed featured
+// repositories come out most-starred first whatever
+// plugin_repositories_order holds, since that input orders sections.
+func TestRun_FeaturedByStars(t *testing.T) {
 	t.Parallel()
-	r := run(t, octocatRepos(), map[string]any{"plugin_repositories_order": "stars"})
-	if r.Skipped {
-		t.Fatalf("unexpected Skipped: %+v", r)
-	}
-	if len(r.Featured) == 0 {
-		t.Fatal("Featured empty")
-	}
-	// gamma 200 > alpha 100 > beta 80 > epsilon 50; fork delta dropped
-	want := []string{"octocat/gamma", "octocat/alpha", "octocat/beta", "octocat/epsilon"}
-	got := nameList(r.Featured)
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Featured names = %v, want %v", got, want)
+	for name, in := range map[string]map[string]any{
+		"order unset":   {},
+		"order default": {"plugin_repositories_order": "featured, pinned, starred, random"},
+		"order pinned":  {"plugin_repositories_order": "pinned, featured"},
+		"order forks":   {"plugin_repositories_order": "forks"},
+	} {
+		r := run(t, octocatRepos(), in)
+		// gamma 200 > alpha 100 > beta 80 > epsilon 50; fork delta dropped
+		want := []string{"octocat/gamma", "octocat/alpha", "octocat/beta", "octocat/epsilon"}
+		if got := nameList(r.Featured); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: Featured names = %v, want %v", name, got, want)
+		}
 	}
 }
 
@@ -118,7 +120,7 @@ func TestRun_Random(t *testing.T) {
 	} {
 		data := plugins.NewData()
 		data.Computed.RepositoryList = octocatRepos()
-		inputs := map[string]any{"plugin_repositories": true, "plugin_repositories_order": "stars"}
+		inputs := map[string]any{"plugin_repositories": true}
 		maps.Copy(inputs, tc.in)
 		pc := &plugins.PluginContext{Inputs: inputs, Data: data}
 		out, err := repositories.NewPluginWithShuffle(reverseShuffle).Run(context.Background(), pc)
@@ -178,19 +180,6 @@ func TestRun_FeaturedExplicitListWithoutLogin(t *testing.T) {
 	got := nameList(out.(*repositories.Result).Featured)
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Featured = %v, want %v", got, want)
-	}
-}
-
-// TestRun_OrderForks switches order to "forks" and verifies sort.
-func TestRun_OrderForks(t *testing.T) {
-	t.Parallel()
-	r := run(t, octocatRepos(), map[string]any{
-		"plugin_repositories_order": "forks",
-	})
-	want := []string{"octocat/beta", "octocat/alpha", "octocat/gamma", "octocat/epsilon"}
-	got := nameList(r.Featured)
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("Featured (by forks) = %v, want %v", got, want)
 	}
 }
 
@@ -451,7 +440,7 @@ func TestRun_PrivatePinned(t *testing.T) {
 			gql.OnBody("ViewerPinnedItems", http.StatusOK, pinnedWithPrivate)
 			data := plugins.NewData()
 			data.Computed.RepositoryList = octocatRepos()
-			inputs := map[string]any{"user": "octocat", "plugin_repositories": true, "plugin_repositories_pinned": true}
+			inputs := map[string]any{"user": "octocat", "plugin_repositories": true, "plugin_repositories_pinned": 6}
 			if tc.mode != "" {
 				inputs["repositories_private"] = tc.mode
 			}
@@ -464,5 +453,96 @@ func TestRun_PrivatePinned(t *testing.T) {
 				t.Errorf("Pinned = %v, want %v", got, tc.want)
 			}
 		})
+	}
+}
+
+// pinnedFour lists four pinned public repositories, octocat/alpha first.
+const pinnedFour = `{"data":{"viewer":{"pinnedItems":{"totalCount":4,"nodes":[
+	{"__typename":"Repository","nameWithOwner":"octocat/alpha","description":null,"url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":100,"forkCount":30,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
+	{"__typename":"Repository","nameWithOwner":"octocat/pin1","description":null,"url":"https://github.com/octocat/pin1","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
+	{"__typename":"Repository","nameWithOwner":"octocat/pin2","description":null,"url":"https://github.com/octocat/pin2","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
+	{"__typename":"Repository","nameWithOwner":"octocat/pin3","description":null,"url":"https://github.com/octocat/pin3","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null}
+]}}}}`
+
+// runWithPinned runs the plugin over octocatRepos with a GraphQL client
+// whose viewer pins pinnedFour, and reports how many times the pinned
+// items were fetched.
+func runWithPinned(t *testing.T, in map[string]any) (*repositories.Result, int) {
+	t.Helper()
+	return runWithPinnedItems(t, pinnedFour, in)
+}
+
+// runWithPinnedItems is runWithPinned with the pinned items response
+// given as pinnedBody.
+func runWithPinnedItems(t *testing.T, pinnedBody string, in map[string]any) (*repositories.Result, int) {
+	t.Helper()
+	gql := mocks.NewGraphQLMux(t)
+	gql.OnBody("ViewerPinnedItems", http.StatusOK, pinnedBody)
+	data := plugins.NewData()
+	data.User = &plugins.User{Login: "octocat"}
+	data.Computed.RepositoryList = octocatRepos()
+	inputs := map[string]any{"user": "octocat", "plugin_repositories": true}
+	maps.Copy(inputs, in)
+	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(inputs), mocks.WithData(data))
+	out, err := repositories.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	return out.(*repositories.Result), gql.Calls("ViewerPinnedItems")
+}
+
+// TestRun_PinnedCount checks plugin_repositories_pinned is the number of
+// pinned repositories shown, as upstream: 0 or a non-numeric value turns
+// the section off, and N keeps the first N pinned repositories that are
+// not explicitly featured.
+func TestRun_PinnedCount(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		in   map[string]any
+		want []string
+	}{
+		{"unset", map[string]any{}, nil},
+		{"zero", map[string]any{"plugin_repositories_pinned": 0}, nil},
+		{"non-numeric", map[string]any{"plugin_repositories_pinned": "yes"}, nil},
+		{"one", map[string]any{"plugin_repositories_pinned": 1}, []string{"octocat/alpha"}},
+		{"string", map[string]any{"plugin_repositories_pinned": "3"}, []string{"octocat/alpha", "octocat/pin1", "octocat/pin2"}},
+		{"more than pinned", map[string]any{"plugin_repositories_pinned": 6}, []string{"octocat/alpha", "octocat/pin1", "octocat/pin2", "octocat/pin3"}},
+		{"skips featured", map[string]any{"plugin_repositories_pinned": 2, "plugin_repositories_featured": "alpha"}, []string{"octocat/pin1", "octocat/pin2"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			r, calls := runWithPinned(t, tc.in)
+			if got := nameList(r.Pinned); !slices.Equal(got, tc.want) {
+				t.Errorf("Pinned = %v, want %v", got, tc.want)
+			}
+			if wantCalls := min(len(tc.want), 1); calls != wantCalls {
+				t.Errorf("pinned items fetched %d times, want %d", calls, wantCalls)
+			}
+		})
+	}
+}
+
+// pinnedGammaSecond pins octocat/pin1 and then octocat/gamma, the most
+// starred of octocatRepos.
+const pinnedGammaSecond = `{"data":{"viewer":{"pinnedItems":{"totalCount":2,"nodes":[
+	{"__typename":"Repository","nameWithOwner":"octocat/pin1","description":null,"url":"https://github.com/octocat/pin1","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
+	{"__typename":"Repository","nameWithOwner":"octocat/gamma","description":null,"url":"https://github.com/octocat/gamma","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":200,"forkCount":10,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null}
+]}}}}`
+
+// TestRun_PinnedPastCountSkippedByStarred checks a pinned repository
+// past the plugin_repositories_pinned count is left out of the starred
+// section, as upstream marks every fetched pinned repository shown.
+func TestRun_PinnedPastCountSkippedByStarred(t *testing.T) {
+	t.Parallel()
+	r, _ := runWithPinnedItems(t, pinnedGammaSecond, map[string]any{
+		"plugin_repositories_pinned":  1,
+		"plugin_repositories_starred": 2,
+	})
+	if got, want := nameList(r.Pinned), []string{"octocat/pin1"}; !slices.Equal(got, want) {
+		t.Errorf("Pinned = %v, want %v", got, want)
+	}
+	if got, want := nameList(r.Starred), []string{"octocat/alpha", "octocat/beta"}; !slices.Equal(got, want) {
+		t.Errorf("Starred = %v, want %v", got, want)
 	}
 }

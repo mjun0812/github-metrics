@@ -4,8 +4,9 @@
 // pc.Data.Computed.RepositoryList.
 //
 // MVP scope (Phase 3 US1):
-//   - Featured: filter by `_forks` / `_skipped` and sort by `_order`
-//     (stars / forks / watchers).
+//   - Featured: filter by `_forks` / `_skipped` and sort by stars.
+//   - Pinned: the first `_pinned` repositories the viewer pinned that
+//     are not explicitly featured, as upstream.
 //   - Starred: the `_starred` count of the user's own repositories
 //     with the most stars, as upstream.
 //   - Random: the `_random` count of the user's own repositories, in
@@ -15,9 +16,9 @@
 //   - `plugin_repositories_affiliations`: parsed but ignored. Base
 //     surfaces OWNER repositories regardless. Future US2 work will
 //     route this through a dedicated GraphQL query.
-//   - `plugin_repositories_pinned`: when set, the corresponding Result
-//     section is populated by reusing Featured as a placeholder. The
-//     dedicated `user.pinnedItems` GraphQL fragment lands in the 013 PR.
+//
+// `_order` orders the sections, not the repositories in them; the
+// partial applies it.
 package repositories
 
 import (
@@ -59,6 +60,9 @@ type Result struct {
 	Pinned        []plugins.Repository `json:"pinned,omitempty"`
 	Starred       []plugins.Repository `json:"starred,omitempty"`
 	Random        []plugins.Repository `json:"random,omitempty"`
+	// Order lists the lowercased section names of
+	// plugin_repositories_order, in display order.
+	Order []string `json:"-"`
 }
 
 // IsSkipped lets the classic dispatcher (and any duck-typed consumer)
@@ -66,8 +70,8 @@ type Result struct {
 func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
 
 type inputs struct {
-	order        string
-	pinned       bool
+	order        []string
+	pinned       int
 	starred      int
 	random       int
 	includeForks bool
@@ -131,7 +135,7 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		filtered = append(filtered, r)
 	}
 
-	sortRepositories(filtered, in.order)
+	sortByStars(filtered)
 	// Featured selection:
 	//   - explicit list via `plugin_repositories_featured`: pick those
 	//     names in the order they were specified (matches upstream
@@ -146,14 +150,14 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		featured = featured[:in.limit]
 	}
 
-	res := &Result{Featured: featured}
+	res := &Result{Featured: featured, Order: in.order}
 	// processed holds the repositories already shown in an earlier
 	// section, which the starred and random sections skip, as upstream.
 	processed := map[string]struct{}{}
 	if len(in.featured) > 0 {
 		markProcessed(processed, featured)
 	}
-	if in.pinned {
+	if in.pinned > 0 {
 		// Spec 013: real viewer.pinnedItems GraphQL fetch. When the
 		// GraphQL client is unavailable (test paths / dryrun-no-token CLI)
 		// fall back to the Featured copy for M4 baseline compatibility.
@@ -168,7 +172,9 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 				if in.hidePrivate {
 					pinned = slices.DeleteFunc(pinned, plugins.Repository.IsPrivate)
 				}
-				res.Pinned = pinned
+				res.Pinned = takeUnprocessed(pinned, in.pinned, processed)
+				// As upstream, pinned repositories past the count stay out
+				// of the starred and random sections too.
 				markProcessed(processed, pinned)
 			}
 		}
@@ -206,7 +212,7 @@ func pickStarred(repos []plugins.Repository, count int, includeForks, hidePrivat
 		}
 		candidates = append(candidates, repo)
 	}
-	sortRepositories(candidates, "stars")
+	sortByStars(candidates)
 	candidates = candidates[:min(len(candidates), count+starredCandidatesExtra, starredCandidatesMax)]
 	return takeUnprocessed(candidates, count, processed)
 }
@@ -235,30 +241,15 @@ func markProcessed(processed map[string]struct{}, shown []plugins.Repository) {
 	}
 }
 
-func sortRepositories(s []plugins.Repository, order string) {
-	switch strings.ToLower(order) {
-	case "forks":
-		sort.SliceStable(s, func(i, j int) bool {
-			if s[i].Forks != s[j].Forks {
-				return s[i].Forks > s[j].Forks
-			}
-			return s[i].NameWithOwner < s[j].NameWithOwner
-		})
-	case "watchers":
-		sort.SliceStable(s, func(i, j int) bool {
-			if s[i].Watchers != s[j].Watchers {
-				return s[i].Watchers > s[j].Watchers
-			}
-			return s[i].NameWithOwner < s[j].NameWithOwner
-		})
-	case "stars", "stargazers", "":
-		sort.SliceStable(s, func(i, j int) bool {
-			if s[i].Stars != s[j].Stars {
-				return s[i].Stars > s[j].Stars
-			}
-			return s[i].NameWithOwner < s[j].NameWithOwner
-		})
-	}
+// sortByStars orders repos most-starred first, breaking ties by
+// NameWithOwner.
+func sortByStars(repos []plugins.Repository) {
+	sort.SliceStable(repos, func(i, j int) bool {
+		if repos[i].Stars != repos[j].Stars {
+			return repos[i].Stars > repos[j].Stars
+		}
+		return repos[i].NameWithOwner < repos[j].NameWithOwner
+	})
 }
 
 // selectFeatured implements upstream's
@@ -297,13 +288,17 @@ func selectFeatured(pool []plugins.Repository, ids []string, user *plugins.User)
 
 func parseInputs(in map[string]any) inputs {
 	out := inputs{
-		order:        pluginutil.ReadStringDefault(in, "plugin_repositories_order"),
+		pinned:       pluginutil.ReadIntDefault(in, "plugin_repositories_pinned"),
 		limit:        pluginutil.ReadIntDefault(in, "plugin_repositories_batch"),
 		affiliations: map[string]struct{}{},
 		skipped:      pluginutil.ReadSkippedRepos(in, "plugin_repositories_skipped"),
 	}
-	if v, ok := in["plugin_repositories_pinned"]; ok {
-		out.pinned = pluginutil.Truthy(v)
+	order := pluginutil.DefaultCSV("plugin_repositories_order")
+	if _, ok := in["plugin_repositories_order"]; ok {
+		order = pluginutil.ReadCSV(in, "plugin_repositories_order")
+	}
+	for _, section := range order {
+		out.order = append(out.order, strings.ToLower(section))
 	}
 	out.starred, _ = pluginutil.ReadInt(in, "plugin_repositories_starred")
 	out.random, _ = pluginutil.ReadInt(in, "plugin_repositories_random")

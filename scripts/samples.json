@@ -47,7 +47,7 @@
   {
     "name": "plugin-repositories-pinned",
     "mode": "user",
-    "extra": "--template classic --plugin plugin_repositories=yes --plugin plugin_repositories_pinned=yes"
+    "extra": "--template classic --plugin plugin_repositories=yes --plugin plugin_repositories_pinned=6"
   },
   {
     "name": "plugin-sponsors",
