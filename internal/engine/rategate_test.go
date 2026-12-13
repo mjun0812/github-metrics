@@ -62,20 +62,28 @@ func rateLimitCalls(mock *githubapi.MockTransport) int {
 	return count
 }
 
-// TestRateGate_OffByDefault asserts the gate makes no /rate_limit call
-// when the mode input is absent (default off).
-func TestRateGate_OffByDefault(t *testing.T) {
+func TestRateGate_QuotaLookup(t *testing.T) {
 	t.Parallel()
-
-	mock := githubapi.NewMockTransport()
-	mock.SetJSON("GET", "/rate_limit", rateLimitJSON(0, 0, time.Now().Add(time.Hour).Unix()))
-	deps := newGateDeps(t, "ghp_aaaa", mock)
-
-	if err := runRateGate(context.Background(), map[string]any{}, deps); err != nil {
-		t.Fatalf("runRateGate (off): %v", err)
-	}
-	if got := rateLimitCalls(mock); got != 0 {
-		t.Errorf("off mode must not call /rate_limit; got %d calls", got)
+	for _, tc := range []struct {
+		name, token      string
+		inputs           map[string]any
+		remaining, calls int
+	}{
+		{"default off", "ghp_aaaa", nil, 0, 0},
+		{"healthy pools", "ghp_aaaa", map[string]any{rateGuardInput: "fail"}, 4990, 1},
+		{"mocked", "MOCKED_TOKEN", map[string]any{rateGuardInput: "fail"}, 0, 0},
+		{"no token", "NOT_NEEDED", map[string]any{rateGuardInput: "wait"}, 0, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mock := githubapi.NewMockTransport()
+			mock.SetJSON("GET", "/rate_limit", rateLimitJSON(tc.remaining, tc.remaining, time.Now().Add(time.Hour).Unix()))
+			if err := runRateGate(context.Background(), tc.inputs, newGateDeps(t, tc.token, mock)); err != nil {
+				t.Fatal(err)
+			}
+			if got := rateLimitCalls(mock); got != tc.calls {
+				t.Errorf("/rate_limit calls = %d, want %d", got, tc.calls)
+			}
+		})
 	}
 }
 
@@ -106,61 +114,6 @@ func TestRateGate_FailBelowThreshold(t *testing.T) {
 	}
 	if got := rateLimitCalls(mock); got != 1 {
 		t.Errorf("fail mode should call /rate_limit exactly once; got %d", got)
-	}
-}
-
-// TestRateGate_FailHealthyPools asserts fail mode is a no-op when both
-// pools are above the threshold (one /rate_limit call, no error).
-func TestRateGate_FailHealthyPools(t *testing.T) {
-	t.Parallel()
-
-	mock := githubapi.NewMockTransport()
-	mock.SetJSON("GET", "/rate_limit", rateLimitJSON(4990, 4990, time.Now().Add(time.Hour).Unix()))
-	deps := newGateDeps(t, "ghp_aaaa", mock)
-
-	inputs := map[string]any{rateGuardInput: "fail"}
-	if err := runRateGate(context.Background(), inputs, deps); err != nil {
-		t.Fatalf("healthy pools must pass: %v", err)
-	}
-	if got := rateLimitCalls(mock); got != 1 {
-		t.Errorf("gate should call /rate_limit once; got %d", got)
-	}
-}
-
-// TestRateGate_MockedTokenBypass asserts a MOCKED_TOKEN run never calls
-// /rate_limit even in fail mode (the mocked guard would panic on a real
-// host).
-func TestRateGate_MockedTokenBypass(t *testing.T) {
-	t.Parallel()
-
-	mock := githubapi.NewMockTransport()
-	mock.SetJSON("GET", "/rate_limit", rateLimitJSON(0, 0, time.Now().Add(time.Hour).Unix()))
-	deps := newGateDeps(t, "MOCKED_TOKEN", mock)
-
-	inputs := map[string]any{rateGuardInput: "fail"}
-	if err := runRateGate(context.Background(), inputs, deps); err != nil {
-		t.Fatalf("mocked token must bypass the gate: %v", err)
-	}
-	if got := rateLimitCalls(mock); got != 0 {
-		t.Errorf("mocked token must not call /rate_limit; got %d", got)
-	}
-}
-
-// TestRateGate_NoTokenBypass asserts the NOT_NEEDED sentinel bypasses
-// the gate.
-func TestRateGate_NoTokenBypass(t *testing.T) {
-	t.Parallel()
-
-	mock := githubapi.NewMockTransport()
-	mock.SetJSON("GET", "/rate_limit", rateLimitJSON(0, 0, time.Now().Add(time.Hour).Unix()))
-	deps := newGateDeps(t, "NOT_NEEDED", mock)
-
-	inputs := map[string]any{rateGuardInput: "wait"}
-	if err := runRateGate(context.Background(), inputs, deps); err != nil {
-		t.Fatalf("NOT_NEEDED must bypass the gate: %v", err)
-	}
-	if got := rateLimitCalls(mock); got != 0 {
-		t.Errorf("NOT_NEEDED must not call /rate_limit; got %d", got)
 	}
 }
 

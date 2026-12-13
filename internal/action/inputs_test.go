@@ -19,19 +19,22 @@ import (
 func TestParseInputs_FromInputUpper(t *testing.T) {
 	t.Parallel()
 	env := map[string]string{
-		"INPUT_USER":     "octocat",
-		"INPUT_TEMPLATE": "classic",
-		"INPUT_TOKEN":    "ghp_redacted",
-		"UNRELATED":      "ignored",
+		"INPUT_USER":                   "octocat",
+		"INPUTS":                       "",
+		"INPUT_PLUGIN_LANGUAGES_LIMIT": "5",
+		"INPUT_TEMPLATE":               "classic",
+		"INPUT_TOKEN":                  "ghp_redacted",
+		"UNRELATED":                    "ignored",
 	}
 	got, err := ParseInputs(env)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := map[string]any{
-		"user":     "octocat",
-		"template": "classic",
-		"token":    "ghp_redacted",
+		"user":                   "octocat",
+		"plugin_languages_limit": "5",
+		"template":               "classic",
+		"token":                  "ghp_redacted",
 	}
 	for k, v := range want {
 		if got[k] != v {
@@ -70,30 +73,6 @@ func TestParseInputs_MalformedJSON_Errors(t *testing.T) {
 	env := map[string]string{"INPUTS": "not-json"}
 	if _, err := ParseInputs(env); err == nil {
 		t.Errorf("expected error for malformed INPUTS JSON")
-	}
-}
-
-func TestParseInputs_EmptyInputsString_Skipped(t *testing.T) {
-	t.Parallel()
-	env := map[string]string{"INPUTS": "", "INPUT_USER": "x"}
-	got, err := ParseInputs(env)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got["user"] != "x" {
-		t.Errorf("INPUT_USER should be retained when INPUTS is empty; got %v", got["user"])
-	}
-}
-
-func TestParseInputs_KeyCasing(t *testing.T) {
-	t.Parallel()
-	env := map[string]string{"INPUT_PLUGIN_LANGUAGES_LIMIT": "5"}
-	got, err := ParseInputs(env)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got["plugin_languages_limit"] != "5" {
-		t.Errorf("INPUT_<UPPER> not lowercased; got %v", got)
 	}
 }
 

@@ -45,7 +45,7 @@ func TestClient_LogsRetriedStatusAtWarn(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, _ *http.Request) {
-		if calls.Add(1) == 1 {
+		if calls.Add(1) <= 2 {
 			http.Error(writer, "bad gateway", http.StatusBadGateway)
 			return
 		}
@@ -55,8 +55,12 @@ func TestClient_LogsRetriedStatusAtWarn(t *testing.T) {
 
 	logger, buf := warnLogger()
 	client := httpx.New(httpx.Options{Logger: logger, MaxRetries: 2, MinBackoff: time.Millisecond, MaxBackoff: time.Millisecond})
-	if _, _, err := client.Get(context.Background(), srv.URL, nil); err != nil {
+	body, response, err := client.Get(context.Background(), srv.URL, nil)
+	if err != nil {
 		t.Fatalf("Get: %v", err)
+	}
+	if calls.Load() != 3 || response.StatusCode != http.StatusOK || string(body) != "ok" {
+		t.Errorf("got %d calls, HTTP %d, %q, want success on third call", calls.Load(), response.StatusCode, body)
 	}
 	got := buf.String()
 	if !hasRecord(got, "level=WARN", `msg="retrying request"`, "status: 502") {

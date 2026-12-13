@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/calendar"
@@ -93,42 +92,22 @@ func TestRun_NoCalendar_Skipped(t *testing.T) {
 func TestRun_LimitKeepsMostRecentYears(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
-		limit int
-		want  []int
+		inputs map[string]any
+		limit  int
+		want   []int
 	}{
-		{0, []int{2026, 2025, 2024, 2023}},
-		{2, []int{2026, 2025}},
+		{nil, 1, []int{2026}},
+		{map[string]any{"plugin_calendar_limit": 0}, 0, []int{2026, 2025, 2024, 2023}},
+		{map[string]any{"plugin_calendar_limit": 2}, 2, []int{2026, 2025}},
 	} {
-		r := run(t, makeCal([]int{2023, 2024, 2025, 2026}), map[string]any{
-			"plugin_calendar_limit": tc.limit,
-		})
-		got := make([]int, 0, len(r.Years))
-		for _, y := range r.Years {
-			got = append(got, y.Year)
+		result := run(t, makeCal([]int{2023, 2024, 2025, 2026}), tc.inputs)
+		years := make([]int, 0, len(result.Years))
+		for _, year := range result.Years {
+			years = append(years, year.Year)
 		}
-		if !slices.Equal(got, tc.want) {
-			t.Errorf("limit=%d: years = %v, want %v", tc.limit, got, tc.want)
+		if result.Skipped || result.Limit != tc.limit || !slices.Equal(years, tc.want) {
+			t.Errorf("inputs %v: skipped=%v, limit=%d, years=%v, want limit=%d and years=%v", tc.inputs, result.Skipped, result.Limit, years, tc.limit, tc.want)
 		}
-	}
-}
-
-// TestRun_DefaultLimitSingleYear is the regression for #444: with no explicit
-// plugin_calendar_limit, the metadata default (1) must be applied so only the
-// most-recent year is rendered (matching upstream), not all years.
-func TestRun_DefaultLimitSingleYear(t *testing.T) {
-	t.Parallel()
-	r := run(t, makeCal([]int{2025, 2026}), nil)
-	if r.Skipped {
-		t.Fatalf("unexpected Skipped")
-	}
-	if len(r.Years) != 1 {
-		t.Fatalf("default limit should keep 1 year; got %d years: %+v", len(r.Years), r.Years)
-	}
-	if r.Years[0].Year != 2026 {
-		t.Errorf("default limit should keep most-recent year 2026; got %d", r.Years[0].Year)
-	}
-	if r.Limit != 1 {
-		t.Errorf("Limit should default to 1; got %d", r.Limit)
 	}
 }
 
@@ -470,27 +449,11 @@ func TestPartial_NativeSVG(t *testing.T) {
 	}
 }
 
-// TestRun_PluginDisabled_Skipped covers the gate-off path: without a
-// truthy `plugin_calendar` input, Run must Skip before reaching the
-// dataprovider or any API client. The GraphQL mux has no handlers, so
-// any GraphQL call fails the test.
 func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	t.Parallel()
-	gql := mocks.NewGraphQLMux(t)
-	rest := mocks.NewRESTMux(t)
-	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithREST(rest))
-	pc.Provider = dataprovider.New("octocat", "", pc.GraphQL, pc.REST, pc.Logger, dataprovider.Options{})
-
-	out, err := calendar.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	r := out.(*calendar.Result)
-	if !r.Skipped || r.SkippedReason != "plugin disabled" {
-		t.Errorf("Skipped = %v, SkippedReason = %q; want true, %q", r.Skipped, r.SkippedReason, "plugin disabled")
-	}
-	if n := rest.TotalCalls(); n != 0 {
-		t.Errorf("REST calls = %d, want 0", n)
+	result := mocks.RunDisabledPlugin(t, calendar.Plugin).(*calendar.Result)
+	if !result.Skipped || result.SkippedReason != "plugin disabled" {
+		t.Errorf("Skipped = %v, reason = %q, want plugin disabled", result.Skipped, result.SkippedReason)
 	}
 }
 

@@ -5,7 +5,6 @@ import (
 	"io"
 	"net/http"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/config"
@@ -14,14 +13,11 @@ import (
 )
 
 type releaseMock struct {
-	mu     sync.Mutex
 	body   string
 	status int
 }
 
 func (m *releaseMock) RoundTrip(req *http.Request) (*http.Response, error) {
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	status := m.status
 	if status == 0 {
 		status = http.StatusOK
@@ -49,36 +45,26 @@ func newRESTNotice(t *testing.T, mock http.RoundTripper) *githubapi.REST {
 	return rest
 }
 
-func TestCheckLatestRelease_Newer(t *testing.T) {
+func TestCheckLatestRelease(t *testing.T) {
 	t.Parallel()
-	mock := &releaseMock{body: `{"tag_name":"v2.0.0","html_url":"https://github.com/mjun0812/github-metrics/releases/tag/v2.0.0"}`}
-	rest := newRESTNotice(t, mock)
-	msg := CheckLatestRelease(context.Background(), rest, "mjun0812/github-metrics", "v1.0.0")
-	if !strings.Contains(msg, "v2.0.0") {
-		t.Errorf("expected newer-version notice; got %q", msg)
-	}
-	if !strings.Contains(msg, "v1.0.0") {
-		t.Errorf("notice should mention current version; got %q", msg)
-	}
-}
-
-func TestCheckLatestRelease_SameVersion_NoNotice(t *testing.T) {
-	t.Parallel()
-	mock := &releaseMock{body: `{"tag_name":"v1.0.0"}`}
-	rest := newRESTNotice(t, mock)
-	msg := CheckLatestRelease(context.Background(), rest, "mjun0812/github-metrics", "v1.0.0")
-	if msg != "" {
-		t.Errorf("expected no notice for same version; got %q", msg)
-	}
-}
-
-func TestCheckLatestRelease_API5xx_NoNoticeNoError(t *testing.T) {
-	t.Parallel()
-	mock := &releaseMock{body: ``, status: http.StatusInternalServerError}
-	rest := newRESTNotice(t, mock)
-	msg := CheckLatestRelease(context.Background(), rest, "mjun0812/github-metrics", "v1.0.0")
-	if msg != "" {
-		t.Errorf("expected empty notice on 5xx (best-effort); got %q", msg)
+	for _, tc := range []struct {
+		name   string
+		reply  releaseMock
+		notify bool
+	}{
+		{"newer", releaseMock{body: `{"tag_name":"v2.0.0","html_url":"https://github.com/mjun0812/github-metrics/releases/tag/v2.0.0"}`}, true},
+		{"same", releaseMock{body: `{"tag_name":"v1.0.0"}`}, false},
+		{"unavailable", releaseMock{status: http.StatusInternalServerError}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			msg := CheckLatestRelease(context.Background(), newRESTNotice(t, &tc.reply), "mjun0812/github-metrics", "v1.0.0")
+			if !tc.notify && msg != "" {
+				t.Errorf("unexpected notice: %q", msg)
+			}
+			if tc.notify && (!strings.Contains(msg, "v1.0.0") || !strings.Contains(msg, "v2.0.0")) {
+				t.Errorf("want both versions in notice: %q", msg)
+			}
+		})
 	}
 }
 

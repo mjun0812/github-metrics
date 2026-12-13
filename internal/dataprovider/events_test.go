@@ -310,43 +310,23 @@ func TestEvents_CanceledOrgLookupKeepsOrgFeed(t *testing.T) {
 	}
 }
 
-// TestEvents_HugeLimitReadsWholeFeed verifies a limit near the int
-// maximum reads the feed like no limit instead of overflowing the page
-// count.
-func TestEvents_HugeLimitReadsWholeFeed(t *testing.T) {
-	t.Parallel()
-	mux := githubapi.NewMockTransport()
-	mux.SetJSON("GET", "/users/octocat/events", eventfeed.Feed(pushEvent("octocat/a")))
-	provider := newEventsProvider(t, "octocat", nil, mux)
-
-	got, err := provider.Events(context.Background(), math.MaxInt)
-	if err != nil {
-		t.Fatalf("Events: %v", err)
-	}
-	if len(got) != 1 {
-		t.Fatalf("len = %d, want 1", len(got))
-	}
-}
-
 func TestEvents_StopsAtThreePages(t *testing.T) {
 	t.Parallel()
 	page := make([]eventfeed.Event, 100)
 	for i := range page {
 		page[i] = pushEvent("octocat/a")
 	}
-	mux := githubapi.NewMockTransport()
-	mux.SetJSON("GET", "/users/octocat/events", eventfeed.Feed(page...))
-	p := newEventsProvider(t, "octocat", nil, mux)
-
-	got, err := p.Events(context.Background(), 0)
-	if err != nil {
-		t.Fatalf("Events: %v", err)
-	}
-	if len(got) != 300 {
-		t.Errorf("len = %d, want 300", len(got))
-	}
-	if n := eventCalls(mux, "/users/octocat/events"); n != 3 {
-		t.Errorf("events pages fetched = %d, want 3", n)
+	for _, limit := range []int{0, math.MaxInt} {
+		mux := githubapi.NewMockTransport()
+		mux.SetJSON("GET", "/users/octocat/events", eventfeed.Feed(page...))
+		provider := newEventsProvider(t, "octocat", nil, mux)
+		got, err := provider.Events(context.Background(), limit)
+		if err != nil {
+			t.Fatalf("Events(%d): %v", limit, err)
+		}
+		if calls := eventCalls(mux, "/users/octocat/events"); len(got) != 300 || calls != 3 {
+			t.Errorf("Events(%d): %d events in %d calls, want 300 in 3", limit, len(got), calls)
+		}
 	}
 }
 

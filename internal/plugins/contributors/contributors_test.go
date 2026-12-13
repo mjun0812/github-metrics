@@ -5,7 +5,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -590,13 +589,5 @@ func TestRun_InheritsUsersIgnored(t *testing.T) {
 				t.Errorf("contributors = %s, want %s", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestSections_Default(t *testing.T) {
-	t.Parallel()
-	got := contributors.Sections(map[string]any{})
-	if want := []string{"contributors"}; !slices.Equal(got, want) {
-		t.Errorf("Sections = %v; want %v", got, want)
 	}
 }

@@ -21,32 +21,11 @@ func (s *stubPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 	return s.run(ctx, pc)
 }
 
-// fakeTB collects every cleanup callback `plugins.RegisterForTest`
-// schedules. Earlier versions retained only the last fn, which caused
-// all-but-the-last stub to leak into the global registry once
-// registerStubs returned — masking parallel-runner regressions in any
-// test that registered more than one stub.
-type fakeTB struct{ cleanupFns []func() }
-
-func (f *fakeTB) Helper()                           {}
-func (f *fakeTB) Cleanup(fn func())                 { f.cleanupFns = append(f.cleanupFns, fn) }
-func (f *fakeTB) Fatalf(format string, args ...any) {}
-
-// registerStubs registers each stub and arranges cleanup so that
-// subsequent tests start from the original registry (which still
-// contains the core plugin from its package init). Cleanup runs in
-// LIFO order to match testing.T.Cleanup semantics.
 func registerStubs(t *testing.T, stubs ...*stubPlugin) {
 	t.Helper()
-	tb := &fakeTB{}
-	for _, s := range stubs {
-		plugins.RegisterForTest(tb, s)
+	for _, stub := range stubs {
+		plugins.RegisterForTest(t, stub)
 	}
-	t.Cleanup(func() {
-		for i := len(tb.cleanupFns) - 1; i >= 0; i-- {
-			tb.cleanupFns[i]()
-		}
-	})
 }
 
 func TestRunPlugins_AggregatesSuccessErrorPanic(t *testing.T) {
@@ -74,57 +53,34 @@ func TestRunPlugins_AggregatesSuccessErrorPanic(t *testing.T) {
 		},
 	)
 
-	pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{}}
+	for _, parallelism := range []int{0, 3} {
+		successCalls.Store(0)
+		pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{}}
 
-	if err := core.RunPlugins(context.Background(), pc, 3); err != nil {
-		t.Fatalf("RunPlugins: %v", err)
-	}
-
-	if successCalls.Load() != 1 {
-		t.Errorf("expected stub-success to run once, got %d", successCalls.Load())
-	}
-	if v, ok := pc.Data.GetPlugin("stub-success"); !ok || v != "ok-payload" {
-		t.Errorf("stub-success result = %v (ok=%v)", v, ok)
-	}
-	if v, ok := pc.Data.GetPlugin("stub-error"); !ok || v == nil {
-		t.Errorf("stub-error not recorded")
-	} else if _, isErr := v.(error); !isErr {
-		t.Errorf("stub-error should be stored as error, got %T", v)
-	}
-	if v, ok := pc.Data.GetPlugin("stub-panic"); !ok {
-		t.Errorf("stub-panic not recorded")
-	} else {
-		var retry *xerrors.RetryableError
-		err, isErr := v.(error)
-		if !isErr || !xerrors.As(err, &retry) {
-			t.Errorf("stub-panic should wrap into *RetryableError, got %T (%v)", v, v)
+		if err := core.RunPlugins(context.Background(), pc, parallelism); err != nil {
+			t.Fatalf("RunPlugins: %v", err)
 		}
-	}
-}
 
-func TestRunPlugins_ParallelZeroUsesGOMAXPROCS(t *testing.T) {
-	// parallel<=0 must fall back to GOMAXPROCS. The exact value is
-	// runtime-dependent; assert that the call still completes
-	// successfully and runs every registered stub.
-	visited := atomic.Int32{}
-	stubs := make([]*stubPlugin, 0, 4)
-	for _, name := range []string{"alpha", "bravo", "charlie", "delta"} {
-		stubs = append(stubs, &stubPlugin{
-			name: "fan-" + name,
-			run: func(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-				visited.Add(1)
-				return nil, nil
-			},
-		})
-	}
-	registerStubs(t, stubs...)
-
-	pc := &plugins.PluginContext{Data: plugins.NewData()}
-	if err := core.RunPlugins(context.Background(), pc, 0); err != nil {
-		t.Fatalf("RunPlugins: %v", err)
-	}
-	if visited.Load() != 4 {
-		t.Fatalf("visited = %d, want 4", visited.Load())
+		if successCalls.Load() != 1 {
+			t.Errorf("expected stub-success to run once, got %d", successCalls.Load())
+		}
+		if v, ok := pc.Data.GetPlugin("stub-success"); !ok || v != "ok-payload" {
+			t.Errorf("stub-success result = %v (ok=%v)", v, ok)
+		}
+		if v, ok := pc.Data.GetPlugin("stub-error"); !ok || v == nil {
+			t.Errorf("stub-error not recorded")
+		} else if _, isErr := v.(error); !isErr {
+			t.Errorf("stub-error should be stored as error, got %T", v)
+		}
+		if v, ok := pc.Data.GetPlugin("stub-panic"); !ok {
+			t.Errorf("stub-panic not recorded")
+		} else {
+			var retry *xerrors.RetryableError
+			err, isErr := v.(error)
+			if !isErr || !xerrors.As(err, &retry) {
+				t.Errorf("stub-panic should wrap into *RetryableError, got %T (%v)", v, v)
+			}
+		}
 	}
 }
 

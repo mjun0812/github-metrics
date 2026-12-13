@@ -130,9 +130,6 @@ func TestGoldenRasters(t *testing.T) {
 			if err != nil {
 				t.Fatalf("Resize(png): %v", err)
 			}
-			if !bytes.HasPrefix(res.Body, []byte("\x89PNG")) {
-				t.Fatalf("output missing PNG magic number; got %x", res.Body[:min(8, len(res.Body))])
-			}
 			img, err := png.Decode(bytes.NewReader(res.Body))
 			if err != nil {
 				t.Fatalf("png.Decode: %v", err)

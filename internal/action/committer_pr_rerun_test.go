@@ -253,31 +253,31 @@ func TestCommitter_PullRequest_OtherRejectionFails(t *testing.T) {
 // other refusal fails the run.
 func TestCommitter_PullRequest_DeletesHeadAfterMerge(t *testing.T) {
 	t.Parallel()
-	cases := []struct {
-		name    string
-		replies []mockReply
-		wantErr bool
+	for _, tc := range []struct {
+		action, name string
+		replies      []mockReply
+		wantErr      bool
 	}{
-		{"deleted", nil, false},
-		{"already_deleted", []mockReply{{status: http.StatusUnprocessableEntity, body: `{"message":"Reference does not exist"}`}}, false},
-		{"forbidden", []mockReply{{status: http.StatusForbidden, body: `{"message":"Resource not accessible by integration"}`}}, true},
-	}
-	for _, action := range pullRequestActions[1:] {
-		for _, tc := range cases {
-			t.Run(action+"/"+tc.name, func(t *testing.T) {
-				t.Parallel()
-				mock := newPRRESTMock()
-				mock.deleteReplies = tc.replies
-				committer := newRerunCommitter(t, mock, action, "x.svg", 0)
-				err := committer.Run(context.Background())
-				if (err != nil) != tc.wantErr {
-					t.Errorf("Run err = %v, want error = %v", err, tc.wantErr)
-				}
-				if got := mock.callCount("DELETE " + rerunHeadRefPath); got != 1 {
-					t.Errorf("DELETE of the head branch sent %d times, want 1; calls = %v", got, mock.calls)
-				}
-			})
-		}
+		{"pull-request-merge", "deleted", nil, false},
+		{"pull-request-squash", "deleted", nil, false},
+		{"pull-request-rebase", "deleted", nil, false},
+		{"pull-request-merge", "already_deleted", []mockReply{{status: http.StatusUnprocessableEntity, body: `{"message":"Reference does not exist"}`}}, false},
+		{"pull-request-merge", "forbidden", []mockReply{{status: http.StatusForbidden, body: `{"message":"Resource not accessible by integration"}`}}, true},
+	} {
+		t.Run(tc.action+"/"+tc.name, func(t *testing.T) {
+			t.Parallel()
+			mock := newPRRESTMock()
+			mock.deleteReplies = tc.replies
+			committer := newRerunCommitter(t, mock, tc.action, "x.svg", 0)
+			if err := committer.Run(context.Background()); (err != nil) != tc.wantErr {
+				t.Errorf("Run err = %v, want error = %v", err, tc.wantErr)
+			}
+			merge := "PUT /repos/o/r/pulls/42/merge"
+			remove := "DELETE " + rerunHeadRefPath
+			if mock.callCount(merge) != 1 || mock.callCount(remove) != 1 || slices.Index(mock.calls, merge) > slices.Index(mock.calls, remove) {
+				t.Errorf("want one merge followed by one deletion, got %v", mock.calls)
+			}
+		})
 	}
 }
 
@@ -291,7 +291,14 @@ func TestCommitter_PullRequest_KeepsHeadWithoutMerge(t *testing.T) {
 		mock.mergeStatus = http.StatusMethodNotAllowed
 		committer := newRerunCommitter(t, mock, action, "x.svg", 0)
 		err := committer.Run(context.Background())
-		if action == "pull-request-merge" && (err == nil || !strings.Contains(err.Error(), "merge PR")) {
+		if action == "pull-request" {
+			if err != nil || committer.PRNumber != 42 || committer.MetricsURL != pullURL(42) {
+				t.Errorf("want open pull request 42, got %d, %q, %v", committer.PRNumber, committer.MetricsURL, err)
+			}
+			if mock.callCount("POST /repos/o/r/pulls") != 1 || mock.callCount("PUT /repos/o/r/pulls/42/merge") != 0 {
+				t.Errorf("want one pull request without merge, got %v", mock.calls)
+			}
+		} else if err == nil || !strings.Contains(err.Error(), "merge PR") {
 			t.Errorf("%s: Run err = %v, want the merge failure", action, err)
 		}
 		if got := mock.callCount("DELETE " + rerunHeadRefPath); got != 0 {

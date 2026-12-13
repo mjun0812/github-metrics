@@ -117,6 +117,9 @@ func TestRun_CategoriesNotRequestedSkipsClone(t *testing.T) {
 			t.Parallel()
 			c := &recordingClone{err: errors.New("must not clone")}
 			r, data := runCategories(t, c, inputs)
+			if len(inputs) == 0 && !slices.Equal(r.Sections, []string{"contributors"}) {
+				t.Errorf("default sections = %v, want contributors only", r.Sections)
+			}
 			if len(c.urls) != 0 {
 				t.Errorf("cloned %v", c.urls)
 			}

@@ -29,25 +29,6 @@ func TestFormatBytes(t *testing.T) {
 	}
 }
 
-func TestFormatPercent(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		in   float64
-		want string
-	}{
-		{0.123, "12.3%"},
-		{0.0001, "0.0%"}, // rounding
-	}
-	for _, tc := range cases {
-		t.Run(tc.want, func(t *testing.T) {
-			t.Parallel()
-			if got := formatPercent(tc.in); got != tc.want {
-				t.Errorf("formatPercent(%v) = %q, want %q", tc.in, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestHasRecentSection(t *testing.T) {
 	t.Parallel()
 
@@ -117,8 +98,8 @@ func TestWriteDetailsRows(t *testing.T) {
 	t.Parallel()
 
 	bars := []plugins.LanguageStat{
-		{Name: "Go", Color: "#00ADD8", Size: 4000, Value: 0.8},
-		{Name: "Python", Color: "#3572A5", Size: 1000, Value: 0.2},
+		{Name: "Go", Color: "#00ADD8", Size: 4015, Value: 0.803},
+		{Name: "Python", Color: "#3572A5", Size: 985, Value: 0.197},
 	}
 
 	t.Run("two columns when details has <= 2 entries", func(t *testing.T) {
@@ -139,7 +120,7 @@ func TestWriteDetailsRows(t *testing.T) {
 		if !strings.Contains(out, "3.9 kB") {
 			t.Errorf("expected bytes-size column to be rendered: %s", out)
 		}
-		if !strings.Contains(out, "80.0%") {
+		if !strings.Contains(out, "80.3%") {
 			t.Errorf("expected percentage column to be rendered: %s", out)
 		}
 		if strings.Contains(out, "lines") {

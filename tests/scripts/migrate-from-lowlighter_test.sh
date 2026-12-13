@@ -67,6 +67,8 @@ c3="${WORK}/case3.yml"
 cat >"${c3}" <<'EOF'
       - uses: lowlighter/metrics@v3.34
 EOF
+# Backdate the fixture so a rewrite is visible even with second-resolution stat.
+touch -t 200001010000 "${c3}"
 before_content="$(cat "${c3}")"
 # On BSD stat (macOS) `-f %m` gives mtime; on GNU stat, `-c %Y`. Try both.
 if before_mtime="$(stat -f %m "${c3}" 2>/dev/null)"; then
@@ -76,8 +78,6 @@ elif before_mtime="$(stat -c %Y "${c3}" 2>/dev/null)"; then
 else
 	fail "case3: neither stat -f %m nor stat -c %Y worked"
 fi
-# Sleep so any mistaken write is detectable via mtime.
-sleep 1
 dry_stdout="$("${MIGRATE}" --dry-run "${c3}" 2>/dev/null)" ||
 	fail "case3: --dry-run exited non-zero"
 after_content="$(cat "${c3}")"

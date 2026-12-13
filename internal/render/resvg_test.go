@@ -36,8 +36,6 @@ func withResvg(t *testing.T) *Resvg {
 	return r
 }
 
-// TestResvg_PNG_Decodable confirms the PNG branch returns bytes with a
-// valid PNG magic number that decode to the fixture's dimensions.
 func TestResvg_PNG_Decodable(t *testing.T) {
 	r := withResvg(t)
 
@@ -47,9 +45,6 @@ func TestResvg_PNG_Decodable(t *testing.T) {
 	}
 	if res.MIME != "image/png" {
 		t.Errorf("MIME = %q, want image/png", res.MIME)
-	}
-	if !bytes.HasPrefix(res.Body, []byte("\x89PNG")) {
-		t.Errorf("Body missing PNG magic number; got %x", res.Body[:min(8, len(res.Body))])
 	}
 	img, err := png.Decode(bytes.NewReader(res.Body))
 	if err != nil {
@@ -77,9 +72,6 @@ func TestResvg_JPEG_Decodable(t *testing.T) {
 	}
 	if res.MIME != "image/jpeg" {
 		t.Errorf("MIME = %q, want image/jpeg", res.MIME)
-	}
-	if !bytes.HasPrefix(res.Body, []byte("\xff\xd8")) {
-		t.Errorf("Body missing JPEG magic number; got %x", res.Body[:min(2, len(res.Body))])
 	}
 	img, err := jpeg.Decode(bytes.NewReader(res.Body))
 	if err != nil {

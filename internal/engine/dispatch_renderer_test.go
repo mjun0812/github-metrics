@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"log/slog"
-	"strings"
 	"testing"
 	"testing/fstest"
 
@@ -32,46 +31,6 @@ func (stubTemplate) Check(_ map[string]any, _, _ string) error {
 
 func (stubTemplate) Run(_ context.Context, _ *templates.PartialContext) (string, error) {
 	return `<svg id="metrics-end"></svg>`, nil
-}
-
-// TestDispatch_FakeRenderer_PNG injects a FakeRenderer, calls
-// dispatchOutput directly with Format=png, and asserts the renderer's
-// PNG bytes flow through unchanged. Critically: the M2-era warn log
-// "png conversion lands in M3" must NOT appear (FR-009).
-func TestDispatch_FakeRenderer_PNG(t *testing.T) {
-	t.Parallel()
-
-	var sink bytes.Buffer
-	logger := slog.New(slog.NewTextHandler(&sink, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	deps := Deps{Logger: logger, Render: &render.FakeRenderer{}}
-
-	out, mime, err := dispatchOutput(
-		context.Background(),
-		Request{Format: "png", Template: "stub"},
-		deps,
-		stubTemplate{},
-		plugins.NewData(),
-		&templates.PartialContext{Logger: logger},
-		&Result{},
-	)
-	if err != nil {
-		t.Fatalf("dispatchOutput(png): %v", err)
-	}
-	if mime != "image/png" {
-		t.Errorf("MIME = %q, want image/png", mime)
-	}
-	if len(out) < 8 {
-		t.Fatalf("Output too short: %d bytes", len(out))
-	}
-	pngMagic := []byte{0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
-	for i, want := range pngMagic {
-		if out[i] != want {
-			t.Errorf("Output[%d] = %#x, want %#x (PNG magic)", i, out[i], want)
-		}
-	}
-	if strings.Contains(sink.String(), "png conversion lands in M3") {
-		t.Errorf("M2 warn log leaked into M3 output: %s", sink.String())
-	}
 }
 
 // TestDispatch_SVG_SkipsRenderer confirms the #409 Phase C contract: the
@@ -218,12 +177,15 @@ func TestDispatch_ConfigPadding(t *testing.T) {
 	}
 
 	rec := &paddingRecorder{}
-	_, _, err := dispatchOutput(context.Background(),
+	out, mime, err := dispatchOutput(context.Background(),
 		Request{Format: "png", Template: "stub", Inputs: map[string]any{"config_padding": "0, 10 + 50%"}},
 		Deps{Logger: slog.Default(), Render: rec}, sizedTemplate{}, plugins.NewData(),
 		&templates.PartialContext{Logger: slog.Default()}, &Result{})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if mime != "image/png" || len(out) == 0 {
+		t.Errorf("got %q and %d bytes, want PNG output", mime, len(out))
 	}
 	if len(rec.padding) != 1 || rec.padding[0] != "0, 10 + 50%" {
 		t.Errorf("renderer padding = %q, want the config_padding input", rec.padding)

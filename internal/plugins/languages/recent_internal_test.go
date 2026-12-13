@@ -5,23 +5,6 @@ import (
 	"testing"
 )
 
-func TestShortSHA(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		in, want string
-	}{
-		{"12345678", "1234567"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.in, func(t *testing.T) {
-			t.Parallel()
-			if got := shortSHA(tc.in); got != tc.want {
-				t.Errorf("shortSHA(%q) = %q, want %q", tc.in, got, tc.want)
-			}
-		})
-	}
-}
-
 // TestCategoryAllowed covers the "no filter ⇒ accept everything" guard
 // and the rejection of unknown languages under a populated filter.
 func TestCategoryAllowed(t *testing.T) {

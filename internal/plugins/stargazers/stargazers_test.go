@@ -28,14 +28,6 @@ func runWith(t *testing.T, inputs map[string]any) *stargazers.Result {
 	return out.(*stargazers.Result)
 }
 
-func TestRun_AlwaysSkippedInM4(t *testing.T) {
-	t.Parallel()
-	r := runWith(t, nil)
-	if !r.Skipped {
-		t.Errorf("M4 stargazers should always be Skipped; got %+v", r)
-	}
-}
-
 // TestRun_WorldmapPopulatedFromStargazerLocations exercises the
 // end-to-end offline pipeline: the GraphQL mock supplies stargazers
 // with declared locations, the geocoder resolves them, and the
@@ -163,7 +155,11 @@ func TestRun_ChartsType(t *testing.T) {
 		{nil, "classic"},
 		{map[string]any{"plugin_stargazers_charts_type": "graph"}, "graph"},
 	} {
-		if r := runWith(t, tc.input); r.Charts.Type != tc.want {
+		r := runWith(t, tc.input)
+		if !r.Skipped {
+			t.Error("expected a skipped result without a GraphQL client")
+		}
+		if r.Charts.Type != tc.want {
 			t.Errorf("inputs %v: Charts.Type = %q, want %q", tc.input, r.Charts.Type, tc.want)
 		}
 	}

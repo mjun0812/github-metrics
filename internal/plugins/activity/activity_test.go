@@ -176,39 +176,16 @@ func TestRun_NegativeLimitAndLoad_NoPanic(t *testing.T) {
 	}
 }
 
-// TestRun_5xxRetryable asserts a transient 500 returns a
-// *RetryableError so the engine can record it on Result.Errors.
-func TestRun_5xxRetryable(t *testing.T) {
+func TestRun_EventFeedErrors(t *testing.T) {
 	t.Parallel()
-	mux := mocks.NewRESTMux(t)
-	mux.OnBody("/users/octocat/events", http.StatusInternalServerError, `{"message":"boom"}`)
-	pc := newPC(t, mux, nil)
-	_, err := activity.Plugin.Run(context.Background(), pc)
-	if err == nil {
-		t.Fatalf("expected error")
-	}
-	var re *xerrors.RetryableError
-	if !errors.As(err, &re) {
-		t.Errorf("error type = %T, want *RetryableError; err=%v", err, err)
-	}
-}
-
-// TestRun_4xxNotRetryable asserts a permanent 4xx (e.g. 404 login does
-// not exist) returns a regular error, NOT a *RetryableError. Retrying
-// 4xx would never succeed and breaks the contract that *RetryableError
-// is reserved for transient transport failures.
-func TestRun_4xxNotRetryable(t *testing.T) {
-	t.Parallel()
-	mux := mocks.NewRESTMux(t)
-	mux.OnBody("/users/octocat/events", http.StatusNotFound, `{"message":"nope"}`)
-	pc := newPC(t, mux, nil)
-	_, err := activity.Plugin.Run(context.Background(), pc)
-	if err == nil {
-		t.Fatalf("expected error")
-	}
-	var re *xerrors.RetryableError
-	if errors.As(err, &re) {
-		t.Errorf("404 wrapped as *RetryableError; should be permanent. err=%v", err)
+	for status, retryable := range map[int]bool{http.StatusInternalServerError: true, http.StatusNotFound: false} {
+		mux := mocks.NewRESTMux(t)
+		mux.OnBody("/users/octocat/events", status, `{"message":"boom"}`)
+		_, err := activity.Plugin.Run(context.Background(), newPC(t, mux, nil))
+		var transient *xerrors.RetryableError
+		if err == nil || errors.As(err, &transient) != retryable {
+			t.Errorf("HTTP %d: got %v, want error with retryable=%v", status, err, retryable)
+		}
 	}
 }
 
@@ -414,20 +391,6 @@ func TestRun_VisibilityFilter(t *testing.T) {
 	}
 	if r.Events[0].Visibility != activity.VisibilityPrivate {
 		t.Errorf("Visibility = %q, want %q", r.Events[0].Visibility, activity.VisibilityPrivate)
-	}
-}
-
-// TestRun_VisibilityIgnoresCase asserts plugin_activity_visibility
-// matches its values case-insensitively, like plugin_activity_filter.
-func TestRun_VisibilityIgnoresCase(t *testing.T) {
-	t.Parallel()
-	now := time.Now().UTC()
-	got := runRepos(t, map[string]any{"plugin_activity_visibility": " Public "},
-		ev("PushEvent", "octocat/pub", now.Add(-1*time.Hour), true),
-		ev("PushEvent", "octocat/priv", now.Add(-2*time.Hour), false),
-	)
-	if want := "octocat/pub"; strings.Join(got, ",") != want {
-		t.Errorf("repos = %v, want %s", got, want)
 	}
 }
 
@@ -638,52 +601,23 @@ func TestRun_FilterUnknownErrors(t *testing.T) {
 	}
 }
 
-// TestRun_VisibilityDefaultIncludesPrivate pins the absent-input
-// default to "all" (assets/plugins/activity/metadata.yml): with
-// repositories_private: show, private events the token can see must be
-// surfaced without an explicit plugin_activity_visibility input.
-func TestRun_VisibilityDefaultIncludesPrivate(t *testing.T) {
-	t.Parallel()
-	now := time.Now().UTC()
-	mux := mocks.NewRESTMux(t)
-	mux.OnBody(
-		"/users/octocat/events",
-		http.StatusOK,
-		eventsBody(
-			ev("PushEvent", "octocat/pub", now.Add(-1*time.Hour), true),
-			ev("PushEvent", "octocat/priv", now.Add(-2*time.Hour), false),
-		),
-	)
-	pc := newPC(t, mux, map[string]any{"repositories_private": "show"})
-	out, _ := activity.Plugin.Run(context.Background(), pc)
-	r := out.(*activity.Result)
-	if len(r.Events) != 2 {
-		t.Fatalf("Events len = %d, want 2 (public + private); %+v", len(r.Events), r.Events)
-	}
-}
-
-// TestRun_PrivateEvents asserts private events are listed only when
-// repositories_private is show; otherwise they drop even though
-// plugin_activity_visibility asks for all events.
 func TestRun_PrivateEvents(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
 	for _, tc := range []struct {
-		mode string
-		want string
+		name   string
+		inputs map[string]any
+		want   string
 	}{
-		{"", "octocat/pub"},
-		{"exclude", "octocat/pub"},
-		{"show", "octocat/pub,octocat/priv"},
+		{"default private mode", map[string]any{"plugin_activity_visibility": "all"}, "octocat/pub"},
+		{"exclude", map[string]any{"plugin_activity_visibility": "all", "repositories_private": "exclude"}, "octocat/pub"},
+		{"show", map[string]any{"plugin_activity_visibility": "all", "repositories_private": "show"}, "octocat/pub,octocat/priv"},
+		{"default visibility", map[string]any{"repositories_private": "show"}, "octocat/pub,octocat/priv"},
+		{"mixed case", map[string]any{"plugin_activity_visibility": " Public ", "repositories_private": "show"}, "octocat/pub"},
 	} {
-		t.Run("mode="+tc.mode, func(t *testing.T) {
-			t.Parallel()
-			inputs := map[string]any{"plugin_activity_visibility": "all"}
-			if tc.mode != "" {
-				inputs["repositories_private"] = tc.mode
-			}
-			got := runRepos(t, inputs,
-				ev("PushEvent", "octocat/pub", now.Add(-1*time.Hour), true),
+		t.Run(tc.name, func(t *testing.T) {
+			got := runRepos(t, tc.inputs,
+				ev("PushEvent", "octocat/pub", now.Add(-time.Hour), true),
 				ev("PushEvent", "octocat/priv", now.Add(-2*time.Hour), false),
 			)
 			if strings.Join(got, ",") != tc.want {
@@ -821,27 +755,11 @@ func TestRun_PullRequestStats_RateLimitedSurfacesAsAppendError(t *testing.T) {
 	}
 }
 
-// TestRun_PluginDisabled_Skipped covers the gate-off path: without a
-// truthy `plugin_activity` input, Run must Skip before reaching the
-// dataprovider or any API client. The GraphQL mux has no handlers, so
-// any GraphQL call fails the test.
 func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	t.Parallel()
-	gql := mocks.NewGraphQLMux(t)
-	rest := mocks.NewRESTMux(t)
-	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithREST(rest))
-	pc.Provider = dataprovider.New("octocat", "", pc.GraphQL, pc.REST, pc.Logger, dataprovider.Options{})
-
-	out, err := activity.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	r := out.(*activity.Result)
-	if !r.Skipped || r.SkippedReason != "plugin disabled" {
-		t.Errorf("Skipped = %v, SkippedReason = %q; want true, %q", r.Skipped, r.SkippedReason, "plugin disabled")
-	}
-	if n := rest.TotalCalls(); n != 0 {
-		t.Errorf("REST calls = %d, want 0", n)
+	result := mocks.RunDisabledPlugin(t, activity.Plugin).(*activity.Result)
+	if !result.Skipped || result.SkippedReason != "plugin disabled" {
+		t.Errorf("Skipped = %v, reason = %q, want plugin disabled", result.Skipped, result.SkippedReason)
 	}
 }
 

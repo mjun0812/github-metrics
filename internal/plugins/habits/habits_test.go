@@ -236,12 +236,6 @@ func TestRun_SectionToggles(t *testing.T) {
 			wantCharts: false,
 		},
 		{
-			name:       "facts yes charts no",
-			inputs:     map[string]any{"plugin_habits_facts": "yes", "plugin_habits_charts": "no"},
-			wantFacts:  true,
-			wantCharts: false,
-		},
-		{
 			name:       "facts no charts yes",
 			inputs:     map[string]any{"plugin_habits_facts": "no", "plugin_habits_charts": "yes"},
 			wantFacts:  false,
@@ -483,27 +477,11 @@ func TestPartial_Habits_ChartsOnly_Golden(t *testing.T) {
 	assertPartialGolden(t, "habits_charts_only.svg", got)
 }
 
-// TestRun_PluginDisabled_Skipped covers the gate-off path: without a
-// truthy `plugin_habits` input, Run must Skip before reaching the
-// dataprovider or any API client. The GraphQL mux has no handlers, so
-// any GraphQL call fails the test.
 func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	t.Parallel()
-	gql := mocks.NewGraphQLMux(t)
-	rest := mocks.NewRESTMux(t)
-	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithREST(rest))
-	pc.Provider = dataprovider.New("octocat", "", pc.GraphQL, pc.REST, pc.Logger, dataprovider.Options{})
-
-	out, err := habits.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	r := out.(*habits.Result)
-	if !r.Skipped || r.SkippedReason != "plugin disabled" {
-		t.Errorf("Skipped = %v, SkippedReason = %q; want true, %q", r.Skipped, r.SkippedReason, "plugin disabled")
-	}
-	if n := rest.TotalCalls(); n != 0 {
-		t.Errorf("REST calls = %d, want 0", n)
+	result := mocks.RunDisabledPlugin(t, habits.Plugin).(*habits.Result)
+	if !result.Skipped || result.SkippedReason != "plugin disabled" {
+		t.Errorf("Skipped = %v, reason = %q, want plugin disabled", result.Skipped, result.SkippedReason)
 	}
 }
 

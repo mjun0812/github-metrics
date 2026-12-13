@@ -1,12 +1,3 @@
-// Package integration_test covers M6 User Story 3 (CLI mode).
-//
-// TestCLI_OctocatSVG_Stdout exercises SC-008: the `metrics-cli`
-// binary run as a CLI with --dryrun --filename - against a mocked
-// GitHub backend MUST emit a valid SVG on stdout within 30 seconds.
-//
-// TestCLI_ConfigYAML_Equivalence covers SC-009: a `--config inputs.yaml`
-// invocation MUST produce byte-identical output to the equivalent
-// `INPUT_<UPPER>` env-driven invocation when all other state matches.
 package integration_test
 
 import (
@@ -64,57 +55,6 @@ func startGitHubMock(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(mux)
 	t.Cleanup(srv.Close)
 	return srv
-}
-
-// writeCLIConfig writes a temporary YAML config wiring the API URLs
-// to the mock server, enabling use_mocked_data, and setting dryrun so
-// the committer pathway is skipped.
-func writeCLIConfig(t *testing.T, apiBase string) string {
-	t.Helper()
-	dir := t.TempDir()
-	path := filepath.Join(dir, "inputs.yaml")
-	body := fmt.Sprintf(`user: octocat
-template: classic
-output: svg
-filename: '-'
-dryrun: true
-use_mocked_data: true
-github_api_rest: %s
-github_api_graphql: %s/graphql
-`, apiBase, apiBase)
-	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
-		t.Fatalf("write yaml: %v", err)
-	}
-	return path
-}
-
-func TestCLI_OctocatSVG_Stdout(t *testing.T) {
-	t.Parallel()
-	srv := startGitHubMock(t)
-	cfgPath := writeCLIConfig(t, srv.URL)
-
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
-
-	cmd := exec.CommandContext(
-		ctx, actionBin, //nolint:gosec // actionBin is an absolute path from TestMain
-		"--config", cfgPath,
-	)
-	cmd.Env = append(stripGitHubActionsEnv(os.Environ()), "GITHUB_TOKEN=ghp_mock_pat_valid")
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		t.Fatalf("metrics-cli run: %v\nstderr=%s", err, stderr.String())
-	}
-	out := stdout.String()
-	// Banner + the SVG share stdout; the SVG opens with <svg ...>.
-	if !strings.Contains(out, "<svg") {
-		t.Errorf("expected <svg in stdout; got=%q", trunc(out, 400))
-	}
-	if !strings.Contains(out, "</svg>") {
-		t.Errorf("expected </svg> closer in stdout; got=%q", trunc(out, 400))
-	}
 }
 
 // TestCLI_FilenameWritesSingleCombinedSVG locks the pre-#606 CLI
@@ -178,12 +118,6 @@ github_api_graphql: %s/graphql
 	}
 }
 
-// TestCLI_ConfigYAML_Equivalence verifies that representative inputs
-// produce the same merged Invocation regardless of whether they came
-// from --config YAML, --plugin flags, or INPUT_<UPPER> env vars.
-//
-// We compare bytes of the rendered SVG (mocked deps make the output
-// deterministic given identical inputs).
 func TestCLI_ConfigYAML_Equivalence(t *testing.T) {
 	t.Parallel()
 	srv := startGitHubMock(t)
@@ -214,8 +148,8 @@ func TestCLI_ConfigYAML_Equivalence(t *testing.T) {
 			t.Parallel()
 			fromYAML := stripVolatile(runCLIWithYAML(t, srv.URL, tc.yamlExtra))
 			fromFlags := stripVolatile(runCLIWithFlags(t, srv.URL, tc.flagArgs))
-			if !strings.Contains(fromYAML, "<svg") {
-				t.Fatalf("yaml invocation produced no SVG: %q", trunc(fromYAML, 400))
+			if !strings.Contains(fromYAML, "<svg") || !strings.Contains(fromYAML, "</svg>") {
+				t.Fatalf("incomplete SVG on stdout: %q", trunc(fromYAML, 400))
 			}
 			if fromYAML != fromFlags {
 				t.Errorf("equivalence broken (yaml vs flags): len yaml=%d, flags=%d", len(fromYAML), len(fromFlags))
@@ -273,9 +207,6 @@ func runCLIWithFlags(t *testing.T, apiBase string, extra []string) string {
 		"--plugin", "github_api_rest="+apiBase,
 		"--plugin", "github_api_graphql="+apiBase+"/graphql",
 	)
-	// `extra` may itself include `--user octocat` which clashes with our
-	// baseline; replace the baseline user when extra carries one. For
-	// the current 4 test pairs the simple append is fine (no clash).
 	args = append(args, extra...)
 	return execCLI(t, args...)
 }
@@ -292,15 +223,7 @@ func execCLI(t *testing.T, args ...string) string {
 	if err := cmd.Run(); err != nil {
 		t.Fatalf("metrics-cli: %v\nstderr=%s", err, stderr.String())
 	}
-	// Strip the banner so we compare just the SVG body. The banner
-	// is variable (timestamps not present, but process-level fields
-	// like the version may shift between runs in CI). The SVG starts
-	// at the first "<svg" occurrence.
-	out := stdout.String()
-	if i := strings.Index(out, "<svg"); i >= 0 {
-		return out[i:]
-	}
-	return out
+	return stdout.String()
 }
 
 func trunc(s string, n int) string {

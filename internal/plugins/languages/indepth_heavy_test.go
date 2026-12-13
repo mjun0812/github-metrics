@@ -245,71 +245,6 @@ func TestIndepth_RepoTimeout(t *testing.T) {
 	}
 }
 
-// TestIndepth_RepoTimeoutZero — 0 disables the per-repository timeout,
-// as upstream.
-func TestIndepth_RepoTimeoutZero(t *testing.T) {
-	t.Parallel()
-	base := t.TempDir()
-	srcOK := makeRepo(t, filepath.Join(base, "ok"), map[string]string{
-		"ok.go": "package ok\n",
-	})
-	cln := &fakeCloner{
-		sources: map[string]string{
-			"https://github.com/octocat/slow.git": srcOK,
-			"https://github.com/octocat/fast.git": srcOK,
-		},
-		// Per-call delay distinguished by URL via callback.
-		cloneCallback: func(_ context.Context, url string) {
-			if strings.Contains(url, "slow") {
-				time.Sleep(200 * time.Millisecond)
-			}
-		},
-	}
-	repos := []plugins.Repository{
-		{NameWithOwner: "octocat/slow"},
-		{NameWithOwner: "octocat/fast"},
-	}
-	pc := newIndepthPC(t, cln, repos, map[string]any{
-		"plugin_languages_analysis_timeout_repositories": 0,
-	})
-	out, _ := languages.IndepthPlugin.Run(context.Background(), pc)
-	result := out.(*languages.IndepthResult)
-	if !contains(result.Analyzed, "octocat/slow") {
-		t.Errorf("Analyzed = %v, want octocat/slow, as 0 disables the timeout", result.Analyzed)
-	}
-}
-
-// TestIndepth_CloneFailure — a clone-stage error lands in Errors but
-// does not break the other repos.
-func TestIndepth_CloneFailure(t *testing.T) {
-	t.Parallel()
-	base := t.TempDir()
-	srcOK := makeRepo(t, filepath.Join(base, "ok"), map[string]string{
-		"keep.go": "package keep\n",
-	})
-	cln := &fakeCloner{
-		sources: map[string]string{
-			"https://github.com/octocat/ok.git": srcOK,
-		},
-		failURLs: map[string]error{
-			"https://github.com/octocat/bad.git": errors.New("disk full"),
-		},
-	}
-	repos := []plugins.Repository{
-		{NameWithOwner: "octocat/ok"},
-		{NameWithOwner: "octocat/bad"},
-	}
-	pc := newIndepthPC(t, cln, repos, nil)
-	out, _ := languages.IndepthPlugin.Run(context.Background(), pc)
-	r := out.(*languages.IndepthResult)
-	if !contains(r.Analyzed, "octocat/ok") {
-		t.Errorf("Analyzed = %v, want contains octocat/ok", r.Analyzed)
-	}
-	if !anyContains(r.Errors, "disk full") {
-		t.Errorf("Errors = %v, want contains 'disk full'", r.Errors)
-	}
-}
-
 // hasRecord reports whether one log line contains every fragment.
 func hasRecord(logs string, fragments ...string) bool {
 	for line := range strings.Lines(logs) {
@@ -359,7 +294,14 @@ func TestIndepth_LogsProgress(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if result := out.(*languages.IndepthResult); !anyContains(result.Errors, "octocat/denied: clone: Get \"https://github.com/octocat/denied.git/info/refs\": denied") {
+	result := out.(*languages.IndepthResult)
+	if !contains(result.Analyzed, "octocat/a") || !contains(result.Analyzed, "octocat/b") {
+		t.Errorf("Analyzed = %v, want both successful repositories", result.Analyzed)
+	}
+	if !anyContains(result.Errors, "disk full") {
+		t.Errorf("Errors = %v, want disk full", result.Errors)
+	}
+	if !anyContains(result.Errors, "octocat/denied: clone: Get \"https://github.com/octocat/denied.git/info/refs\": denied") {
 		t.Errorf("Errors = %q, want octocat/denied's clone failure", result.Errors)
 	}
 	logs := buf.String()
@@ -544,7 +486,7 @@ func TestIndepth_RepoTimeoutZeroDisables(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
 	src := makeRepo(t, filepath.Join(base, "src"), map[string]string{"main.go": "package main\n"})
-	for timeout, wantDeadline := range map[string]bool{"0": false, "1m": true} {
+	for timeout, wantDeadline := range map[any]bool{0: false, "0": false, "1m": true} {
 		var hasDeadline bool
 		cln := &fakeCloner{
 			sources:       map[string]string{"https://github.com/octocat/slow.git": src},
@@ -558,10 +500,10 @@ func TestIndepth_RepoTimeoutZeroDisables(t *testing.T) {
 			t.Fatalf("Run: %v", err)
 		}
 		if result := out.(*languages.IndepthResult); len(result.Analyzed) != 1 {
-			t.Errorf("timeout %s: Analyzed = %v, Errors = %v; want octocat/slow analyzed", timeout, result.Analyzed, result.Errors)
+			t.Errorf("timeout %#v: Analyzed = %v, Errors = %v; want octocat/slow analyzed", timeout, result.Analyzed, result.Errors)
 		}
 		if hasDeadline != wantDeadline {
-			t.Errorf("timeout %s: clone context has deadline = %v, want %v", timeout, hasDeadline, wantDeadline)
+			t.Errorf("timeout %#v: clone context has deadline = %v, want %v", timeout, hasDeadline, wantDeadline)
 		}
 	}
 }
