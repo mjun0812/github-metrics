@@ -61,10 +61,11 @@ type Result struct {
 	Order []string `json:"-"`
 }
 
-// peopleMaxPages caps repository-mode REST pagination so a repository
-// with thousands of stargazers / watchers / contributors cannot spin an
-// unbounded fetch loop when plugin_people_limit is very large. 10 pages
-// * per_page=100 = 1000 people.
+// peopleMaxPages caps pagination so an account or repository with
+// thousands of people cannot spin an unbounded fetch loop. Repository
+// mode applies it to every limit; followers, following and members
+// apply it when plugin_people_limit is 0. 10 pages * 100 people = 1000
+// people.
 const peopleMaxPages = 10
 
 // readPeopleSize resolves plugin_people_size, or its metadata.yml
@@ -176,14 +177,22 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	if needFollowers || needFollowing {
-		if err := fetchUserPeople(ctx, pc.GraphQL, login, limit, size, needFollowers, needFollowing, out, counts); err != nil {
+		truncated, err := fetchUserPeople(ctx, pc.GraphQL, login, limit, size, needFollowers, needFollowing, out, counts)
+		if err != nil {
 			return nil, xerrors.NewRetryableError(fmt.Errorf("people: %w", err))
+		}
+		for _, typ := range truncated {
+			pc.Data.AppendError(pageCapError(typ))
 		}
 	}
 
 	if needMembers {
-		if err := fetchMembers(ctx, pc.GraphQL, login, limit, out, counts); err != nil {
+		truncated, err := fetchMembers(ctx, pc.GraphQL, login, limit, size, out, counts)
+		if err != nil {
 			return nil, xerrors.NewRetryableError(fmt.Errorf("people: members: %w", err))
+		}
+		if truncated {
+			pc.Data.AppendError(pageCapError("members"))
 		}
 	}
 
@@ -203,7 +212,7 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 				// Surface the degraded state (traffic/activity precedent)
 				// so operators can distinguish a complete list from a
 				// page-capped one.
-				pc.Data.AppendError(fmt.Errorf("people: repository %s beyond %d pages unavailable (page cap reached)", typ, peopleMaxPages))
+				pc.Data.AppendError(pageCapError("repository " + typ))
 			}
 			out[typ] = people
 		}
@@ -218,14 +227,23 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	return &Result{Mode: plugins.AggregationMode(pc.Data), Size: size, Types: out, Order: order, Counts: counts}, nil
 }
 
+// pageCapError reports that a list stopped at peopleMaxPages with more
+// pages left, so the degraded state stays visible (traffic/activity
+// precedent).
+func pageCapError(list string) error {
+	return fmt.Errorf("people: %s beyond %d pages unavailable (page cap reached)", list, peopleMaxPages)
+}
+
 // fetchUserPeople pages followers and following, as upstream, until
-// each has limit people or runs out; a limit of 0 fetches them all.
-// GitHub rejects a page over 100 (#472).
-func fetchUserPeople(ctx context.Context, gql *githubapi.GraphQL, login string, limit, size int, followers, following bool, out map[string][]Person, counts map[string]int) error {
+// each has limit people or runs out. A limit of 0 fetches them all, up
+// to peopleMaxPages pages each; truncated lists the types that stopped
+// there with more pages left. GitHub rejects a page over 100 (#472).
+func fetchUserPeople(ctx context.Context, gql *githubapi.GraphQL, login string, limit, size int, followers, following bool, out map[string][]Person, counts map[string]int) (truncated []string, err error) {
 	first := 100
 	if limit > 0 && limit < first {
 		first = limit
 	}
+	pages := map[string]int{}
 	// add records a page of typ and reports whether to fetch the next.
 	add := func(typ string, people []Person, total int, after *string) bool {
 		if out[typ] == nil {
@@ -233,13 +251,21 @@ func fetchUserPeople(ctx context.Context, gql *githubapi.GraphQL, login string, 
 		}
 		out[typ] = append(out[typ], people...)
 		counts[typ] = total
-		return after != nil && (limit <= 0 || len(out[typ]) < limit)
+		pages[typ]++
+		if after == nil || (limit > 0 && len(out[typ]) >= limit) {
+			return false
+		}
+		if limit <= 0 && pages[typ] >= peopleMaxPages {
+			truncated = append(truncated, typ)
+			return false
+		}
+		return true
 	}
 	var followersAfter, followingAfter *string
 	for followers || following {
 		resp, err := gql.UserFollowers(ctx, login, first, size, followers, followersAfter, following, followingAfter)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if resp == nil || resp.User == nil {
 			break
@@ -268,21 +294,22 @@ func fetchUserPeople(ctx context.Context, gql *githubapi.GraphQL, login string, 
 			out[typ] = out[typ][:limit]
 		}
 	}
-	return nil
+	return truncated, nil
 }
 
 // fetchMembers pages through an organization's members until limit is
-// met, or through all of them when limit is 0, as upstream does.
-func fetchMembers(ctx context.Context, gql *githubapi.GraphQL, login string, limit int, out map[string][]Person, counts map[string]int) error {
+// met. A limit of 0 fetches them all, up to peopleMaxPages pages;
+// truncated reports that it stopped there with more pages left.
+func fetchMembers(ctx context.Context, gql *githubapi.GraphQL, login string, limit, size int, out map[string][]Person, counts map[string]int) (truncated bool, err error) {
 	first := 100
 	if limit > 0 && limit < first {
 		first = limit
 	}
 	var after *string
-	for {
-		resp, err := gql.OrganizationMembers(ctx, login, first, after)
+	for page := 1; ; page++ {
+		resp, err := gql.OrganizationMembers(ctx, login, first, size, after)
 		if err != nil {
-			return err
+			return false, err
 		}
 		if resp == nil || resp.Organization == nil || resp.Organization.MembersWithRole == nil {
 			break
@@ -299,12 +326,16 @@ func fetchMembers(ctx context.Context, gql *githubapi.GraphQL, login string, lim
 		if limit > 0 && len(out["members"]) >= limit {
 			break
 		}
+		if limit <= 0 && page >= peopleMaxPages {
+			truncated = true
+			break
+		}
 		after = connection.PageInfo.EndCursor
 	}
 	if limit > 0 && len(out["members"]) > limit {
 		out["members"] = out["members"][:limit]
 	}
-	return nil
+	return truncated, nil
 }
 
 func isRepositoryPeopleType(t string) bool {

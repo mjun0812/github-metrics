@@ -124,9 +124,10 @@ func (g *GraphQL) OrganizationRepositories(ctx context.Context, login string, fi
 }
 
 // OrganizationMembers fetches a page of an organization's members. The
-// `after` cursor enables paging.
-func (g *GraphQL) OrganizationMembers(ctx context.Context, login string, first int, after *string) (*OrganizationMembersResponse, error) {
-	return OrganizationMembers(ctx, g.client, login, first, after)
+// `after` cursor enables paging. size bounds the fetched avatar
+// resolution via avatarUrl(size:) so embedded base64 stays small.
+func (g *GraphQL) OrganizationMembers(ctx context.Context, login string, first, size int, after *string) (*OrganizationMembersResponse, error) {
+	return OrganizationMembers(ctx, g.client, login, first, size, after)
 }
 
 // UserContributionCommits fetches the trailing-year commit-contribution
