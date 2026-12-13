@@ -22,11 +22,13 @@ type PerPluginResult struct {
 // Compute with template="noop"), then renders each plugin enabled in
 // req.Inputs (plugin_<slug>=truthy) into a standalone SVG file.
 // Plugin-local failures are recorded in PerPluginResult.Error and skip
-// only that plugin's file; other plugins continue.
+// only that plugin's file; other plugins continue. The errors plugins
+// recorded during data collection are returned like Result.Errors, and
+// req.Die makes the first one fatal as it does in Compute.
 //
 // Design decision: single Compute pass + partial-render per plugin (efficient).
 // Running Compute N times would re-fetch GitHub API data N times.
-func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPluginResult, error) {
+func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPluginResult, []error, error) {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
@@ -38,7 +40,7 @@ func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPlugin
 	dataReq.Format = "json"
 	res, err := Compute(ctx, dataReq, deps)
 	if err != nil {
-		return nil, fmt.Errorf("engine: ComputePerPlugin: data collection: %w", err)
+		return nil, nil, fmt.Errorf("engine: ComputePerPlugin: data collection: %w", err)
 	}
 
 	// Resolve the template used for per-plugin partial renders.
@@ -48,7 +50,7 @@ func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPlugin
 	}
 	tmpl, tmplErr := templates.MustGet(templateName)
 	if tmplErr != nil {
-		return nil, fmt.Errorf("engine: ComputePerPlugin: template %q: %w", templateName, tmplErr)
+		return nil, nil, fmt.Errorf("engine: ComputePerPlugin: template %q: %w", templateName, tmplErr)
 	}
 
 	// Determine the set of plugins to render.
@@ -64,7 +66,7 @@ func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPlugin
 		pr := renderOnePlugin(ctx, slug, req, deps, tmpl, res, stages)
 		results = append(results, pr)
 	}
-	return results, nil
+	return results, res.Errors, nil
 }
 
 // renderOnePlugin renders a single plugin's partial into a standalone SVG.
