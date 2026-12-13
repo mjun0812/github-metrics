@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -788,6 +790,193 @@ func TestRun_OrganizationMembersPaged(t *testing.T) {
 			}
 			if !slices.Equal(got, tc.want) {
 				t.Errorf("members = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+// pagesMux serves followers, following and organization members in
+// pages of 100 whose connection reports 5000 people in total. The lists
+// end on lastPage, or never when lastPage is 0. It records every
+// request's query and variables, and refuses requests past twice the
+// page cap.
+type pagesMux struct {
+	mu       sync.Mutex
+	lastPage int
+	queries  []string
+	vars     []map[string]any
+}
+
+func (mux *pagesMux) RoundTrip(req *http.Request) (*http.Response, error) {
+	raw, _ := io.ReadAll(req.Body)
+	var payload struct {
+		Query     string         `json:"query"`
+		Variables map[string]any `json:"variables"`
+	}
+	_ = json.Unmarshal(raw, &payload)
+	mux.mu.Lock()
+	mux.queries = append(mux.queries, payload.Query)
+	mux.vars = append(mux.vars, payload.Variables)
+	requests := len(mux.vars)
+	mux.mu.Unlock()
+	// Fail a fetch that ignores the page cap instead of hanging the test.
+	if requests > 2*people.PeopleMaxPages {
+		return nil, errors.New("pagesMux: more than twice the page cap requested")
+	}
+
+	// The cursor "p<N>" names the page it follows.
+	connection := func(after any) string {
+		page := 1
+		if cursor, ok := after.(string); ok {
+			previous, _ := strconv.Atoi(strings.TrimPrefix(cursor, "p"))
+			page = previous + 1
+		}
+		nodes := make([]string, 100)
+		for i := range nodes {
+			nodes[i] = fmt.Sprintf(`{"login":"u%d-%d"}`, page, i)
+		}
+		hasNextPage := mux.lastPage == 0 || page < mux.lastPage
+		return fmt.Sprintf(`{"totalCount":5000,"pageInfo":{"hasNextPage":%t,"endCursor":"p%d"},"nodes":[%s]}`,
+			hasNextPage, page, strings.Join(nodes, ","))
+	}
+	variables := payload.Variables
+	data := `{"organization":{"membersWithRole":` + connection(variables["after"]) + `}}`
+	if _, isUser := variables["followers"]; isUser {
+		fields := []string{}
+		if variables["followers"] == true {
+			fields = append(fields, `"followers":`+connection(variables["followersAfter"]))
+		}
+		if variables["following"] == true {
+			fields = append(fields, `"following":`+connection(variables["followingAfter"]))
+		}
+		data = `{"user":{` + strings.Join(fields, ",") + `}}`
+	}
+	header := http.Header{}
+	header.Set("Content-Type", "application/json")
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     header,
+		Body:       io.NopCloser(strings.NewReader(`{"data":` + data + `}`)),
+		Request:    req,
+	}, nil
+}
+
+func newPagesGQL(t *testing.T, mux *pagesMux) *githubapi.GraphQL {
+	t.Helper()
+	gql, err := githubapi.NewGraphQL(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost/graphql",
+		httpx.Options{Transport: mux, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	return gql
+}
+
+// TestRun_ZeroLimitStopsAtPageCap verifies a limit of 0 stops each
+// list at peopleMaxPages pages of 100 people and records the cut, while
+// the header total stays the real count. A list that ends on the cap
+// page was fully read, and a positive limit is not capped.
+func TestRun_ZeroLimitStopsAtPageCap(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name         string
+		types        []string
+		limit        int
+		lastPage     int
+		wantPeople   int
+		wantRequests int
+		wantErrors   int
+	}{
+		{"followers and following", []string{"followers", "following"}, 0, 0, 1000, people.PeopleMaxPages, 2},
+		{"members", []string{"members"}, 0, 0, 1000, people.PeopleMaxPages, 1},
+		{"followers and following end on the cap page", []string{"followers", "following"}, 0, people.PeopleMaxPages, 1000, people.PeopleMaxPages, 0},
+		{"members end on the cap page", []string{"members"}, 0, people.PeopleMaxPages, 1000, people.PeopleMaxPages, 0},
+		{"followers and following under the cap", []string{"followers", "following"}, 0, 3, 300, 3, 0},
+		{"members under the cap", []string{"members"}, 0, 3, 300, 3, 0},
+		{"positive limit past the cap for followers and following", []string{"followers", "following"}, 1100, 0, 1100, 11, 0},
+		{"positive limit past the cap for members", []string{"members"}, 1100, 0, 1100, 11, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux := &pagesMux{lastPage: tc.lastPage}
+			pc := &plugins.PluginContext{
+				Data:     plugins.NewData(),
+				GraphQL:  newPagesGQL(t, mux),
+				Provider: dataprovidertest.NewCountingMock(),
+				Inputs: map[string]any{
+					"user":                "octo-org",
+					"plugin_people":       true,
+					"plugin_people_types": strings.Join(tc.types, ","),
+					"plugin_people_limit": tc.limit,
+				},
+			}
+			if slices.Contains(tc.types, "members") {
+				pc.Provider = orgProvider()
+			}
+			out, err := people.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			result := out.(*people.Result)
+			for _, typ := range tc.types {
+				if got := len(result.Types[typ]); got != tc.wantPeople {
+					t.Errorf("%s: %d people, want %d", typ, got, tc.wantPeople)
+				}
+				if got := result.Counts[typ]; got != 5000 {
+					t.Errorf("%s: header total %d, want the real 5000", typ, got)
+				}
+			}
+			if got := len(mux.vars); got != tc.wantRequests {
+				t.Errorf("%d requests, want %d", got, tc.wantRequests)
+			}
+			errs := pc.Data.SnapshotErrors()
+			if len(errs) != tc.wantErrors {
+				t.Fatalf("SnapshotErrors = %v, want %d", errs, tc.wantErrors)
+			}
+			for i, err := range errs {
+				if !strings.Contains(err.Error(), tc.types[i]) || !strings.Contains(err.Error(), "page cap reached") {
+					t.Errorf("error %q should name %s and the page cap", err, tc.types[i])
+				}
+			}
+		})
+	}
+}
+
+// TestRun_MembersAvatarSize verifies the members query bounds the
+// avatar resolution with plugin_people_size, as the followers query does.
+func TestRun_MembersAvatarSize(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name   string
+		inputs map[string]any
+		want   float64
+	}{
+		{"default size", map[string]any{}, 28},
+		{"configured size", map[string]any{"plugin_people_size": 40}, 40},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			mux := &pagesMux{lastPage: 1}
+			inputs := map[string]any{"user": "octo-org", "plugin_people": true, "plugin_people_types": "members"}
+			for key, value := range tc.inputs {
+				inputs[key] = value
+			}
+			pc := &plugins.PluginContext{
+				Data:     plugins.NewData(),
+				GraphQL:  newPagesGQL(t, mux),
+				Provider: orgProvider(),
+				Inputs:   inputs,
+			}
+			if _, err := people.Plugin.Run(context.Background(), pc); err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if len(mux.vars) != 1 {
+				t.Fatalf("%d requests, want 1", len(mux.vars))
+			}
+			if got := mux.vars[0]["size"]; got != tc.want {
+				t.Errorf("OrganizationMembers size = %v, want %v", got, tc.want)
+			}
+			if !strings.Contains(mux.queries[0], "avatarUrl(size: $size)") {
+				t.Errorf("query does not size the avatar: %s", mux.queries[0])
 			}
 		})
 	}

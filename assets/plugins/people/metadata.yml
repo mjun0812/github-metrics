@@ -23,10 +23,12 @@ inputs:
   plugin_people_limit:
     description: |
       Display limit
+
+      If set to `0`, up to 1,000 people (10 pages of 100) are fetched per type. The header still shows the real total.
     type: number
     default: 24
     min: 0
-    zero: disable
+    zero: see description
 
   plugin_people_identicons:
     warning: not implemented

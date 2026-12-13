@@ -5053,6 +5053,7 @@ func (v *__OrganizationInput) GetLogin() string { return v.Login }
 type __OrganizationMembersInput struct {
 	Login string  `json:"login"`
 	First int     `json:"first"`
+	Size  int     `json:"size"`
 	After *string `json:"after"`
 }
 
@@ -5061,6 +5062,9 @@ func (v *__OrganizationMembersInput) GetLogin() string { return v.Login }
 
 // GetFirst returns __OrganizationMembersInput.First, and is useful for accessing the field via an interface.
 func (v *__OrganizationMembersInput) GetFirst() int { return v.First }
+
+// GetSize returns __OrganizationMembersInput.Size, and is useful for accessing the field via an interface.
+func (v *__OrganizationMembersInput) GetSize() int { return v.Size }
 
 // GetAfter returns __OrganizationMembersInput.After, and is useful for accessing the field via an interface.
 func (v *__OrganizationMembersInput) GetAfter() *string { return v.After }
@@ -5416,7 +5420,7 @@ func Organization(
 
 // The query executed by OrganizationMembers.
 const OrganizationMembers_Operation = `
-query OrganizationMembers ($login: String!, $first: Int!, $after: String) {
+query OrganizationMembers ($login: String!, $first: Int!, $size: Int!, $after: String) {
 	organization(login: $login) {
 		membersWithRole(first: $first, after: $after) {
 			totalCount
@@ -5427,7 +5431,7 @@ query OrganizationMembers ($login: String!, $first: Int!, $after: String) {
 			nodes {
 				login
 				name
-				avatarUrl
+				avatarUrl(size: $size)
 			}
 		}
 	}
@@ -5439,6 +5443,7 @@ func OrganizationMembers(
 	client_ graphql.Client,
 	login string,
 	first int,
+	size int,
 	after *string,
 ) (data_ *OrganizationMembersResponse, err_ error) {
 	req_ := &graphql.Request{
@@ -5447,6 +5452,7 @@ func OrganizationMembers(
 		Variables: &__OrganizationMembersInput{
 			Login: login,
 			First: first,
+			Size:  size,
 			After: after,
 		},
 	}

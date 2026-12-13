@@ -65,6 +65,8 @@ var allowedDiffs = map[string]map[string]string{
 	"github_api_graphql": {"default": "declares the endpoint used when unset, which upstream leaves to octokit"},
 	"github_api_rest":    {"default": "declares the endpoint used when unset, which upstream leaves to octokit"},
 
+	"plugin_people_limit": {"zero": "0 stops at 1,000 people (10 pages of 100) instead of fetching every page"},
+
 	"plugin_activity_limit":        {"max": "the events API serves at most 300 events"},
 	"plugin_activity_load":         {"max": "the events API serves at most 300 events"},
 	"plugin_habits_from":           {"max": "the events API serves at most 300 events"},
