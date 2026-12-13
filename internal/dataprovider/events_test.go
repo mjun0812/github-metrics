@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -30,6 +31,13 @@ func newEventsProviderWithLogger(
 	t *testing.T, login string, gqlTransport http.RoundTripper, mux *githubapi.MockTransport, logger *slog.Logger,
 ) *dataprovider.Provider {
 	t.Helper()
+	return newEventsProviderWithOpts(t, login, gqlTransport, mux, logger, dataprovider.Options{})
+}
+
+func newEventsProviderWithOpts(
+	t *testing.T, login string, gqlTransport http.RoundTripper, mux *githubapi.MockTransport, logger *slog.Logger, opts dataprovider.Options,
+) *dataprovider.Provider {
+	t.Helper()
 	rest, err := githubapi.NewREST(
 		config.NewToken("MOCKED_TOKEN"),
 		"http://mock.localhost",
@@ -48,7 +56,7 @@ func newEventsProviderWithLogger(
 			t.Fatalf("NewGraphQL: %v", err)
 		}
 	}
-	return dataprovider.New(login, "", gql, rest, logger, dataprovider.Options{})
+	return dataprovider.New(login, "", gql, rest, logger, opts)
 }
 
 func eventCalls(mux *githubapi.MockTransport, path string) int {
@@ -105,6 +113,42 @@ func TestEvents_UserFeedDecodesPayloads(t *testing.T) {
 	want := plugins.EventPullRequest{Number: 7, Additions: 3, Deletions: 1, ChangedFiles: 2}
 	if pr.Public || pr.PullRequest == nil || *pr.PullRequest != want {
 		t.Errorf("pull request event = %+v (%+v), want private with %+v", pr, pr.PullRequest, want)
+	}
+}
+
+// TestEvents_HidePrivateRemovesNames asserts that with HidePrivate the
+// repository of an event that is not public reaches plugins by ID and
+// skipping inputs only, while a public one keeps its name.
+func TestEvents_HidePrivateRemovesNames(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	mux := githubapi.NewMockTransport()
+	private := pushEvent("octocat/secret")
+	private.Repo.ID, private.Public = 42, false
+	mux.SetJSON("GET", "/users/octocat/events", eventfeed.Feed(pushEvent("octocat/a"), private))
+	p := newEventsProviderWithOpts(t, "octocat", tr, mux, nil, dataprovider.Options{
+		HidePrivate: true,
+		SkippedBy:   func(name string) []string { return []string{"skipped:" + name} },
+	})
+
+	got, err := p.Events(context.Background(), 0)
+	if err != nil {
+		t.Fatalf("Events: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("len = %d, want 2", len(got))
+	}
+	if got[0].Repo.Name != "octocat/a" || got[0].Repo.Hidden != nil {
+		t.Errorf("public event repo = %+v, want octocat/a by name", got[0].Repo)
+	}
+	hidden := got[1].Repo
+	if hidden.Name != "" || hidden.Hidden == nil || hidden.Hidden.ID != 42 ||
+		!slices.Equal(hidden.Hidden.SkippedBy, []string{"skipped:octocat/secret"}) {
+		t.Errorf("private event repo = %+v (%+v), want no name, ID 42 and the inputs skipping octocat/secret", hidden, hidden.Hidden)
+	}
+	if got[1].HeadSHA != "h1" {
+		t.Errorf("private event HeadSHA = %q, want the payload kept", got[1].HeadSHA)
 	}
 }
 

@@ -734,6 +734,92 @@ func TestProvider_SkipPrivate_DefaultOffIncludesPrivate(t *testing.T) {
 	}
 }
 
+// TestProvider_HidePrivate_RemovesNames asserts that with HidePrivate
+// the private repositories of the account-wide list keep counting but
+// reach plugins without their name, description or URL, by ID and the
+// inputs skipping them; CloneHidden clones one from its URL and words
+// the repository as plugins.PrivateRepoLabel in its error.
+func TestProvider_HidePrivate_RemovesNames(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", userRepositoriesSkipPrivateFixture)
+	p := newProviderWithOpts(t, tr, dataprovider.Options{
+		HidePrivate: true,
+		SkippedBy:   func(name string) []string { return []string{"skipped:" + name} },
+	})
+
+	repos, err := p.Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	if len(repos) != 4 {
+		t.Fatalf("len(Repositories) = %d, want 4 (hidden repositories still listed)", len(repos))
+	}
+	var hidden []*plugins.HiddenRepository
+	for _, r := range repos {
+		if !r.IsPrivate() {
+			if r.Hidden != nil || !strings.HasPrefix(r.NameWithOwner, "octocat/pub-") {
+				t.Errorf("public repository = %+v, want it by name", r)
+			}
+			continue
+		}
+		if r.NameWithOwner != "" || r.Description != "" || r.URL != "" || r.Hidden == nil {
+			t.Errorf("private repository = %+v, want no name, description or URL", r)
+			continue
+		}
+		hidden = append(hidden, r.Hidden)
+	}
+	if len(hidden) != 2 || hidden[0].ID != 2 || hidden[1].ID != 4 ||
+		!slices.Equal(hidden[0].SkippedBy, []string{"skipped:octocat/priv-a"}) {
+		t.Fatalf("hidden = %+v, want IDs 2 and 4 with the inputs skipping them", hidden)
+	}
+	summary, err := p.RepositorySummary(context.Background())
+	if err != nil || summary.Count != 4 || summary.Stargazers != 330 {
+		t.Errorf("RepositorySummary = %+v, %v, want the private repositories counted", summary, err)
+	}
+
+	var cloned string
+	dir, err := p.CloneHidden(context.Background(), hidden[0], "/tmp/dst", func(_ context.Context, dst, url string) (string, error) {
+		cloned = url
+		return dst, nil
+	})
+	if err != nil || dir != "/tmp/dst" || cloned != "https://example.invalid/priv-a.git" {
+		t.Errorf("CloneHidden = %q, %v from %q, want /tmp/dst from https://example.invalid/priv-a.git", dir, err, cloned)
+	}
+	_, err = p.CloneHidden(context.Background(), hidden[1], "/tmp/dst", func(context.Context, string, string) (string, error) {
+		return "", errors.New(`unexpected client error: Post "https://github.com/octocat/priv-b.git/git-upload-pack": reset`)
+	})
+	want := `unexpected client error: Post "https://github.com/private repository.git/git-upload-pack": reset`
+	if err == nil || err.Error() != want {
+		t.Errorf("CloneHidden error = %v, want %q", err, want)
+	}
+	if _, err := p.CloneHidden(context.Background(), &plugins.HiddenRepository{ID: 99}, "/tmp/dst", nil); err == nil {
+		t.Error("CloneHidden of an unknown repository succeeded, want an error")
+	}
+}
+
+// TestProvider_HidePrivate_RepoModeKeepsName asserts the repository the
+// repository template names keeps its name under HidePrivate.
+func TestProvider_HidePrivate_RepoModeKeepsName(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("Repository", repositorySecretResponseBody)
+	gql, err := githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{Transport: tr, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	p := dataprovider.New("octocat", "secret", gql, nil, nil, dataprovider.Options{HidePrivate: true})
+	repos, err := p.Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	if len(repos) != 1 || repos[0].NameWithOwner != "octocat/secret" || repos[0].Hidden != nil {
+		t.Errorf("Repositories = %+v, want octocat/secret by name", repos)
+	}
+}
+
 // repositorySecretResponseBody is a single-repo Repository operation
 // response simulating an explicitly-requested private repo. The
 // repo-mode bypass test pairs it with SkipPrivate: true to confirm the

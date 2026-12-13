@@ -20,6 +20,7 @@ type Event struct {
 
 // Repo is the repository an Event happened in.
 type Repo struct {
+	ID   int64  `json:"id,omitempty"`
 	Name string `json:"name"`
 }
 

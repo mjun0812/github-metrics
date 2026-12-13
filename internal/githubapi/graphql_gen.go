@@ -1021,14 +1021,8 @@ func (v *OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnection) Ge
 
 // OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
 type OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnectionNodesRepository struct {
-	NameWithOwner  string                                                                                                           `json:"nameWithOwner"`
 	StargazerCount int                                                                                                              `json:"stargazerCount"`
 	Stargazers     *OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnectionNodesRepositoryStargazersStargazerConnection `json:"stargazers"`
-}
-
-// GetNameWithOwner returns OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnectionNodesRepository.NameWithOwner, and is useful for accessing the field via an interface.
-func (v *OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnectionNodesRepository) GetNameWithOwner() string {
-	return v.NameWithOwner
 }
 
 // GetStargazerCount returns OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnectionNodesRepository.StargazerCount, and is useful for accessing the field via an interface.
@@ -6107,7 +6101,6 @@ query OwnerStargazersRepos ($login: String!, $repoFirst: Int!, $starFirst: Int!)
 		repositories(first: $repoFirst, ownerAffiliations: [OWNER], orderBy: {field:STARGAZERS,direction:DESC}) {
 			totalCount
 			nodes {
-				nameWithOwner
 				stargazerCount
 				stargazers(first: $starFirst, orderBy: {field:STARRED_AT,direction:DESC}) {
 					totalCount

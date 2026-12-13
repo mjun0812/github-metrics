@@ -431,7 +431,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			if p.skipPrivate && node.IsPrivate {
 				continue
 			}
-			repo := repositoryFromUserNode(node)
+			repo := p.hideRepository(repositoryFromUserNode(node), node.DatabaseId)
 			state.all = append(state.all, repo)
 			// repositories_forks: as upstream's base fetch, forks stay out
 			// of the list and every total unless the input is set.
@@ -501,7 +501,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 		if p.skipPrivate && node.IsPrivate {
 			continue
 		}
-		repo := repositoryFromOrgNode(node)
+		repo := p.hideRepository(repositoryFromOrgNode(node), node.DatabaseId)
 		state.all = append(state.all, repo)
 		// repositories_forks: as upstream's base fetch, forks stay out
 		// of the list and every total unless the input is set.

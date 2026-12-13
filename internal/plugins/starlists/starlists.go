@@ -315,7 +315,7 @@ func pickNavigator(pc *plugins.PluginContext, login string, in starlistsInputs) 
 	if in.shuffle || in.hidePrivate || in.languages {
 		itemsFirst = 100
 	}
-	return NewGraphQLNavigator(pc.GraphQL, login, in.limit, itemsFirst)
+	return NewGraphQLNavigator(pc.GraphQL, login, in.limit, itemsFirst, in.hidePrivate)
 }
 
 func parseInputs(in map[string]any) starlistsInputs {

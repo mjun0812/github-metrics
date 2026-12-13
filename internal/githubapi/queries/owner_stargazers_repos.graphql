@@ -7,7 +7,6 @@ query OwnerStargazersRepos($login: String!, $repoFirst: Int!, $starFirst: Int!) 
     ) {
       totalCount
       nodes {
-        nameWithOwner
         stargazerCount
         stargazers(
           first: $starFirst

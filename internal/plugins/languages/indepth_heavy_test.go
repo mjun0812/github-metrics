@@ -5,8 +5,11 @@ package languages_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -20,8 +23,13 @@ import (
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 
+	"github.com/mjun0812/github-metrics/internal/config"
+	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/languages"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
 
@@ -731,9 +739,57 @@ func TestIndepth_CleanupFailureWarns(t *testing.T) {
 	}
 }
 
+// indepthRepositoriesFixture pages one public and two private
+// repositories for providerFor.
+const indepthRepositoriesFixture = `{"data":{"user":{"repositories":{"totalCount":3,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
+	{"databaseId":1,"nameWithOwner":"octocat/alpha","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"languages":{"edges":[{"size":10,"node":{"name":"Go"}}]}},
+	{"databaseId":2,"nameWithOwner":"octocat/secret","url":"https://github.com/octocat/secret","isPrivate":true,"isFork":false,"languages":{"edges":[{"size":10,"node":{"name":"JavaScript"}}]}},
+	{"databaseId":3,"nameWithOwner":"octocat/broken","url":"https://github.com/octocat/broken","isPrivate":true,"isFork":false}
+]}}}}`
+
+// providerFor returns the provider the engine would build for inputs,
+// serving the octocat user and indepthRepositoriesFixture.
+func providerFor(t *testing.T, inputs map[string]any) plugins.Provider {
+	t.Helper()
+	gql, err := githubapi.NewGraphQL(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost/graphql", httpx.Options{
+		Transport: graphQLOps{
+			"User":             `{"data":{"user":{"login":"octocat"}}}`,
+			"UserRepositories": indepthRepositoriesFixture,
+		},
+		DisableRetries: true,
+	})
+	if err != nil {
+		t.Fatalf("NewGraphQL: %v", err)
+	}
+	return dataprovider.New("octocat", "", gql, nil, nil, dataprovider.Options{HidePrivate: pluginutil.HidePrivate(inputs)})
+}
+
+// graphQLOps answers each GraphQL operation with its body.
+type graphQLOps map[string]string
+
+func (ops graphQLOps) RoundTrip(req *http.Request) (*http.Response, error) {
+	var payload struct {
+		OperationName string `json:"operationName"`
+	}
+	if err := json.NewDecoder(req.Body).Decode(&payload); err != nil {
+		return nil, err
+	}
+	body, ok := ops[payload.OperationName]
+	if !ok {
+		return nil, errors.New("no fixture for " + payload.OperationName)
+	}
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": {"application/json"}},
+		Body:       io.NopCloser(strings.NewReader(body)),
+		Request:    req,
+	}, nil
+}
+
 // TestIndepth_PrivateRepositoryNames asserts private repositories stay
 // out of Analyzed, Repositories and Errors unless repositories_private
-// is show, while the card still counts every analyzed repository.
+// is show, while the card still counts every analyzed repository. The
+// provider then hides them, and they are cloned through it.
 func TestIndepth_PrivateRepositoryNames(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -757,16 +813,12 @@ func TestIndepth_PrivateRepositoryNames(t *testing.T) {
 					"https://github.com/octocat/broken.git": errors.New("clone https://github.com/octocat/broken.git: disk full"),
 				},
 			}
-			repos := []plugins.Repository{
-				{NameWithOwner: "octocat/alpha", Visibility: "public", Languages: []plugins.LanguageStat{{Name: "Go", Size: 10}}},
-				{NameWithOwner: "octocat/secret", Visibility: "private", Languages: []plugins.LanguageStat{{Name: "JavaScript", Size: 10}}},
-				{NameWithOwner: "octocat/broken", Visibility: "private"},
-			}
 			inputs := map[string]any{}
 			if tc.mode != "" {
 				inputs["repositories_private"] = tc.mode
 			}
-			pc := newIndepthPC(t, cln, repos, inputs)
+			pc := newIndepthPC(t, cln, nil, inputs)
+			pc.Provider = providerFor(t, pc.Inputs)
 			std, err := languages.Plugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatalf("languages Run: %v", err)

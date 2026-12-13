@@ -101,7 +101,7 @@ type inputs struct {
 	load       int
 	days       int
 	visibility visibilityFilter
-	skipped    pluginutil.RepoSet // repositories to drop
+	skipped    pluginutil.SkippedRepos // repositories to drop
 	ignored    ignoreSet
 	filter     map[category]struct{} // event categories to keep; nil keeps all
 }
@@ -164,7 +164,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	// budget on events that get dropped by limit.
 	events := make([]ActivityEvent, 0, len(raws))
 	for _, raw := range raws {
-		if in.skipped.Has(raw.Repo.Name) {
+		if in.skipped.HasEvent(raw.Repo) {
 			continue
 		}
 		if !in.keepsCategory(raw.Type) || in.ignored.ignores(raw) {

@@ -8,9 +8,13 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/mjun0812/github-metrics/internal/metadata"
+	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
 // ZeroSHA is the all-zero git object id GitHub returns on the create-
@@ -209,13 +213,52 @@ func ReadRepoSet(in map[string]any, key string) RepoSet {
 	return set
 }
 
+// SkippedRepos is a plugin's skipped repositories, as ReadSkippedRepos
+// reads them from the input key.
+type SkippedRepos struct {
+	RepoSet
+	key string
+}
+
 // ReadSkippedRepos reads a plugin's skipped repositories from in[key] and
 // adds the global repositories_skipped list, as upstream does for every
 // input that inherits repositories_skipped.
-func ReadSkippedRepos(in map[string]any, key string) RepoSet {
+func ReadSkippedRepos(in map[string]any, key string) SkippedRepos {
 	set := ReadRepoSet(in, key)
 	maps.Copy(set, ReadRepoSet(in, "repositories_skipped"))
-	return set
+	return SkippedRepos{RepoSet: set, key: key}
+}
+
+// HasRepository reports whether repo is skipped. For a hidden
+// repository, whose name plugins do not get, the provider recorded the
+// inputs that skip it.
+func (s SkippedRepos) HasRepository(repo plugins.Repository) bool {
+	if repo.Hidden != nil {
+		return slices.Contains(repo.Hidden.SkippedBy, s.key)
+	}
+	return s.Has(repo.NameWithOwner)
+}
+
+// HasEvent reports whether the events of repo are skipped, as
+// HasRepository does for a repository.
+func (s SkippedRepos) HasEvent(repo plugins.EventRepo) bool {
+	if repo.Hidden != nil {
+		return slices.Contains(repo.Hidden.SkippedBy, s.key)
+	}
+	return s.Has(repo.Name)
+}
+
+// SkippedBy returns, sorted, the inputs inheriting repositories_skipped
+// whose skipped repositories, read from in, include nameWithOwner.
+func SkippedBy(in map[string]any, nameWithOwner string) []string {
+	var keys []string
+	for key, input := range metadata.Inputs() {
+		if input.Inherits == "repositories_skipped" && ReadSkippedRepos(in, key).Has(nameWithOwner) {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 // ReadIgnoredUsers reads a plugin's ignored users (logins or commit
@@ -321,17 +364,6 @@ func ReadPrivateMode(in map[string]any) (PrivateMode, error) {
 func HidePrivate(in map[string]any) bool {
 	mode, err := ReadPrivateMode(in)
 	return err != nil || mode != PrivateShow
-}
-
-// PrivateRepoLabel stands in for a private repository's name in
-// messages while names are hidden.
-const PrivateRepoLabel = "private repository"
-
-// RedactRepoName replaces every occurrence of repo in message with
-// PrivateRepoLabel. Fetch errors embed the request URL, so the name can
-// appear past the part the caller formatted.
-func RedactRepoName(message, repo string) string {
-	return strings.ReplaceAll(message, repo, PrivateRepoLabel)
 }
 
 // ExtrasEnabled gates a "show by default unless the user explicitly

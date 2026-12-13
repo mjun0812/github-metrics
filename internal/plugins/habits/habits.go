@@ -9,7 +9,6 @@ package habits
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -142,7 +141,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 	skippedRepos := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_habits_skipped")
 	events = slices.DeleteFunc(events, func(e plugins.Event) bool {
-		return skippedRepos.Has(e.Repo.Name)
+		return skippedRepos.HasEvent(e.Repo)
 	})
 	if len(events) == 0 {
 		return skipped("no recent commits"), nil
@@ -230,33 +229,31 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 		}
 	}
 
-	// A private push's fetch error names its repository only when
-	// repositories_private is show.
-	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
 	for _, e := range events {
-		if e.Repo.Name == "" {
+		if e.Repo.Name == "" && e.Repo.Hidden == nil {
 			continue
 		}
-		fetchError := func(err error) error {
-			if hidePrivate && !e.Public {
-				return errors.New(pluginutil.RedactRepoName(err.Error(), e.Repo.Name))
-			}
-			return err
+		// A hidden repository is fetched by ID, and its fetch errors
+		// name it neither by name nor by ID.
+		repoPath := "/repos/" + e.Repo.Name
+		fetchError := func(err error) error { return err }
+		if hidden := e.Repo.Hidden; hidden != nil {
+			repoPath, fetchError = hidden.RESTPath(), hidden.Error
 		}
 		if shas := e.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
-				files, err := fetchCommitFiles(ctx, pc, e.Repo.Name, sha)
+				files, err := fetchCommitFiles(ctx, pc, repoPath, sha)
 				if err != nil {
-					pc.Data.AppendError(fetchError(fmt.Errorf("habits: commit %s/%s: %w", e.Repo.Name, sha, err)))
+					pc.Data.AppendError(fetchError(fmt.Errorf("habits: commit %s/%s: %w", e.Repo.Label(), sha, err)))
 					continue
 				}
 				accumulate(files)
 			}
 			continue
 		}
-		files, err := fetchPushFiles(ctx, pc, e.Repo.Name, e.BeforeSHA, e.HeadSHA)
+		files, err := fetchPushFiles(ctx, pc, repoPath, e.BeforeSHA, e.HeadSHA)
 		if err != nil {
-			pc.Data.AppendError(fetchError(fmt.Errorf("habits: push %s: %w", e.Repo.Name, err)))
+			pc.Data.AppendError(fetchError(fmt.Errorf("habits: push %s: %w", e.Repo.Label(), err)))
 			continue
 		}
 		accumulate(files)
@@ -319,7 +316,7 @@ func pushEvents(ctx context.Context, pc *plugins.PluginContext, limit int) ([]pl
 	}), nil
 }
 
-// rawCommit is the subset of /repos/{repo}/commits/{sha} we consume.
+// rawCommit is the subset of {repoPath}/commits/{sha} we consume.
 type rawCommit struct {
 	Files []rawCommitFile `json:"files"`
 }
@@ -329,9 +326,10 @@ type rawCompare struct {
 	Files []rawCommitFile `json:"files"`
 }
 
-// fetchCommitFiles loads the per-file change list for a single commit.
-func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repo, sha string) ([]rawCommitFile, error) {
-	path := fmt.Sprintf("/repos/%s/commits/%s", repo, sha)
+// fetchCommitFiles loads the per-file change list for a single commit
+// of the repository at the REST path repoPath.
+func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repoPath, sha string) ([]rawCommitFile, error) {
+	path := repoPath + "/commits/" + sha
 	body, resp, err := pc.REST.Get(ctx, path, nil)
 	if err != nil {
 		return nil, err
@@ -350,19 +348,19 @@ func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repo, sha 
 }
 
 // fetchPushFiles resolves the files changed by a push via the compare API
-// (/repos/{repo}/compare/{before}...{head}), which aggregates the
+// ({repoPath}/compare/{before}...{head}), which aggregates the
 // additions/deletions across the pushed range without depending on
 // payload.commits (which GitHub frequently omits from the events feed).
 // New-branch pushes carry an all-zero `before`, so fall back to the head
 // commit alone. Mirrors languages.recent's fetchPushFiles.
-func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, repo, before, head string) ([]rawCommitFile, error) {
+func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, repoPath, before, head string) ([]rawCommitFile, error) {
 	if head == "" {
 		return nil, nil
 	}
 	if pluginutil.IsZeroSHA(before) {
-		return fetchCommitFiles(ctx, pc, repo, head)
+		return fetchCommitFiles(ctx, pc, repoPath, head)
 	}
-	path := fmt.Sprintf("/repos/%s/compare/%s...%s", repo, before, head)
+	path := fmt.Sprintf("%s/compare/%s...%s", repoPath, before, head)
 	body, resp, err := pc.REST.Get(ctx, path, nil)
 	if err != nil {
 		return nil, err

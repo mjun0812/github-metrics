@@ -355,6 +355,9 @@ type Repository struct {
 	// linguist palette. Downstream plugins (languages standard mode,
 	// achievements) aggregate across all repositories.
 	Languages []LanguageStat
+	// Hidden is set, and NameWithOwner, Description and URL are empty,
+	// for a private repository the provider removed the name of.
+	Hidden *HiddenRepository `json:"-"`
 }
 
 // IsPrivate reports whether the repository is private. Visibility is
@@ -511,6 +514,9 @@ func ParseEventType(s string) (EventType, bool) {
 // EventRepo identifies the repository an Event happened in.
 type EventRepo struct {
 	Name string
+	// Hidden is set, and Name is empty, for a private repository the
+	// provider removed the name of.
+	Hidden *HiddenRepository
 }
 
 // EventPullRequest is the pull request summary embedded in a

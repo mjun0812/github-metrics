@@ -17,6 +17,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/habits"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/testutil/eventfeed"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
@@ -601,6 +602,9 @@ func TestRun_PrivateCommitErrorName(t *testing.T) {
 				inputs["repositories_private"] = tc.mode
 			}
 			pc := pcWithRoutes(t, map[string]string{"/users/octocat/events*": events}, inputs)
+			pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, nil, dataprovider.Options{
+				HidePrivate: pluginutil.HidePrivate(pc.Inputs),
+			})
 			if _, err := habits.Plugin.Run(context.Background(), pc); err != nil {
 				t.Fatalf("Run: %v", err)
 			}

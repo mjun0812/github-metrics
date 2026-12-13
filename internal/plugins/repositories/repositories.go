@@ -75,7 +75,7 @@ type inputs struct {
 	starred      int
 	random       int
 	includeForks bool
-	skipped      pluginutil.RepoSet
+	skipped      pluginutil.SkippedRepos
 	affiliations map[string]struct{}
 	// featured pins specific repositories to the Featured set, matching
 	// upstream's `plugin_repositories_featured` (comma-separated
@@ -126,7 +126,7 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		if !in.includeForks && r.IsFork {
 			continue
 		}
-		if in.skipped.Has(r.NameWithOwner) {
+		if in.skipped.HasRepository(r) {
 			continue
 		}
 		if in.hidePrivate && r.IsPrivate() {
@@ -164,14 +164,11 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		if pc.GraphQL == nil {
 			res.Pinned = takeUnprocessed(featured, in.pinned, processed)
 		} else {
-			pinned, perr := fetchPinned(ctx, pc)
+			pinned, perr := fetchPinned(ctx, pc, in.hidePrivate)
 			if perr != nil {
 				pc.Data.AppendError(xerrors.NewRetryableError(perr))
 				res.Pinned = nil
 			} else {
-				if in.hidePrivate {
-					pinned = slices.DeleteFunc(pinned, plugins.Repository.IsPrivate)
-				}
 				res.Pinned = takeUnprocessed(pinned, in.pinned, processed)
 				// As upstream, pinned repositories past the count stay out
 				// of the starred and random sections too.
@@ -316,8 +313,9 @@ func parseInputs(in map[string]any) inputs {
 // fetchPinned reads the repositories the rendered account pinned on its
 // profile: user.pinnedItems for a user, organization.pinnedItems for an
 // organization, since user(login:) does not resolve an organization.
-// Gist nodes (the other PinnableItem variant) are skipped.
-func fetchPinned(ctx context.Context, pc *plugins.PluginContext) ([]plugins.Repository, error) {
+// Gist nodes (the other PinnableItem variant) are skipped, and private
+// repositories too with hidePrivate.
+func fetchPinned(ctx context.Context, pc *plugins.PluginContext, hidePrivate bool) ([]plugins.Repository, error) {
 	login := pluginutil.LoginFromInputs(pc.Inputs)
 	var pinned []*githubapi.PinnedRepository
 	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
@@ -347,6 +345,9 @@ func fetchPinned(ctx context.Context, pc *plugins.PluginContext) ([]plugins.Repo
 	}
 	out := make([]plugins.Repository, 0, len(pinned))
 	for _, repo := range pinned {
+		if hidePrivate && repo.IsPrivate {
+			continue
+		}
 		out = append(out, pinnedToRepository(repo))
 	}
 	return out, nil

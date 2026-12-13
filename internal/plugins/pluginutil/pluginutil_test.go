@@ -4,9 +4,11 @@ import (
 	"maps"
 	"math"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
 
@@ -304,7 +306,7 @@ func TestRepoSet_Has(t *testing.T) {
 func TestReadSkippedRepos(t *testing.T) {
 	in := map[string]any{"k": "alpha", "repositories_skipped": "Owner/Beta\ngamma"}
 	want := pluginutil.RepoSet{"alpha": {}, "owner/beta": {}, "gamma": {}}
-	if got := pluginutil.ReadSkippedRepos(in, "k"); !reflect.DeepEqual(got, want) {
+	if got := pluginutil.ReadSkippedRepos(in, "k").RepoSet; !reflect.DeepEqual(got, want) {
 		t.Errorf("ReadSkippedRepos = %v, want %v", got, want)
 	}
 }
@@ -385,11 +387,48 @@ func TestHidePrivate(t *testing.T) {
 	}
 }
 
-func TestRedactRepoName(t *testing.T) {
-	msg := `habits: push octocat/secret: httpx: GET http://mock.localhost/repos/octocat/secret/compare/a...b: boom`
-	want := `habits: push private repository: httpx: GET http://mock.localhost/repos/private repository/compare/a...b: boom`
-	if got := pluginutil.RedactRepoName(msg, "octocat/secret"); got != want {
-		t.Errorf("RedactRepoName = %q, want %q", got, want)
+// SkippedBy lists every input inheriting repositories_skipped whose list
+// names the repository, by handle or by bare name, and the global list
+// counts for all of them.
+func TestSkippedBy(t *testing.T) {
+	t.Parallel()
+	in := map[string]any{
+		"plugin_languages_skipped": "secret",
+		"plugin_traffic_skipped":   "octocat/secret, octocat/other",
+		"plugin_habits_skipped":    "other",
+	}
+	if got, want := pluginutil.SkippedBy(in, "octocat/secret"), []string{"plugin_languages_skipped", "plugin_traffic_skipped"}; !slices.Equal(got, want) {
+		t.Errorf("SkippedBy = %v, want %v", got, want)
+	}
+	all := pluginutil.SkippedBy(map[string]any{"repositories_skipped": "octocat/secret"}, "octocat/secret")
+	if !slices.Contains(all, "plugin_activity_skipped") || !slices.Contains(all, "plugin_notable_skipped") || slices.Contains(all, "repositories_skipped") {
+		t.Errorf("SkippedBy with repositories_skipped = %v, want every input inheriting it", all)
+	}
+}
+
+// A hidden repository is skipped by the inputs the provider recorded,
+// since its name is gone; a named one by its name.
+func TestSkippedReposHidden(t *testing.T) {
+	t.Parallel()
+	skipped := pluginutil.ReadSkippedRepos(map[string]any{"plugin_traffic_skipped": "octocat/named"}, "plugin_traffic_skipped")
+	hidden := &plugins.HiddenRepository{ID: 1, SkippedBy: []string{"plugin_traffic_skipped"}}
+	other := &plugins.HiddenRepository{ID: 2, SkippedBy: []string{"plugin_languages_skipped"}}
+	for _, tc := range []struct {
+		repo plugins.Repository
+		want bool
+	}{
+		{plugins.Repository{NameWithOwner: "octocat/named"}, true},
+		{plugins.Repository{NameWithOwner: "octocat/kept"}, false},
+		{plugins.Repository{Hidden: hidden}, true},
+		{plugins.Repository{Hidden: other}, false},
+	} {
+		if got := skipped.HasRepository(tc.repo); got != tc.want {
+			t.Errorf("HasRepository(%+v) = %v, want %v", tc.repo, got, tc.want)
+		}
+		event := plugins.EventRepo{Name: tc.repo.NameWithOwner, Hidden: tc.repo.Hidden}
+		if got := skipped.HasEvent(event); got != tc.want {
+			t.Errorf("HasEvent(%+v) = %v, want %v", event, got, tc.want)
+		}
 	}
 }
 
