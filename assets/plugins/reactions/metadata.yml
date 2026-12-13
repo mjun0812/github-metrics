@@ -18,6 +18,7 @@ inputs:
     default: no
 
   plugin_reactions_limit:
+    warning: capped at 100, the most a GitHub GraphQL connection returns, so a larger value acts as 100
     description: |
       Display limit (issues and pull requests comments)
     type: number
@@ -26,6 +27,7 @@ inputs:
     max: 1000
 
   plugin_reactions_limit_issues:
+    warning: capped at 100, the most a GitHub GraphQL connection returns, so a larger value acts as 100
     description: |
       Display limit (issues and pull requests, first comment)
     type: number

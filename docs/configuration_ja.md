@@ -19,7 +19,7 @@
 1. **CLI フラグ** (`--user` / `--plugin key=value` など)
 2. **`--config <path>.yaml`** で読み込んだ値
 3. **`INPUT_<UPPER>` 環境変数 / `INPUTS` JSON** (Action ランナーが `action.yml` から生成)
-4. **コード内のデフォルト値** (各プラグインの読み取り箇所と `newInvocation` が保持。Action 経由では `action.yml` の `default` が `INPUT_<UPPER>` として渡ってくる)
+4. **`metadata.yml` のデフォルト値** (`action.yml` の `default` と同じ値。未指定の入力は `assembleInputs` が埋める。Action経由ではrunnerが `INPUT_<UPPER>` として渡してくる)
 
 `INPUT_<KEY>` は入力名を大文字化し `.` を `_` に置換したもの (例: `config_timezone` → `INPUT_CONFIG_TIMEZONE`)。`--no-env` を渡すと env レイヤをスキップし、CLI フラグのみで解決する。
 
@@ -77,5 +77,10 @@ committer:
 
 ## 5. metadata.yml と action.yml
 
-- 各プラグイン / テンプレートの入力定義は `assets/plugins/<slug>/metadata.yml` にある。実行時に読むローダーは存在せず、入力の型変換 / clamp は各読み取り箇所 (`pluginutil.ReadIntDefault` 等) が担う。テンプレートは自身の `metadata.yml` から `formats` / `supports` のみをロード時に読む (`templates.TemplateMetadata`)。
+- 各プラグイン / テンプレートの入力定義は `assets/plugins/<slug>/metadata.yml` にある。プラグインの入力定義はバイナリに埋め込まれ、実行時に `metadata.Inputs` (`internal/metadata`)が入力ごとの既定値・`min` / `max` / `zero`・`warning` を一か所から返す。テンプレートは自身の `metadata.yml` から `formats` / `supports` のみをロード時に読む(`templates.TemplateMetadata`)。
+- `assembleInputs` (`internal/action/action.go`)は、解決した入力に次の順でmetadataを適用する。ActionとCLIは同じ入力を見る。
+  1. `warning` を持つ入力が既定値以外で指定されていれば、警告を出す(`metadata.WarnInputs`)。
+  2. 未指定の入力を既定値で埋める。`plugin_base` / `chrome_*` (`base` / `chrome` プラグインの入力)は、指定の有無そのものが意味を持つので埋めない。既定値が文脈で決まる `plugin_people_types` (action.yml上は `<default-value>`)も埋めない。
+  3. 数値入力を `min` / `max` の範囲へclampし、値を変えたら警告を出す(`ClampNumberInputs`, `internal/action/bounds.go`)。
+- そのため、プラグインは独自の上下限を持たず、既定値は `pluginutil.Default*` / `Read*Default` でmetadataから読む。
 - `action.yml` はこれらの `metadata.yml` から自動生成される (`internal/tools/gen-action-yml`)。lefthook の `action-yml-drift` フックが `metadata.yml` またはジェネレータの変更時に再生成して再ステージする。再生成手順は [`CONTRIBUTING.md`](../CONTRIBUTING.md) を参照。
