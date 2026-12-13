@@ -417,7 +417,7 @@ func TestRun_PrivateSections(t *testing.T) {
 	}
 }
 
-const pinnedWithPrivate = `{"data":{"viewer":{"pinnedItems":{"totalCount":2,"nodes":[
+const pinnedWithPrivate = `{"data":{"user":{"pinnedItems":{"nodes":[
 	{"__typename":"Repository","nameWithOwner":"octocat/secret","description":null,"url":"https://github.com/octocat/secret","isPrivate":true,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
 	{"__typename":"Repository","nameWithOwner":"octocat/alpha","description":"public","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":100,"forkCount":10,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null}
 ]}}}}`
@@ -437,7 +437,7 @@ func TestRun_PrivatePinned(t *testing.T) {
 		t.Run("mode="+tc.mode, func(t *testing.T) {
 			t.Parallel()
 			gql := mocks.NewGraphQLMux(t)
-			gql.OnBody("ViewerPinnedItems", http.StatusOK, pinnedWithPrivate)
+			gql.OnBody("UserPinnedItems", http.StatusOK, pinnedWithPrivate)
 			data := plugins.NewData()
 			data.Computed.RepositoryList = octocatRepos()
 			inputs := map[string]any{"user": "octocat", "plugin_repositories": true, "plugin_repositories_pinned": 6}
@@ -457,7 +457,7 @@ func TestRun_PrivatePinned(t *testing.T) {
 }
 
 // pinnedFour lists four pinned public repositories, octocat/alpha first.
-const pinnedFour = `{"data":{"viewer":{"pinnedItems":{"totalCount":4,"nodes":[
+const pinnedFour = `{"data":{"user":{"pinnedItems":{"nodes":[
 	{"__typename":"Repository","nameWithOwner":"octocat/alpha","description":null,"url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":100,"forkCount":30,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
 	{"__typename":"Repository","nameWithOwner":"octocat/pin1","description":null,"url":"https://github.com/octocat/pin1","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
 	{"__typename":"Repository","nameWithOwner":"octocat/pin2","description":null,"url":"https://github.com/octocat/pin2","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
@@ -477,7 +477,7 @@ func runWithPinned(t *testing.T, in map[string]any) (*repositories.Result, int) 
 func runWithPinnedItems(t *testing.T, pinnedBody string, in map[string]any) (*repositories.Result, int) {
 	t.Helper()
 	gql := mocks.NewGraphQLMux(t)
-	gql.OnBody("ViewerPinnedItems", http.StatusOK, pinnedBody)
+	gql.OnBody("UserPinnedItems", http.StatusOK, pinnedBody)
 	data := plugins.NewData()
 	data.User = &plugins.User{Login: "octocat"}
 	data.Computed.RepositoryList = octocatRepos()
@@ -488,7 +488,7 @@ func runWithPinnedItems(t *testing.T, pinnedBody string, in map[string]any) (*re
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	return out.(*repositories.Result), gql.Calls("ViewerPinnedItems")
+	return out.(*repositories.Result), gql.Calls("UserPinnedItems")
 }
 
 // TestRun_PinnedCount checks plugin_repositories_pinned is the number of
@@ -561,7 +561,7 @@ func TestRun_PinnedCountWithoutGraphQL(t *testing.T) {
 
 // pinnedGammaSecond pins octocat/pin1 and then octocat/gamma, the most
 // starred of octocatRepos.
-const pinnedGammaSecond = `{"data":{"viewer":{"pinnedItems":{"totalCount":2,"nodes":[
+const pinnedGammaSecond = `{"data":{"user":{"pinnedItems":{"nodes":[
 	{"__typename":"Repository","nameWithOwner":"octocat/pin1","description":null,"url":"https://github.com/octocat/pin1","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null},
 	{"__typename":"Repository","nameWithOwner":"octocat/gamma","description":null,"url":"https://github.com/octocat/gamma","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":200,"forkCount":10,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null}
 ]}}}}`
@@ -580,5 +580,69 @@ func TestRun_PinnedPastCountSkippedByStarred(t *testing.T) {
 	}
 	if got, want := nameList(r.Starred), []string{"octocat/alpha", "octocat/beta"}; !slices.Equal(got, want) {
 		t.Errorf("Starred = %v, want %v", got, want)
+	}
+}
+
+// pinnedRepoJSON is a public pinned repository node named nameWithOwner.
+func pinnedRepoJSON(nameWithOwner string) string {
+	return fmt.Sprintf(`{"__typename":"Repository","nameWithOwner":%q,"description":null,"url":"https://github.com/%s","isPrivate":false,"isFork":false,"createdAt":"2020-01-01T00:00:00Z","stargazerCount":1,"forkCount":0,"issues":{"totalCount":0},"pullRequests":{"totalCount":0},"licenseInfo":null,"primaryLanguage":null}`, nameWithOwner, nameWithOwner)
+}
+
+// TestRun_PinnedReadsRenderedUser checks the pinned section lists the
+// repositories the rendered user pinned, read from user(login:), and not
+// those of the token's owner.
+func TestRun_PinnedReadsRenderedUser(t *testing.T) {
+	t.Parallel()
+	gql := mocks.NewGraphQLMux(t)
+	gql.OnFunc("UserPinnedItems", func(vars map[string]any) (int, string) {
+		if vars["login"] != "hubot" {
+			t.Errorf("UserPinnedItems login = %v, want hubot", vars["login"])
+		}
+		return http.StatusOK, `{"data":{"user":{"pinnedItems":{"nodes":[` + pinnedRepoJSON("hubot/pin") + `]}}}}`
+	})
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{{NameWithOwner: "hubot/own", Stars: 1}}
+	inputs := map[string]any{"user": "hubot", "plugin_repositories": true, "plugin_repositories_pinned": 6}
+	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(inputs), mocks.WithData(data))
+	out, err := repositories.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got, want := nameList(out.(*repositories.Result).Pinned), []string{"hubot/pin"}; !slices.Equal(got, want) {
+		t.Errorf("Pinned = %v, want %v", got, want)
+	}
+}
+
+// TestRun_PinnedReadsOrganization checks an organization's pinned
+// section is read from organization(login:), because user(login:) does
+// not resolve an organization.
+func TestRun_PinnedReadsOrganization(t *testing.T) {
+	t.Parallel()
+	gql := mocks.NewGraphQLMux(t)
+	gql.OnFunc("OrganizationPinnedItems", func(vars map[string]any) (int, string) {
+		if vars["login"] != "octo-org" {
+			t.Errorf("OrganizationPinnedItems login = %v, want octo-org", vars["login"])
+		}
+		return http.StatusOK, `{"data":{"organization":{"pinnedItems":{"nodes":[` + pinnedRepoJSON("octo-org/pin") + `]}}}}`
+	})
+	provider := dataprovidertest.NewCountingMock()
+	provider.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return &plugins.Profile{Kind: plugins.ProfileKindOrganization, Organization: &plugins.Organization{Login: "octo-org"}}, nil
+	}
+	provider.AllRepositoriesFn = func(context.Context) ([]plugins.Repository, error) {
+		return []plugins.Repository{{NameWithOwner: "octo-org/own", Stars: 1}}, nil
+	}
+	inputs := map[string]any{"user": "octo-org", "plugin_repositories": true, "plugin_repositories_pinned": 6}
+	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(inputs))
+	pc.Provider = provider
+	out, err := repositories.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got, want := nameList(out.(*repositories.Result).Pinned), []string{"octo-org/pin"}; !slices.Equal(got, want) {
+		t.Errorf("Pinned = %v, want %v", got, want)
+	}
+	if errs := pc.Data.Errors; len(errs) != 0 {
+		t.Errorf("Data.Errors = %v, want none", errs)
 	}
 }

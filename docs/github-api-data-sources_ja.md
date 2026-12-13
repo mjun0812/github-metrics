@@ -77,7 +77,7 @@ REST に相当するエンドポイントが存在しないため GraphQL を使
 | `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | リポジトリのスターガザー時系列                                        | stargazers                      |
 | `user.lists` / `list.items.repository`                         | Star Lists 一覧＋各リスト内リポジトリ (REST に対応エンドポイントなし) | starlists                       |
 | `user.starredRepositories(orderBy: STARRED_AT_DESC)`           | スターしたリポジトリ一覧 (言語 / ライセンス / 統計付き)               | stars                           |
-| `viewer.pinnedItems(first: 6, types: [REPOSITORY])`            | プロフィールにピン留めされたリポジトリ一覧                            | repositories(pinned)            |
+| `user.pinnedItems` / `organization.pinnedItems`                | プロフィールにピン留めされたリポジトリ一覧                            | repositories(pinned)            |
 
 ### 2.3 HTML スクレイピング
 

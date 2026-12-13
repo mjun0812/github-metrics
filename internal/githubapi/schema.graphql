@@ -425,6 +425,7 @@ type Organization implements RepositoryOwner {
     orderBy: SponsorshipOrder
   ): SponsorshipConnection
   membersWithRole(first: Int, after: String): OrganizationMemberConnection
+  pinnedItems(first: Int, types: [PinnableItemType!]): PinnableItemConnection
   repositories(
     first: Int
     after: String

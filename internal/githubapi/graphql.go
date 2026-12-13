@@ -243,10 +243,16 @@ func (g *GraphQL) OwnerStargazersRepos(ctx context.Context, login string, repoFi
 	return OwnerStargazersRepos(ctx, g.client, login, repoFirst, starFirst)
 }
 
-// ViewerPinnedItems fetches the viewer's pinned repositories for the
-// "repositories" plugin's Pinned slot (spec 013).
-func (g *GraphQL) ViewerPinnedItems(ctx context.Context, first int) (*ViewerPinnedItemsResponse, error) {
-	return ViewerPinnedItems(ctx, g.client, first)
+// UserPinnedItems fetches the repositories a user pinned on their
+// profile, for the "repositories" plugin's Pinned slot.
+func (g *GraphQL) UserPinnedItems(ctx context.Context, login string, first int) (*UserPinnedItemsResponse, error) {
+	return UserPinnedItems(ctx, g.client, login, first)
+}
+
+// OrganizationPinnedItems fetches the repositories an organization
+// pinned on its profile, for the "repositories" plugin's Pinned slot.
+func (g *GraphQL) OrganizationPinnedItems(ctx context.Context, login string, first int) (*OrganizationPinnedItemsResponse, error) {
+	return OrganizationPinnedItems(ctx, g.client, login, first)
 }
 
 // UserLists fetches the user's starlists (user.lists) and their items
