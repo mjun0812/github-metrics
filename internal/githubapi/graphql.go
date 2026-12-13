@@ -29,8 +29,8 @@ type GraphQL struct {
 // NewGraphQL constructs the GraphQL client. The token is validated and
 // classified up front; for TokenMocked the transport is wrapped in
 // [newMockedGuard] so any request that escapes to a real GitHub host
-// fails loudly (FR-017). customBaseURL gets /graphql appended when it
-// does not end with it.
+// fails loudly (FR-017). customBaseURL gets /graphql appended to its
+// path when the path does not end with it.
 func NewGraphQL(token config.Token, customBaseURL string, opts httpx.Options) (*GraphQL, error) {
 	if err := ValidateToken(token.Reveal()); err != nil {
 		return nil, err
@@ -67,17 +67,22 @@ func NewGraphQL(token config.Token, customBaseURL string, opts httpx.Options) (*
 }
 
 // graphQLEndpoint returns the GraphQL endpoint for base, appending
-// /graphql when base does not already end with it, as upstream's
-// octokit does for github_api_graphql; "" gives DefaultGraphQLURL.
+// /graphql to its path when the path does not already end with it, as
+// upstream's octokit does for github_api_graphql; a query string or
+// fragment stays after the path. "" gives DefaultGraphQLURL.
 func graphQLEndpoint(base string) string {
 	if base == "" {
 		return DefaultGraphQLURL
 	}
-	base = strings.TrimRight(base, "/")
-	if strings.HasSuffix(base, "/graphql") {
-		return base
+	path, queryAndFragment := base, ""
+	if queryStart := strings.IndexAny(base, "?#"); queryStart >= 0 {
+		path, queryAndFragment = base[:queryStart], base[queryStart:]
 	}
-	return base + "/graphql"
+	path = strings.TrimRight(path, "/")
+	if strings.HasSuffix(path, "/graphql") {
+		return path + queryAndFragment
+	}
+	return path + "/graphql" + queryAndFragment
 }
 
 // Client exposes the underlying genqlient client.
