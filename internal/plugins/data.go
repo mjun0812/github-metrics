@@ -459,6 +459,14 @@ type Event struct {
 	Member        string
 }
 
+// ShortSHA returns the seven-digit abbreviation of a commit SHA.
+func ShortSHA(sha string) string {
+	if len(sha) > 7 {
+		return sha[:7]
+	}
+	return sha
+}
+
 // EventType is the type of an Event: one of the event types GitHub
 // documents for the Events API, or EventTypeOther for any other value.
 type EventType string

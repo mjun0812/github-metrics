@@ -233,18 +233,17 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 		if e.Repo.Name == "" && e.Repo.Hidden == nil {
 			continue
 		}
-		// A hidden repository is fetched by ID, and its fetch errors
-		// name it neither by name nor by ID.
+		// A hidden repository is fetched by ID, and e.FetchError words
+		// its fetch errors without its name, its ID or its commits.
 		repoPath := "/repos/" + e.Repo.Name
-		fetchError := func(err error) error { return err }
 		if hidden := e.Repo.Hidden; hidden != nil {
-			repoPath, fetchError = hidden.RESTPath(), hidden.Error
+			repoPath = hidden.RESTPath()
 		}
 		if shas := e.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
 				files, err := fetchCommitFiles(ctx, pc, repoPath, sha)
 				if err != nil {
-					pc.Data.AppendError(fetchError(fmt.Errorf("habits: commit %s/%s: %w", e.Repo.Label(), sha, err)))
+					pc.Data.AppendError(e.FetchError(fmt.Errorf("habits: commit %s/%s: %w", e.Repo.Label(), sha, err)))
 					continue
 				}
 				accumulate(files)
@@ -253,7 +252,7 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 		}
 		files, err := fetchPushFiles(ctx, pc, repoPath, e.BeforeSHA, e.HeadSHA)
 		if err != nil {
-			pc.Data.AppendError(fetchError(fmt.Errorf("habits: push %s: %w", e.Repo.Label(), err)))
+			pc.Data.AppendError(e.FetchError(fmt.Errorf("habits: push %s: %w", e.Repo.Label(), err)))
 			continue
 		}
 		accumulate(files)
