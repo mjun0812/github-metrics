@@ -63,9 +63,11 @@ type Provider struct {
 	// Options.HidePrivate.
 	hidePrivate bool
 	skippedBy   func(nameWithOwner string) []string
-	// hiddenClones maps the ID of each hidden repository the repository
-	// list returned to where CloneHidden clones it from.
-	hiddenClones sync.Map // int64 -> hiddenClone
+	// hiddenClones maps each hidden repository the repository list
+	// returned to where CloneHidden clones it from. It is keyed by the
+	// pointer Repository.Hidden carries, so no two hidden repositories
+	// share an entry, whatever their IDs.
+	hiddenClones sync.Map // *plugins.HiddenRepository -> hiddenClone
 
 	group singleflight.Group
 	cache sync.Map // string -> *result
@@ -127,7 +129,7 @@ func New(login, repo string, gql *githubapi.GraphQL, rest *githubapi.REST, logge
 
 // hidden returns what plugins get of the private repository
 // nameWithOwner, whose GitHub ID is id.
-func (p *Provider) hidden(nameWithOwner string, id int64) *plugins.HiddenRepository {
+func (p *Provider) hidden(nameWithOwner, id string) *plugins.HiddenRepository {
 	hidden := &plugins.HiddenRepository{ID: id}
 	if p.skippedBy != nil {
 		hidden.SkippedBy = p.skippedBy(nameWithOwner)
@@ -136,18 +138,15 @@ func (p *Provider) hidden(nameWithOwner string, id int64) *plugins.HiddenReposit
 }
 
 // hideRepository removes the name, description and URL of repo, a
-// private repository of the account-wide list whose GitHub ID is id,
-// while HidePrivate is set, keeping its clone URL for CloneHidden.
-func (p *Provider) hideRepository(repo plugins.Repository, id *int) plugins.Repository {
+// private repository of the account-wide list whose GitHub ID
+// (fullDatabaseId) is id, while HidePrivate is set, keeping its clone
+// URL for CloneHidden.
+func (p *Provider) hideRepository(repo plugins.Repository, id *string) plugins.Repository {
 	if !p.hidePrivate || !repo.IsPrivate() {
 		return repo
 	}
-	var databaseID int64
-	if id != nil {
-		databaseID = int64(*id)
-	}
-	repo.Hidden = p.hidden(repo.NameWithOwner, databaseID)
-	p.hiddenClones.Store(databaseID, hiddenClone{name: repo.NameWithOwner, url: repo.CloneURL()})
+	repo.Hidden = p.hidden(repo.NameWithOwner, derefString(id))
+	p.hiddenClones.Store(repo.Hidden, hiddenClone{name: repo.NameWithOwner, url: repo.CloneURL()})
 	repo.NameWithOwner, repo.Description, repo.URL = "", "", ""
 	return repo
 }
@@ -160,7 +159,7 @@ type hiddenClone struct {
 
 // CloneHidden implements plugins.Provider.
 func (p *Provider) CloneHidden(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error) {
-	v, ok := p.hiddenClones.Load(hidden.ID)
+	v, ok := p.hiddenClones.Load(hidden)
 	if !ok {
 		return "", errors.New("dataprovider: not a repository of the account")
 	}

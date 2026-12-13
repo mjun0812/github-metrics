@@ -411,8 +411,8 @@ func TestSkippedBy(t *testing.T) {
 func TestSkippedReposHidden(t *testing.T) {
 	t.Parallel()
 	skipped := pluginutil.ReadSkippedRepos(map[string]any{"plugin_traffic_skipped": "octocat/named"}, "plugin_traffic_skipped")
-	hidden := &plugins.HiddenRepository{ID: 1, SkippedBy: []string{"plugin_traffic_skipped"}}
-	other := &plugins.HiddenRepository{ID: 2, SkippedBy: []string{"plugin_languages_skipped"}}
+	hidden := &plugins.HiddenRepository{ID: "1", SkippedBy: []string{"plugin_traffic_skipped"}}
+	other := &plugins.HiddenRepository{ID: "2", SkippedBy: []string{"plugin_languages_skipped"}}
 	for _, tc := range []struct {
 		repo plugins.Repository
 		want bool

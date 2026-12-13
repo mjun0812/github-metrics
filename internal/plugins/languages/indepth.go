@@ -266,7 +266,8 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			}
 			defer cancel()
 
-			// Only the provider knows where a hidden repository is.
+			// The repository data of a hidden repository has no URL; the
+			// provider hands it to the cloner.
 			var cloneDir string
 			if repo.Hidden != nil {
 				cloneDir, err = pc.Provider.CloneHidden(repoCtx, repo.Hidden, tmp, cln.Clone)

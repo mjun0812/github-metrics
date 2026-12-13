@@ -582,7 +582,7 @@ func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnection) G
 
 // OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
 type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository struct {
-	DatabaseId      *int                                                                                                                  `json:"databaseId"`
+	FullDatabaseId  *string                                                                                                               `json:"fullDatabaseId"`
 	Id              string                                                                                                                `json:"id"`
 	Name            string                                                                                                                `json:"name"`
 	NameWithOwner   string                                                                                                                `json:"nameWithOwner"`
@@ -607,9 +607,9 @@ type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRe
 	LicenseInfo     *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLicenseInfoLicense                `json:"licenseInfo"`
 }
 
-// GetDatabaseId returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository.DatabaseId, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository) GetDatabaseId() *int {
-	return v.DatabaseId
+// GetFullDatabaseId returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
 }
 
 // GetId returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository.Id, and is useful for accessing the field via an interface.
@@ -3973,7 +3973,7 @@ func (v *UserRepositoriesUserRepositoriesRepositoryConnection) GetNodes() []*Use
 
 // UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
 type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository struct {
-	DatabaseId      *int                                                                                                  `json:"databaseId"`
+	FullDatabaseId  *string                                                                                               `json:"fullDatabaseId"`
 	Id              string                                                                                                `json:"id"`
 	Name            string                                                                                                `json:"name"`
 	NameWithOwner   string                                                                                                `json:"nameWithOwner"`
@@ -3998,9 +3998,9 @@ type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository struct 
 	LicenseInfo     *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLicenseInfoLicense                `json:"licenseInfo"`
 }
 
-// GetDatabaseId returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository.DatabaseId, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository) GetDatabaseId() *int {
-	return v.DatabaseId
+// GetFullDatabaseId returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
+func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository) GetFullDatabaseId() *string {
+	return v.FullDatabaseId
 }
 
 // GetId returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository.Id, and is useful for accessing the field via an interface.
@@ -6005,7 +6005,7 @@ query OrganizationRepositories ($login: String!, $first: Int!, $after: String) {
 				endCursor
 			}
 			nodes {
-				databaseId
+				fullDatabaseId
 				id
 				name
 				nameWithOwner
@@ -6981,7 +6981,7 @@ query UserRepositories ($login: String!, $first: Int!, $after: String) {
 				endCursor
 			}
 			nodes {
-				databaseId
+				fullDatabaseId
 				id
 				name
 				nameWithOwner

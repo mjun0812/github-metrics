@@ -143,7 +143,7 @@ func TestEvents_HidePrivateRemovesNames(t *testing.T) {
 		t.Errorf("public event repo = %+v, want octocat/a by name", got[0].Repo)
 	}
 	hidden := got[1].Repo
-	if hidden.Name != "" || hidden.Hidden == nil || hidden.Hidden.ID != 42 ||
+	if hidden.Name != "" || hidden.Hidden == nil || hidden.Hidden.ID != "42" ||
 		!slices.Equal(hidden.Hidden.SkippedBy, []string{"skipped:octocat/secret"}) {
 		t.Errorf("private event repo = %+v (%+v), want no name, ID 42 and the inputs skipping octocat/secret", hidden, hidden.Hidden)
 	}

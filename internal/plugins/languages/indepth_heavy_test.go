@@ -742,9 +742,9 @@ func TestIndepth_CleanupFailureWarns(t *testing.T) {
 // indepthRepositoriesFixture pages one public and two private
 // repositories for providerFor.
 const indepthRepositoriesFixture = `{"data":{"user":{"repositories":{"totalCount":3,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
-	{"databaseId":1,"nameWithOwner":"octocat/alpha","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"languages":{"edges":[{"size":10,"node":{"name":"Go"}}]}},
-	{"databaseId":2,"nameWithOwner":"octocat/secret","url":"https://github.com/octocat/secret","isPrivate":true,"isFork":false,"languages":{"edges":[{"size":10,"node":{"name":"JavaScript"}}]}},
-	{"databaseId":3,"nameWithOwner":"octocat/broken","url":"https://github.com/octocat/broken","isPrivate":true,"isFork":false}
+	{"fullDatabaseId":"1","nameWithOwner":"octocat/alpha","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"languages":{"edges":[{"size":10,"node":{"name":"Go"}}]}},
+	{"fullDatabaseId":"2","nameWithOwner":"octocat/secret","url":"https://github.com/octocat/secret","isPrivate":true,"isFork":false,"languages":{"edges":[{"size":10,"node":{"name":"JavaScript"}}]}},
+	{"fullDatabaseId":"3","nameWithOwner":"octocat/broken","url":"https://github.com/octocat/broken","isPrivate":true,"isFork":false}
 ]}}}}`
 
 // providerFor returns the provider the engine would build for inputs,

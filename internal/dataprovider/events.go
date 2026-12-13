@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -140,7 +141,7 @@ func (p *Provider) fetchEventsPage(ctx context.Context, feed *eventsFeed) error 
 			}
 		}
 		if p.hidePrivate && !ev.Public {
-			ev.Repo = plugins.EventRepo{Hidden: p.hidden(raw.Repo.Name, raw.Repo.ID)}
+			ev.Repo = plugins.EventRepo{Hidden: p.hidden(raw.Repo.Name, strconv.FormatInt(raw.Repo.ID, 10))}
 		}
 		feed.list = append(feed.list, ev)
 	}

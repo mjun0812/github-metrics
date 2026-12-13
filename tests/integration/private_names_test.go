@@ -67,7 +67,7 @@ func TestPrivateNames_NotLeaked(t *testing.T) {
 			}
 
 			var logs bytes.Buffer
-			results, err := engine.ComputePerPlugin(context.Background(), engine.Request{
+			results, pluginErrs, err := engine.ComputePerPlugin(context.Background(), engine.Request{
 				Login:    "octocat",
 				Template: "classic",
 				Format:   "svg",
@@ -81,6 +81,9 @@ func TestPrivateNames_NotLeaked(t *testing.T) {
 				if pr.Error != nil {
 					check("per-plugin "+pr.Plugin+" error", pr.Error.Error())
 				}
+			}
+			for _, perr := range pluginErrs {
+				check("per-plugin plugin error", perr.Error())
 			}
 			check("per-plugin log", logs.String())
 
@@ -188,13 +191,14 @@ func (offlineTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 
 // privateNamesRepoIDs maps each repository the events and the
 // repository list name to its GitHub ID, which a REST path may give in
-// place of the name (/repositories/{id}).
+// place of the name (/repositories/{id}). The private ones exceed 32
+// bits, for which GitHub returns a null databaseId.
 var privateNamesRepoIDs = map[string]string{
-	"9001": "octocat/alpha",
-	"9002": "octocat/beta",
-	"9101": "octocat/hushhush-api",
-	"9102": "octocat/hushhush-web",
-	"9103": "octocat/quietskip",
+	"9001":       "octocat/alpha",
+	"9002":       "octocat/beta",
+	"4294967397": "octocat/hushhush-api",
+	"4294967398": "octocat/hushhush-web",
+	"4294967399": "octocat/quietskip",
 }
 
 // privateNamesREST serves the events feed and the per-repository REST
@@ -252,11 +256,11 @@ func privateNamesEvents() string {
 	at := func(hour int) string { return day.Add(time.Duration(hour) * time.Hour).Format(time.RFC3339) }
 	return `[
 		{"type":"PushEvent","public":true,"created_at":"` + at(9) + `","repo":{"id":9001,"name":"octocat/alpha","url":"https://api.github.com/repos/octocat/alpha"},"payload":{"before":"a0","head":"a1","commits":[{"sha":"a1","author":{"email":"octocat@example.com"}}]}},
-		{"type":"PushEvent","public":false,"created_at":"` + at(10) + `","repo":{"id":9101,"name":"octocat/hushhush-api","url":"https://api.github.com/repos/octocat/hushhush-api"},"payload":{"before":"h0","head":"h1","commits":[{"sha":"h1","author":{"email":"octocat@example.com"}},{"sha":"broken","author":{"email":"octocat@example.com"}}]}},
-		{"type":"PushEvent","public":false,"created_at":"` + at(11) + `","repo":{"id":9102,"name":"octocat/hushhush-web","url":"https://api.github.com/repos/octocat/hushhush-web"},"payload":{"before":"w0","head":"w1"}},
-		{"type":"PushEvent","public":false,"created_at":"` + at(12) + `","repo":{"id":9103,"name":"octocat/quietskip","url":"https://api.github.com/repos/octocat/quietskip"},"payload":{"before":"q0","head":"q1","commits":[{"sha":"q1","author":{"email":"octocat@example.com"}}]}},
-		{"type":"PullRequestEvent","public":false,"created_at":"` + at(13) + `","repo":{"id":9101,"name":"octocat/hushhush-api","url":"https://api.github.com/repos/octocat/hushhush-api"},"payload":{"action":"opened","number":7,"pull_request":{"number":7,"user":{"login":"octocat"}}}},
-		{"type":"IssuesEvent","public":false,"created_at":"` + at(14) + `","repo":{"id":9102,"name":"octocat/hushhush-web","url":"https://api.github.com/repos/octocat/hushhush-web"},"payload":{"action":"opened","issue":{"number":3,"user":{"login":"octocat"}}}},
+		{"type":"PushEvent","public":false,"created_at":"` + at(10) + `","repo":{"id":4294967397,"name":"octocat/hushhush-api","url":"https://api.github.com/repos/octocat/hushhush-api"},"payload":{"before":"h0","head":"h1","commits":[{"sha":"h1","author":{"email":"octocat@example.com"}},{"sha":"broken","author":{"email":"octocat@example.com"}}]}},
+		{"type":"PushEvent","public":false,"created_at":"` + at(11) + `","repo":{"id":4294967398,"name":"octocat/hushhush-web","url":"https://api.github.com/repos/octocat/hushhush-web"},"payload":{"before":"w0","head":"w1"}},
+		{"type":"PushEvent","public":false,"created_at":"` + at(12) + `","repo":{"id":4294967399,"name":"octocat/quietskip","url":"https://api.github.com/repos/octocat/quietskip"},"payload":{"before":"q0","head":"q1","commits":[{"sha":"q1","author":{"email":"octocat@example.com"}}]}},
+		{"type":"PullRequestEvent","public":false,"created_at":"` + at(13) + `","repo":{"id":4294967397,"name":"octocat/hushhush-api","url":"https://api.github.com/repos/octocat/hushhush-api"},"payload":{"action":"opened","number":7,"pull_request":{"number":7,"user":{"login":"octocat"}}}},
+		{"type":"IssuesEvent","public":false,"created_at":"` + at(14) + `","repo":{"id":4294967398,"name":"octocat/hushhush-web","url":"https://api.github.com/repos/octocat/hushhush-web"},"payload":{"action":"opened","issue":{"number":3,"user":{"login":"octocat"}}}},
 		{"type":"CreateEvent","public":true,"created_at":"` + at(15) + `","repo":{"id":9001,"name":"octocat/alpha","url":"https://api.github.com/repos/octocat/alpha"},"payload":{"ref_type":"branch","ref":"main"}}
 	]`
 }
@@ -300,11 +304,11 @@ const privateNamesRepositories = `{"data":{"user":{"repositories":{
 	"totalCount": 5,
 	"pageInfo": {"hasNextPage": false, "endCursor": null},
 	"nodes": [
-		{"databaseId": 9001, "id": "R_alpha", "name": "alpha", "nameWithOwner": "octocat/alpha", "description": "public alpha", "url": "https://github.com/octocat/alpha", "isPrivate": false, "isFork": false, "createdAt": "2020-01-01T00:00:00Z", "stargazerCount": 120, "forkCount": 10, "watchers": {"totalCount": 5}, "issues": {"totalCount": 2}, "pullRequests": {"totalCount": 1}, "primaryLanguage": {"name": "Go", "color": "#00ADD8"}, "languages": {"totalCount": 1, "totalSize": 5000, "edges": [{"size": 5000, "node": {"name": "Go", "color": "#00ADD8"}}]}, "licenseInfo": {"name": "MIT License", "key": "mit", "nickname": null, "spdxId": "MIT"}},
-		{"databaseId": 9002, "id": "R_beta", "name": "beta", "nameWithOwner": "octocat/beta", "description": "public beta", "url": "https://github.com/octocat/beta", "isPrivate": false, "isFork": false, "createdAt": "2021-01-01T00:00:00Z", "stargazerCount": 40, "forkCount": 2, "watchers": {"totalCount": 2}, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "primaryLanguage": {"name": "JavaScript", "color": "#f1e05a"}, "languages": {"totalCount": 1, "totalSize": 3000, "edges": [{"size": 3000, "node": {"name": "JavaScript", "color": "#f1e05a"}}]}, "licenseInfo": null},
-		{"databaseId": 9101, "id": "R_api", "name": "hushhush-api", "nameWithOwner": "octocat/hushhush-api", "description": "hushhush api service", "url": "https://github.com/octocat/hushhush-api", "isPrivate": true, "isFork": false, "createdAt": "2022-01-01T00:00:00Z", "stargazerCount": 300, "forkCount": 30, "watchers": {"totalCount": 9}, "issues": {"totalCount": 4}, "pullRequests": {"totalCount": 3}, "primaryLanguage": {"name": "Rust", "color": "#dea584"}, "languages": {"totalCount": 1, "totalSize": 8000, "edges": [{"size": 8000, "node": {"name": "Rust", "color": "#dea584"}}]}, "licenseInfo": {"name": "Apache License 2.0", "key": "apache-2.0", "nickname": null, "spdxId": "Apache-2.0"}},
-		{"databaseId": 9102, "id": "R_web", "name": "hushhush-web", "nameWithOwner": "octocat/hushhush-web", "description": "hushhush web front", "url": "https://github.com/octocat/hushhush-web", "isPrivate": true, "isFork": false, "createdAt": "2023-01-01T00:00:00Z", "stargazerCount": 80, "forkCount": 1, "watchers": {"totalCount": 1}, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "primaryLanguage": {"name": "TypeScript", "color": "#3178c6"}, "languages": {"totalCount": 1, "totalSize": 4000, "edges": [{"size": 4000, "node": {"name": "TypeScript", "color": "#3178c6"}}]}, "licenseInfo": null},
-		{"databaseId": 9103, "id": "R_skip", "name": "quietskip", "nameWithOwner": "octocat/quietskip", "description": "skipped by name", "url": "https://github.com/octocat/quietskip", "isPrivate": true, "isFork": false, "createdAt": "2024-01-01T00:00:00Z", "stargazerCount": 60, "forkCount": 0, "watchers": {"totalCount": 0}, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "primaryLanguage": {"name": "Python", "color": "#3572A5"}, "languages": {"totalCount": 1, "totalSize": 6000, "edges": [{"size": 6000, "node": {"name": "Python", "color": "#3572A5"}}]}, "licenseInfo": null}
+		{"fullDatabaseId": "9001", "id": "R_alpha", "name": "alpha", "nameWithOwner": "octocat/alpha", "description": "public alpha", "url": "https://github.com/octocat/alpha", "isPrivate": false, "isFork": false, "createdAt": "2020-01-01T00:00:00Z", "stargazerCount": 120, "forkCount": 10, "watchers": {"totalCount": 5}, "issues": {"totalCount": 2}, "pullRequests": {"totalCount": 1}, "primaryLanguage": {"name": "Go", "color": "#00ADD8"}, "languages": {"totalCount": 1, "totalSize": 5000, "edges": [{"size": 5000, "node": {"name": "Go", "color": "#00ADD8"}}]}, "licenseInfo": {"name": "MIT License", "key": "mit", "nickname": null, "spdxId": "MIT"}},
+		{"fullDatabaseId": "9002", "id": "R_beta", "name": "beta", "nameWithOwner": "octocat/beta", "description": "public beta", "url": "https://github.com/octocat/beta", "isPrivate": false, "isFork": false, "createdAt": "2021-01-01T00:00:00Z", "stargazerCount": 40, "forkCount": 2, "watchers": {"totalCount": 2}, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "primaryLanguage": {"name": "JavaScript", "color": "#f1e05a"}, "languages": {"totalCount": 1, "totalSize": 3000, "edges": [{"size": 3000, "node": {"name": "JavaScript", "color": "#f1e05a"}}]}, "licenseInfo": null},
+		{"databaseId": null, "fullDatabaseId": "4294967397", "id": "R_api", "name": "hushhush-api", "nameWithOwner": "octocat/hushhush-api", "description": "hushhush api service", "url": "https://github.com/octocat/hushhush-api", "isPrivate": true, "isFork": false, "createdAt": "2022-01-01T00:00:00Z", "stargazerCount": 300, "forkCount": 30, "watchers": {"totalCount": 9}, "issues": {"totalCount": 4}, "pullRequests": {"totalCount": 3}, "primaryLanguage": {"name": "Rust", "color": "#dea584"}, "languages": {"totalCount": 1, "totalSize": 8000, "edges": [{"size": 8000, "node": {"name": "Rust", "color": "#dea584"}}]}, "licenseInfo": {"name": "Apache License 2.0", "key": "apache-2.0", "nickname": null, "spdxId": "Apache-2.0"}},
+		{"databaseId": null, "fullDatabaseId": "4294967398", "id": "R_web", "name": "hushhush-web", "nameWithOwner": "octocat/hushhush-web", "description": "hushhush web front", "url": "https://github.com/octocat/hushhush-web", "isPrivate": true, "isFork": false, "createdAt": "2023-01-01T00:00:00Z", "stargazerCount": 80, "forkCount": 1, "watchers": {"totalCount": 1}, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "primaryLanguage": {"name": "TypeScript", "color": "#3178c6"}, "languages": {"totalCount": 1, "totalSize": 4000, "edges": [{"size": 4000, "node": {"name": "TypeScript", "color": "#3178c6"}}]}, "licenseInfo": null},
+		{"databaseId": null, "fullDatabaseId": "4294967399", "id": "R_skip", "name": "quietskip", "nameWithOwner": "octocat/quietskip", "description": "skipped by name", "url": "https://github.com/octocat/quietskip", "isPrivate": true, "isFork": false, "createdAt": "2024-01-01T00:00:00Z", "stargazerCount": 60, "forkCount": 0, "watchers": {"totalCount": 0}, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "primaryLanguage": {"name": "Python", "color": "#3572A5"}, "languages": {"totalCount": 1, "totalSize": 6000, "edges": [{"size": 6000, "node": {"name": "Python", "color": "#3572A5"}}]}, "licenseInfo": null}
 	]
 }}}}`
 

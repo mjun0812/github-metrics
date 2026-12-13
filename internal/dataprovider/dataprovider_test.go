@@ -587,7 +587,7 @@ const userRepositoriesSkipPrivateFixture = `{
         "pageInfo": {"hasNextPage": false, "endCursor": null},
         "nodes": [
           {
-            "databaseId": 1, "id": "R1", "name": "pub-a",
+            "fullDatabaseId": "1", "id": "R1", "name": "pub-a",
             "nameWithOwner": "octocat/pub-a", "description": null,
             "url": "https://example.invalid/pub-a",
             "isPrivate": false, "isFork": false,
@@ -602,7 +602,7 @@ const userRepositoriesSkipPrivateFixture = `{
             "deployments": {"totalCount": 0}, "licenseInfo": null
           },
           {
-            "databaseId": 2, "id": "R2", "name": "priv-a",
+            "fullDatabaseId": "2", "id": "R2", "name": "priv-a",
             "nameWithOwner": "octocat/priv-a", "description": null,
             "url": "https://example.invalid/priv-a",
             "isPrivate": true, "isFork": false,
@@ -617,7 +617,7 @@ const userRepositoriesSkipPrivateFixture = `{
             "deployments": {"totalCount": 0}, "licenseInfo": null
           },
           {
-            "databaseId": 3, "id": "R3", "name": "pub-b",
+            "fullDatabaseId": "3", "id": "R3", "name": "pub-b",
             "nameWithOwner": "octocat/pub-b", "description": null,
             "url": "https://example.invalid/pub-b",
             "isPrivate": false, "isFork": false,
@@ -632,7 +632,7 @@ const userRepositoriesSkipPrivateFixture = `{
             "deployments": {"totalCount": 0}, "licenseInfo": null
           },
           {
-            "databaseId": 4, "id": "R4", "name": "priv-b",
+            "fullDatabaseId": "4", "id": "R4", "name": "priv-b",
             "nameWithOwner": "octocat/priv-b", "description": null,
             "url": "https://example.invalid/priv-b",
             "isPrivate": true, "isFork": false,
@@ -770,7 +770,7 @@ func TestProvider_HidePrivate_RemovesNames(t *testing.T) {
 		}
 		hidden = append(hidden, r.Hidden)
 	}
-	if len(hidden) != 2 || hidden[0].ID != 2 || hidden[1].ID != 4 ||
+	if len(hidden) != 2 || hidden[0].ID != "2" || hidden[1].ID != "4" ||
 		!slices.Equal(hidden[0].SkippedBy, []string{"skipped:octocat/priv-a"}) {
 		t.Fatalf("hidden = %+v, want IDs 2 and 4 with the inputs skipping them", hidden)
 	}
@@ -794,8 +794,48 @@ func TestProvider_HidePrivate_RemovesNames(t *testing.T) {
 	if err == nil || err.Error() != want {
 		t.Errorf("CloneHidden error = %v, want %q", err, want)
 	}
-	if _, err := p.CloneHidden(context.Background(), &plugins.HiddenRepository{ID: 99}, "/tmp/dst", nil); err == nil {
-		t.Error("CloneHidden of an unknown repository succeeded, want an error")
+	if _, err := p.CloneHidden(context.Background(), &plugins.HiddenRepository{ID: "2"}, "/tmp/dst", nil); err == nil {
+		t.Error("CloneHidden of a repository the list did not return succeeded, want an error")
+	}
+}
+
+// TestProvider_HidePrivate_IDsBeyond32Bits asserts that hidden
+// repositories whose IDs exceed 32 bits, for which GitHub returns a
+// null databaseId, keep their REST paths and clone sources apart.
+func TestProvider_HidePrivate_IDsBeyond32Bits(t *testing.T) {
+	t.Parallel()
+	fixture := strings.NewReplacer(
+		`"fullDatabaseId": "2",`, `"databaseId": null, "fullDatabaseId": "4294967298",`,
+		`"fullDatabaseId": "4",`, `"databaseId": null, "fullDatabaseId": "4294967300",`,
+	).Replace(userRepositoriesSkipPrivateFixture)
+	tr := newCountingTransport()
+	tr.setResponse("User", userResponseBody)
+	tr.setResponse("UserRepositories", fixture)
+	p := newProviderWithOpts(t, tr, dataprovider.Options{HidePrivate: true})
+
+	repos, err := p.Repositories(context.Background())
+	if err != nil {
+		t.Fatalf("Repositories: %v", err)
+	}
+	var paths, cloned []string
+	for _, r := range repos {
+		if r.Hidden == nil {
+			continue
+		}
+		paths = append(paths, r.Hidden.RESTPath())
+		_, err := p.CloneHidden(context.Background(), r.Hidden, "/tmp/dst", func(_ context.Context, dst, url string) (string, error) {
+			cloned = append(cloned, url)
+			return dst, nil
+		})
+		if err != nil {
+			t.Fatalf("CloneHidden: %v", err)
+		}
+	}
+	if want := []string{"/repositories/4294967298", "/repositories/4294967300"}; !slices.Equal(paths, want) {
+		t.Errorf("RESTPath = %q, want %q", paths, want)
+	}
+	if want := []string{"https://example.invalid/priv-a.git", "https://example.invalid/priv-b.git"}; !slices.Equal(cloned, want) {
+		t.Errorf("CloneHidden cloned %q, want %q", cloned, want)
 	}
 }
 
