@@ -160,9 +160,10 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	if in.pinned > 0 {
 		// Spec 013: real viewer.pinnedItems GraphQL fetch. When the
 		// GraphQL client is unavailable (test paths / dryrun-no-token CLI)
-		// fall back to the Featured copy for M4 baseline compatibility.
+		// the Featured repositories stand in for the pinned ones, counted
+		// and de-duplicated in the same way.
 		if pc.GraphQL == nil {
-			res.Pinned = featured
+			res.Pinned = takeUnprocessed(featured, in.pinned, processed)
 		} else {
 			pinned, perr := fetchPinned(ctx, pc)
 			if perr != nil {

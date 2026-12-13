@@ -523,6 +523,42 @@ func TestRun_PinnedCount(t *testing.T) {
 	}
 }
 
+// TestRun_PinnedCountWithoutGraphQL checks the pinned section follows
+// plugin_repositories_pinned in the same way when no GraphQL client is
+// available: it lists the first N featured repositories that are not
+// explicitly featured, so an explicit featured list leaves it empty.
+func TestRun_PinnedCountWithoutGraphQL(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		in   map[string]any
+		want []string
+	}{
+		{"unset", map[string]any{}, nil},
+		{"zero", map[string]any{"plugin_repositories_pinned": 0}, nil},
+		{"one", map[string]any{"plugin_repositories_pinned": 1}, []string{"octocat/gamma"}},
+		{"string", map[string]any{"plugin_repositories_pinned": "3"}, []string{"octocat/gamma", "octocat/alpha", "octocat/beta"}},
+		{"more than featured", map[string]any{"plugin_repositories_pinned": 6}, []string{"octocat/gamma", "octocat/alpha", "octocat/beta", "octocat/epsilon"}},
+		{"explicit featured", map[string]any{"plugin_repositories_pinned": 2, "plugin_repositories_featured": "gamma, octocat/alpha"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			data := plugins.NewData()
+			data.User = &plugins.User{Login: "octocat"}
+			data.Computed.RepositoryList = octocatRepos()
+			inputs := map[string]any{"plugin_repositories": true}
+			maps.Copy(inputs, tc.in)
+			out, err := repositories.Plugin.Run(context.Background(), &plugins.PluginContext{Inputs: inputs, Data: data})
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if got := nameList(out.(*repositories.Result).Pinned); !slices.Equal(got, tc.want) {
+				t.Errorf("Pinned = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 // pinnedGammaSecond pins octocat/pin1 and then octocat/gamma, the most
 // starred of octocatRepos.
 const pinnedGammaSecond = `{"data":{"viewer":{"pinnedItems":{"totalCount":2,"nodes":[
