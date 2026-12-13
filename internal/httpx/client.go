@@ -14,6 +14,7 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"slices"
 	"strconv"
@@ -238,9 +239,10 @@ type Options struct {
 	// so production binaries can route logs explicitly.
 	Logger *slog.Logger
 	// Transport is the underlying RoundTripper. nil uses
-	// retryablehttp's default (which wraps http.DefaultTransport).
-	// internal/githubapi swaps this for mock transports during tests.
+	// retryablehttp's default pooled transport.
 	Transport http.RoundTripper
+	// ObserveAttempt runs when the transport writes request headers, including on retries.
+	ObserveAttempt func(context.Context)
 	// MaxRetries caps the number of retry attempts after the initial
 	// request. Default 4 (so total = 5 attempts). Ignored when
 	// DisableRetries is true.
@@ -296,11 +298,38 @@ func New(opts Options) *Client {
 	if opts.Transport != nil {
 		rc.HTTPClient.Transport = opts.Transport
 	}
+	if opts.ObserveAttempt != nil {
+		rc.HTTPClient.Transport = attemptTransport{
+			RoundTripper: rc.HTTPClient.Transport,
+			observe:      opts.ObserveAttempt,
+		}
+	}
 
 	return &Client{
 		inner:     rc,
 		userAgent: opts.UserAgent,
 		logger:    opts.Logger,
+	}
+}
+
+type attemptTransport struct {
+	http.RoundTripper
+	observe func(context.Context)
+}
+
+func (transport attemptTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	ctx := req.Context()
+	trace := &httptrace.ClientTrace{
+		WroteHeaders: func() {
+			transport.observe(ctx)
+		},
+	}
+	return transport.RoundTripper.RoundTrip(req.WithContext(httptrace.WithClientTrace(ctx, trace)))
+}
+
+func (transport attemptTransport) CloseIdleConnections() {
+	if inner, ok := transport.RoundTripper.(interface{ CloseIdleConnections() }); ok {
+		inner.CloseIdleConnections()
 	}
 }
 

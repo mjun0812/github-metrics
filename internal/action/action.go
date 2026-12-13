@@ -241,7 +241,7 @@ func runWith(ctx context.Context, opts runOptions) error {
 	}
 
 	var res *engine.Result
-	cerr := inv.RetryPolicy.Do(ctx, func() error {
+	cerr := generateWithRetries(ctx, inv.RetryPolicy, func(ctx context.Context) error {
 		var computeErr error
 		res, computeErr = engine.Compute(ctx, engine.Request{
 			Login:    inv.Login,
@@ -302,6 +302,15 @@ func runWith(ctx context.Context, opts runOptions) error {
 	}
 
 	return nil
+}
+
+func generateWithRetries(ctx context.Context, policy RetryPolicy, compute func(context.Context) error) error {
+	ctx, counts := githubapi.WithRequestCounts(ctx)
+	defer func() {
+		rest, graphql := counts.Totals()
+		slog.Info("GitHub API requests", "total", rest+graphql, "rest", rest, "graphql", graphql)
+	}()
+	return policy.Do(ctx, func() error { return compute(ctx) })
 }
 
 // emitBanner writes the startup banner to opts.Stderr (preferred test
@@ -438,7 +447,7 @@ func logResolvedSources(sources map[string]string) {
 func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps, errorsFatal bool) error {
 	var results []*engine.PerPluginResult
 	var pluginErrs []error
-	err := inv.RetryPolicy.Do(ctx, func() error {
+	err := generateWithRetries(ctx, inv.RetryPolicy, func(ctx context.Context) error {
 		var computeErr error
 		results, pluginErrs, computeErr = engine.ComputePerPlugin(ctx, engine.Request{
 			Login:    inv.Login,
