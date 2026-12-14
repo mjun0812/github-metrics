@@ -54,7 +54,7 @@ type Result struct {
 	// Unique is the distinct-language count surfaced in the count
 	// header — mirrors upstream `plugins.languages.unique`. Computed
 	// across all analyzed repositories before favorites truncation.
-	Unique int `json:"unique,omitempty"`
+	Unique int `json:"unique"`
 }
 
 // IsSkipped lets the classic dispatcher (and any duck-typed consumer)

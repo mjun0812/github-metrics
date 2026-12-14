@@ -49,7 +49,12 @@ func TestRepoMode_TagModeRepo(t *testing.T) {
 		Account:  plugins.AccountRepository,
 		Template: "repository",
 		Format:   "json",
-		Inputs:   map[string]any{"user": "octocat", "repo": "hello-world"},
+		// The JSON lists only enabled plugins, as upstream's does.
+		Inputs: map[string]any{
+			"user": "octocat", "repo": "hello-world",
+			"plugin_activity": true, "plugin_contributors": true, "plugin_languages": true,
+			"plugin_people": true, "plugin_sponsors": true, "plugin_stargazers": true,
+		},
 	}, deps)
 	if err != nil {
 		t.Fatalf("Compute: %v", err)

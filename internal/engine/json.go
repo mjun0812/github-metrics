@@ -5,11 +5,14 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
 
 // Marshal serializes the populated Data structure into the upstream-
@@ -33,8 +36,30 @@ func Marshal(data *plugins.Data) ([]byte, error) {
 // slices). Cycles in Data.Plugins[*] are replaced with the literal
 // string "[Circular]" so the call never panics on pathological inputs.
 func MarshalWithProvider(ctx context.Context, data *plugins.Data, provider plugins.Provider) ([]byte, error) {
-	out := buildEnvelope(ctx, data, provider)
-	return json.Marshal(out)
+	return json.Marshal(buildEnvelope(ctx, data, provider, nil))
+}
+
+// marshalEnabled is MarshalWithProvider for a computed request: only
+// the plugins its inputs enable are written, as upstream writes
+// data.plugins[name] only for a plugin whose input is set.
+func marshalEnabled(ctx context.Context, data *plugins.Data, provider plugins.Provider, inputs map[string]any) ([]byte, error) {
+	enabled := func(name string, result any) bool { return pluginEnabled(inputs, name, result) }
+	return json.Marshal(buildEnvelope(ctx, data, provider, enabled))
+}
+
+// pluginEnabled reports whether the plugin_<name> input enables the
+// plugin that produced result. A sub-plugin such as languages.indepth,
+// which upstream folds into its parent, is written when the parent is
+// enabled and the sub-plugin itself did not skip.
+func pluginEnabled(inputs map[string]any, name string, result any) bool {
+	parent, _, sub := strings.Cut(name, ".")
+	if !pluginutil.TruthyInput(inputs, "plugin_"+parent) {
+		return false
+	}
+	if sr, ok := result.(interface{ IsSkipped() bool }); sub && ok && sr.IsSkipped() {
+		return false
+	}
+	return true
 }
 
 // buildEnvelope assembles the top-level JSON shape from Data. Each
@@ -44,7 +69,11 @@ func MarshalWithProvider(ctx context.Context, data *plugins.Data, provider plugi
 // user/repositories totals for the user and computed branches so the
 // JSON output reflects the canonical Provider-resolved values rather
 // than whatever the (Provider-migrated) plugin pipeline left on Data.
-func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Provider) map[string]any {
+//
+// A non-nil enabled filters the plugins written; nil writes them all.
+func buildEnvelope(
+	ctx context.Context, data *plugins.Data, provider plugins.Provider, enabled func(name string, result any) bool,
+) map[string]any {
 	envelope := map[string]any{
 		"account": "",
 		"user":    nil,
@@ -141,6 +170,9 @@ func buildEnvelope(ctx context.Context, data *plugins.Data, provider plugins.Pro
 
 	plugins := map[string]any{}
 	for name, raw := range data.Plugins {
+		if enabled != nil && !enabled(name, raw) {
+			continue
+		}
 		v := cd.normalize(raw)
 		// A plugin whose result has no published fields adds nothing.
 		if m, ok := v.(map[string]any); ok && len(m) == 0 {
@@ -508,30 +540,46 @@ func (c *cycleDetector) normalizeStruct(rv reflect.Value) any {
 		if !f.IsExported() {
 			continue
 		}
-		name := jsonName(f)
+		name, omitEmpty := jsonField(f)
 		if name == "-" {
 			continue
 		}
 		val := rv.Field(i)
+		if omitEmpty && isEmptyValue(val) {
+			continue
+		}
 		out[name] = c.normalize(val.Interface())
 	}
 	return out
 }
 
-// jsonName resolves the JSON-side name for a struct field. We honor
-// the `json:"name"` tag when present, otherwise default to a
-// lowerCamelCase rendering of the Go field name.
-func jsonName(f reflect.StructField) string {
-	if tag := f.Tag.Get("json"); tag != "" {
-		// strip ",omitempty" etc.
-		for i := 0; i < len(tag); i++ {
-			if tag[i] == ',' {
-				return tag[:i]
-			}
-		}
-		return tag
+// jsonField resolves the JSON-side name for a struct field, and whether
+// its tag asks for the field to be left out when empty, reading
+// `json:"name,omitempty"` as encoding/json does. A tag without a name
+// leaves the lowerCamelCase rendering of the Go field name.
+func jsonField(f reflect.StructField) (string, bool) {
+	name, options, _ := strings.Cut(f.Tag.Get("json"), ",")
+	if name == "" {
+		name = lowerFirst(f.Name)
 	}
-	return lowerFirst(f.Name)
+	return name, slices.Contains(strings.Split(options, ","), "omitempty")
+}
+
+// isEmptyValue reports whether v is empty in encoding/json's omitempty
+// sense: false, 0, a nil pointer or interface, or an array, map, slice
+// or string of length zero. A struct is never empty.
+func isEmptyValue(v reflect.Value) bool {
+	switch v.Kind() {
+	case reflect.Array, reflect.Map, reflect.Slice, reflect.String:
+		return v.Len() == 0
+	case reflect.Bool,
+		reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64,
+		reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64, reflect.Uintptr,
+		reflect.Float32, reflect.Float64,
+		reflect.Interface, reflect.Pointer:
+		return v.IsZero()
+	}
+	return false
 }
 
 func lowerFirst(s string) string {

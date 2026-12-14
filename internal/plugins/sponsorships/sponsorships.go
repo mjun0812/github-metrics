@@ -78,8 +78,9 @@ type Sponsored struct {
 	Type   string     `json:"type,omitempty"`
 }
 
-// Run wires viewer.sponsorshipsAsSponsor (spec 013). With a nil GraphQL
-// client the M4 baseline (empty, non-Skipped) is preserved.
+// Run wires viewer.sponsorshipsAsSponsor (spec 013). With plugin_sponsorships
+// off the result is skipped; with a nil GraphQL client the M4 baseline
+// (empty, non-Skipped) is preserved.
 func (p *sponsorshipsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
 	if pc == nil || pc.Data == nil {
 		return nil, nil

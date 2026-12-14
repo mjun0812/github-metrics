@@ -57,7 +57,7 @@ func dispatchOutput(
 		if pcPartial != nil {
 			provider = pcPartial.Provider
 		}
-		body, err := MarshalWithProvider(ctx, data, provider)
+		body, err := marshalEnabled(ctx, data, provider, req.Inputs)
 		if err != nil {
 			return nil, "", fmt.Errorf("engine: marshal json: %w", err)
 		}
