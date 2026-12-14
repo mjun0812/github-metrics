@@ -218,6 +218,12 @@ func runWith(ctx context.Context, opts runOptions) error {
 		}
 	}
 
+	// 10. Account: an empty user input is the token owner, or the
+	// repository owner, as upstream.
+	if lerr := resolveLogin(ctx, inv, deps.REST); lerr != nil {
+		return lerr
+	}
+
 	// Banner already emitted at step 7b above.
 
 	// 11. Notice — best-effort newer-version hint.
@@ -742,16 +748,8 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 	// commits would carry literal ${filename} / ${run}.
 	inv.CommitterMessage = expandCommitterMessage(inv.CommitterMessage, inv.OutputFilename, inv.RunID)
 
-	// Login fallback: GITHUB_ACTOR (set by the GitHub Actions runner).
-	// In local CLI invocations the env var is typically absent, so the
-	// fallback no-ops and the missing-user error below fires as before.
-	if inv.Login == "" {
-		inv.Login = env["GITHUB_ACTOR"]
-	}
-
-	if inv.Login == "" {
-		return nil, errors.New("action: input 'user' (or GITHUB_ACTOR fallback) is required")
-	}
+	// An empty user is resolved once the REST client exists
+	// (resolveLogin).
 
 	// Per-plugin mode is incompatible with the committer (the committer is
 	// single-file by construction). Fail fast so users do not silently lose
