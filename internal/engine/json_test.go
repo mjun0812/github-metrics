@@ -130,6 +130,52 @@ func TestMarshal_OmitEmpty(t *testing.T) {
 	}
 }
 
+// TestMarshal_UniqueLogins publishes the login lists of watchers and
+// stargazers beside the per-repository sums, with the distinct count
+// only when every list is complete, and leaves them out while they were
+// not fetched.
+func TestMarshal_UniqueLogins(t *testing.T) {
+	t.Parallel()
+	data := plugins.NewData()
+	data.Computed.Repositories.Watchers = 5
+	data.Computed.Repositories.UniqueWatchers = &plugins.RepositoryLogins{
+		Complete: map[string][]string{"octocat/alpha": {"ann", "octocat"}, "octocat/beta": {"octocat"}, "octocat/gamma": {}},
+	}
+	data.Computed.Repositories.UniqueStargazers = &plugins.RepositoryLogins{
+		Complete:   map[string][]string{"octocat/alpha": {"ann"}},
+		Incomplete: map[string]plugins.PartialLogins{"octocat/beta": {TotalCount: 300, Logins: []string{"bob"}}},
+	}
+	body, err := engine.Marshal(data)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var got struct {
+		Computed map[string]json.RawMessage `json:"computed"`
+	}
+	if err = json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	for key, want := range map[string]string{
+		"uniqueWatchers":   `{"complete":{"octocat/alpha":["ann","octocat"],"octocat/beta":["octocat"],"octocat/gamma":[]},"count":2,"incomplete":{}}`,
+		"uniqueStargazers": `{"complete":{"octocat/alpha":["ann"]},"incomplete":{"octocat/beta":{"logins":["bob"],"totalCount":300}}}`,
+	} {
+		if string(got.Computed[key]) != want {
+			t.Errorf("computed.%s = %s, want %s", key, got.Computed[key], want)
+		}
+	}
+	if !strings.Contains(string(got.Computed["repositories"]), `"watchers":5`) {
+		t.Errorf("computed.repositories = %s, want the per-repository sum watchers 5", got.Computed["repositories"])
+	}
+
+	body, err = engine.Marshal(plugins.NewData())
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	if strings.Contains(string(body), "unique") {
+		t.Errorf("output without fetched lists has login lists: %s", body)
+	}
+}
+
 func TestMarshal_TimezoneError(t *testing.T) {
 	t.Parallel()
 

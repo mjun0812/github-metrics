@@ -1,0 +1,16 @@
+# Query: one page of the logins watching a repository, for the deferred
+# fixup that counts each watcher once across the account's repositories.
+query RepositoryWatchers($owner: String!, $name: String!, $first: Int!, $after: String) {
+  repository(owner: $owner, name: $name) {
+    watchers(first: $first, after: $after) {
+      totalCount
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        login
+      }
+    }
+  }
+}

@@ -281,3 +281,51 @@ func TestComputeJSON_OwnerLeftOut(t *testing.T) {
 		t.Errorf("computed.repositories watchers/stargazers = %v/%v, want 9/99", r["watchers"], r["stargazers"])
 	}
 }
+
+// TestComputeJSON_WatchersUnique checks the JSON output runs the
+// deferred fixups that list the logins before the output:
+// computed.uniqueWatchers lists each repository's watchers but the user,
+// and counts a person watching both repositories once.
+func TestComputeJSON_WatchersUnique(t *testing.T) {
+	t.Parallel()
+	const repos = `{"data":{"user":{"repositories":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
+		{"databaseId":1,"id":"R1","name":"alpha","nameWithOwner":"octocat/alpha","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"stargazerCount":0,"forkCount":0,"watchers":{"totalCount":2}},
+		{"databaseId":2,"id":"R2","name":"beta","nameWithOwner":"octocat/beta","url":"https://github.com/octocat/beta","isPrivate":false,"isFork":false,"stargazerCount":0,"forkCount":0,"watchers":{"totalCount":2}}
+	]}}}}`
+	const watchers = `{"data":{"repository":{"watchers":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"login":"ann"},{"login":"octocat"}]}}}}`
+	const watching = `{"data":{"user":{"watching":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"nameWithOwner":"octocat/alpha"},{"nameWithOwner":"octocat/beta"}]}}}}`
+	const starred = `{"data":{"user":{"starredRepositories":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}`
+	deps, _ := newEngineDeps(t, map[string]string{
+		"User": userOctocat, "UserRepositories": repos, "RepositoryWatchers": watchers,
+		"UserWatching": watching, "UserStarredNames": starred,
+	})
+	res, err := engine.Compute(context.Background(), engine.Request{
+		Login:   "octocat",
+		Format:  "json",
+		Account: plugins.AccountUser,
+	}, deps)
+	if err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	var out struct {
+		Computed struct {
+			Repositories     map[string]any  `json:"repositories"`
+			UniqueWatchers   json.RawMessage `json:"uniqueWatchers"`
+			UniqueStargazers json.RawMessage `json:"uniqueStargazers"`
+		} `json:"computed"`
+	}
+	if err := json.Unmarshal(res.Output, &out); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	const want = `{"complete":{"octocat/alpha":["ann"],"octocat/beta":["ann"]},"count":1,"incomplete":{}}`
+	if string(out.Computed.UniqueWatchers) != want {
+		t.Errorf("computed.uniqueWatchers = %s, want %s", out.Computed.UniqueWatchers, want)
+	}
+	if out.Computed.Repositories["watchers"] != float64(2) {
+		t.Errorf("computed.repositories.watchers = %v, want 2, the total over repositories without the user", out.Computed.Repositories["watchers"])
+	}
+	const wantStargazers = `{"complete":{"octocat/alpha":[],"octocat/beta":[]},"count":0,"incomplete":{}}`
+	if string(out.Computed.UniqueStargazers) != wantStargazers {
+		t.Errorf("computed.uniqueStargazers = %s, want %s, as neither repository has stargazers", out.Computed.UniqueStargazers, wantStargazers)
+	}
+}

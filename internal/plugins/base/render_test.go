@@ -412,6 +412,60 @@ func TestRepositoriesPartial_OrgProfileRendersWithoutSponsors(t *testing.T) {
 	}
 }
 
+// TestRepositoriesPartial_UniqueCounts shows the distinct watchers when
+// every list of logins is complete, the per-repository sum when one is
+// not, each with a tooltip saying which it is, and no tooltip while the
+// lists were not fetched.
+func TestRepositoriesPartial_UniqueCounts(t *testing.T) {
+	t.Parallel()
+	summary := &plugins.ComputedRepositories{
+		Count:      2,
+		Stargazers: 7,
+		Watchers:   5,
+		UniqueWatchers: &plugins.RepositoryLogins{
+			Complete: map[string][]string{
+				"octolabs/alpha": {"ann", "bob", "octocat"},
+				"octolabs/beta":  {"ann", "octocat"},
+			},
+		},
+		UniqueStargazers: &plugins.RepositoryLogins{
+			Complete:   map[string][]string{"octolabs/alpha": {"ann"}},
+			Incomplete: map[string]plugins.PartialLogins{"octolabs/beta": {TotalCount: 6, Logins: []string{"ann"}}},
+		},
+	}
+	d := plugins.NewData()
+	putResult(d, &base.Result{
+		Profile: &plugins.Profile{
+			Kind:         plugins.ProfileKindOrganization,
+			Organization: &plugins.Organization{Login: "octolabs"},
+		},
+		RepositorySummary: summary,
+	})
+	got, _, err := base.RepositoriesPartial(context.Background(), newPC(d, gates()))
+	if err != nil {
+		t.Fatalf("RepositoriesPartial: %v", err)
+	}
+	for _, want := range []string{
+		`3 Watchers`,
+		`<title>Each watcher counted once across repositories</title>`,
+		`7 Stargazers`,
+		`<title>Sum over repositories, not deduplicated: some stargazer lists are incomplete</title>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in repositories output:\n%s", want, got)
+		}
+	}
+
+	summary.UniqueWatchers, summary.UniqueStargazers = nil, nil
+	got, _, err = base.RepositoriesPartial(context.Background(), newPC(d, gates()))
+	if err != nil {
+		t.Fatalf("RepositoriesPartial: %v", err)
+	}
+	if !strings.Contains(got, `5 Watchers`) || strings.Contains(got, "<title>") {
+		t.Errorf("with the inputs off, want 5 Watchers and no tooltip:\n%s", got)
+	}
+}
+
 func TestRepositoriesPartial_RendersHeadingAndRows(t *testing.T) {
 	t.Parallel()
 	d := plugins.NewData()

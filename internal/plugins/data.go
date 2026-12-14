@@ -313,6 +313,14 @@ type ComputedRepositories struct {
 	// leave out the user's watches and stars of their own repositories.
 	OwnerWatches OwnerCounts
 	OwnerStars   OwnerCounts
+	// UniqueWatchers and UniqueStargazers list the logins of each
+	// repository's watchers and stargazers, so a person counts once
+	// however many of the repositories they watch or star. Deferred
+	// fixups fill them in, for an organization in every output and for a
+	// user in the JSON output; nil until they run. On a user account the
+	// user's own login is left out. Watchers and Stargazers stay totals over the repositories.
+	UniqueWatchers   *RepositoryLogins
+	UniqueStargazers *RepositoryLogins
 	// Forked counts the owned repositories that are themselves forks
 	// (i.e. node.isFork == true in the GraphQL repositories connection).
 	// Distinct from Forks (which sums per-repo forkCount). Surfaced by
@@ -341,6 +349,46 @@ const (
 	// still be counted.
 	OwnerCountsIncomplete
 )
+
+// RepositoryLogins holds, for each repository, the logins of the
+// people who watch or starred it, but for the rendered user's own. A
+// repository whose list GitHub gave in full is in Complete; one whose
+// list stopped early (a failed page, the page cap, or a deferred fixup
+// that did not run) is in Incomplete with the logins fetched so far. The
+// private repositories whose names are hidden share one entry, keyed by
+// PrivateRepoLabel, which is complete only when all of their lists are.
+type RepositoryLogins struct {
+	Complete   map[string][]string
+	Incomplete map[string]PartialLogins
+}
+
+// PartialLogins is the part of a repository's login list fetched before
+// it stopped. TotalCount is the number of people GitHub reports.
+type PartialLogins struct {
+	TotalCount int
+	Logins     []string
+}
+
+// Unique returns the number of distinct logins across every
+// repository, and whether every list is complete. The count is exact
+// only when complete is true.
+func (r *RepositoryLogins) Unique() (count int, complete bool) {
+	if r == nil {
+		return 0, false
+	}
+	seen := map[string]struct{}{}
+	for _, logins := range r.Complete {
+		for _, login := range logins {
+			seen[login] = struct{}{}
+		}
+	}
+	for _, partial := range r.Incomplete {
+		for _, login := range partial.Logins {
+			seen[login] = struct{}{}
+		}
+	}
+	return len(seen), len(r.Incomplete) == 0
+}
 
 // LicenseShare is one entry in the License-preference top-N. Name is the
 // upstream display label (nickname, else SPDX id, else name). Percent is

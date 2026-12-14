@@ -144,6 +144,12 @@ func (g *GraphQL) OrganizationRepositories(ctx context.Context, login string, fi
 	return OrganizationRepositories(ctx, g.client, login, first, after)
 }
 
+// RepositoryWatchers fetches a page of the logins watching the
+// repository owner/name, first at most 100, from the `after` cursor.
+func (g *GraphQL) RepositoryWatchers(ctx context.Context, owner, name string, first int, after *string) (*RepositoryWatchersResponse, error) {
+	return RepositoryWatchers(ctx, g.client, owner, name, first, after)
+}
+
 // OrganizationMembers fetches a page of an organization's members. The
 // `after` cursor enables paging. size bounds the fetched avatar
 // resolution via avatarUrl(size:) so embedded base64 stays small.

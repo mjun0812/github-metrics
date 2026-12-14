@@ -276,7 +276,7 @@ type Repository {
   # Whether the token's owner watches / starred the repository.
   viewerSubscription: SubscriptionState
   viewerHasStarred: Boolean!
-  watchers: WatcherConnection
+  watchers(first: Int, after: String): WatcherConnection
   primaryLanguage: Language
   languages(first: Int): LanguageConnection
   licenseInfo: License
@@ -409,6 +409,8 @@ type Language {
 
 type WatcherConnection {
   totalCount: Int!
+  pageInfo: PageInfo!
+  nodes: [User]
 }
 
 type PageInfo {

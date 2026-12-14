@@ -1591,6 +1591,74 @@ func (v *RepositoryStargazersResponse) GetRepository() *RepositoryStargazersRepo
 	return v.Repository
 }
 
+// RepositoryWatchersRepository includes the requested fields of the GraphQL type Repository.
+type RepositoryWatchersRepository struct {
+	Watchers *RepositoryWatchersRepositoryWatchersWatcherConnection `json:"watchers"`
+}
+
+// GetWatchers returns RepositoryWatchersRepository.Watchers, and is useful for accessing the field via an interface.
+func (v *RepositoryWatchersRepository) GetWatchers() *RepositoryWatchersRepositoryWatchersWatcherConnection {
+	return v.Watchers
+}
+
+// RepositoryWatchersRepositoryWatchersWatcherConnection includes the requested fields of the GraphQL type WatcherConnection.
+type RepositoryWatchersRepositoryWatchersWatcherConnection struct {
+	TotalCount int                                                               `json:"totalCount"`
+	PageInfo   *RepositoryWatchersRepositoryWatchersWatcherConnectionPageInfo    `json:"pageInfo"`
+	Nodes      []*RepositoryWatchersRepositoryWatchersWatcherConnectionNodesUser `json:"nodes"`
+}
+
+// GetTotalCount returns RepositoryWatchersRepositoryWatchersWatcherConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *RepositoryWatchersRepositoryWatchersWatcherConnection) GetTotalCount() int {
+	return v.TotalCount
+}
+
+// GetPageInfo returns RepositoryWatchersRepositoryWatchersWatcherConnection.PageInfo, and is useful for accessing the field via an interface.
+func (v *RepositoryWatchersRepositoryWatchersWatcherConnection) GetPageInfo() *RepositoryWatchersRepositoryWatchersWatcherConnectionPageInfo {
+	return v.PageInfo
+}
+
+// GetNodes returns RepositoryWatchersRepositoryWatchersWatcherConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *RepositoryWatchersRepositoryWatchersWatcherConnection) GetNodes() []*RepositoryWatchersRepositoryWatchersWatcherConnectionNodesUser {
+	return v.Nodes
+}
+
+// RepositoryWatchersRepositoryWatchersWatcherConnectionNodesUser includes the requested fields of the GraphQL type User.
+type RepositoryWatchersRepositoryWatchersWatcherConnectionNodesUser struct {
+	Login string `json:"login"`
+}
+
+// GetLogin returns RepositoryWatchersRepositoryWatchersWatcherConnectionNodesUser.Login, and is useful for accessing the field via an interface.
+func (v *RepositoryWatchersRepositoryWatchersWatcherConnectionNodesUser) GetLogin() string {
+	return v.Login
+}
+
+// RepositoryWatchersRepositoryWatchersWatcherConnectionPageInfo includes the requested fields of the GraphQL type PageInfo.
+type RepositoryWatchersRepositoryWatchersWatcherConnectionPageInfo struct {
+	HasNextPage bool    `json:"hasNextPage"`
+	EndCursor   *string `json:"endCursor"`
+}
+
+// GetHasNextPage returns RepositoryWatchersRepositoryWatchersWatcherConnectionPageInfo.HasNextPage, and is useful for accessing the field via an interface.
+func (v *RepositoryWatchersRepositoryWatchersWatcherConnectionPageInfo) GetHasNextPage() bool {
+	return v.HasNextPage
+}
+
+// GetEndCursor returns RepositoryWatchersRepositoryWatchersWatcherConnectionPageInfo.EndCursor, and is useful for accessing the field via an interface.
+func (v *RepositoryWatchersRepositoryWatchersWatcherConnectionPageInfo) GetEndCursor() *string {
+	return v.EndCursor
+}
+
+// RepositoryWatchersResponse is returned by RepositoryWatchers on success.
+type RepositoryWatchersResponse struct {
+	Repository *RepositoryWatchersRepository `json:"repository"`
+}
+
+// GetRepository returns RepositoryWatchersResponse.Repository, and is useful for accessing the field via an interface.
+func (v *RepositoryWatchersResponse) GetRepository() *RepositoryWatchersRepository {
+	return v.Repository
+}
+
 type SponsorsGoalKind string
 
 const (
@@ -5543,6 +5611,26 @@ func (v *__RepositoryStargazersInput) GetName() string { return v.Name }
 // GetAfter returns __RepositoryStargazersInput.After, and is useful for accessing the field via an interface.
 func (v *__RepositoryStargazersInput) GetAfter() *string { return v.After }
 
+// __RepositoryWatchersInput is used internally by genqlient
+type __RepositoryWatchersInput struct {
+	Owner string  `json:"owner"`
+	Name  string  `json:"name"`
+	First int     `json:"first"`
+	After *string `json:"after"`
+}
+
+// GetOwner returns __RepositoryWatchersInput.Owner, and is useful for accessing the field via an interface.
+func (v *__RepositoryWatchersInput) GetOwner() string { return v.Owner }
+
+// GetName returns __RepositoryWatchersInput.Name, and is useful for accessing the field via an interface.
+func (v *__RepositoryWatchersInput) GetName() string { return v.Name }
+
+// GetFirst returns __RepositoryWatchersInput.First, and is useful for accessing the field via an interface.
+func (v *__RepositoryWatchersInput) GetFirst() int { return v.First }
+
+// GetAfter returns __RepositoryWatchersInput.After, and is useful for accessing the field via an interface.
+func (v *__RepositoryWatchersInput) GetAfter() *string { return v.After }
+
 // __UserCommitContributionsInput is used internally by genqlient
 type __UserCommitContributionsInput struct {
 	Login string    `json:"login"`
@@ -6229,6 +6317,57 @@ func RepositoryStargazers(
 	}
 
 	data_ = &RepositoryStargazersResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by RepositoryWatchers.
+const RepositoryWatchers_Operation = `
+query RepositoryWatchers ($owner: String!, $name: String!, $first: Int!, $after: String) {
+	repository(owner: $owner, name: $name) {
+		watchers(first: $first, after: $after) {
+			totalCount
+			pageInfo {
+				hasNextPage
+				endCursor
+			}
+			nodes {
+				login
+			}
+		}
+	}
+}
+`
+
+// Query: one page of the logins watching a repository, for the deferred
+// fixup that counts each watcher once across the account's repositories.
+func RepositoryWatchers(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	owner string,
+	name string,
+	first int,
+	after *string,
+) (data_ *RepositoryWatchersResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "RepositoryWatchers",
+		Query:  RepositoryWatchers_Operation,
+		Variables: &__RepositoryWatchersInput{
+			Owner: owner,
+			Name:  name,
+			First: first,
+			After: after,
+		},
+	}
+
+	data_ = &RepositoryWatchersResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

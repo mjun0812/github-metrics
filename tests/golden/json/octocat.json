@@ -17,6 +17,32 @@
       "releases": 0,
       "stargazers": 150,
       "watchers": 7
+    },
+    "uniqueStargazers": {
+      "complete": {},
+      "incomplete": {
+        "octocat/alpha": {
+          "logins": [],
+          "totalCount": 100
+        },
+        "octocat/beta": {
+          "logins": [],
+          "totalCount": 50
+        }
+      }
+    },
+    "uniqueWatchers": {
+      "complete": {},
+      "incomplete": {
+        "octocat/alpha": {
+          "logins": [],
+          "totalCount": 5
+        },
+        "octocat/beta": {
+          "logins": [],
+          "totalCount": 2
+        }
+      }
     }
   },
   "config": {

@@ -286,6 +286,7 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 				if isUser {
 					res.refine = func() { p.deferOwnerFixups(state.tokenOwner, state.counted, res.summary) }
 				}
+				p.deferUniqueLogins(isUser, state.loginTargets, res.summary)
 				return res, nil
 			}
 			cursor := *endCursor
@@ -371,6 +372,9 @@ type repoPagingState struct {
 	// skippedForks counts.
 	all          []plugins.Repository
 	skippedForks int
+	// loginTargets are the repositories of acc whose watchers and
+	// stargazers the deferUniqueLogins fixup lists.
+	loginTargets []loginTarget
 
 	// tokenOwner is set when the token belongs to the rendered user, so
 	// the pages carry viewerSubscription / viewerHasStarred.
@@ -405,6 +409,7 @@ type repoPagingState struct {
 
 // result snapshots the accumulator + totals into a repoResult.
 func (s *repoPagingState) result() *repoResult {
+	owner := ownerCounts(s.tokenOwner, s.counted)
 	return &repoResult{
 		repos: s.acc,
 		all:   s.all,
@@ -421,6 +426,8 @@ func (s *repoPagingState) result() *repoResult {
 			Issues:            s.issues,
 			PullRequests:      s.pullRequests,
 			LicensePreference: topLicenseShares(s.licenseCounts, s.licensedRepos, licensePreferenceTopN),
+			OwnerWatches:      owner,
+			OwnerStars:        owner,
 		},
 	}
 }
@@ -468,6 +475,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			if node.ViewerHasStarred {
 				state.ownerStarred++
 			}
+			state.loginTargets = append(state.loginTargets, newLoginTarget(node.NameWithOwner, repo, node.StargazerCount, totalCount(node.Watchers)))
 			state.stargazers += node.StargazerCount
 			state.forks += node.ForkCount
 			if node.IsFork {
@@ -538,6 +546,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			continue
 		}
 		state.acc = append(state.acc, repo)
+		state.loginTargets = append(state.loginTargets, newLoginTarget(node.NameWithOwner, repo, node.StargazerCount, totalCount(node.Watchers)))
 		state.stargazers += node.StargazerCount
 		state.forks += node.ForkCount
 		if node.IsFork {

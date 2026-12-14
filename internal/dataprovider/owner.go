@@ -22,26 +22,36 @@ type repoNamesPage struct {
 // repoNamesPageFunc fetches the page of names after the cursor after.
 type repoNamesPageFunc func(ctx context.Context, after *string) (repoNamesPage, error)
 
-// deferOwnerFixups arranges for summary, the totals of the user's
-// repositories named in counted, to leave out the user's watches and
-// stars of them. A token of the user's own already gave both on every
-// page. Otherwise it defers removeOwned over what the user watches,
-// then over what they starred: the watches first, as that list is
-// usually much shorter and the owner watches most of their repositories
-// by default. summary.OwnerWatches / OwnerStars record the outcome.
-func (p *Provider) deferOwnerFixups(tokenOwner bool, counted []string, summary *plugins.ComputedRepositories) {
-	if len(counted) == 0 {
-		return
+// ownerCounts says whether the totals of the user's repositories named
+// in counted leave out the user's watches and stars of them: a token
+// of the user's own gave both on every page, and otherwise they stay
+// counted until the fixups deferOwnerFixups queues run.
+func ownerCounts(tokenOwner bool, counted []string) plugins.OwnerCounts {
+	switch {
+	case len(counted) == 0:
+		return plugins.OwnerCountsNone
+	case tokenOwner:
+		return plugins.OwnerCountsRemoved
+	default:
+		return plugins.OwnerCountsKept
 	}
-	if tokenOwner {
-		summary.OwnerWatches, summary.OwnerStars = plugins.OwnerCountsRemoved, plugins.OwnerCountsRemoved
+}
+
+// deferOwnerFixups queues the fixups that leave the user's watches and
+// stars of the repositories named in counted out of summary: removeOwned
+// over what the user watches, then over what they starred. The watches
+// go first, as that list is usually much shorter and the owner watches
+// most of their repositories by default. It queues none when a token of
+// the user's own already gave both. It only queues, as plugins may be
+// reading summary: the fixups write to it after they finish.
+func (p *Provider) deferOwnerFixups(tokenOwner bool, counted []string, summary *plugins.ComputedRepositories) {
+	if ownerCounts(tokenOwner, counted) != plugins.OwnerCountsKept {
 		return
 	}
 	names := make(map[string]struct{}, len(counted))
 	for _, name := range counted {
 		names[name] = struct{}{}
 	}
-	summary.OwnerWatches, summary.OwnerStars = plugins.OwnerCountsKept, plugins.OwnerCountsKept
 	p.Defer(plugins.Fixup{Name: "owner watches", Stage: plugins.FixupRefinement, Run: func(ctx context.Context) {
 		p.removeOwned(ctx, "watcher", names, p.watchingPage, &summary.Watchers, &summary.OwnerWatches)
 	}})

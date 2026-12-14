@@ -355,7 +355,7 @@ func configToMap(c plugins.ComputedConfig) map[string]any {
 
 func computedToMap(c plugins.Computed) map[string]any {
 	r := c.Repositories
-	return map[string]any{
+	out := map[string]any{
 		"commits": c.Commits,
 		"repositories": map[string]any{
 			"count":        r.Count,
@@ -371,6 +371,35 @@ func computedToMap(c plugins.Computed) map[string]any {
 		},
 		"licenses": licensesToMap(r.LicensePreference),
 	}
+	if r.UniqueWatchers != nil {
+		out["uniqueWatchers"] = repositoryLoginsToMap(r.UniqueWatchers)
+	}
+	if r.UniqueStargazers != nil {
+		out["uniqueStargazers"] = repositoryLoginsToMap(r.UniqueStargazers)
+	}
+	return out
+}
+
+// repositoryLoginsToMap renders the login lists of watchers or
+// stargazers: `complete` maps each repository to all of
+// its logins, `incomplete` maps each repository whose list stopped
+// early to {totalCount, logins} with the logins fetched, and `count`,
+// the number of distinct logins, is present only when every list is
+// complete.
+func repositoryLoginsToMap(r *plugins.RepositoryLogins) map[string]any {
+	incomplete := make(map[string]any, len(r.Incomplete))
+	for repo, partial := range r.Incomplete {
+		incomplete[repo] = map[string]any{"totalCount": partial.TotalCount, "logins": partial.Logins}
+	}
+	completeLists := make(map[string]any, len(r.Complete))
+	for repo, logins := range r.Complete {
+		completeLists[repo] = logins
+	}
+	out := map[string]any{"complete": completeLists, "incomplete": incomplete}
+	if count, complete := r.Unique(); complete {
+		out["count"] = count
+	}
+	return out
 }
 
 // licensesToMap renders upstream's computed.licenses: the most used
