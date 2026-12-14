@@ -62,6 +62,8 @@ func NewREST(token config.Token, customBaseURL string, opts httpx.Options) (*RES
 		opts.Transport = newMockedGuard(opts.Transport)
 	}
 
+	opts.ObserveAttempt = restRequest.record
+
 	client := httpx.New(opts)
 
 	base := customBaseURL

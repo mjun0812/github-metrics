@@ -40,6 +40,8 @@ func NewGraphQL(token config.Token, customBaseURL string, opts httpx.Options) (*
 		opts.Transport = newMockedGuard(opts.Transport)
 	}
 
+	opts.ObserveAttempt = graphqlRequest.record
+
 	base := graphQLEndpoint(customBaseURL)
 
 	// Wrap the project's retryable http.Client with a header-injecting
