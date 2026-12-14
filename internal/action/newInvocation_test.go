@@ -54,22 +54,25 @@ func TestNewInvocation_ConfigOutputAuto_ResolvesToSVG(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// newInvocation: user / GITHUB_ACTOR fallback (Action mode)
+// newInvocation: an absent user is left for resolveLogin
 // ---------------------------------------------------------------------------
 
-func TestNewInvocation_UserFromGitHubActor(t *testing.T) {
+// TestNewInvocation_UserNotFromGitHubActor asserts an absent user is
+// left empty for resolveLogin, never taken from GITHUB_ACTOR, the
+// account that triggered the run.
+func TestNewInvocation_UserNotFromGitHubActor(t *testing.T) {
 	t.Parallel()
 	inputs := map[string]any{"combined": "yes"} // user is absent; combined opt-in to skip per-plugin fail-fast
 	env := map[string]string{
-		"GITHUB_ACTOR":      "octocat",
+		"GITHUB_ACTOR":      "collaborator",
 		"GITHUB_REPOSITORY": "octocat/test-repo",
 	}
 	inv, err := newInvocation(inputs, env, "/tmp/out")
 	if err != nil {
 		t.Fatalf("newInvocation: %v", err)
 	}
-	if inv.Login != "octocat" {
-		t.Errorf("Login = %q, want %q", inv.Login, "octocat")
+	if inv.Login != "" {
+		t.Errorf("Login = %q, want it left for resolveLogin", inv.Login)
 	}
 }
 

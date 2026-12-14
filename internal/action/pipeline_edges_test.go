@@ -12,16 +12,22 @@ import (
 	"github.com/mjun0812/github-metrics/internal/engine"
 )
 
-// TestRunWith_NewInvocationError covers required login validation.
-func TestRunWith_NewInvocationError(t *testing.T) {
+// TestRunWith_LoginUnresolved asserts a run without a user input fails
+// when the token cannot read its owner and no repository is known.
+func TestRunWith_LoginUnresolved(t *testing.T) {
 	t.Parallel()
 	err := runWith(context.Background(), runOptions{
-		Env:       []string{"INPUT_TOKEN=ghp_mock_pat_valid"},
+		Env: []string{
+			"INPUT_TOKEN=ghp_mock_pat_valid",
+			"INPUT_COMBINED=yes",
+			"INPUT_OUTPUT_ACTION=none",
+		},
 		Stdout:    io.Discard,
 		OutputDir: t.TempDir(),
+		BuildDeps: buildTestDeps(t, newFakeREST()),
 	})
-	if err == nil || !strings.Contains(err.Error(), "user") {
-		t.Fatalf("expected user input error, got %v", err)
+	if !errors.Is(err, errLoginUnresolved) {
+		t.Fatalf("err = %v, want errLoginUnresolved", err)
 	}
 }
 

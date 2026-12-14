@@ -2,6 +2,7 @@ package action
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -66,15 +67,24 @@ func pickGraphQLResponse(reqBody string) string {
 }
 
 // fakeREST mocks the GitHub REST surface action.Run needs:
-// HEAD / for token scopes, GET /rate_limit for quota, and the
-// arbitrary committer paths the commit-mode integration touches.
+// HEAD / for token scopes, GET /rate_limit for quota, GET /user for the
+// token owner, and the arbitrary committer paths the commit-mode
+// integration touches.
 type fakeREST struct {
-	mu        sync.Mutex
-	rateBody  string
-	scopes    string
-	contents  map[string]string // path → body (for GET /contents/...)
-	branches  map[string]bool   // existing branches (path → exists)
-	putBodies map[string][]byte // captured PUT bodies (for assertions)
+	mu       sync.Mutex
+	rateBody string
+	scopes   string
+	// userLogin is the token owner GET /user returns; empty answers
+	// 403, as for the workflow's GITHUB_TOKEN, unless userBody is set,
+	// which is answered as given with userStatus (200 when zero).
+	// userCalls counts them.
+	userLogin  string
+	userBody   string
+	userStatus int
+	userCalls  int
+	contents   map[string]string // path → body (for GET /contents/...)
+	branches   map[string]bool   // existing branches (path → exists)
+	putBodies  map[string][]byte // captured PUT bodies (for assertions)
 }
 
 func newFakeREST() *fakeREST {
@@ -98,6 +108,15 @@ func (m *fakeREST) RoundTrip(req *http.Request) (*http.Response, error) {
 		return mkRespAction(req, http.StatusOK, h, "{}"), nil
 	case path == "/rate_limit":
 		return mkRespAction(req, http.StatusOK, nil, m.rateBody), nil
+	case path == "/user":
+		m.userCalls++
+		if m.userBody != "" {
+			return mkRespAction(req, cmp.Or(m.userStatus, http.StatusOK), nil, m.userBody), nil
+		}
+		if m.userLogin == "" {
+			return mkRespAction(req, http.StatusForbidden, nil, `{"message":"Resource not accessible by integration"}`), nil
+		}
+		return mkRespAction(req, http.StatusOK, nil, `{"login":"`+m.userLogin+`"}`), nil
 	case strings.HasPrefix(path, "/repos/") && strings.Contains(path, "/git/refs/heads/"):
 		if m.branches[path] {
 			return mkRespAction(req, http.StatusOK, nil, `{"ref":"refs/heads/main"}`), nil
