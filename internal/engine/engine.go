@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -275,14 +276,15 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 }
 
 // mergeLogin injects req.Login into the inputs map so plugins that
-// read inputs["user"] see the engine-supplied value. Returns a copy
-// when inputs is non-nil; otherwise allocates a single-key map.
+// read inputs["user"] see the engine-supplied value. A blank user, as
+// the Actions runner sends for an unset input, is replaced too. Returns
+// a copy when inputs is non-nil; otherwise allocates a single-key map.
 func mergeLogin(inputs map[string]any, login string) map[string]any {
 	out := make(map[string]any, len(inputs)+1)
 	for k, v := range inputs {
 		out[k] = v
 	}
-	if _, present := out["user"]; !present {
+	if user, _ := out["user"].(string); strings.TrimSpace(user) == "" {
 		out["user"] = login
 	}
 	return out
