@@ -31,7 +31,7 @@ inputs:
     description: |
       不明・除外対象・上限超過の言語を "Other" カテゴリにまとめます。
 
-      有効化した場合、"Other" カテゴリは [`plugin_languages_threshold`](languages_ja.md#plugin_languages_threshold) の対象外となります。
+      有効化した場合、"Other" カテゴリは [`plugin_languages_threshold`](languages.ja.md#plugin_languages_threshold) の対象外となります。
       集計対象が空の場合は自動的に非表示になります。
 
   plugin_languages_colors:
@@ -46,13 +46,13 @@ inputs:
     description: |
       表示するセクション。
 
-      `recently-used` は [`plugin_languages_indepth`](languages_ja.md#plugin_languages_indepth) が有効な場合のみ利用できます。
+      `recently-used` は [`plugin_languages_indepth`](languages.ja.md#plugin_languages_indepth) が有効な場合のみ利用できます。
 
   plugin_languages_details:
     description: |
       表示する追加情報。
 
-      `lines` は [`plugin_languages_indepth`](languages_ja.md#plugin_languages_indepth) が有効な場合のみ利用できます。
+      `lines` は [`plugin_languages_indepth`](languages.ja.md#plugin_languages_indepth) が有効な場合のみ利用できます。
 
   plugin_languages_indepth:
     description: |
@@ -73,7 +73,7 @@ inputs:
       `github.com` 以外でホストされているリポジトリを指定する場合は、完全な URL を渡してください。
       その場合、そのリポジトリに直接アクセスできる必要があります。
 
-      > ℹ️ このオプションで指定したリポジトリは [`plugin_languages_skipped`](languages_ja.md#plugin_languages_skipped) の対象外です。
+      > ℹ️ このオプションで指定したリポジトリは [`plugin_languages_skipped`](languages.ja.md#plugin_languages_skipped) の対象外です。
 
   plugin_languages_analysis_timeout:
     description: |

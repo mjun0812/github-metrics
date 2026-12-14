@@ -1,0 +1,7 @@
+description: |
+  アバター、表示名、登録日、フォロワー数などをプロフィールのヘッダーに表示します。
+
+inputs:
+  plugin_header:
+    description: |
+      プロフィールのヘッダーを表示します。

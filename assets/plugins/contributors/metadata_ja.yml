@@ -1,0 +1,25 @@
+description: |
+  指定したコミット範囲でリポジトリに貢献した人を表示します。変更内容に応じて分類できます。
+
+inputs:
+  plugin_contributors:
+    description: |
+      コントリビューターを表示します。
+  plugin_contributors_base:
+    description: |
+      比較の起点をコミット、タグ、ブランチなどで指定します。
+  plugin_contributors_head:
+    description: |
+      比較の終点をコミット、タグ、ブランチなどで指定します。
+  plugin_contributors_ignored:
+    description: |
+      集計から除外するユーザーを指定します。
+  plugin_contributors_contributions:
+    description: |
+      貢献回数を表示します。
+  plugin_contributors_sections:
+    description: |
+      全員の一覧（`contributors`）やカテゴリ別の一覧（`categories`）を選びます。
+  plugin_contributors_categories:
+    description: |
+      カテゴリ名と対象ファイルのパターンをJSONで指定します。`categories`セクションで使います。

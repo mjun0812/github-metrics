@@ -1,7 +1,7 @@
 # original_examples: `lowlighter/metrics` の出力リファレンス
 
 本ディレクトリは、Go 再実装の参照用に **`lowlighter/metrics` の公式レンダリング済み SVG** を保存したものである。
-本プロジェクトが採用している plugin / テンプレート ([docs/scope.md](../scope_ja.md) §2) に対応する出力だけを抜粋している。
+本プロジェクトが採用している plugin / テンプレート ([docs/scope.md](../scope.ja.md) §2) に対応する出力だけを抜粋している。
 
 ## 出所 (provenance)
 

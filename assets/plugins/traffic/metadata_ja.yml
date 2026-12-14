@@ -1,0 +1,13 @@
+description: |
+  対象リポジトリの閲覧数を集計し、合計とリポジトリごとの内訳を表示します。
+
+inputs:
+  plugin_traffic:
+    description: |
+      閲覧数を表示します。
+  plugin_traffic_skipped:
+    description: |
+      集計から除外するリポジトリを指定します。
+  plugin_traffic_hide_empty:
+    description: |
+      閲覧数が0のリポジトリを内訳から省きます。

@@ -1,0 +1,16 @@
+description: |
+  スターを付けたトピックを表示します。
+
+inputs:
+  plugin_topics:
+    description: |
+      トピックを表示します。
+  plugin_topics_mode:
+    description: |
+      トピックの表示形式を指定します。
+  plugin_topics_sort:
+    description: |
+      トピックの並び順を指定します。
+  plugin_topics_limit:
+    description: |
+      表示するトピック数の上限です。

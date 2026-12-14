@@ -1,0 +1,34 @@
+description: |
+  スターを付けたリポジトリを、作成したリストごとに表示します。
+
+inputs:
+  plugin_starlists:
+    description: |
+      スターリストを表示します。
+  plugin_starlists_limit:
+    description: |
+      表示するリスト数の上限です。
+  plugin_starlists_limit_repositories:
+    description: |
+      各リストで表示するリポジトリ数の上限です。
+  plugin_starlists_languages:
+    description: |
+      リストごとに使用言語を集計します。
+  plugin_starlists_limit_languages:
+    description: |
+      各リストで表示する言語数の上限です。
+  plugin_starlists_languages_ignored:
+    description: |
+      言語の集計から除外する言語を指定します。
+  plugin_starlists_languages_aliases:
+    description: |
+      言語名の表示を変更します。
+  plugin_starlists_shuffle_repositories:
+    description: |
+      リスト内のリポジトリの表示順をランダムにします。
+  plugin_starlists_ignored:
+    description: |
+      表示から除外するリストを指定します。
+  plugin_starlists_only:
+    description: |
+      ここで指定したリストだけを表示します。

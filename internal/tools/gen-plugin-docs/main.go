@@ -4,10 +4,7 @@
 // (regenerated on every run) and human-authored zones (preserved
 // byte-identical when the markers are intact).
 //
-// Two locales are supported: English (canonical, always emitted) and
-// Japanese (emitted only when a sibling
-// `assets/plugins/<slug>/metadata_ja.yml` translation file exists;
-// see `translationLocales` and `loadJATranslation`).
+// Every plugin has an English page and a Japanese page.
 //
 // Usage:
 //
@@ -19,13 +16,13 @@
 package main
 
 import (
-	"bytes"
-	"errors"
+	"flag"
 	"fmt"
-	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -125,7 +122,10 @@ func sampleImageBase(slug string) string {
 	return "plugin-" + slug
 }
 
+var check = flag.Bool("check", false, "fail if generated documentation is stale without writing files")
+
 func main() {
+	flag.Parse()
 	root, err := repoRoot()
 	if err != nil {
 		fail("repo root: %v", err)
@@ -146,10 +146,6 @@ func run(root string) error {
 		if err := generatePluginPage(root, slug, enStrings); err != nil {
 			return fmt.Errorf("plugin %s (en): %w", slug, err)
 		}
-		// Japanese page is emitted only when a hand-authored
-		// translation exists. See design decision #2 in issue #761:
-		// half-translated pages are worse than none, so a missing
-		// metadata_ja.yml means the JA page is intentionally skipped.
 		if err := generatePluginPage(root, slug, jaStrings); err != nil {
 			return fmt.Errorf("plugin %s (ja): %w", slug, err)
 		}
@@ -157,157 +153,84 @@ func run(root string) error {
 	return updateReadme(root)
 }
 
-// loadMetadata parses assets/plugins/<slug>/metadata.yml, with the
-// input keys in declaration order so the table rows match upstream.
-func loadMetadata(root, slug string) (metadata.Plugin, []string, error) {
-	path := filepath.Join(root, "assets", "plugins", slug, "metadata.yml")
+func loadMetadata(path string, strict bool) (metadata.Plugin, error) {
 	raw, err := os.ReadFile(path) //nolint:gosec // operator-controlled paths inside the project tree
 	if err != nil {
-		return metadata.Plugin{}, nil, fmt.Errorf("read %s: %w", path, err)
+		return metadata.Plugin{}, err
 	}
-	meta, err := metadata.Parse(raw, false)
+	meta, err := metadata.Parse(raw, strict)
 	if err != nil {
-		return metadata.Plugin{}, nil, fmt.Errorf("unmarshal %s: %w", path, err)
+		return metadata.Plugin{}, fmt.Errorf("%s: %w", path, err)
 	}
-	return meta, meta.InputOrder, nil
+	return meta, nil
 }
 
-// loadJATranslation reads the optional Japanese translation overlay for
-// a plugin. Returns (empty, false, nil) when the file is absent OR
-// empty — either is the documented signal to skip the JA page entirely
-// (design decision #2 in issue #761: half-translated pages are worse
-// than none, and an empty overlay would fall through to English).
-//
-// Decoding is strict: unknown top-level keys (typos such as
-// `descripton:` or a stray `type:` at the file root) fail the run with
-// a clear error pointing at the offending key and file. This is the
-// fail-loud counterpart to the skip-when-absent policy — a mis-spelled
-// overlay must never silently ship an English-content JA page.
-func loadJATranslation(root, slug string) (metadata.Plugin, bool, error) {
-	path := filepath.Join(root, "assets", "plugins", slug, "metadata_ja.yml")
-	raw, err := os.ReadFile(path) //nolint:gosec // operator-controlled paths inside the project tree
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return metadata.Plugin{}, false, nil
-		}
-		return metadata.Plugin{}, false, fmt.Errorf("read %s: %w", path, err)
-	}
-	// An overlay containing only whitespace / comments carries no
-	// translation. Treat it the same as an absent file so the JA page
-	// is skipped rather than emitted with English prose.
-	if len(bytes.TrimSpace(stripYAMLComments(raw))) == 0 {
-		return metadata.Plugin{}, false, nil
-	}
-	meta, err := metadata.Parse(raw, true)
-	if err != nil {
-		if errors.Is(err, io.EOF) {
-			return metadata.Plugin{}, false, nil
-		}
-		return metadata.Plugin{}, false, fmt.Errorf("unmarshal %s: %w", path, err)
-	}
-	return meta, true, nil
-}
-
-// stripYAMLComments removes `#`-prefixed comment lines from a YAML
-// document so an "empty overlay" (comments only + whitespace) can be
-// detected without asking the YAML parser. Simple line-oriented scan
-// is sufficient because we only need to distinguish "carries no
-// translation content" from "carries something to decode".
-func stripYAMLComments(raw []byte) []byte {
-	var out bytes.Buffer
-	for _, line := range bytes.Split(raw, []byte("\n")) {
-		trimmed := bytes.TrimLeft(line, " \t")
-		if len(trimmed) > 0 && trimmed[0] == '#' {
-			continue
-		}
-		out.Write(line)
-		out.WriteByte('\n')
-	}
-	return out.Bytes()
-}
-
-// applyTranslation merges a translation overlay onto the base metadata.
-// Only human-facing prose fields are overlayed: `description` (page
-// intro) and the per-input `description` (config-table rows). Machine
-// fields (`type`, `default`, `required`, `supports`, `scopes`) always
-// come from the base to stay upstream-compatible. Empty fields in the
-// overlay fall through to the base (partial translations are allowed).
-//
-// An overlay entry keyed on an input slug that does not exist in the
-// base is treated as a translator typo and reported as an error. This
-// is the map-key counterpart to the strict decoder in
-// `loadJATranslation`: the struct decoder rejects typos in top-level
-// keys, and this pass rejects typos inside the `inputs:` map.
+// Replace prose only. Types, defaults and input order come from metadata.yml.
 func applyTranslation(base, overlay metadata.Plugin) (metadata.Plugin, error) {
-	out := base
-	if s := strings.TrimSpace(overlay.Description); s != "" {
-		out.Description = overlay.Description
+	for _, key := range slices.Sorted(maps.Keys(overlay.Inputs)) {
+		if _, ok := base.Inputs[key]; !ok {
+			return metadata.Plugin{}, fmt.Errorf("unknown input %s", key)
+		}
 	}
-	if len(overlay.Inputs) > 0 {
-		merged := make(map[string]metadata.Input, len(base.Inputs))
-		for k, v := range base.Inputs {
-			merged[k] = v
-		}
-		// Sort unknown keys before reporting so the error is
-		// deterministic under Go's randomized map iteration.
-		var unknown []string
-		for k := range overlay.Inputs {
-			if _, ok := merged[k]; !ok {
-				unknown = append(unknown, k)
-			}
-		}
-		if len(unknown) > 0 {
-			sort.Strings(unknown)
-			return metadata.Plugin{}, fmt.Errorf("overlay references unknown input(s) %v not present in the base metadata.yml", unknown)
-		}
-		for k, ov := range overlay.Inputs {
-			bv := merged[k]
-			if s := strings.TrimSpace(ov.Description); s != "" {
-				bv.Description = ov.Description
-			}
-			merged[k] = bv
-		}
-		out.Inputs = merged
+	if strings.TrimSpace(overlay.Description) == "" {
+		return metadata.Plugin{}, fmt.Errorf("missing plugin description")
 	}
-	return out, nil
+	base.Description = overlay.Description
+	base.Inputs = maps.Clone(base.Inputs)
+	for _, key := range slices.Sorted(maps.Keys(base.Inputs)) {
+		input := base.Inputs[key]
+		input.Description = overlay.Inputs[key].Description
+		if strings.TrimSpace(input.Description) == "" {
+			return metadata.Plugin{}, fmt.Errorf("missing description for %s", key)
+		}
+		if input.Warning != "" && jaStrings.Warnings[input.Warning] == "" {
+			return metadata.Plugin{}, fmt.Errorf("missing Japanese warning for %s: %s", key, input.Warning)
+		}
+		if input.Zero != "" && jaStrings.ZeroBehaviours[input.Zero] == "" {
+			return metadata.Plugin{}, fmt.Errorf("missing Japanese zero behaviour for %s: %s", key, input.Zero)
+		}
+		base.Inputs[key] = input
+	}
+	return base, nil
 }
 
 // pluginPagePath returns the docs/plugins/<slug>[<suffix>].md path for
 // the requested locale. English uses no suffix (canonical); Japanese
-// uses the `_ja` suffix.
+// uses the `.ja` suffix.
 func pluginPagePath(root, slug string, ls localeStrings) string {
 	return filepath.Join(root, "docs", "plugins", slug+ls.FileSuffix+".md")
 }
 
-// generatePluginPage writes docs/plugins/<slug>[_ja].md for the given
+// generatePluginPage writes docs/plugins/<slug>[.ja].md for the given
 // locale. Existing human-authored zones (outside AUTOGEN markers) are
-// preserved. For non-English locales, if no translation overlay exists
-// the page is skipped entirely (see loadJATranslation for the rule).
+// preserved.
 func generatePluginPage(root, slug string, ls localeStrings) error {
-	meta, inputKeys, err := loadMetadata(root, slug)
+	dir := filepath.Join(root, "assets", "plugins", slug)
+	meta, err := loadMetadata(filepath.Join(dir, "metadata.yml"), false)
 	if err != nil {
 		return err
 	}
-
 	if ls.Code == "ja" {
-		overlay, ok, err := loadJATranslation(root, slug)
+		path := filepath.Join(dir, "metadata_ja.yml")
+		overlay, err := loadMetadata(path, true)
 		if err != nil {
 			return err
 		}
-		if !ok {
-			// Design decision #2: skip when no translation exists.
-			return nil
-		}
 		meta, err = applyTranslation(meta, overlay)
 		if err != nil {
-			return fmt.Errorf("apply %s translation: %w", ls.Code, err)
+			return fmt.Errorf("%s: %w", path, err)
 		}
 	}
-
 	out := pluginPagePath(root, slug, ls)
 	existing, _ := os.ReadFile(out) //nolint:gosec // missing file is fine — first-gen path
 
-	page := renderPluginPageLocale(slug, meta, inputKeys, existing, ls)
+	page := renderPluginPageLocale(slug, meta, meta.InputOrder, existing, ls)
+	if page == string(existing) {
+		return nil
+	}
+	if *check {
+		return fmt.Errorf("%s is missing or stale; run make docs", out)
+	}
 	if err := os.MkdirAll(filepath.Dir(out), 0o750); err != nil {
 		return err
 	}
@@ -337,7 +260,7 @@ func renderPluginPageLocale(slug string, meta metadata.Plugin, inputKeys []strin
 	fmt.Fprintf(&b, "# %s: %s\n\n", ls.PluginHeading, slug)
 	desc := firstParagraph(meta.Description)
 	if desc == "" {
-		desc = defaultDescription(slug, ls)
+		desc = defaultDescription(slug)
 	}
 	b.WriteString(desc)
 	b.WriteString("\n<!-- AUTOGEN_END: title-and-description -->\n\n")
@@ -496,7 +419,7 @@ func formatInputRow(key string, in metadata.Input, ls localeStrings) string {
 		desc = ls.NoDescriptionPlaceholder
 	}
 	if in.Inherits != "" {
-		desc += fmt.Sprintf(ls.InheritsNote, "[`"+in.Inherits+"`](core.md#"+in.Inherits+")")
+		desc += fmt.Sprintf(ls.InheritsNote, "[`"+in.Inherits+"`](core"+ls.FileSuffix+".md#"+in.Inherits+")")
 	}
 	if in.Warning != "" {
 		warning := in.Warning
@@ -598,19 +521,8 @@ func defaultRequirements(slug string, ls localeStrings) string {
 	return ""
 }
 
-// defaultDescription returns the AUTOGEN title-and-description fallback
-// text for plugins whose `assets/plugins/<slug>/metadata.yml` does not
-// supply a `description:` field. The `core` foundational plugin uses
-// this path because its upstream metadata leaves `description` empty;
-// the generic fallback ("`<slug>` plugin output for GitHub metrics.")
-// would be misleading for it, so we provide a purpose-written summary
-// instead. For non-English locales, only a minimal generic fallback is
-// emitted — locale-specific hand-written descriptions live in
-// `assets/plugins/<slug>/metadata_ja.yml` when available.
-func defaultDescription(slug string, ls localeStrings) string {
-	if ls.Code != "en" {
-		return fmt.Sprintf("`%s` %s", slug, ls.GenericPluginBlurb)
-	}
+// English metadata may omit a description. Japanese descriptions are required.
+func defaultDescription(slug string) string {
 	switch slug {
 	case "core":
 		return "`core` is the configuration plugin: it parses the global `config_*` / `template` / `optimize` inputs into `data.Config` and drives the parallel runner that fans every other plugin out across workers. It has no card of its own — every visible output comes from another plugin running on top of the state `core` produces."
@@ -696,17 +608,13 @@ var (
 	galleryBlockRe     = regexp.MustCompile(`(?s)` + regexp.QuoteMeta(galleryMarkerStart) + `.*?` + regexp.QuoteMeta(galleryMarkerEnd))
 )
 
-// readmeFiles are the top-level README files whose plugins-gallery
-// AUTOGEN block is regenerated. Both files ship the same gallery table
-// (the surrounding prose is per-locale).
-var readmeFiles = []string{"README.md", "README_ja.md"}
-
-// updateReadme rewrites the plugins-gallery AUTOGEN block in every
-// entry of `readmeFiles`. If a file's block is missing, it is inserted
-// at the canonical anchor.
 func updateReadme(root string) error {
-	gallery := renderGallery()
-	for _, name := range readmeFiles {
+	for _, name := range []string{"README.md", "README_ja.md"} {
+		suffix := ""
+		if name == "README_ja.md" {
+			suffix = jaStrings.FileSuffix
+		}
+		gallery := renderGallery(suffix)
 		path := filepath.Join(root, name)
 		raw, err := os.ReadFile(path) //nolint:gosec // operator-controlled paths inside the project tree
 		if err != nil {
@@ -719,6 +627,9 @@ func updateReadme(root string) error {
 		}
 		if updated == string(raw) {
 			continue
+		}
+		if *check {
+			return fmt.Errorf("%s gallery is stale; run make docs", name)
 		}
 		if err := os.WriteFile(path, []byte(updated), 0o600); err != nil { //nolint:gosec // operator-controlled README path
 			return fmt.Errorf("write %s: %w", name, err)
@@ -764,7 +675,7 @@ type galleryTile struct {
 	href string
 }
 
-func renderGallery() string {
+func renderGallery(suffix string) string {
 	slugs := append([]string(nil), adoptedSlugs...)
 	sort.Strings(slugs)
 
@@ -773,16 +684,16 @@ func renderGallery() string {
 		tiles = append(tiles, galleryTile{
 			altText:    s,
 			sampleBase: sampleImageBase(s),
-			caption:    fmt.Sprintf("[`%s`](docs/plugins/%s.md)", s, s),
-			href:       fmt.Sprintf("docs/plugins/%s.md", s),
+			caption:    fmt.Sprintf("[`%s`](docs/plugins/%s%s.md)", s, s, suffix),
+			href:       fmt.Sprintf("docs/plugins/%s%s.md", s, suffix),
 		})
 	}
 	for _, v := range galleryVariants {
 		tiles = append(tiles, galleryTile{
 			altText:    fmt.Sprintf("%s %s", v.parentSlug, v.variantName),
 			sampleBase: v.sampleBase,
-			caption:    fmt.Sprintf("[`%s` — %s](docs/plugins/%s.md)", v.parentSlug, v.variantName, v.parentSlug),
-			href:       fmt.Sprintf("docs/plugins/%s.md", v.parentSlug),
+			caption:    fmt.Sprintf("[`%s` — %s](docs/plugins/%s%s.md)", v.parentSlug, v.variantName, v.parentSlug, suffix),
+			href:       fmt.Sprintf("docs/plugins/%s%s.md", v.parentSlug, suffix),
 		})
 	}
 

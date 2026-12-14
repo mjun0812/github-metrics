@@ -132,8 +132,10 @@ func TestCheckLinks(t *testing.T) {
 		"      [usage](core.md#usage-notes), [`user`](/source/plugins/core/README.md#user),\n"+
 		"      [docs](/docs/plugins/core.md), [up](../../../etc/passwd) and [GitHub](https://github.com).\n")
 	files := map[string]string{
-		"docs/plugins/demo.md": "| <a id=\"two\"></a>`two` |\n",
-		"docs/plugins/core.md": "## Usage notes\n\n| <a id=\"token\"></a>`token` |\n",
+		"assets/plugins/demo/metadata_ja.yml": "description: '[anchor](#translated)'\n",
+		"docs/plugins/demo.ja.md":             "## Translated\n",
+		"docs/plugins/demo.md":                "| <a id=\"two\"></a>`two` |\n",
+		"docs/plugins/core.md":                "## Usage notes\n\n| <a id=\"token\"></a>`token` |\n",
 		"assets/plugins/demo/README.md": "## ⚙️ Options\n\n" +
 			`<a href="#%EF%B8%8F-options">top</a> <a href="metadata.yml">spec</a> ` +
 			`<a href="/README.md#plugins">index</a> <a href="/README.md#-plugins">old index</a> ` +

@@ -1,0 +1,31 @@
+description: |
+  フォロワーやスポンサー、コントリビューターなど、アカウントやリポジトリに関係する人を表示します。
+
+inputs:
+  plugin_people:
+    description: |
+      関係するユーザーの一覧を表示します。
+  plugin_people_limit:
+    description: |
+      種類ごとの表示人数の上限です。`0`を指定すると、1種類につき最大1,000人（100人ずつ10ページ）を取得します。見出しには実際の総人数を表示します。
+  plugin_people_identicons:
+    description: |
+      全員のプロフィール画像を自動生成のアイコンに置き換えます。
+  plugin_people_identicons_hide:
+    description: |
+      自動生成のアイコンを使っている人を非表示にします。
+  plugin_people_size:
+    description: |
+      プロフィール画像の表示サイズです。
+  plugin_people_types:
+    description: |
+      表示するユーザーの種類を選択します。
+  plugin_people_thanks:
+    description: |
+      特に感謝を伝えたいユーザーを指定します。
+  plugin_people_sponsors_custom:
+    description: |
+      GitHub Sponsors以外で支援しているユーザーを追加します。
+  plugin_people_shuffle:
+    description: |
+      表示順をランダムにします。

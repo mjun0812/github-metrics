@@ -1,0 +1,10 @@
+description: |
+  コントリビューションカレンダーを立体的に描き、日ごとの活動量を表示します。
+
+inputs:
+  plugin_isocalendar:
+    description: |
+      立体カレンダーを表示します。
+  plugin_isocalendar_duration:
+    description: |
+      表示期間を半年（`half-year`）または1年（`full-year`）から選びます。

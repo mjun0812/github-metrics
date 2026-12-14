@@ -1,0 +1,10 @@
+description: |
+  最近スターを付けたリポジトリを表示します。
+
+inputs:
+  plugin_stars:
+    description: |
+      最近スターを付けたリポジトリを表示します。
+  plugin_stars_limit:
+    description: |
+      表示するリポジトリ数の上限です。

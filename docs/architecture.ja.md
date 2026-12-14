@@ -1,6 +1,6 @@
 # アーキテクチャ
 
-`github-metrics` は GitHub ユーザー / 組織 / リポジトリの統計を集約し、プロフィールカードを SVG / PNG / JPEG / JSON で出力するツールである。[`lowlighter/metrics`](https://github.com/lowlighter/metrics) の subset を Go に移植したもので、採用範囲は [`scope.md`](scope_ja.md) に定義する。
+`github-metrics` は GitHub ユーザー / 組織 / リポジトリの統計を集約し、プロフィールカードを SVG / PNG / JPEG / JSON で出力するツールである。[`lowlighter/metrics`](https://github.com/lowlighter/metrics) の subset を Go に移植したもので、採用範囲は [`scope.md`](scope.ja.md) に定義する。
 
 ## 目次
 
@@ -19,7 +19,7 @@
 1. `INPUT_<UPPER>` 環境変数 (Action ランナーが `action.yml` の入力から生成) と `INPUTS` JSON
 2. CLI フラグ (`--user` / `--template` / `--plugin key=value` など)
 
-入力の命名体系とフラグ一覧は [`configuration.md`](configuration_ja.md) を参照。パースした入力は `internal/action.Run` に渡され、`engine.Compute` を呼ぶ。
+入力の命名体系とフラグ一覧は [`configuration.md`](configuration.ja.md) を参照。パースした入力は `internal/action.Run` に渡され、`engine.Compute` を呼ぶ。
 
 ## 2. パイプライン
 
@@ -50,7 +50,7 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error)
   - **svg**: 高さは生成時に確定済みのため、そのまま返す (ラスタライザは呼ばない)。
   - **png / jpeg**: 確定済み SVG を `render.Renderer.Resize` (既定は resvg) でラスタライズする。
 
-レンダリングの詳細 (native SVG の高さ確定、resvg、装飾ステージ) は [`rendering.md`](rendering_ja.md) を参照。
+レンダリングの詳細 (native SVG の高さ確定、resvg、装飾ステージ) は [`rendering.md`](rendering.ja.md) を参照。
 
 ## 3. プラグインシステム
 
@@ -75,11 +75,11 @@ type Plugin interface {
 - **`base`**: activity+community / repositories のサマリーパネルを描く opt-in プラグイン。`dataprovider` からのみ読む。
 - `internal/plugins/pluginutil` はプラグインではなく共有ヘルパ。
 
-採用プラグインの一覧と分類は [`scope.md`](scope_ja.md) を参照。
+採用プラグインの一覧と分類は [`scope.md`](scope.ja.md) を参照。
 
 ## 4. テンプレート
 
-登録テンプレートは **`classic`** (user / organization) と **`repository`** (単一リポジトリ) の 2 つのみ。`terminal` / `markdown` テンプレートは不採用 ([`scope.md`](scope_ja.md#31-web-インスタンス-旧-m5))。Markdown 出力は `classic` の出力形式 ([`scope.md` §2.3](scope_ja.md#23-markdown-出力))。
+登録テンプレートは **`classic`** (user / organization) と **`repository`** (単一リポジトリ) の 2 つのみ。`terminal` / `markdown` テンプレートは不採用 ([`scope.md`](scope.ja.md#31-web-インスタンス-旧-m5))。Markdown 出力は `classic` の出力形式 ([`scope.md` §2.3](scope.ja.md#23-markdown-出力))。
 
 ```go
 type Template interface {
@@ -91,7 +91,7 @@ type Template interface {
 }
 ```
 
-`Run` は partial 群を縦に積み上げて 1 枚の SVG 文字列を返す。partial のシグネチャは高さ自己申告付きの `(markup string, height int, err error)` で、詳細は [`rendering.md`](rendering_ja.md#2-partial-と高さの確定) にある。
+`Run` は partial 群を縦に積み上げて 1 枚の SVG 文字列を返す。partial のシグネチャは高さ自己申告付きの `(markup string, height int, err error)` で、詳細は [`rendering.md`](rendering.ja.md#2-partial-と高さの確定) にある。
 
 > `internal/templates/chrome` は **ブラウザとは無関係**の共有パッケージで、カードの枠 (footer / base セクション / CSS ローダ / `chrome_*` セクションゲート) を `classic` と `repository` に提供する。`chrome_*` 入力の「chrome」も UI 用語である。
 

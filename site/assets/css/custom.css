@@ -1,0 +1,168 @@
+:root {
+  --canvas: #fff;
+  --subtle: #f6f8fa;
+  --fg: #1f2328;
+  --muted: #59636e;
+  --border: #d1d9e0;
+  --accent: #0969da;
+  --neutral: #818b981f;
+}
+
+:root.dark {
+  --canvas: #0d1117;
+  --subtle: #151b23;
+  --fg: #f0f6fc;
+  --muted: #9198a1;
+  --border: #3d444d;
+  --accent: #4493f8;
+  --neutral: #656c7633;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--fg);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.hextra-nav-container-blur {
+  background: var(--subtle) !important;
+  border-bottom: 1px solid var(--border);
+  box-shadow: none;
+}
+
+.repo-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  font-size: 14px;
+}
+
+.repo-title span {
+  color: var(--muted);
+}
+
+@media (max-width: 40rem) {
+  .repo-title span {
+    display: none;
+  }
+}
+
+.hextra-search-trigger {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.hextra-sidebar-item a {
+  color: var(--fg);
+  border-radius: 6px;
+}
+
+.hextra-sidebar-item a:hover,
+.hextra-sidebar-active-item {
+  background: var(--neutral);
+}
+
+.hextra-sidebar-active-item {
+  box-shadow: -3px 0 var(--accent);
+}
+
+.content :is(h1, h2, h3, h4) {
+  color: var(--fg);
+  font-weight: 600;
+  letter-spacing: normal;
+  line-height: 1.25;
+  margin: 24px 0 16px;
+}
+
+.content :is(h1, h2) {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--border);
+}
+
+.content h1 {
+  width: 100%;
+  font-size: 2em;
+  margin: 12px 0 0;
+}
+
+.content h2 {
+  font-size: 1.5em;
+}
+
+.content h3 {
+  font-size: 1.25em;
+}
+
+.content :is(p, ul, ol, blockquote, table) {
+  margin-block: 16px;
+  line-height: 1.5;
+}
+
+.content a:not(.hextra-card),
+.hextra-toc a:hover {
+  color: var(--accent);
+}
+
+.content blockquote {
+  color: var(--muted);
+  border-left: 4px solid var(--border);
+  padding-left: 1em;
+  font-style: normal;
+}
+
+.content :is(pre, code) {
+  font-family: ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace;
+}
+
+.content :not(pre) > code {
+  background: var(--neutral);
+  border: 0;
+  padding: 0.2em 0.4em;
+  font-size: 85%;
+}
+
+.content pre {
+  background: var(--subtle);
+  border-radius: 6px;
+}
+
+.content :is(th, td) {
+  padding: 6px 13px;
+  border-color: var(--border);
+}
+
+.content thead {
+  background: var(--canvas);
+}
+
+.content tbody tr:nth-child(even) {
+  background: var(--subtle);
+}
+
+.content img[src^="https://shieldcn.dev/"] {
+  display: inline-block;
+  height: 22px;
+  margin: 0;
+}
+
+.content thead:not(:has(th:not(:empty))) {
+  display: none;
+}
+
+/* Sample SVGs have transparent backgrounds and dark text. */
+.content img[src*="/docs/"] {
+  background: white;
+  border-radius: 6px;
+}
+
+.content a:has(> img) {
+  display: inline-block;
+  text-decoration: none;
+}
+
+.content td img[src*="/docs/"] {
+  min-width: 180px;
+}

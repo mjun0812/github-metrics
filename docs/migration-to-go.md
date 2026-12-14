@@ -153,11 +153,11 @@ in `lowlighter/metrics` falls under this list, migration is not recommended.
 
 ## 4. Input compatibility
 
-- **Supported inputs** (plugin / template / output-related inputs from §2
-  above) are **fully compatible** with `lowlighter/metrics`. Key names, default values,
+- **Supported inputs** (plugin / template / output-related inputs from
+  [Supported features](#2-supported-features)) are **fully compatible** with `lowlighter/metrics`. Key names, default values,
   and types are identical.
 - **Unsupported inputs** (the `plugin_<slug>` gates and associated inputs
-  for plugins covered in §3) are **silently no-ops**. Workflow files work
+  for plugins listed under [Unsupported features](#3-unsupported-features)) are **silently no-ops**. Workflow files work
   without any changes, and only the output of unsupported plugins is not
   generated.
 - Invalid input names or types do **not** cause a hard error, either. As in
@@ -184,10 +184,13 @@ not included. No warning or error occurs.
 
 ### (Optional) Automated first pass with `migrate-from-lowlighter.sh`
 
-The repo ships a helper script that mechanically rewrites `uses:` lines
-for you and, on request, strips `plugin_*` gates for plugins listed in
-§3.3 -- §3.5 above. It is a convenience wrapper for the mechanical parts
-of steps 1 and 2 below; there is no requirement to use it.
+Use `migrate-from-lowlighter.sh` to rewrite the workflow’s `uses:` lines.
+Pass `--strip-unported` to also remove the enable flags and related inputs
+for these unsupported plugins:
+
+- [GitHub data plugins](#33-github-data-plugins-6)
+- [Community extension plugins](#34-community-extension-plugins-3)
+- [Social and external API plugins](#35-social--external-api-plugins-19)
 
 ```bash
 # Preview the changes without touching any file.
@@ -196,14 +199,14 @@ bash scripts/migrate-from-lowlighter.sh --dry-run
 # Rewrite in place. Each modified file gets a <file>.bak backup.
 bash scripts/migrate-from-lowlighter.sh
 
-# Also strip `plugin_*` gates for unported plugins (see §3.3 -- §3.5).
+# Also remove settings for unsupported plugins.
 bash scripts/migrate-from-lowlighter.sh --strip-unported
 ```
 
 By default the script scans `.github/workflows`; pass an explicit file
 or directory to override. See `bash scripts/migrate-from-lowlighter.sh --help`
-for the full option list. The script only rewrites `uses:` lines; the
-`with:` compatibility rules in §4 still apply.
+for the full option list. See [Input compatibility](#4-input-compatibility)
+for how the action handles `with:` inputs.
 
 ### Step 1: Replace the `uses:` line
 
@@ -219,9 +222,8 @@ want to pin to a byte-exact version, use the exact `vX.Y.Z` form
 
 ### Step 2: (Optional) remove unsupported inputs
 
-Removing unsupported `plugin_*` gates from the workflow improves
-readability. This is **not required**, since silently no-op behavior is
-guaranteed per §4.
+Removing unused `plugin_*` settings makes the workflow easier to read.
+This step is optional because the action [ignores unsupported inputs](#4-input-compatibility).
 
 ### Step 3: Re-run
 
@@ -233,7 +235,7 @@ with the same semantics as `lowlighter/metrics`.
 
 - **JSON output**: It has the same shape as `lowlighter/metrics` but is not
   byte-compatible, so `diff old.json new.json` shows only the differences listed in
-  [§1](#1-overview).
+  [Overview](#1-overview).
 - **SVG output**: Equivalence is at the DOM structure level. The version
   string (`github-metrics@vX.Y.Z`) and generation timestamp
   (`Last updated ...`) will differ. To check the structure, format with

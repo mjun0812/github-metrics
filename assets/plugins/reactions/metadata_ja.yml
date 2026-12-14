@@ -1,0 +1,31 @@
+description: |
+  最近のIssue、プルリクエスト、コメントなどに寄せられたリアクションを集計します。
+
+inputs:
+  plugin_reactions:
+    description: |
+      リアクションを表示します。
+  plugin_reactions_limit:
+    description: |
+      Issueとプルリクエストで集計するコメント数の上限です。
+  plugin_reactions_limit_issues:
+    description: |
+      本文を集計するIssueとプルリクエストの件数の上限です。
+  plugin_reactions_limit_discussions:
+    description: |
+      本文を集計するディスカッション数の上限です。
+  plugin_reactions_limit_discussions_comments:
+    description: |
+      ディスカッションで集計するコメント数の上限です。
+  plugin_reactions_days:
+    description: |
+      何日前のコメントまで集計するかを指定します。
+  plugin_reactions_display:
+    description: |
+      リアクションの割合の基準を指定します。
+  plugin_reactions_details:
+    description: |
+      追加で表示する詳細情報を選びます。
+  plugin_reactions_ignored:
+    description: |
+      集計から除外するユーザーを指定します。

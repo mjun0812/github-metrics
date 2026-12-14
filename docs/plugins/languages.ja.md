@@ -17,7 +17,7 @@
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_languages"></a>`plugin_languages` | `languages` プラグインを有効化します。 | `no` | no | boolean |
 | <a id="plugin_languages_ignored"></a>`plugin_languages_ignored` | 集計から除外する言語。 | `` | no | array |
-| <a id="plugin_languages_skipped"></a>`plugin_languages_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md#repositories_skipped) を継承) | `` | no | array |
+| <a id="plugin_languages_skipped"></a>`plugin_languages_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.ja.md#repositories_skipped) を継承) | `` | no | array |
 | <a id="plugin_languages_limit"></a>`plugin_languages_limit` | 表示する言語数の上限。 | `8` | no | number (0–8; 0: 制限なし) |
 | <a id="plugin_languages_threshold"></a>`plugin_languages_threshold` | 表示する割合の下限 (パーセント指定)。 | `0%` | no | string |
 | <a id="plugin_languages_other"></a>`plugin_languages_other` | 不明・除外対象・上限超過の言語を "Other" カテゴリにまとめます。 | `no` | no | boolean |

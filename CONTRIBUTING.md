@@ -232,26 +232,15 @@ updates the README plugins-gallery AUTOGEN block. Human-authored
 zones between `<!-- AUTOGEN_START: ... -->` markers are preserved
 byte-identically across re-runs.
 
-**Japanese translations (`docs/plugins/<slug>_ja.md`)**
+**Japanese translations (`docs/plugins/<slug>.ja.md`)**
 
-`make docs` also emits a Japanese companion page for every plugin
-that ships a translation overlay at
-`assets/plugins/<slug>/metadata_ja.yml`. To add one:
+Every plugin needs a Japanese page. Add the plugin description and a
+description for every input to `assets/plugins/<slug>/metadata_ja.yml`.
+Use `assets/plugins/languages/metadata_ja.yml` as an example. Types,
+defaults, scopes and other machine-readable fields come from `metadata.yml`.
 
-1. Copy the shape of an existing overlay
-   (e.g. `assets/plugins/languages/metadata_ja.yml`). Only translate
-   what needs translating — `description` (the page intro) and the
-   per-input `description` fields. Machine fields (`type`, `default`,
-   `required`, `supports`, `scopes`) always come from the base
-   `metadata.yml` and MUST NOT be duplicated in the overlay.
-2. Run `make docs` — the generator writes
-   `docs/plugins/<slug>_ja.md`, mirroring the English page structure
-   with translated headings.
-
-If no `metadata_ja.yml` exists for a plugin, the JA page is
-intentionally skipped. Half-translated pages (mixed English and
-Japanese prose) are worse than none, so the generator will never
-emit a fallback page filled with English text.
+Run `make docs` to regenerate both pages and the README galleries. Translate
+any hand-written sections in `docs/plugins/<slug>.ja.md` as well.
 
 **Sample SVGs (needs token + docker)**
 
@@ -279,9 +268,11 @@ order (SVGs first so the gallery references valid files).
 make docs-lint
 ```
 
-Reports how many `docs/plugins/*.md` pages still contain
-`<!-- TODO:` placeholders in the human-authored zones. Loose gating —
-always exits 0; intended as a status counter, not a build break.
+The Documentation workflow runs this check with Go, Hugo and Python 3.
+It rejects incomplete translations and stale generated pages or galleries.
+It also builds the site and checks that every guide and plugin page has an
+English and Japanese version, a working language switch and valid local
+links, images and anchors.
 
 **Verification after a regeneration round**
 
@@ -308,6 +299,22 @@ Use this before tagging a release to confirm the generator output is
 reproducible from `metadata.yml` alone (no hand-edited files leaked
 into the gen path).
 
+### Documentation site
+
+Run `bash site/build.sh server` from the repository root after `mise install`.
+Open the URL printed by Hugo. Restart the command after changing the source
+Markdown because the script prepares a copy under `site/content/` at startup.
+Use `bash site/build.sh --minify` for the production build in `site/public/`.
+
+Edit the root READMEs, `docs/*.md`, or the plugin sources described above.
+Pair `name.md` with `name.ja.md` in `docs/`. The script maps the two root
+READMEs to Hugo's home pages and uses each first H1 as the page title.
+Keep Markdown links relative so they work on GitHub too.
+
+The Pages workflow builds pull requests and deploys from `main`. Select
+**GitHub Actions** under **Settings → Pages → Build and deployment** before
+the first deployment.
+
 ## Project layout
 
 ```
@@ -321,12 +328,12 @@ assets/               Embedded plugin / template metadata
 Dockerfile            Production image (multi-stage; bundles resvg)
 scripts/              release-verify.sh and other maintainer helpers
 tests/                Fixtures, golden files, compliance + integration tests
-docs/migration-to-go.md   User-facing migration guide (Japanese)
-docs/architecture.md      Architecture overview (Japanese)
-docs/rendering.md         Rendering pipeline (Japanese)
-docs/configuration.md     Inputs & configuration (Japanese)
-docs/scope.md             Adopted / skipped feature scope (Japanese)
-docs/github-api-data-sources.md  Per-plugin data-source reference (Japanese)
+docs/migration-to-go.md   User-facing migration guide
+docs/architecture.md      Architecture overview
+docs/rendering.md         Rendering pipeline
+docs/configuration.md     Inputs & configuration
+docs/scope.md             Adopted / skipped feature scope
+docs/github-api-data-sources.md  Per-plugin data-source reference
 ```
 
 `internal/` is the standard Go visibility boundary — nothing under it

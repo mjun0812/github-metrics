@@ -1,0 +1,34 @@
+description: |
+  紹介したいリポジトリを選び、説明やスター数とともに一覧で表示します。
+
+inputs:
+  plugin_repositories:
+    description: |
+      リポジトリの一覧を表示します。
+  plugin_repositories_featured:
+    description: |
+      紹介するリポジトリを指定します。所有者を省略すると`user`の値を使います。
+  plugin_repositories_pinned:
+    description: |
+      ピン留めしたリポジトリから表示する件数です。
+  plugin_repositories_starred:
+    description: |
+      スター数が多い順に表示する件数です。
+  plugin_repositories_random:
+    description: |
+      ランダムに選んで表示する件数です。
+  plugin_repositories_order:
+    description: |
+      リポジトリの選び方ごとに表示順を指定します。
+  plugin_repositories_forks:
+    description: |
+      フォークしたリポジトリを含めます。
+  plugin_repositories_batch:
+    description: |
+      自動選択するリポジトリ数の上限です。`plugin_repositories_featured`で指定したものは含みません。
+  plugin_repositories_skipped:
+    description: |
+      明示指定とランダム選択から除外するリポジトリです。ピン留めやスター数による選択には適用しません。
+  plugin_repositories_affiliations:
+    description: |
+      所有者や共同開発者など、対象ユーザーとリポジトリの関係を指定します。
