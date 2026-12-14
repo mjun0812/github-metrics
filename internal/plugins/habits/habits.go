@@ -110,7 +110,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		}
 	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
-		return skipped("plugin disabled"), nil
+		return skipped(plugins.SkipReasonDisabled), nil
 	}
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
 		return skipped(reason), nil

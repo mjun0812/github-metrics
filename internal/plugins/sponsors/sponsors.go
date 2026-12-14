@@ -120,11 +120,20 @@ func (p *sponsorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,
-			SkippedReason: "plugin disabled",
+			SkippedReason: plugins.SkipReasonDisabled,
 			Sponsors:      []Sponsor{},
 		}, nil
 	}
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
+		return &Result{
+			Skipped:       true,
+			SkippedReason: reason,
+			Sponsors:      []Sponsor{},
+		}, nil
+	}
+	// The sponsors query reads the viewer (the token's user), which is
+	// not the rendered account when that is an organization.
+	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
 		return &Result{
 			Skipped:       true,
 			SkippedReason: reason,

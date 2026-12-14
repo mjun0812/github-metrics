@@ -497,7 +497,7 @@ func TestPartial_DefaultDisplayHidesContributionNumbers(t *testing.T) {
 
 // TestRun_PluginDisabled_Skipped covers the gate-off path: without a
 // truthy `plugin_contributors` input, Run must Skip before issuing any
-// REST call in repository mode, and must not log the user-mode WARN.
+// REST call in repository mode, and must not log the user-mode skip.
 func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	t.Parallel()
 	t.Run("repository mode issues no REST call", func(t *testing.T) {

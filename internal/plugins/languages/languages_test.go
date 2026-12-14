@@ -224,8 +224,8 @@ func TestRun_PluginDisabled(t *testing.T) {
 	if !r.Skipped {
 		t.Errorf("Skipped = false, want true; result=%+v", r)
 	}
-	if r.SkippedReason != "plugin_languages not enabled" {
-		t.Errorf("SkippedReason = %q, want %q", r.SkippedReason, "plugin_languages not enabled")
+	if r.SkippedReason != plugins.SkipReasonDisabled {
+		t.Errorf("SkippedReason = %q, want %q", r.SkippedReason, plugins.SkipReasonDisabled)
 	}
 	if len(r.Favorites) != 0 {
 		t.Errorf("Favorites len = %d, want 0", len(r.Favorites))

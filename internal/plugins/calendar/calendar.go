@@ -77,7 +77,7 @@ func (p *calendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,
-			SkippedReason: "plugin disabled",
+			SkippedReason: plugins.SkipReasonDisabled,
 			Years:         []YearCalendar{},
 		}, nil
 	}
@@ -89,10 +89,10 @@ func (p *calendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		}, nil
 	}
 	// Calendars are user-only; an organization has no contribution calendar.
-	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
+	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
 		return &Result{
 			Skipped:       true,
-			SkippedReason: "not applicable to organizations",
+			SkippedReason: reason,
 			Years:         []YearCalendar{},
 		}, nil
 	}

@@ -141,6 +141,15 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 	}
 	chartsType := selectedChartsType(pc.Inputs)
 	worldmapEnabled := isTruthy(pc.Inputs["plugin_stargazers_worldmap"])
+	if !isTruthy(pc.Inputs["plugin_stargazers"]) {
+		return &Result{
+			Skipped:       true,
+			SkippedReason: plugins.SkipReasonDisabled,
+			Mode:          plugins.AggregationMode(pc.Data),
+			List:          []Stargazer{},
+			Charts:        StargazersCharts{Type: chartsType, Series: []ChartPoint{}},
+		}, nil
+	}
 	if r := pc.Data.RepoRef(); r != nil {
 		// M7 repo-mode: surface the totals already populated by
 		// base.FetchRepo. Per-stargazer time-series (Charts.Series)
@@ -159,7 +168,7 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 		List:   []Stargazer{},
 		Charts: StargazersCharts{Type: chartsType, Series: []ChartPoint{}},
 	}
-	if pc.GraphQL == nil || !isTruthy(pc.Inputs["plugin_stargazers"]) {
+	if pc.GraphQL == nil {
 		base.Skipped = true
 		base.SkippedReason = "GraphQL client unavailable"
 		return base, nil

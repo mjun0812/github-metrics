@@ -73,11 +73,15 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	if pc == nil || pc.Data == nil {
 		return nil, nil
 	}
+	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
+		return &Result{Skipped: true, SkippedReason: plugins.SkipReasonDisabled}, nil
+	}
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
 		return &Result{Skipped: true, SkippedReason: reason}, nil
 	}
-	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
-		return &Result{Skipped: true, SkippedReason: "plugin disabled"}, nil
+	// The reactions query reads user(login:), which organizations lack.
+	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
+		return &Result{Skipped: true, SkippedReason: reason}, nil
 	}
 	if pc.GraphQL == nil {
 		return &Result{Skipped: true, SkippedReason: "GraphQL client unavailable"}, nil

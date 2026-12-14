@@ -575,7 +575,7 @@ func (p *achievementsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,
-			SkippedReason: "plugin disabled",
+			SkippedReason: plugins.SkipReasonDisabled,
 			Display:       in.display,
 			List:          []Achievement{},
 			Ranks:         map[string]string{},

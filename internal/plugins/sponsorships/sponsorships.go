@@ -86,12 +86,14 @@ func (p *sponsorshipsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	}
 	sections := readSections(pc.Inputs)
 	base := &Result{Active: []Sponsored{}, Sections: sections}
+	if !pluginutil.Truthy(pc.Inputs["plugin_sponsorships"]) {
+		base.Skipped = true
+		base.SkippedReason = plugins.SkipReasonDisabled
+		return base, nil
+	}
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
 		base.Skipped = true
 		base.SkippedReason = reason
-		return base, nil
-	}
-	if !pluginutil.Truthy(pc.Inputs["plugin_sponsorships"]) {
 		return base, nil
 	}
 	// When the "amount" section is requested we surface the heart image

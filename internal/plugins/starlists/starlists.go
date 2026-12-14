@@ -116,6 +116,17 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	}
 	in := parseInputs(pc.Inputs)
 
+	// Gate on the user-facing `plugin_starlists` input so the plugin
+	// stays silent (no Data.Errors entries) when never requested.
+	if !pluginutil.Truthy(pc.Inputs["plugin_starlists"]) {
+		return &Result{
+			Skipped:       true,
+			SkippedReason: plugins.SkipReasonDisabled,
+			List:          []Starlist{},
+			Languages:     in.languages,
+		}, nil
+	}
+
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
 		return &Result{
 			Skipped:       true,
@@ -125,12 +136,11 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 		}, nil
 	}
 
-	// Gate on the user-facing `plugin_starlists` input so the plugin
-	// stays silent (no Data.Errors entries) when never requested.
-	if !pluginutil.Truthy(pc.Inputs["plugin_starlists"]) {
+	// Star lists belong to users; organizations have none.
+	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
 		return &Result{
 			Skipped:       true,
-			SkippedReason: "plugin_starlists not enabled",
+			SkippedReason: reason,
 			List:          []Starlist{},
 			Languages:     in.languages,
 		}, nil

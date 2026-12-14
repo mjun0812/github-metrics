@@ -24,8 +24,8 @@ func run(t *testing.T, inputs map[string]any) *sponsorships.Result {
 func TestRun_DefaultEmpty(t *testing.T) {
 	t.Parallel()
 	r := run(t, nil)
-	if r.Skipped {
-		t.Errorf("MVP should return empty non-Skipped Result")
+	if !r.Skipped || r.SkippedReason != plugins.SkipReasonDisabled {
+		t.Errorf("Skipped = %v, SkippedReason = %q; want true, %q", r.Skipped, r.SkippedReason, plugins.SkipReasonDisabled)
 	}
 	if r.Active == nil || len(r.Active) != 0 {
 		t.Errorf("Active should be a non-nil empty slice; got %#v", r.Active)

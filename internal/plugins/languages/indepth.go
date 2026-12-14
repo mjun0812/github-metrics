@@ -136,7 +136,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	if !pluginutil.Truthy(pc.Inputs["plugin_languages"]) {
 		return &IndepthResult{
 			Skipped:       true,
-			SkippedReason: "plugin_languages not enabled",
+			SkippedReason: plugins.SkipReasonDisabled,
 			Repositories:  map[string]LanguageBytes{},
 			Total:         LanguageBytes{Bytes: map[string]int64{}, Lines: map[string]int64{}},
 			Analyzed:      []string{},

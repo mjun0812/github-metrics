@@ -65,13 +65,17 @@ func (p *starsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, 
 	if pc == nil || pc.Data == nil {
 		return nil, nil
 	}
-	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
-		return &Result{Skipped: true, SkippedReason: reason, List: []StarredRepo{}}, nil
-	}
 	// Per the contract a plugin runs only when plugin_<name> is truthy.
 	// Engine glue does not gate today, so each plugin self-gates.
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
-		return &Result{Skipped: true, SkippedReason: "plugin disabled", List: []StarredRepo{}}, nil
+		return &Result{Skipped: true, SkippedReason: plugins.SkipReasonDisabled, List: []StarredRepo{}}, nil
+	}
+	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
+		return &Result{Skipped: true, SkippedReason: reason, List: []StarredRepo{}}, nil
+	}
+	// Organizations cannot star repositories.
+	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
+		return &Result{Skipped: true, SkippedReason: reason, List: []StarredRepo{}}, nil
 	}
 	if pc.GraphQL == nil {
 		return &Result{Skipped: true, SkippedReason: "GraphQL client unavailable", List: []StarredRepo{}}, nil
