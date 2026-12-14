@@ -152,9 +152,9 @@
 
 ## 4. 入力互換性
 
-- **サポート対象 input** (上表 §2 の plugin / template / output 関連入力)
+- **サポート対象 input** ([サポート対象機能](#2-サポート対象機能)の plugin / template / output 関連入力)
   は `lowlighter/metrics` と **完全互換** である。key 名 / 既定値 / 型は同一。
-- **未対応 input** (§3 に該当する plugin の `plugin_<slug>` ゲートおよび
+- **未対応 input** ([未対応機能一覧](#3-未対応機能一覧)のプラグインの `plugin_<slug>` ゲートおよび
   付帯入力) は **silently no-op** である。ワークフローファイルは変更不要
   のままで動作し、未対応 plugin の出力だけが生成されない。
 - 不正な input 名や型でも **ハードエラーにしない**。`lowlighter/metrics` と同じく
@@ -181,10 +181,12 @@
 
 ### (任意) `migrate-from-lowlighter.sh` による自動化
 
-本リポジトリには、`uses:` 行の書き換えと (オプションで) §3.3 --
-§3.5 に挙げた未対応 plugin の `plugin_*` gate の除去を機械的に
-行うヘルパースクリプトが同梱されている。以下の Step 1 / Step 2
-のうち機械的な部分を代行する便利ラッパーであり、使用は必須ではない。
+`migrate-from-lowlighter.sh`を使うと、ワークフローの`uses:`行を自動で書き換えられる。
+`--strip-unported`を指定すると、次の未対応プラグインの有効化設定と関連する入力も削除できる。
+
+- [GitHubデータ系プラグイン](#33-github-data-系-plugin-6)
+- [コミュニティ拡張プラグイン](#34-community-拡張-plugin-3)
+- [ソーシャル・外部API系プラグイン](#35-ソーシャル--外部-api-系-plugin-19)
 
 ```bash
 # 変更内容を差分プレビューする (ファイルは書き換えない)。
@@ -193,15 +195,14 @@ bash scripts/migrate-from-lowlighter.sh --dry-run
 # 実際に書き換える。変更されたファイルごとに <file>.bak が作られる。
 bash scripts/migrate-from-lowlighter.sh
 
-# 未対応 plugin (§3.3 -- §3.5) の `plugin_*` gate も削除する。
+# 未対応プラグインの設定も削除する。
 bash scripts/migrate-from-lowlighter.sh --strip-unported
 ```
 
 デフォルトでは `.github/workflows` を走査する。明示的にファイル
 またはディレクトリを渡して対象を上書きできる。全オプションは
-`bash scripts/migrate-from-lowlighter.sh --help` を参照。書き換え
-対象は `uses:` 行のみで、`with:` の互換性ルール (§4) はそのまま
-適用される。
+`bash scripts/migrate-from-lowlighter.sh --help` を参照。
+`with:`の扱いは[入力互換性](#4-入力互換性)を参照。
 
 ### Step 1: `uses:` 行を差し替え
 
@@ -216,9 +217,8 @@ minor / patch リリースが出ても workflow の変更不要)。バイト単�
 
 ### Step 2: (任意) 未対応 input を削除
 
-未対応の `plugin_*` ゲートを workflow から削除すると可読性が
-向上する。**必須ではない** (§4 の silently no-op が
-保証されているため)。
+[未対応の入力は無視される](#4-入力互換性)ため、削除は任意である。
+不要な`plugin_*`設定を削除すると、ワークフローが読みやすくなる。
 
 ### Step 3: 再実行
 
@@ -229,7 +229,7 @@ scheduled run を待つ。`output_action: commit` 等の出力ア
 ### Step 4: 出力検証
 
 - **JSON 出力**: `lowlighter/metrics` と同じ構造だがバイト互換ではないため、
-  `diff old.json new.json` には [§1](#1-概要) に挙げた差分だけが出る。
+  `diff old.json new.json` には[概要](#1-概要)に挙げた差分だけが出る。
 - **SVG 出力**: DOM 構造単位での同等性。バージョン文字列
   (`github-metrics@vX.Y.Z`) や生成時刻 (`Last updated ...`)
   は差分が出る。構造を確認するには `xmllint --format` で
