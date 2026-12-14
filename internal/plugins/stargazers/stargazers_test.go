@@ -830,3 +830,47 @@ func TestRun_HiddenRepositoryErrorHidesID(t *testing.T) {
 		}
 	}
 }
+
+// TestRun_DisabledSkipsInEveryMode asserts the plugin_stargazers input
+// gates both modes, as upstream returns before any work when
+// q.stargazers is off: repository mode used to return its stub result
+// unskipped, and user mode reported the GraphQL client unavailable.
+func TestRun_DisabledSkipsInEveryMode(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name     string
+		repo     bool
+		enabled  bool
+		skipped  bool
+		wantMode string
+	}{
+		{name: "repository disabled", repo: true, skipped: true, wantMode: plugins.ModeRepo},
+		{name: "repository enabled", repo: true, enabled: true, wantMode: plugins.ModeRepo},
+		{name: "user disabled", skipped: true, wantMode: plugins.ModeUser},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			data := plugins.NewData()
+			if tc.repo {
+				data.SetRepo(&plugins.Repo{})
+			}
+			pc := mocks.NewPluginContext(t,
+				mocks.WithGraphQL(mocks.NewGraphQLMux(t)),
+				mocks.WithData(data),
+				mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": tc.enabled}),
+			)
+			out, err := stargazers.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			r := out.(*stargazers.Result)
+			if r.Skipped != tc.skipped || r.Mode != tc.wantMode {
+				t.Fatalf("Skipped=%v Mode=%q, want Skipped=%v Mode=%q", r.Skipped, r.Mode, tc.skipped, tc.wantMode)
+			}
+			if tc.skipped && r.SkippedReason != plugins.SkipReasonDisabled {
+				t.Errorf("SkippedReason = %q, want %q", r.SkippedReason, plugins.SkipReasonDisabled)
+			}
+		})
+	}
+}

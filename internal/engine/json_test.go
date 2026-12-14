@@ -82,6 +82,54 @@ func TestMarshal_TopLevelShape(t *testing.T) {
 	}
 }
 
+// TestMarshal_OmitEmpty asserts struct fields tagged omitempty are left
+// out when empty, as encoding/json leaves them out, while untagged and
+// non-empty fields stay, and a struct field is never empty.
+func TestMarshal_OmitEmpty(t *testing.T) {
+	t.Parallel()
+
+	type inner struct {
+		Value int `json:"value"`
+	}
+	type result struct {
+		EmptyString string         `json:"emptyString,omitempty"`
+		EmptySlice  []string       `json:"emptySlice,omitempty"`
+		EmptyMap    map[string]int `json:"emptyMap,omitempty"`
+		NilPointer  *inner         `json:"nilPointer,omitempty"`
+		False       bool           `json:"false,omitempty"`
+		Zero        int            `json:"zero,omitempty"`
+		ZeroStruct  inner          `json:"zeroStruct,omitempty"`
+		Kept        string         `json:"kept,omitempty"`
+		Untagged    int
+		Unnamed     int    `json:",omitempty"`
+		Plain       string `json:"plain"`
+	}
+	data := plugins.NewData()
+	data.Plugins["sample"] = &result{EmptySlice: []string{}, EmptyMap: map[string]int{}, Kept: "x"}
+
+	body, err := engine.Marshal(data)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	var got struct {
+		Plugins map[string]map[string]any `json:"plugins"`
+	}
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	sample := got.Plugins["sample"]
+	for _, key := range []string{"emptyString", "emptySlice", "emptyMap", "nilPointer", "false", "zero", "unnamed", ""} {
+		if value, ok := sample[key]; ok {
+			t.Errorf("empty omitempty field %q = %v, want it left out", key, value)
+		}
+	}
+	for _, key := range []string{"zeroStruct", "kept", "untagged", "plain"} {
+		if _, ok := sample[key]; !ok {
+			t.Errorf("field %q missing from %v", key, sample)
+		}
+	}
+}
+
 func TestMarshal_TimezoneError(t *testing.T) {
 	t.Parallel()
 
