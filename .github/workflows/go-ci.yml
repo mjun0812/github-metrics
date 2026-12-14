@@ -13,14 +13,14 @@ permissions:
 # runs through jdx/mise-action (`install_args`), at the versions pinned
 # there.
 #
-# Job placement: every Linux/x86 job (test / vet / lint / format / vuln /
-# test-race / test-resvg / test-heavy / compliance) runs on the
-# GitHub-hosted `ubuntu-latest` runner. Self-hosted runners must not be
-# used from a `pull_request`-triggered workflow on a public repository
-# — untrusted PR code would execute inside the maintainer's home
-# environment. Only smoke-macos stays on a GitHub-hosted macos-latest
-# runner (the sole Darwin capacity) — it is temporarily commented out
-# below to conserve Actions minutes.
+# Job placement: every Linux/x86 job (test / vet / lint / format /
+# editorconfig / vuln / test-race / test-resvg / test-heavy /
+# compliance) runs on the GitHub-hosted `ubuntu-latest` runner.
+# Self-hosted runners must not be used from a `pull_request`-triggered
+# workflow on a public repository — untrusted PR code would execute
+# inside the maintainer's home environment. Only smoke-macos stays on a
+# GitHub-hosted macos-latest runner (the sole Darwin capacity) — it is
+# temporarily commented out below to conserve Actions minutes.
 jobs:
   test:
     name: test
@@ -69,6 +69,21 @@ jobs:
         # Exclusions (generated files, upstream assets, fixtures) live in
         # .oxfmtrc.json.
         run: oxfmt --check
+
+  editorconfig:
+    name: editorconfig
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: editorconfig-checker
+      - name: editorconfig-checker
+        # Checks every file against .editorconfig, which unsets every rule
+        # for binary files and docs/original_examples. -ignore-defaults
+        # drops the checker's built-in exclude list, which would otherwise
+        # skip every .svg (the rendered cards and goldens) and go.mod/go.sum.
+        run: editorconfig-checker -ignore-defaults
 
   vuln:
     name: vuln

@@ -5,8 +5,6 @@ import (
 	"errors"
 	"flag"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,28 +19,12 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/testutil/eventfeed"
+	"github.com/mjun0812/github-metrics/internal/testutil/golden"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
-var updateGolden = flag.Bool("update", false, "update golden files")
-
-func repoRoot(t *testing.T) string {
-	t.Helper()
-	cwd, _ := os.Getwd()
-	dir := cwd
-	for i := 0; i < 8; i++ {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-		dir = parent
-	}
-	t.Fatalf("repo root not found")
-	return ""
-}
+// The -update flag is read by golden.Compare via flag.Lookup.
+var _ = flag.Bool("update", false, "update golden files")
 
 func newREST(t *testing.T, body string) *githubapi.REST {
 	t.Helper()
@@ -307,23 +289,7 @@ func renderPartial(t *testing.T, r *habits.Result) string {
 
 func assertPartialGolden(t *testing.T, name, got string) {
 	t.Helper()
-	gp := filepath.Join(repoRoot(t), "tests", "golden", "classic", "m4", name)
-	if *updateGolden {
-		if werr := os.MkdirAll(filepath.Dir(gp), 0o755); werr != nil {
-			t.Fatalf("MkdirAll: %v", werr)
-		}
-		if werr := os.WriteFile(gp, []byte(got), 0o644); werr != nil {
-			t.Fatalf("WriteFile: %v", werr)
-		}
-		return
-	}
-	want, err := os.ReadFile(gp)
-	if err != nil {
-		t.Fatalf("ReadFile %s: %v (run with -update)", gp, err)
-	}
-	if string(want) != got {
-		t.Fatalf("golden mismatch\nwant:\n%s\n\ngot:\n%s", string(want), got)
-	}
+	golden.Compare(t, []byte(got), "classic/m4/"+name)
 }
 
 func TestPartial_Habits_FactsOnly_Golden(t *testing.T) {

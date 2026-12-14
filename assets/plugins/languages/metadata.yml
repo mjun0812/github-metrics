@@ -152,7 +152,7 @@ inputs:
 
   plugin_languages_analysis_timeout_repositories:
     description: |
-       Indepth mode - Analysis timeout (repositories)
+      Indepth mode - Analysis timeout (repositories)
     type: number
     default: 7.5
     min: 0

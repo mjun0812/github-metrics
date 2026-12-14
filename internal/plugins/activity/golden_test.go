@@ -3,8 +3,6 @@ package activity_test
 import (
 	"context"
 	"flag"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -13,30 +11,11 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/activity"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/testutil/golden"
 )
 
-var updateGolden = flag.Bool("update", false, "update golden files in tests/golden/...")
-
-func repoRoot(t *testing.T) string {
-	t.Helper()
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Getwd: %v", err)
-	}
-	dir := cwd
-	for i := 0; i < 8; i++ {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-		dir = parent
-	}
-	t.Fatalf("could not find repo root from %s", cwd)
-	return ""
-}
+// The -update flag is read by golden.Compare via flag.Lookup.
+var _ = flag.Bool("update", false, "update golden files in tests/golden/...")
 
 func fixedResult() *activity.Result {
 	when := time.Date(2026, 5, 15, 12, 0, 0, 0, time.UTC)
@@ -154,23 +133,7 @@ func TestPartial_Activity_Golden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
-	gp := filepath.Join(repoRoot(t), "tests", "golden", "classic", "m4", "activity.svg")
-	if *updateGolden {
-		if werr := os.MkdirAll(filepath.Dir(gp), 0o755); werr != nil {
-			t.Fatalf("MkdirAll: %v", err)
-		}
-		if werr := os.WriteFile(gp, []byte(got), 0o644); werr != nil {
-			t.Fatalf("WriteFile: %v", err)
-		}
-		return
-	}
-	want, err := os.ReadFile(gp)
-	if err != nil {
-		t.Fatalf("ReadFile %s: %v (run with -update)", gp, err)
-	}
-	if string(want) != got {
-		t.Fatalf("golden mismatch\nwant:\n%s\n\ngot:\n%s", string(want), got)
-	}
+	golden.Compare(t, []byte(got), "classic/m4/activity.svg")
 }
 
 // TestPartial_DateUsesConfiguredTimezone checks that event dates render

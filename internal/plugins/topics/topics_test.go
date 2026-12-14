@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -13,9 +11,11 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/topics"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/testutil/golden"
 )
 
-var updateGolden = flag.Bool("update", false, "update golden files in tests/golden/...")
+// The -update flag is read by golden.Compare via flag.Lookup.
+var _ = flag.Bool("update", false, "update golden files in tests/golden/...")
 
 // fakeNavigator returns a canned topic list, optionally with an error.
 // It records the last fetched URL so tests can assert the sort mapping.
@@ -266,50 +266,7 @@ func TestPartial_Topics_Golden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
-	gp := goldenPath(t, "classic", "m4", "topics.svg")
-	if *updateGolden {
-		if werr := os.MkdirAll(filepath.Dir(gp), 0o755); werr != nil {
-			t.Fatalf("MkdirAll: %v", werr)
-		}
-		if werr := os.WriteFile(gp, []byte(got), 0o644); werr != nil {
-			t.Fatalf("WriteFile: %v", werr)
-		}
-		return
-	}
-	want, err := os.ReadFile(gp)
-	if err != nil {
-		t.Fatalf("ReadFile %s: %v (run with -update)", gp, err)
-	}
-	if string(want) != got {
-		t.Fatalf("golden mismatch\nwant:\n%s\n\ngot:\n%s", string(want), got)
-	}
-}
-
-func goldenPath(t *testing.T, parts ...string) string {
-	t.Helper()
-	root := repoRoot(t)
-	return filepath.Join(append([]string{root, "tests", "golden"}, parts...)...)
-}
-
-func repoRoot(t *testing.T) string {
-	t.Helper()
-	cwd, err := os.Getwd()
-	if err != nil {
-		t.Fatalf("Getwd: %v", err)
-	}
-	dir := cwd
-	for i := 0; i < 8; i++ {
-		if _, statErr := os.Stat(filepath.Join(dir, "go.mod")); statErr == nil {
-			return dir
-		}
-		parent := filepath.Dir(dir)
-		if parent == dir {
-			break
-		}
-		dir = parent
-	}
-	t.Fatalf("could not find repo root from %s", cwd)
-	return ""
+	golden.Compare(t, []byte(got), "classic/m4/topics.svg")
 }
 
 // TestRun_EscapesLoginInPageURL verifies a login holding URL

@@ -12,6 +12,8 @@ golangci-lint = "2.12.2"
 gofumpt = "0.12.0"
 "go:golang.org/x/vuln/cmd/govulncheck" = "1.1.4"
 lefthook = "2.3.2"
+# Checks every file against .editorconfig (final newline today).
+editorconfig-checker = "4.0.2"
 # The registry short name `oxfmt` resolves to the npm package, which would
 # pull Node into the toolchain; the aqua backend installs the native binary.
 "aqua:oxc-project/oxc/oxfmt" = "0.82.0"
