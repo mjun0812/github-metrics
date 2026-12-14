@@ -79,7 +79,7 @@ type Plugin interface {
 
 ## 4. テンプレート
 
-登録テンプレートは **`classic`** (user / organization) と **`repository`** (単一リポジトリ) の 2 つのみ。`terminal` / `markdown` は不採用 ([`scope.md`](scope_ja.md#31-web-インスタンス-旧-m5))。
+登録テンプレートは **`classic`** (user / organization) と **`repository`** (単一リポジトリ) の 2 つのみ。`terminal` / `markdown` テンプレートは不採用 ([`scope.md`](scope_ja.md#31-web-インスタンス-旧-m5))。Markdown 出力は `classic` の出力形式 ([`scope.md` §2.3](scope_ja.md#23-markdown-出力))。
 
 ```go
 type Template interface {

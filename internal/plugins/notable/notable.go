@@ -86,6 +86,17 @@ type NotableContrib struct {
 	Pulls      int     `json:"pulls,omitempty"`
 	Maintainer bool    `json:"maintainer,omitempty"`
 	Percentage float64 `json:"percentage,omitempty"`
+
+	// repos lists the public repositories the entry aggregates, in
+	// fetch (stargazers) order, for the markdown output's links. It is
+	// left out of the JSON output, which mirrors upstream.
+	repos []repoRef
+}
+
+// repoRef is one public repository behind a notable entry.
+type repoRef struct {
+	nameWithOwner string
+	stars         int
 }
 
 // notableRepoNode is the generated GraphQL node type for one
@@ -245,6 +256,7 @@ func collectNotable(
 			key = node.NameWithOwner
 		}
 		if existing, ok := byKey[key]; ok {
+			existing.repos = appendPublicRepo(existing.repos, node)
 			if indepth {
 				existing.Commits += notableCommitCount(node.DefaultBranchRef)
 				existing.Issues += issueCount(node)
@@ -269,6 +281,7 @@ func collectNotable(
 			Description:    desc,
 			StargazerCount: node.StargazerCount,
 			ForkCount:      node.ForkCount,
+			repos:          appendPublicRepo(nil, node),
 		}
 		if indepth {
 			contrib.Commits = notableCommitCount(node.DefaultBranchRef)
@@ -290,6 +303,15 @@ func collectNotable(
 		out = out[:limit]
 	}
 	return out
+}
+
+// appendPublicRepo appends node to repos unless it is private, so the
+// markdown output never names a private repository.
+func appendPublicRepo(repos []repoRef, node *notableRepoNode) []repoRef {
+	if node.IsPrivate {
+		return repos
+	}
+	return append(repos, repoRef{nameWithOwner: node.NameWithOwner, stars: node.StargazerCount})
 }
 
 // sortIndepth mirrors upstream's indepth ordering: maintainers first,

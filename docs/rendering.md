@@ -1,6 +1,6 @@
 # Rendering
 
-Output comes in 4 formats: **SVG / PNG / JPEG / JSON**. Since v4.0.0 (#409), rendering is completely browser-free, with no runtime dependency on Chromium / chromedp. The SVG's height is finalized on the Go side, and only rasterization (PNG / JPEG) is delegated to the external `resvg` binary.
+Output comes in 5 formats: **SVG / PNG / JPEG / JSON / Markdown**. Since v4.0.0 (#409), rendering is completely browser-free, with no runtime dependency on Chromium / chromedp. The SVG's height is finalized on the Go side, and only rasterization (PNG / JPEG) is delegated to the external `resvg` binary.
 
 ## Table of Contents
 
@@ -10,7 +10,8 @@ Output comes in 4 formats: **SVG / PNG / JPEG / JSON**. Since v4.0.0 (#409), ren
 - [4. resvg rasterization](#4-resvg-rasterization)
 - [5. padding](#5-padding)
 - [6. JSON output](#6-json-output)
-- [7. SVG hash (data-changed detection)](#7-svg-hash-data-changed-detection)
+- [7. Markdown output](#7-markdown-output)
+- [8. SVG hash (data-changed detection)](#8-svg-hash-data-changed-detection)
 
 ---
 
@@ -19,6 +20,7 @@ Output comes in 4 formats: **SVG / PNG / JPEG / JSON**. Since v4.0.0 (#409), ren
 After plugin execution, `engine.Compute` outputs according to `format` via `dispatchOutput` in `engine/dispatch.go`.
 
 - **json**: Serializes `data` with `MarshalWithProvider` ([SS6](#6-json-output)).
+- **markdown**: The template's `RunMarkdown` ([SS7](#7-markdown-output)).
 - **svg / png / jpeg**:
   1. `template.Run(ctx, pc)` stacks the partials vertically and generates a single SVG string ([SS2](#2-partials-and-height-finalization)).
   2. It passes through the decoration stages of `render.Apply` in order (octicon substitution -> image inlining -> optional CSS purge / XML formatting) ([SS3](#3-decoration-pipeline-renderapply)).
@@ -83,7 +85,18 @@ Prebuilt resvg binaries are bundled in the Docker image. Local testing uses `mak
 
 Serializes and returns `data` (MIME `application/json`). The JSON keys of plugin results are fixed via each plugin's struct tags to match `lowlighter/metrics` (`data.plugins.<name>`).
 
-## 7. SVG hash (data-changed detection)
+## 7. Markdown output
+
+`config_output: markdown` (classic template only; [`scope.md` §2.3](scope.md#23-markdown-output)) writes GitHub-flavored markdown whose links stay clickable in a README. It needs no rasterizer.
+
+- `classic` implements `templates.MarkdownTemplate`. `RunMarkdown` walks the enabled plugins in `partials.PluginPartialOrder`; the chrome sections have no markdown form.
+- A plugin registers a markdown partial with `markdown.Register` (`internal/markdown`) from its `init()`. `notable` (`internal/plugins/notable/markdown.go`) is one: a table with a row per entry, each public repository linked to the rendered user's commits (`/commits?author=`), pull requests and issues in it. `repositories` (`internal/plugins/repositories/markdown.go`) lists the repositories its SVG card shows (`cardRepositories`), with links to each one's stargazers, forks, issues and pull requests; hidden private repositories are left out.
+- Any other plugin is embedded as `<img src="<dir>/<slug>.svg" width="480">`. Only per-plugin mode has those SVGs: `engine.ComputeMarkdownBundle` renders them as `ComputePerPlugin` does, then the markdown from the same data, with `<dir>` the path from the markdown file to `output_dir`. In combined mode (`engine.Compute`) such plugins are left out with a warning.
+- Partials emit only HTML that GitHub's sanitizer keeps (`<a>`, `<img>`, `<table>`, `<sub>`, `<b>`, `<br>`). Text goes through `markdown.Escape`; URLs are built with `markdown.GitHubURL` / `WithQuery`. Avatars stay remote URLs, which GitHub proxies: `data:` URIs are stripped.
+- Each section is bracketed by `<!-- github-metrics:<slug>:start -->` / `:end` markers. With the `markdown` input's template file, `markdown.Assemble` fills that file's single markers or pairs, and `all` stands for every section; the output can be the next run's template, so `markdown` and `filename` may name the same file.
+- An explicit `filename` keeps per-plugin mode for markdown output: it names the markdown file, relative to the working directory, while the SVGs still go to `output_dir`.
+
+## 8. SVG hash (data-changed detection)
 
 Used to determine commit eligibility for `output_condition=data-changed` (`internal/render/svg_hash.go`, `Hash`).
 

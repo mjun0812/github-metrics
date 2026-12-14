@@ -34,13 +34,15 @@ type Invocation struct {
 	Token             config.Token
 	Template          string
 	Login             string
-	Format            string // "svg" / "png" / "jpeg" / "json"
+	Format            string // "svg" / "png" / "jpeg" / "json" / "markdown"
 	Dryrun            bool
 	OutputAction      string
 	OutputCondition   string
 	OutputFilename    string
 	OutputDir         string
-	PerPlugin         bool // true when in per-plugin SVG output mode
+	PerPlugin         bool   // true when in per-plugin SVG output mode
+	MarkdownPath      string // per-plugin markdown mode: where the markdown file is written
+	MarkdownTemplate  string // text of the `markdown` template file; empty renders the default document
 	UseMockedData     bool
 	NoticeReleases    bool
 	RepoOwner         string
@@ -137,6 +139,13 @@ func runWith(ctx context.Context, opts runOptions) error {
 	inv, ierr := newInvocation(inputs, env, opts.OutputDir)
 	if ierr != nil {
 		return ierr
+	}
+	if inv.Format == "markdown" {
+		tmpl, terr := loadMarkdownTemplate(inputs, opts.WorkingDir)
+		if terr != nil {
+			return terr
+		}
+		inv.MarkdownTemplate = tmpl
 	}
 
 	// 4b. Source attribution for the GITHUB_TOKEN fallback path.
@@ -259,6 +268,8 @@ func runWith(ctx context.Context, opts runOptions) error {
 			Format:   inv.Format,
 			Inputs:   inv.Inputs,
 			Die:      errorsFatal,
+
+			MarkdownTemplate: inv.MarkdownTemplate,
 		}, deps)
 		return computeErr
 	})
@@ -519,24 +530,41 @@ func logResolvedSources(sources map[string]string) {
 	slog.Debug("inputs resolved", attrs...)
 }
 
-// runPerPluginDispatch runs ComputePerPlugin under inv.RetryPolicy, as the
-// combined path does for Compute, and writes one SVG file per
-// plugin into inv.OutputDir (none under dryrun). Plugin-local failures (PerPluginResult.Error != nil)
+// runPerPluginDispatch runs ComputePerPlugin (ComputeMarkdownBundle for
+// markdown output) under inv.RetryPolicy, as the combined path does for
+// Compute, and writes one SVG file per plugin into inv.OutputDir, plus
+// the markdown file at inv.MarkdownPath (none under dryrun). Plugin-local failures (PerPluginResult.Error != nil)
 // log a warning and skip that plugin's file but do not abort the others.
 func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps, errorsFatal bool) error {
+	req := engine.Request{
+		Login:    inv.Login,
+		Repo:     stringInput(inv.Inputs, "repo", ""),
+		Account:  accountForTemplate(inv.Template),
+		Template: inv.Template,
+		Format:   inv.Format,
+		Inputs:   inv.Inputs,
+		Die:      errorsFatal,
+
+		MarkdownTemplate: inv.MarkdownTemplate,
+	}
 	var results []*engine.PerPluginResult
+	var markdownDoc []byte
 	var pluginErrs []error
 	err := inv.RetryPolicy.Do(ctx, func() error {
 		var computeErr error
-		results, pluginErrs, computeErr = engine.ComputePerPlugin(ctx, engine.Request{
-			Login:    inv.Login,
-			Repo:     stringInput(inv.Inputs, "repo", ""),
-			Account:  accountForTemplate(inv.Template),
-			Template: inv.Template,
-			Format:   inv.Format,
-			Inputs:   inv.Inputs,
-			Die:      errorsFatal,
-		}, deps)
+		if inv.Format != "markdown" {
+			results, pluginErrs, computeErr = engine.ComputePerPlugin(ctx, req, deps)
+			return computeErr
+		}
+		svgDir, dirErr := markdownSVGDir(inv.MarkdownPath, inv.OutputDir)
+		if dirErr != nil {
+			return dirErr
+		}
+		var bundle *engine.MarkdownBundle
+		bundle, pluginErrs, computeErr = engine.ComputeMarkdownBundle(ctx, req, deps, svgDir)
+		if bundle != nil {
+			results, markdownDoc = bundle.SVGs, bundle.Markdown
+		}
 		return computeErr
 	})
 	if err != nil {
@@ -551,34 +579,54 @@ func runPerPluginDispatch(ctx context.Context, inv *Invocation, deps engine.Deps
 	}
 
 	for _, pr := range results {
-		if pr.Error != nil {
-			slog.Warn("per-plugin render failed; skipping file",
-				"plugin", pr.Plugin, "err", pr.Error)
-			continue
+		writePerPluginSVG(inv, pr)
+	}
+	if markdownDoc != nil && !inv.Dryrun {
+		writer, closeFn, oerr := ResolveOutputWriter(inv.MarkdownPath, inv.Format)
+		if oerr != nil {
+			return fmt.Errorf("action: write markdown: %w", oerr)
 		}
-		if len(pr.Output) == 0 {
-			slog.Warn("per-plugin render produced empty output; skipping file",
-				"plugin", pr.Plugin)
-			continue
+		_, werr := writer.Write(markdownDoc)
+		if cerr := closeFn(); werr == nil {
+			werr = cerr
 		}
-		// Defense in depth: refuse to write a per-plugin file whose slug
-		// could escape OutputDir. Plugin slugs coming from the in-process
-		// registry are already safe; this guards against any future caller
-		// that supplies a slug from an untrusted source.
-		if !isValidPluginSlug(pr.Plugin) {
-			slog.Warn("per-plugin slug rejected as unsafe; skipping file",
-				"plugin", pr.Plugin)
-			continue
-		}
-		if inv.Dryrun {
-			continue
-		}
-		path := filepath.Join(inv.OutputDir, pr.Plugin+".svg")
-		if werr := os.WriteFile(path, pr.Output, 0o600); werr != nil {
-			slog.Warn("per-plugin write failed", "plugin", pr.Plugin, "path", path, "err", werr)
+		if werr != nil {
+			return fmt.Errorf("action: write markdown %s: %w", inv.MarkdownPath, werr)
 		}
 	}
 	return nil
+}
+
+// writePerPluginSVG writes one per-plugin SVG into inv.OutputDir (none
+// under dryrun). A plugin-local failure (pr.Error != nil) or an empty
+// render logs a warning and skips the file.
+func writePerPluginSVG(inv *Invocation, pr *engine.PerPluginResult) {
+	if pr.Error != nil {
+		slog.Warn("per-plugin render failed; skipping file",
+			"plugin", pr.Plugin, "err", pr.Error)
+		return
+	}
+	if len(pr.Output) == 0 {
+		slog.Warn("per-plugin render produced empty output; skipping file",
+			"plugin", pr.Plugin)
+		return
+	}
+	// Defense in depth: refuse to write a per-plugin file whose slug
+	// could escape OutputDir. Plugin slugs coming from the in-process
+	// registry are already safe; this guards against any future caller
+	// that supplies a slug from an untrusted source.
+	if !isValidPluginSlug(pr.Plugin) {
+		slog.Warn("per-plugin slug rejected as unsafe; skipping file",
+			"plugin", pr.Plugin)
+		return
+	}
+	if inv.Dryrun {
+		return
+	}
+	path := filepath.Join(inv.OutputDir, pr.Plugin+".svg")
+	if werr := os.WriteFile(path, pr.Output, 0o600); werr != nil {
+		slog.Warn("per-plugin write failed", "plugin", pr.Plugin, "path", path, "err", werr)
+	}
 }
 
 // logPluginErrors logs the non-fatal plugin errors (plugins_errors_fatal:
@@ -794,15 +842,23 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 	//   2. an explicit non-default filename (i.e. the user passed --filename foo.svg), OR
 	//   3. stdout mode (filename == "-").
 	// Everything else defaults to per-plugin mode.
+	//
+	// Markdown output keeps per-plugin mode under an explicit filename:
+	// the filename names the markdown file, and the per-plugin SVGs it
+	// embeds still go to output_dir.
 	filenameIsDefault := rawFilename == pluginutil.DefaultString("filename")
+	filenameForcesCombined := !filenameIsDefault && inv.OutputFilename != "" && inv.Format != "markdown"
 	combined := pluginutil.ReadBoolDefault(inputs, "combined") ||
-		(!filenameIsDefault && inv.OutputFilename != "") ||
+		filenameForcesCombined ||
 		inv.OutputFilename == "-"
 	inv.PerPlugin = !combined
 
 	// Resolve per-plugin output directory.
 	if inv.PerPlugin {
 		inv.OutputDir = pluginutil.ReadStringDefault(inputs, "output_dir")
+		if inv.Format == "markdown" {
+			inv.MarkdownPath = markdownPath(inv.OutputFilename, filenameIsDefault, outputDir, inv.OutputDir)
+		}
 	}
 
 	// Resolve repo + run id from GitHub Actions runner env vars. These
@@ -843,6 +899,68 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 	}
 
 	return inv, nil
+}
+
+// markdownPath is where per-plugin markdown mode writes the markdown
+// file: inside perPluginDir under the default filename, else filename
+// itself, relative to baseDir (the combined-mode output directory).
+func markdownPath(filename string, filenameIsDefault bool, baseDir, perPluginDir string) string {
+	if filenameIsDefault {
+		return filepath.Join(perPluginDir, filename)
+	}
+	if filepath.IsAbs(filename) {
+		return filename
+	}
+	return filepath.Join(baseDir, filename)
+}
+
+// markdownSVGDir is the per-plugin SVG directory relative to the
+// directory of the markdown file, with forward slashes and a trailing
+// "/" (or "" when they are the same directory), for `<img src>`.
+func markdownSVGDir(mdPath, svgDir string) (string, error) {
+	mdAbs, err := filepath.Abs(filepath.Dir(mdPath))
+	if err != nil {
+		return "", fmt.Errorf("markdown file directory: %w", err)
+	}
+	svgAbs, err := filepath.Abs(svgDir)
+	if err != nil {
+		return "", fmt.Errorf("output_dir: %w", err)
+	}
+	rel, err := filepath.Rel(mdAbs, svgAbs)
+	if err != nil {
+		return "", fmt.Errorf("output_dir relative to the markdown file: %w", err)
+	}
+	if rel == "." {
+		return "", nil
+	}
+	return filepath.ToSlash(rel) + "/", nil
+}
+
+// loadMarkdownTemplate reads the `markdown` input's template file,
+// relative to workingDir. A missing file under the default name renders
+// the default document; a missing file the user named is an error, as
+// is a remote URL, which this port does not fetch.
+func loadMarkdownTemplate(inputs map[string]any, workingDir string) (string, error) {
+	name := pluginutil.ReadStringDefault(inputs, "markdown")
+	if name == "" {
+		return "", nil
+	}
+	if strings.HasPrefix(name, "http://") || strings.HasPrefix(name, "https://") {
+		return "", &InputError{Key: "markdown", Msg: "action: input 'markdown': remote markdown templates are not supported; use a path in the repository"}
+	}
+	path := name
+	if !filepath.IsAbs(path) {
+		path = filepath.Join(workingDir, path)
+	}
+	body, err := os.ReadFile(path) //nolint:gosec // user-chosen template path
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) && name == pluginutil.DefaultString("markdown") {
+			slog.Debug("markdown template not found; rendering the default document", "path", path)
+			return "", nil
+		}
+		return "", &InputError{Key: "markdown", Msg: fmt.Sprintf("action: input 'markdown': %v", err)}
+	}
+	return string(body), nil
 }
 
 func defaultBuildDeps(_ context.Context, inv *Invocation) (engine.Deps, error) {

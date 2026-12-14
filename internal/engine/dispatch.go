@@ -25,6 +25,9 @@ import (
 //   - "png" / "jpeg": the SVG path plus a resvg rasterization. Renderer
 //     comes from deps.Render; nil triggers a lazy *render.Resvg
 //     construction.
+//   - "markdown": the template's [templates.MarkdownTemplate] output.
+//     A single file has no per-plugin SVGs to embed, so plugins without
+//     a markdown partial are left out with a warning.
 //   - anything else: *UnsupportedFormatError.
 //
 // Stage-level errors (decoration, rasterization) are appended to
@@ -62,6 +65,13 @@ func dispatchOutput(
 			return nil, "", fmt.Errorf("engine: marshal json: %w", err)
 		}
 		return append(body, '\n'), "application/json", nil
+
+	case "markdown":
+		doc, err := renderMarkdown(ctx, req, deps, tmpl, pcPartial, nil)
+		if err != nil {
+			return nil, "", err
+		}
+		return []byte(doc), MarkdownMIME, nil
 
 	case "svg", "png", "jpeg":
 		if tmpl == nil {
@@ -131,6 +141,39 @@ func dispatchOutput(
 	default:
 		return nil, "", xerrors.NewUnsupportedFormatError(format, errors.New("engine: dispatch"))
 	}
+}
+
+// MarkdownMIME is the MIME type of "markdown" output.
+const MarkdownMIME = "text/markdown; charset=utf-8"
+
+// renderMarkdown runs tmpl's markdown renderer with req.MarkdownTemplate
+// and svgPath, logging the plugins it had to leave out.
+func renderMarkdown(
+	ctx context.Context,
+	req Request,
+	deps Deps,
+	tmpl templates.Template,
+	pcPartial *templates.PartialContext,
+	svgPath func(slug string) (string, bool),
+) (string, error) {
+	mdTmpl, ok := tmpl.(templates.MarkdownTemplate)
+	if !ok {
+		return "", xerrors.NewUnsupportedFormatError("markdown",
+			fmt.Errorf("template %q has no markdown output", req.Template))
+	}
+	doc, omitted, err := mdTmpl.RunMarkdown(ctx, pcPartial, templates.MarkdownOptions{
+		SVGPath:  svgPath,
+		Template: req.MarkdownTemplate,
+	})
+	if err != nil {
+		return "", fmt.Errorf("engine: template %q markdown: %w", req.Template, err)
+	}
+	if len(omitted) > 0 {
+		deps.Logger.Warn("engine: plugins without a markdown form left out of the markdown output; "+
+			"per-plugin mode embeds them as SVG images",
+			"plugins", omitted)
+	}
+	return doc, nil
 }
 
 // obtainRenderer returns the configured Renderer when deps.Render is

@@ -125,11 +125,12 @@ docker run --rm \
 
 ### Output formats
 
-| Format         | MIME               | Rendering pipeline                             |
-| -------------- | ------------------ | ---------------------------------------------- |
-| `svg`          | `image/svg+xml`    | Go templates (height computed in Go)           |
-| `png` / `jpeg` | `image/png/jpeg`   | SVG → resvg rasterizer (jpeg re-encoded in Go) |
-| `json`         | `application/json` | Same shape as `lowlighter/metrics`             |
+| Format         | MIME               | Rendering pipeline                                     |
+| -------------- | ------------------ | ------------------------------------------------------ |
+| `svg`          | `image/svg+xml`    | Go templates (height computed in Go)                   |
+| `png` / `jpeg` | `image/png/jpeg`   | SVG → resvg rasterizer (jpeg re-encoded in Go)         |
+| `json`         | `application/json` | Same shape as `lowlighter/metrics`                     |
+| `markdown`     | `text/markdown`    | Markdown with links, embedding per-plugin SVGs (below) |
 
 The JSON output has the **same shape** as `lowlighter/metrics` for the adopted plugins, but is not byte-compatible:
 some upstream fields are missing, a few extra fields are kept, and counts GitHub could not return are `0`, not `NaN`.
@@ -151,6 +152,40 @@ Compose your profile README by embedding the per-plugin SVGs.
 
 <img src="metrics-renders/activity.svg" width="100%">
 ```
+
+### Linked README (`config_output: markdown`)
+
+GitHub shows an SVG through `<img>`, so nothing inside a card can be clicked.
+`config_output: markdown` writes a README section whose links work: `notable` renders as a table in which each repository links to your commits, pull requests and issues in it, and `repositories` lists the featured repositories with links to each one's stargazers, forks, issues and pull requests.
+Plugins without a markdown form are embedded as their per-plugin SVGs, written to `output_dir` as usual.
+
+Put markers in your README where sections go, and point both `markdown` (the template) and `filename` (the output) at it.
+Each run replaces what is between the markers and keeps the rest of the file.
+
+```markdown
+# Hi, I'm octocat
+
+<!-- github-metrics:header -->
+
+<!-- github-metrics:notable -->
+```
+
+```yaml
+- uses: mjun0812/github-metrics@v5
+  with:
+    token: ${{ secrets.METRICS_TOKEN }}
+    config_output: markdown
+    markdown: README.md
+    filename: README.md
+    output_action: none
+    plugin_header: yes
+    plugin_notable: yes
+# then commit README.md and metrics-renders/ with your usual commit step
+```
+
+Per-plugin mode writes several files, so `output_action` must be `none` and a later step commits them.
+With `combined: yes` the markdown file is committed by the action, but plugins without a markdown form are left out, as there are no SVGs to embed.
+See [`docs/rendering.md`](docs/rendering.md#7-markdown-output).
 
 ## Migrating from `lowlighter/metrics`
 

@@ -34,9 +34,13 @@ type Request struct {
 	// Pass "noop" (or any registered no-op template) to wire the
 	// pipeline without actually rendering anything (M1 default).
 	Template string
-	// Format is "svg" / "png" / "jpeg" / "json"; the active Template
-	// validates it via Check.
+	// Format is "svg" / "png" / "jpeg" / "json" / "markdown"; the
+	// active Template validates it via Check.
 	Format string
+	// MarkdownTemplate is the text of the markdown template file the
+	// "markdown" format fills (templates.MarkdownOptions.Template).
+	// Empty renders the default document.
+	MarkdownTemplate string
 	// Account hints the kind we are computing for; engine falls back
 	// to AccountUser when empty.
 	Account plugins.AccountKind
@@ -78,6 +82,7 @@ type Result struct {
 	//   image/jpeg         when Request.Format == "jpeg" (resvg PNG
 	//                                                     re-encoded to
 	//                                                     JPEG in Go)
+	//   text/markdown      when Request.Format == "markdown"
 	//
 	// On Renderer failure for png / jpeg paths the dispatch returns
 	// (nil, "") and appends the rasterization error to Result.Errors so

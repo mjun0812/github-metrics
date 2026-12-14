@@ -38,6 +38,16 @@ README ギャラリーと `docs/plugins/*.md` に対応する 19 プラグイン
 
 > `projects` プラグインは一度採用されたが、未使用のため #670 で廃止した。
 
+### 2.3 Markdown 出力
+
+`config_output: markdown` を `classic` テンプレートの出力形式として採用する。目的はリンクである。GitHub は SVG を `<img>` で表示するためカード内のリンクはクリックできないが、README の markdown 中のリンクはクリックできる。
+
+- 出力は GitHub-flavored markdown で、インライン HTML は GitHub のサニタイザが残すもの (`<a>`, `<img>`, `<table>`, `<sub>` など) に限る。`<map>`、`data:` URI、スタイルは使わない。
+- markdown partial (`internal/markdown`) を登録したプラグインはリンク付きの markdown で描画される。`notable` は各リポジトリから描画対象ユーザーのそのリポジトリでのコミット・プルリクエスト・Issue へリンクし、`repositories` はカードに表示するリポジトリを一覧して、各リポジトリのスター・フォーク・Issue・プルリクエストへリンクする。
+- per-plugin モードでは、それ以外の有効なプラグインは per-plugin SVG を `<img>` で埋め込み、SVG は markdown ファイルと同じ場所に書き出す。combined モード (committer に渡す単一ファイル) ではそれらのプラグインは警告を出して省略する。
+- `markdown` 入力はローカルのテンプレートファイルを任意で指定する。その中の `<!-- github-metrics:<slug> -->` マーカー、または `:start` / `:end` の組がそのセクションに置き換わる。生成したセクションは組のマーカーを残すため、出力を次回のテンプレートとして使える。
+- upstream の EJS markdown テンプレート、`embed()`、リモートのテンプレート URL、`markdown-pdf` は引き続き不採用 ([§3.3](#33-その他の不採用))。
+
 ## 3. 採用しなかった機能 (実装禁止)
 
 ### 3.1 Web インスタンス (旧 M5)
@@ -46,7 +56,7 @@ HTTP サーバ / OAuth / Insights HTML / rate limiter / control endpoint など�
 
 **不採用の理由**: 運用コストが高く、README バッジ運用には不要と判断した (Action と CLI で目的を満たせる)。
 
-`internal/templates/` に `terminal` / `markdown` などを追加することも、この決定に抵触するため禁止 (`TestCompliance_M7_TemplateInvariant` が gating)。
+`internal/templates/` に `terminal` / `markdown` などのテンプレートを追加することも、この決定に抵触するため禁止 (`TestCompliance_M7_TemplateInvariant` が gating)。classic テンプレートの `markdown` 出力形式 ([§2.3](#23-markdown-出力)) はテンプレートではなく、テンプレートを追加しない。
 
 ### 3.2 ソーシャル / 外部 API プラグイン (旧 M8)
 
@@ -63,11 +73,11 @@ HTTP サーバ / OAuth / Insights HTML / rate limiter / control endpoint など�
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `lines` / `gists` / `followup` / `discussions` / `skyline` / `support` プラグイン | 必要性が低い、API レート消費が大きい、または `lowlighter/metrics` で deprecated |
 | `code` プラグイン                                                                 | プライベートコード漏洩リスク                                                    |
-| Markdown / Markdown-PDF 出力                                                      | 需要が低く、PDF 化はブラウザ依存を再導入する                                    |
+| EJS markdown テンプレート / Markdown-PDF 出力                                     | テンプレート内でのコード実行、PDF 化はブラウザ依存を再導入する                  |
 | community プラグイン / テンプレートの動的取得                                     | 安全性 / メンテナンスコスト                                                     |
 | SVGO 相当の SVG 最適化                                                            | CSS purge + XML 整形で十分                                                      |
 
-採用する出力形式は **SVG / PNG / JPEG / JSON** のみ。詳細は [`rendering.md`](rendering_ja.md) を参照。
+採用する出力形式は **SVG / PNG / JPEG / JSON / Markdown** のみ (Markdown: [§2.3](#23-markdown-出力))。詳細は [`rendering.md`](rendering_ja.md) を参照。
 
 ## 4. compliance ゲート
 
@@ -75,7 +85,7 @@ HTTP サーバ / OAuth / Insights HTML / rate limiter / control endpoint など�
 
 - `TestCompliance_M4_AdoptedPlugins`: `internal/plugins/` のディレクトリ集合が採用プラグイン一覧と厳密一致すること。
 - `TestNoUnadoptedPluginReference`: 不採用プラグイン slug が production code (コメントを除く) に混入していないこと。
-- `TestCompliance_M7_TemplateInvariant`: `internal/templates/` が `classic` / `repository` のみであること。
+- `TestCompliance_M7_TemplateInvariant`: `internal/templates/` が `classic` / `repository` のみであること (Markdown 出力は `classic` の形式であり、テンプレートではない)。
 - `TestCompliance_DocsPluginPagesMatchAdoptedSet`: `docs/plugins/*.md` がユーザー可視 19 プラグインと一致すること。
 - `TestNoRemovedSentinelComments`: `// removed:` 系の削除履歴コメントを書かないこと。
 

@@ -51,15 +51,13 @@ func DefaultRegistry() *OutputActionRegistry {
 			"gist": "output_action='gist' is not supported in this distribution. " +
 				"Use 'commit' to commit the rendered file directly to the repository, " +
 				"or open an issue if Gist support is critical to your workflow.",
-			"markdown commit": "output_action='markdown commit' is not supported " +
-				"(markdown template is out of MVP scope). Use 'commit' with " +
-				"config_output=svg/png/jpeg/json instead.",
-			"markdown pull-request": "output_action='markdown pull-request' is not supported " +
-				"(markdown template is out of MVP scope). Use 'pull-request' with " +
-				"config_output=svg/png/jpeg/json instead.",
+			"markdown commit": "output_action='markdown commit' is not supported. " +
+				"Use 'commit' with config_output=markdown instead.",
+			"markdown pull-request": "output_action='markdown pull-request' is not supported. " +
+				"Use 'pull-request' with config_output=markdown instead.",
 			"markdown gist": "output_action='markdown gist' is not supported " +
-				"(both markdown template and Gist are out of MVP scope). " +
-				"Use 'commit' or 'pull-request' with config_output=svg/png/jpeg/json instead.",
+				"(Gist is out of MVP scope). " +
+				"Use 'commit' or 'pull-request' with config_output=markdown instead.",
 			"gist pull-request": "output_action='gist pull-request' is not supported " +
 				"(Gist is out of MVP scope). Use 'pull-request' to open a PR with the rendered file.",
 		},

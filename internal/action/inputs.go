@@ -58,6 +58,7 @@ func ParseInputs(env map[string]string) (map[string]any, error) {
 //
 //	WildcardFilename("github-metrics.*", "svg")  → "github-metrics.svg"
 //	WildcardFilename("github-metrics.*", "json") → "github-metrics.json"
+//	WildcardFilename("github-metrics.*", "markdown") → "github-metrics.md"
 //	WildcardFilename("custom.png",        "svg") → "custom.png" (no wildcard)
 //
 // Returns an error when the input contains more than one `*` since
@@ -85,6 +86,8 @@ func normalizeExtension(format string) string {
 		return "jpeg"
 	case "json":
 		return "json"
+	case "markdown":
+		return "md"
 	default:
 		// Unknown formats pass through verbatim so downstream
 		// validation (output_action / Compute) surfaces the error.

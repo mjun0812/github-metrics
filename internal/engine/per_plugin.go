@@ -29,6 +29,74 @@ type PerPluginResult struct {
 // Design decision: single Compute pass + partial-render per plugin (efficient).
 // Running Compute N times would re-fetch GitHub API data N times.
 func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPluginResult, []error, error) {
+	run, err := computePerPlugin(ctx, req, deps)
+	if err != nil {
+		return nil, nil, err
+	}
+	return run.results, run.res.Errors, nil
+}
+
+// MarkdownBundle is the output of [ComputeMarkdownBundle]: the
+// per-plugin SVGs and the markdown document that embeds them.
+type MarkdownBundle struct {
+	SVGs     []*PerPluginResult
+	Markdown []byte
+}
+
+// ComputeMarkdownBundle renders the per-plugin SVGs as
+// [ComputePerPlugin] does, then the markdown document from the same
+// data. A plugin with a markdown partial renders as markdown; any other
+// is embedded through `<img>` as its SVG, at svgDir + "<slug>.svg"
+// (svgDir is the SVG directory relative to the markdown file, "" or
+// ending in "/"). A plugin whose SVG failed is left out.
+func ComputeMarkdownBundle(ctx context.Context, req Request, deps Deps, svgDir string) (*MarkdownBundle, []error, error) {
+	if deps.Logger == nil {
+		deps.Logger = slog.Default()
+	}
+	// Reject a template without markdown output before fetching data.
+	if tmpl, ok := templates.Get(perPluginTemplateName(req)); ok {
+		if err := tmpl.Check(req.Inputs, string(req.Account), "markdown"); err != nil {
+			return nil, nil, fmt.Errorf("engine: ComputeMarkdownBundle: %w", err)
+		}
+	}
+	run, err := computePerPlugin(ctx, req, deps)
+	if err != nil {
+		return nil, nil, err
+	}
+	written := make(map[string]bool, len(run.results))
+	for _, pr := range run.results {
+		written[pr.Plugin] = pr.Error == nil && len(pr.Output) > 0
+	}
+	svgPath := func(slug string) (string, bool) {
+		if !written[slug] {
+			return "", false
+		}
+		return svgDir + slug + ".svg", true
+	}
+	pcPartial := &templates.PartialContext{
+		Inputs:   req.Inputs,
+		Logger:   deps.Logger,
+		Data:     run.res.Data,
+		Provider: run.res.Provider,
+	}
+	doc, err := renderMarkdown(ctx, req, deps, run.tmpl, pcPartial, svgPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	return &MarkdownBundle{SVGs: run.results, Markdown: []byte(doc)}, run.res.Errors, nil
+}
+
+// perPluginRun is what computePerPlugin produced: the collected data,
+// the template it rendered with and one result per enabled plugin.
+type perPluginRun struct {
+	res     *Result
+	tmpl    templates.Template
+	results []*PerPluginResult
+}
+
+// computePerPlugin collects the data once and renders each enabled
+// plugin into a standalone SVG.
+func computePerPlugin(ctx context.Context, req Request, deps Deps) (*perPluginRun, error) {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
@@ -40,17 +108,13 @@ func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPlugin
 	dataReq.Format = "json"
 	res, err := Compute(ctx, dataReq, deps)
 	if err != nil {
-		return nil, nil, fmt.Errorf("engine: ComputePerPlugin: data collection: %w", err)
+		return nil, fmt.Errorf("engine: ComputePerPlugin: data collection: %w", err)
 	}
 
-	// Resolve the template used for per-plugin partial renders.
-	templateName := req.Template
-	if templateName == "" || templateName == "noop" {
-		templateName = "classic"
-	}
+	templateName := perPluginTemplateName(req)
 	tmpl, tmplErr := templates.MustGet(templateName)
 	if tmplErr != nil {
-		return nil, nil, fmt.Errorf("engine: ComputePerPlugin: template %q: %w", templateName, tmplErr)
+		return nil, fmt.Errorf("engine: ComputePerPlugin: template %q: %w", templateName, tmplErr)
 	}
 
 	// Determine the set of plugins to render.
@@ -66,7 +130,16 @@ func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPlugin
 		pr := renderOnePlugin(ctx, slug, req, deps, tmpl, res, stages)
 		results = append(results, pr)
 	}
-	return results, res.Errors, nil
+	return &perPluginRun{res: res, tmpl: tmpl, results: results}, nil
+}
+
+// perPluginTemplateName is the template per-plugin renders use:
+// req.Template, or classic when it names none.
+func perPluginTemplateName(req Request) string {
+	if req.Template == "" || req.Template == "noop" {
+		return "classic"
+	}
+	return req.Template
 }
 
 // renderOnePlugin renders a single plugin's partial into a standalone SVG.
