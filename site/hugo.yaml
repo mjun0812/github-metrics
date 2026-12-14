@@ -32,9 +32,6 @@ cascade:
 
 menu:
   main:
-    - name: Plugins
-      pageRef: /plugins/
-      weight: 1
     - name: Search
       weight: 2
       params:
