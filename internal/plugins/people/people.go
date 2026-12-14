@@ -110,7 +110,7 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		return nil, nil
 	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
-		return &Result{Skipped: true, SkippedReason: "plugin disabled", Types: map[string][]Person{}}, nil
+		return &Result{Skipped: true, SkippedReason: plugins.SkipReasonDisabled, Types: map[string][]Person{}}, nil
 	}
 	repo := pc.Data.RepoRef()
 	defaultTypes := pluginutil.DefaultCSV("plugin_people_types")

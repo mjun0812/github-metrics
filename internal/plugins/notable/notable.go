@@ -101,12 +101,23 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	}
 	indepth := pluginutil.Truthy(pc.Inputs["plugin_notable_indepth"])
 	base := &Result{List: []NotableContrib{}}
+	if !pluginutil.Truthy(pc.Inputs["plugin_notable"]) {
+		base.Skipped = true
+		base.SkippedReason = plugins.SkipReasonDisabled
+		return base, nil
+	}
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
 		base.Skipped = true
 		base.SkippedReason = reason
 		return base, nil
 	}
-	if pc.GraphQL == nil || !pluginutil.Truthy(pc.Inputs["plugin_notable"]) {
+	// repositoriesContributedTo exists for users only.
+	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
+		base.Skipped = true
+		base.SkippedReason = reason
+		return base, nil
+	}
+	if pc.GraphQL == nil {
 		base.Skipped = true
 		base.SkippedReason = "GraphQL client unavailable"
 		return base, nil

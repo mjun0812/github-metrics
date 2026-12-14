@@ -79,7 +79,7 @@ func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,
-			SkippedReason: "plugin disabled",
+			SkippedReason: plugins.SkipReasonDisabled,
 			Mode:          plugins.AggregationMode(pc.Data),
 			Contributions: in.contributions,
 			List:          []Contributor{},
@@ -129,7 +129,7 @@ func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	}
 	reason, _ := plugins.RequireRepoMode(pc, Name)
 	if reason == "" {
-		reason = "plugin contributors is only supported in repository mode (current mode: user)"
+		reason = plugins.SkipReasonNotRepository
 	}
 	return &Result{
 		Skipped:       true,

@@ -88,7 +88,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	if !pluginutil.Truthy(pc.Inputs["plugin_languages"]) {
 		return &RecentResult{
 			Skipped:       true,
-			SkippedReason: "plugin_languages not enabled",
+			SkippedReason: plugins.SkipReasonDisabled,
 			Favorites:     []plugins.LanguageStat{},
 			Days:          in.days,
 			Load:          in.load,

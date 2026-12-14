@@ -86,6 +86,21 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 	in := parseInputs(pc.Inputs)
 
+	// Gate: the user must enable the plugin via `plugin_topics`. Without
+	// this gate the plugin would always run and pollute Result.Errors
+	// with "navigator not available" entries even when topics was never
+	// requested.
+	if !pluginutil.Truthy(pc.Inputs["plugin_topics"]) {
+		return &Result{
+			Skipped:       true,
+			SkippedReason: plugins.SkipReasonDisabled,
+			List:          []Topic{},
+			Mode:          in.mode,
+			Limit:         in.limit,
+			Sort:          in.sort,
+		}, nil
+	}
+
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
 		return &Result{
 			Skipped:       true,
@@ -97,14 +112,11 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		}, nil
 	}
 
-	// Gate: the user must enable the plugin via `plugin_topics`. Without
-	// this gate the plugin would always run and pollute Result.Errors
-	// with "navigator not available" entries even when topics was never
-	// requested.
-	if !pluginutil.Truthy(pc.Inputs["plugin_topics"]) {
+	// Starred topics come from a user's stars; organizations have none.
+	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
 		return &Result{
 			Skipped:       true,
-			SkippedReason: "plugin_topics not enabled",
+			SkippedReason: reason,
 			List:          []Topic{},
 			Mode:          in.mode,
 			Limit:         in.limit,
