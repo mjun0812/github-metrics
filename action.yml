@@ -81,6 +81,10 @@ inputs:
     default: '${{ github.token }}'
     required: false
 
+  config:
+    description: 'Path of a YAML file of inputs'
+    required: false
+
   config_animations:
     description: 'Use CSS animations'
     default: 'yes'

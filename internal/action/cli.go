@@ -218,6 +218,38 @@ func LoadYAMLConfig(path string) (map[string]any, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config file not found: %s: %w", path, err)
 	}
+	return parseYAMLConfig(path, raw)
+}
+
+// loadWorkspaceConfig reads the YAML config at path, which must resolve
+// inside dir, symlinks included, and flattens it as LoadYAMLConfig does.
+// An absolute path is accepted when it lies inside dir.
+func loadWorkspaceConfig(dir, path string) (map[string]any, error) {
+	rel := path
+	if filepath.IsAbs(path) {
+		absDir, err := filepath.Abs(dir)
+		if err != nil {
+			return nil, fmt.Errorf("config: workspace %s: %w", dir, err)
+		}
+		if rel, err = filepath.Rel(absDir, path); err != nil {
+			return nil, fmt.Errorf("config: %s is outside the workspace %s: %w", path, dir, err)
+		}
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return nil, fmt.Errorf("config: workspace %s: %w", dir, err)
+	}
+	defer func() { _ = root.Close() }()
+	raw, err := root.ReadFile(rel)
+	if err != nil {
+		return nil, fmt.Errorf("config file not readable inside the workspace %s: %s: %w", dir, path, err)
+	}
+	return parseYAMLConfig(path, raw)
+}
+
+// parseYAMLConfig flattens the YAML config raw, read from path, as
+// LoadYAMLConfig describes.
+func parseYAMLConfig(path string, raw []byte) (map[string]any, error) {
 	var doc map[string]any
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, fmt.Errorf("config parse: %s: %w", path, err)

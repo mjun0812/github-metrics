@@ -40,6 +40,21 @@ inputs:
     default: ""
     preset: no
 
+  config:
+    description: |
+      Path of a YAML file of inputs
+
+      The same file the CLI reads with `--config`: nested `plugins:` / `config:` / `committer:` maps flatten into `plugin_*` / `config_*` / `committer_*` inputs, `output:` sets [`config_output`](core.md#config_output), and other top-level keys are inputs as written.
+      The path is relative to the workspace, which needs a checkout first, and it must stay inside the workspace, symlinks included.
+      The file cannot set a token, `github_api_rest`, `github_api_graphql`, `dryrun`, `filename` or `output_dir`, nor change `output_action` when the workflow sets it to `none`; each one it sets is ignored with a warning.
+
+      Values from the file take precedence over every other `with:` input, as the runner passes declared defaults the same way as values set in the workflow.
+      An input that `with:` sets to something other than its default and the file sets to a different value logs a warning.
+      `--config` takes precedence over this input.
+    type: string
+    default: ""
+    preset: no
+
   committer_token:
     warning: not implemented
     description: |

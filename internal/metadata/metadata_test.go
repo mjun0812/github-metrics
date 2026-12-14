@@ -6,6 +6,7 @@ import (
 	"io"
 	"log/slog"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -239,5 +240,55 @@ func TestWarnInputs_EmptyList(t *testing.T) {
 	metadata.WarnInputs(map[string]any{"clean_workflows": []any{"success"}}, decl, slog.New(slog.NewTextHandler(&buf, nil)))
 	if !strings.Contains(buf.String(), "level=WARN") {
 		t.Errorf("a non-empty list did not warn")
+	}
+}
+
+func TestSameValue(t *testing.T) {
+	t.Parallel()
+	boolean := metadata.Input{Type: "boolean"}
+	array := metadata.Input{Type: "array", Format: metadata.Formats{"comma-separated"}}
+	unformatted := metadata.Input{Type: "array"}
+	lines := metadata.Input{Type: "array", Format: metadata.Formats{"newline-separated", "comma-separated"}}
+	spaces := metadata.Input{Type: "array", Format: metadata.Formats{"space-separated"}}
+	text := metadata.Input{Type: "string"}
+	for _, tc := range []struct {
+		name        string
+		in          metadata.Input
+		left, right any
+		want        bool
+	}{
+		{"boolean spellings", boolean, "yes", true, true},
+		{"boolean differs", boolean, "no", "on", false},
+		{"comma spacing", array, "a, b ,c", "a,b,c", true},
+		{"space inside an item", array, "Jupyter Notebook", "Jupyter,Notebook", false},
+		{"sequence matches text", array, []any{"Jupyter Notebook", "Go"}, "Jupyter Notebook, Go", true},
+		{"comma inside a sequence item", array, []any{"Jupyter,Notebook"}, "Jupyter,Notebook", false},
+		{"no format splits on commas", unformatted, "a b", "a,b", false},
+		{"newline or comma", lines, "a\nb, c", "a,b,c", true},
+		{"space-separated", spaces, "a  b", "a b", true},
+		{"space-separated keeps commas", spaces, "a,b", "a b", false},
+		{"array order", array, "b,a", "a,b", false},
+		{"number text", text, 7, "7", true},
+		{"text differs", text, "UTC", "Asia/Tokyo", false},
+	} {
+		if got := metadata.SameValue(tc.in, tc.left, tc.right); got != tc.want {
+			t.Errorf("%s: SameValue(%#v, %#v) = %v, want %v", tc.name, tc.left, tc.right, got, tc.want)
+		}
+	}
+}
+
+// Format reads both forms metadata.yml writes it in.
+func TestInputs_Format(t *testing.T) {
+	t.Parallel()
+	inputs := metadata.Inputs()
+	for key, want := range map[string][]string{
+		"plugin_languages_ignored": {"comma-separated"},
+		"plugin_languages_skipped": {"newline-separated", "comma-separated"},
+		"debug_flags":              {"space-separated"},
+		"config_timezone":          nil,
+	} {
+		if got := []string(inputs[key].Format); !slices.Equal(got, want) {
+			t.Errorf("%s format = %v, want %v", key, got, want)
+		}
 	}
 }

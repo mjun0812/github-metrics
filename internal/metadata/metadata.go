@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/mjun0812/github-metrics/assets"
 )
@@ -82,18 +83,67 @@ func WarnInputs(inputs map[string]any, decl map[string]Input, logger *slog.Logge
 // empty list, as INPUTS JSON or a config file gives one, holds the
 // empty default.
 func holdsDefault(in Input, value any) bool {
-	if list, ok := value.([]any); ok && len(list) == 0 {
-		return in.Default == ""
-	}
-	text := fmt.Sprint(value)
+	return SameValue(in, value, string(in.Default))
+}
+
+// SameValue reports whether two values of in mean the same: booleans
+// compare as upstream reads them, and an array compares by its items,
+// read as the plugins read them: a string splits on the separators its
+// format declares (commas when it declares none), and each element of
+// a YAML sequence is one item. Other values compare by their text.
+func SameValue(in Input, left, right any) bool {
 	if in.Type == "boolean" {
-		want, wantOK := parseBool(string(in.Default))
-		got, gotOK := parseBool(text)
-		if wantOK && gotOK {
-			return want == got
+		leftBool, leftOK := parseBool(fmt.Sprint(left))
+		rightBool, rightOK := parseBool(fmt.Sprint(right))
+		if leftOK && rightOK {
+			return leftBool == rightBool
 		}
 	}
-	return text == string(in.Default)
+	_, leftList := left.([]any)
+	_, rightList := right.([]any)
+	if in.Type != "array" && !leftList && !rightList {
+		return fmt.Sprint(left) == fmt.Sprint(right)
+	}
+	return slices.Equal(arrayItems(in, left), arrayItems(in, right))
+}
+
+// arrayItems gives the trimmed, non-empty items of an array value.
+func arrayItems(in Input, value any) []string {
+	var raw []string
+	if list, ok := value.([]any); ok {
+		for _, item := range list {
+			raw = append(raw, fmt.Sprint(item))
+		}
+	} else {
+		raw = strings.FieldsFunc(fmt.Sprint(value), in.separator())
+	}
+	items := make([]string, 0, len(raw))
+	for _, item := range raw {
+		if trimmed := strings.TrimSpace(item); trimmed != "" {
+			items = append(items, trimmed)
+		}
+	}
+	return items
+}
+
+// separator reports whether a rune separates the items of in's text,
+// by its declared formats; commas when it declares none.
+func (in Input) separator() func(rune) bool {
+	formats := in.Format
+	if len(formats) == 0 {
+		formats = Formats{"comma-separated"}
+	}
+	return func(char rune) bool {
+		for _, format := range formats {
+			switch {
+			case format == "comma-separated" && char == ',',
+				format == "newline-separated" && (char == '\n' || char == '\r'),
+				format == "space-separated" && unicode.IsSpace(char):
+				return true
+			}
+		}
+		return false
+	}
 }
 
 // parseBool reads text as upstream's metadata.mjs reads a boolean.

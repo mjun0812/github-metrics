@@ -40,6 +40,28 @@ type Input struct {
 	// Warning flags an input this project accepts but does not act
 	// on yet: "not implemented".
 	Warning string `yaml:"warning"`
+	// Format names how an array input's text separates its items:
+	// comma-separated, newline-separated or space-separated.
+	Format Formats `yaml:"format"`
+}
+
+// Formats is an input's format, written as one name or a list of them.
+type Formats []string
+
+// UnmarshalYAML reads a single format name or a sequence of them, and
+// ignores a mapping.
+func (formats *Formats) UnmarshalYAML(node *yaml.Node) error {
+	switch node.Kind {
+	case yaml.ScalarNode:
+		*formats = Formats{node.Value}
+	case yaml.SequenceNode:
+		var names []string
+		if err := node.Decode(&names); err != nil {
+			return fmt.Errorf("format: %w", err)
+		}
+		*formats = names
+	}
+	return nil
 }
 
 // DefaultPlaceholder is action.yml's default for an input whose default
