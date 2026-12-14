@@ -598,6 +598,9 @@ const (
 	svgBarLabelGap  = 2.0
 	svgBarTopGap    = 8.0 // `.chart-bars { margin-top: 8px }`
 	svgBarLabelFill = "#666666"
+	// svgBarTextSafety widens measured bar text by the ~14% fallback
+	// fonts in viewers' browsers can add, before keeping it in bounds.
+	svgBarTextSafety = 1.14
 )
 
 // VBar is one bar of a vertical chart-bars column. Value is the small
@@ -642,7 +645,7 @@ func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 		}
 		barTop := baseline - barH
 		if bar.Value != "" {
-			b.WriteString(SVGText(center, barTop-svgBarValueGap, bar.Value, SVGTextOpts{
+			b.WriteString(SVGText(barTextCenter(center, bar.Value, svgBarValueFont), barTop-svgBarValueGap, bar.Value, SVGTextOpts{
 				Size: svgBarValueFont, Fill: svgBarLabelFill, Anchor: "middle",
 			}))
 		}
@@ -650,12 +653,12 @@ func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 			`<rect x="%s" y="%s" width="%d" height="%s" rx="%d" ry="%d" fill=%q/>`,
 			pos(center-svgBarWidth/2), pos(barTop), int(svgBarWidth), pos(barH),
 			int(svgBarRadius), int(svgBarRadius), CalendarLevelColor(bar.Level))
-		b.WriteString(SVGText(center, labelBaseline, bar.Label, SVGTextOpts{
+		b.WriteString(SVGText(barTextCenter(center, bar.Label, svgBarLabelFont), labelBaseline, bar.Label, SVGTextOpts{
 			Size: svgBarLabelFont, Fill: svgBarLabelFill, Anchor: "middle",
 		}))
 		if bar.Caption != "" {
 			hasCaption = true
-			b.WriteString(SVGText(center, captionBaseline, bar.Caption, SVGTextOpts{
+			b.WriteString(SVGText(barTextCenter(center, bar.Caption, svgBarLabelFont), captionBaseline, bar.Caption, SVGTextOpts{
 				Size: svgBarLabelFont, Fill: svgBarLabelFill, Anchor: "middle",
 			}))
 		}
@@ -667,4 +670,14 @@ func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 		height += svgBarLabelFont
 	}
 	return b.String(), height
+}
+
+// barTextCenter returns the anchor for middle-anchored bar text, moved
+// inward from the bar center just enough that the text stays on the
+// card. Text may spill into the block's side padding, as upstream's
+// overflowing `.chart-bars` labels do, but densely packed bars put the
+// outermost centers closer to the card edge than half a label's width.
+func barTextCenter(center float64, text string, size float64) float64 {
+	half := fontmetrics.Width(text, size) * svgBarTextSafety / 2
+	return min(max(center, half), float64(CardWidth)-half)
 }

@@ -9,6 +9,9 @@ package stargazers
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -16,6 +19,7 @@ import (
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/geo"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/metadata"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
@@ -75,7 +79,8 @@ type ChartPoint struct {
 	New   int       `json:"new,omitempty"`
 }
 
-const stargazersWindowDays = 14
+// daysInput is the input naming the chart window in days.
+const daysInput = "plugin_stargazers_days"
 
 var (
 	nowMu   sync.RWMutex
@@ -123,11 +128,15 @@ type WorldmapPoint struct {
 	Count int `json:"count"`
 }
 
-// Run wires the viewer-mode stargazers chart (spec 013) and, when
-// requested, the worldmap variant. Repo-mode returns the existing M7
-// stub. User-mode aggregates each owned repo's stargazers (latest 100)
-// into daily buckets for the chart, and geocodes each stargazer's
-// declared location for the worldmap.
+// Run builds the stargazers chart and, when requested, the worldmap
+// variant, as upstream does: it pages through every stargazer of each
+// repository in the account's repository list (the base plugin's list,
+// honouring repositories_forks; the single target repository in
+// repository mode), buckets the star dates into daily counts, and
+// geocodes each stargazer's declared location for the worldmap. A
+// private repository whose name is hidden is read through the REST API
+// by its ID instead, which gives star dates but no locations. The
+// cumulative series ends at the stargazer total of that same list.
 //
 // Two legacy inputs are silently accepted for backward compatibility
 // with upstream configs: `plugin_stargazers_worldmap_token` (a Google
@@ -139,59 +148,157 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 	if pc == nil || pc.Data == nil {
 		return nil, nil
 	}
-	chartsType := selectedChartsType(pc.Inputs)
-	worldmapEnabled := isTruthy(pc.Inputs["plugin_stargazers_worldmap"])
-	if !isTruthy(pc.Inputs["plugin_stargazers"]) {
-		return &Result{
-			Skipped:       true,
-			SkippedReason: plugins.SkipReasonDisabled,
-			Mode:          plugins.AggregationMode(pc.Data),
-			List:          []Stargazer{},
-			Charts:        StargazersCharts{Type: chartsType, Series: []ChartPoint{}},
-		}, nil
-	}
-	if r := pc.Data.RepoRef(); r != nil {
-		// M7 repo-mode: surface the totals already populated by
-		// base.FetchRepo. Per-stargazer time-series (Charts.Series)
-		// requires a follow-up REST scrape that's deferred — the M7
-		// MVP surfaces totals only.
-		return &Result{
-			Mode:   plugins.ModeRepo,
-			List:   []Stargazer{},
-			Charts: StargazersCharts{Type: chartsType, Series: []ChartPoint{}},
-		}, nil
-	}
-	// Spec 013: user-mode chart from repositoryOwner(login).repositories(owner).stargazers,
-	// which serves both user and organization accounts.
 	base := &Result{
-		Mode:   plugins.ModeUser,
+		Mode:   plugins.AggregationMode(pc.Data),
 		List:   []Stargazer{},
-		Charts: StargazersCharts{Type: chartsType, Series: []ChartPoint{}},
+		Charts: StargazersCharts{Type: selectedChartsType(pc.Inputs), Series: []ChartPoint{}},
+	}
+	if !isTruthy(pc.Inputs["plugin_stargazers"]) {
+		base.Skipped = true
+		base.SkippedReason = plugins.SkipReasonDisabled
+		return base, nil
 	}
 	if pc.GraphQL == nil {
 		base.Skipped = true
 		base.SkippedReason = "GraphQL client unavailable"
 		return base, nil
 	}
-	login := pluginutil.LoginFromInputs(pc.Inputs)
-	if login == "" {
-		base.Skipped = true
-		base.SkippedReason = "no login"
-		return base, nil
-	}
-	resp, err := pc.GraphQL.OwnerStargazersRepos(ctx, login, 10, 100)
+	repos, err := repositoryList(ctx, pc)
 	if err != nil {
 		base.Skipped = true
-		base.SkippedReason = "GraphQL fetch failed"
+		base.SkippedReason = "repository list unavailable"
 		pc.Data.AppendError(xerrors.NewRetryableError(err))
 		return base, nil
 	}
-	repos := ownerRepositories(resp)
-	base.Charts.Series = buildSeries(repos)
-	if worldmapEnabled {
-		base.Worldmap = buildWorldmap(repos, pc)
+	total := 0
+	var stars []Stargazer
+	for _, repo := range repos {
+		total += repo.Stars
+		var repoStars []Stargazer
+		if repo.Hidden != nil {
+			repoStars, err = fetchHiddenStargazers(ctx, pc.REST, repo.Hidden)
+		} else {
+			repoStars, err = fetchStargazers(ctx, pc.GraphQL, repo.NameWithOwner)
+		}
+		if err != nil {
+			base.Skipped = true
+			base.SkippedReason = "GraphQL fetch failed"
+			pc.Data.AppendError(xerrors.NewRetryableError(err))
+			return base, nil
+		}
+		stars = append(stars, repoStars...)
+	}
+	base.Charts.Series = buildSeriesAt(stars, total, currentNow().UTC(), stargazersDays(ctx, pc))
+	if isTruthy(pc.Inputs["plugin_stargazers_worldmap"]) {
+		base.Worldmap = buildWorldmap(stars, pc)
 	}
 	return base, nil
+}
+
+// repositoryList returns the account's repository list from the shared
+// data provider, falling back to pc.Data.Computed.RepositoryList when no
+// provider is wired (unit tests that build the context by hand).
+func repositoryList(ctx context.Context, pc *plugins.PluginContext) ([]plugins.Repository, error) {
+	if pc.Provider == nil {
+		return pc.Data.Computed.RepositoryList, nil
+	}
+	return pc.Provider.Repositories(ctx)
+}
+
+// stargazersClient is the GraphQL call fetchStargazers pages through.
+type stargazersClient interface {
+	RepositoryStargazers(ctx context.Context, owner, name string, after *string) (*githubapi.RepositoryStargazersResponse, error)
+}
+
+// fetchStargazers returns every stargazer of the repository named
+// "owner/name", oldest first, paging 100 at a time until GitHub reports
+// no further page. A name without an owner, or a repository GitHub does
+// not return, yields no stargazers.
+func fetchStargazers(ctx context.Context, client stargazersClient, nameWithOwner string) ([]Stargazer, error) {
+	owner, name, ok := strings.Cut(nameWithOwner, "/")
+	if !ok || owner == "" || name == "" {
+		return nil, nil
+	}
+	var out []Stargazer
+	var cursor *string
+	for {
+		resp, err := client.RepositoryStargazers(ctx, owner, name, cursor)
+		if err != nil {
+			return nil, err
+		}
+		if resp == nil || resp.Repository == nil || resp.Repository.Stargazers == nil {
+			return out, nil
+		}
+		conn := resp.Repository.Stargazers
+		for _, edge := range conn.Edges {
+			if edge == nil {
+				continue
+			}
+			star := Stargazer{StarredAt: edge.StarredAt}
+			if edge.Node != nil {
+				star.Login = edge.Node.Login
+				if edge.Node.Location != nil {
+					star.Location = *edge.Node.Location
+				}
+			}
+			out = append(out, star)
+		}
+		page := conn.PageInfo
+		if page == nil || !page.HasNextPage || page.EndCursor == nil || len(conn.Edges) == 0 {
+			return out, nil
+		}
+		cursor = page.EndCursor
+	}
+}
+
+// hiddenStargazersPerPage is the REST page size, GitHub's largest.
+const hiddenStargazersPerPage = 100
+
+// fetchHiddenStargazers returns every stargazer of a private repository
+// whose name is hidden, oldest first, from the REST API by its ID. The
+// REST list carries star dates and logins but no locations, so these
+// stargazers add to the chart and not to the worldmap. Errors word the
+// repository as hidden.Error does. Without a REST client it returns no
+// stargazers.
+func fetchHiddenStargazers(ctx context.Context, rest *githubapi.REST, hidden *plugins.HiddenRepository) ([]Stargazer, error) {
+	if rest == nil {
+		return nil, nil
+	}
+	// The star media type adds starred_at to each entry.
+	header := http.Header{"Accept": []string{"application/vnd.github.star+json"}}
+	var out []Stargazer
+	for page := 1; ; page++ {
+		path := fmt.Sprintf("%s/stargazers?per_page=%d&page=%d", hidden.RESTPath(), hiddenStargazersPerPage, page)
+		body, resp, err := rest.Get(ctx, path, header)
+		if err != nil {
+			return nil, hidden.Error(err)
+		}
+		if resp == nil {
+			return nil, hidden.Error(fmt.Errorf("GET %s: no response", path))
+		}
+		if resp.StatusCode != http.StatusOK {
+			return nil, hidden.Error(fmt.Errorf("GET %s: status %d", path, resp.StatusCode))
+		}
+		var entries []struct {
+			StarredAt time.Time `json:"starred_at"`
+			User      *struct {
+				Login string `json:"login"`
+			} `json:"user"`
+		}
+		if err := json.Unmarshal(body, &entries); err != nil {
+			return nil, hidden.Error(fmt.Errorf("GET %s: decode: %w", path, err))
+		}
+		for _, entry := range entries {
+			star := Stargazer{StarredAt: entry.StarredAt}
+			if entry.User != nil {
+				star.Login = entry.User.Login
+			}
+			out = append(out, star)
+		}
+		if len(entries) < hiddenStargazersPerPage {
+			return out, nil
+		}
+	}
 }
 
 // LookupLocationForSample is an internal helper exposed only so the
@@ -202,28 +309,12 @@ func LookupLocationForSample(location string) (geo.Location, bool) {
 	return geo.Default().Lookup(location)
 }
 
-// ownerRepos is the owned-repository connection of the user or
-// organization the stargazers chart is drawn for.
-type ownerRepos = githubapi.OwnerStargazersReposRepositoryOwnerRepositoriesRepositoryConnection
-
-// ownerRepositories unwraps the repositoryOwner interface, returning nil
-// when the login resolved to no account or carried no repositories.
-func ownerRepositories(resp *githubapi.OwnerStargazersReposResponse) *ownerRepos {
-	if resp == nil || resp.RepositoryOwner == nil || *resp.RepositoryOwner == nil {
-		return nil
-	}
-	return (*resp.RepositoryOwner).GetRepositories()
-}
-
-// buildWorldmap turns the raw stargazer response into a deduplicated
-// list of WorldmapPoints. Each stargazer's location is normalized and
+// buildWorldmap turns the fetched stargazers into a deduplicated list
+// of WorldmapPoints. Each stargazer's location is normalized and
 // resolved through the offline geocoder; unresolvable entries are
 // dropped silently (they are the majority — most GitHub users leave
 // location empty).
-func buildWorldmap(repos *ownerRepos, pc *plugins.PluginContext) *StargazersWorldmap {
-	if repos == nil {
-		return &StargazersWorldmap{Points: []WorldmapPoint{}}
-	}
+func buildWorldmap(stars []Stargazer, pc *plugins.PluginContext) *StargazersWorldmap {
 	geocoder := geo.Default()
 	// Dedupe by rounded lat/lng so nearby markers merge — the map is
 	// 480×240 px and sub-degree precision is invisible at that scale.
@@ -234,49 +325,37 @@ func buildWorldmap(repos *ownerRepos, pc *plugins.PluginContext) *StargazersWorl
 	// one marker weight — otherwise a mildly popular repo owner would
 	// see spurious clustering.
 	seenLogin := map[string]struct{}{}
-	for _, repo := range repos.Nodes {
-		if repo == nil || repo.Stargazers == nil {
+	for _, star := range stars {
+		if star.Login != "" {
+			if _, ok := seenLogin[star.Login]; ok {
+				continue
+			}
+			seenLogin[star.Login] = struct{}{}
+		}
+		loc := strings.TrimSpace(star.Location)
+		if loc == "" {
 			continue
 		}
-		for _, edge := range repo.Stargazers.Edges {
-			if edge == nil || edge.Node == nil {
-				continue
+		resolved, ok := geocoder.Lookup(loc)
+		if !ok {
+			if pc != nil && pc.Logger != nil {
+				pc.Logger.Debug("stargazers.worldmap: geocode miss", "location", loc)
 			}
-			login := edge.Node.Login
-			if login != "" {
-				if _, ok := seenLogin[login]; ok {
-					continue
-				}
-				seenLogin[login] = struct{}{}
-			}
-			if edge.Node.Location == nil {
-				continue
-			}
-			loc := strings.TrimSpace(*edge.Node.Location)
-			if loc == "" {
-				continue
-			}
-			resolved, ok := geocoder.Lookup(loc)
-			if !ok {
-				if pc != nil && pc.Logger != nil {
-					pc.Logger.Debug("stargazers.worldmap: geocode miss", "location", loc)
-				}
-				continue
-			}
-			k := key{
-				lat: roundCoord(resolved.Lat),
-				lng: roundCoord(resolved.Lng),
-			}
-			if p, exists := agg[k]; exists {
-				p.Count++
-				continue
-			}
-			agg[k] = &WorldmapPoint{
-				Location: loc,
-				Lat:      k.lat,
-				Lng:      k.lng,
-				Count:    1,
-			}
+			continue
+		}
+		k := key{
+			lat: roundCoord(resolved.Lat),
+			lng: roundCoord(resolved.Lng),
+		}
+		if p, exists := agg[k]; exists {
+			p.Count++
+			continue
+		}
+		agg[k] = &WorldmapPoint{
+			Location: loc,
+			Lat:      k.lat,
+			Lng:      k.lng,
+			Count:    1,
 		}
 	}
 	out := make([]WorldmapPoint, 0, len(agg))
@@ -322,45 +401,84 @@ func worldmapLess(a, b WorldmapPoint) bool {
 	return a.Lng < b.Lng
 }
 
-// buildSeries flattens stargazers across all owned repos into the
-// upstream last-14-days daily window and accumulates into a cumulative
-// count series.
-func buildSeries(repos *ownerRepos) []ChartPoint {
-	if repos == nil {
-		return []ChartPoint{}
+// stargazersDays resolves `plugin_stargazers_days`: the number of daily
+// buckets ending today. Zero (and a negative value, below the metadata
+// minimum) means the account's age in whole days, as upstream computes
+// it from `data.user.createdAt`, held to the input's metadata maximum.
+// When the creation date is unknown, or the account is less than a day
+// old, the window falls back to the default and to a single day
+// respectively.
+func stargazersDays(ctx context.Context, pc *plugins.PluginContext) int {
+	days := pluginutil.ReadIntDefault(pc.Inputs, daysInput)
+	if days > 0 {
+		return days
 	}
-	return buildSeriesAt(repos, currentNow().UTC())
+	created := accountCreatedAt(ctx, pc)
+	if created.IsZero() {
+		return pluginutil.DefaultInt(daysInput)
+	}
+	age := int(currentNow().Sub(created).Hours() / 24)
+	if age < 0 {
+		age = -age
+	}
+	age = max(age, 1)
+	if limit := metadata.Inputs()[daysInput].Max; limit != nil {
+		age = min(age, int(*limit))
+	}
+	return age
 }
 
-func buildSeriesAt(repos *ownerRepos, now time.Time) []ChartPoint {
-	if repos == nil {
-		return []ChartPoint{}
+// accountCreatedAt returns the creation date of the user or organization
+// the card is drawn for: from the data provider's profile, else from
+// pc.Data (unit tests that build the context by hand), else the zero
+// time.
+func accountCreatedAt(ctx context.Context, pc *plugins.PluginContext) time.Time {
+	if pc.Provider != nil {
+		if prof, err := pc.Provider.Profile(ctx); err == nil && prof != nil {
+			if created := profileCreatedAt(prof.User, prof.Organization); !created.IsZero() {
+				return created
+			}
+		}
 	}
+	return profileCreatedAt(pc.Data.User, pc.Data.Organization)
+}
+
+// profileCreatedAt returns the creation date of user, else of org, else
+// the zero time.
+func profileCreatedAt(user *plugins.User, org *plugins.Organization) time.Time {
+	switch {
+	case user != nil:
+		return user.CreatedAt
+	case org != nil:
+		return org.CreatedAt
+	}
+	return time.Time{}
+}
+
+// buildSeriesAt buckets the star dates into a daily window of the given
+// number of days ending on now's day, and accumulates them into a
+// cumulative series that ends at total, the stargazer count of the
+// repository list. The total is read before the stargazers are fetched,
+// so a star given in between can leave it below the stargazers fetched;
+// the series then ends at the fetched count instead, which keeps every
+// earlier day at zero or more.
+func buildSeriesAt(stars []Stargazer, total int, now time.Time, days int) []ChartPoint {
+	total = max(total, len(stars))
 	end := dayStart(now.UTC())
-	start := end.AddDate(0, 0, -(stargazersWindowDays - 1))
+	start := end.AddDate(0, 0, -(days - 1))
 	daily := map[string]int{}
-	total := 0
 	windowStars := 0
-	for _, repo := range repos.Nodes {
-		if repo == nil || repo.Stargazers == nil {
+	for _, star := range stars {
+		starred := dayStart(star.StarredAt.UTC())
+		if starred.Before(start) || starred.After(end) {
 			continue
 		}
-		total += repo.StargazerCount
-		for _, edge := range repo.Stargazers.Edges {
-			if edge == nil {
-				continue
-			}
-			starred := dayStart(edge.StarredAt.UTC())
-			if starred.Before(start) || starred.After(end) {
-				continue
-			}
-			daily[dayKey(starred)]++
-			windowStars++
-		}
+		daily[dayKey(starred)]++
+		windowStars++
 	}
-	out := make([]ChartPoint, 0, stargazersWindowDays)
+	out := make([]ChartPoint, 0, days)
 	cum := total - windowStars
-	for i := 0; i < stargazersWindowDays; i++ {
+	for i := range days {
 		day := start.AddDate(0, 0, i)
 		newStars := daily[dayKey(day)]
 		cum += newStars

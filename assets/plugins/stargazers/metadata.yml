@@ -22,13 +22,13 @@ inputs:
     default: no
 
   plugin_stargazers_days:
-    warning: not implemented
     description: |
       Time range
 
       If set to `0` the account registration date will be used.
     type: number
     min: 0
+    max: 3650
     zero: see description
     default: 14
 

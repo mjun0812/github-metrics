@@ -8,9 +8,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/stargazers"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -28,6 +30,27 @@ func runWith(t *testing.T, inputs map[string]any) *stargazers.Result {
 	return out.(*stargazers.Result)
 }
 
+// stargazersPage is one RepositoryStargazers response carrying the given
+// JSON edges; next is the end cursor of a following page, or "" for the
+// last page.
+func stargazersPage(edges, next string) string {
+	pageInfo := `{"hasNextPage":false,"endCursor":null}`
+	if next != "" {
+		pageInfo = `{"hasNextPage":true,"endCursor":"` + next + `"}`
+	}
+	return `{"data":{"repository":{"stargazers":{"pageInfo":` + pageInfo + `,"edges":[` + edges + `]}}}}`
+}
+
+// singleRepo returns Data whose repository list is octocat/hello-world
+// with the given stargazer total, and mocks its stargazers as one page of
+// the given JSON edges.
+func singleRepo(mux *mocks.GraphQLMux, stars int, edges string) *plugins.Data {
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{{NameWithOwner: "octocat/hello-world", Stars: stars}}
+	mux.OnBody("RepositoryStargazers", http.StatusOK, stargazersPage(edges, ""))
+	return data
+}
+
 // TestRun_WorldmapPopulatedFromStargazerLocations exercises the
 // end-to-end offline pipeline: the GraphQL mock supplies stargazers
 // with declared locations, the geocoder resolves them, and the
@@ -37,21 +60,16 @@ func runWith(t *testing.T, inputs map[string]any) *stargazers.Result {
 func TestRun_WorldmapPopulatedFromStargazerLocations(t *testing.T) {
 	t.Parallel()
 	mux := mocks.NewGraphQLMux(t)
-	mux.OnBody("OwnerStargazersRepos", http.StatusOK, `{
-		"data": {"repositoryOwner": {"__typename": "User", "repositories": {"totalCount": 1, "nodes": [
-			{"nameWithOwner": "octo/hello", "stargazerCount": 5,
-			 "stargazers": {"totalCount": 5, "edges": [
-				{"starredAt": "2026-05-02T00:00:00Z", "node": {"login": "alice", "location": "Tokyo, Japan"}},
-				{"starredAt": "2026-05-03T00:00:00Z", "node": {"login": "bob",   "location": "Tokyo"}},
-				{"starredAt": "2026-05-04T00:00:00Z", "node": {"login": "carol", "location": "London"}},
-				{"starredAt": "2026-05-05T00:00:00Z", "node": {"login": "dave",  "location": "qqqqzzzz-not-a-place"}},
-				{"starredAt": "2026-05-06T00:00:00Z", "node": {"login": "eve",   "location": ""}}
-			 ]}}
-		]}}}
-	}`)
+	data := singleRepo(mux, 5, `
+		{"starredAt": "2026-05-02T00:00:00Z", "node": {"login": "alice", "location": "Tokyo, Japan"}},
+		{"starredAt": "2026-05-03T00:00:00Z", "node": {"login": "bob",   "location": "Tokyo"}},
+		{"starredAt": "2026-05-04T00:00:00Z", "node": {"login": "carol", "location": "London"}},
+		{"starredAt": "2026-05-05T00:00:00Z", "node": {"login": "dave",  "location": "qqqqzzzz-not-a-place"}},
+		{"starredAt": "2026-05-06T00:00:00Z", "node": {"login": "eve",   "location": ""}}`)
 	pc := mocks.NewPluginContext(
 		t,
 		mocks.WithGraphQL(mux),
+		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{
 			"user":                       "octocat",
 			"plugin_stargazers":          true,
@@ -86,10 +104,11 @@ func TestRun_WorldmapPopulatedFromStargazerLocations(t *testing.T) {
 func TestRun_WorldmapNilWhenNotRequested(t *testing.T) {
 	t.Parallel()
 	mux := mocks.NewGraphQLMux(t)
-	mux.OnBody("OwnerStargazersRepos", http.StatusOK, `{"data":{"repositoryOwner":{"__typename":"User","repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":2,"stargazers":{"totalCount":2,"edges":[{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-04-01T00:00:00Z"}]}}]}}}}`)
+	data := singleRepo(mux, 2, `{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-04-01T00:00:00Z"}`)
 	pc := mocks.NewPluginContext(
 		t,
 		mocks.WithGraphQL(mux),
+		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{
 			"user":                          "octocat",
 			"plugin_stargazers":             true,
@@ -116,10 +135,11 @@ func TestRun_ChartsUseLast14DailyBuckets(t *testing.T) {
 	defer restore()
 
 	mux := mocks.NewGraphQLMux(t)
-	mux.OnBody("OwnerStargazersRepos", http.StatusOK, `{"data":{"repositoryOwner":{"__typename":"User","repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":10,"stargazers":{"totalCount":10,"edges":[{"starredAt":"2026-05-01T23:59:59Z"},{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-05-14T09:00:00Z"},{"starredAt":"2026-05-15T00:00:00Z"}]}}]}}}}`)
+	data := singleRepo(mux, 10, `{"starredAt":"2026-05-01T23:59:59Z"},{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-05-14T09:00:00Z"},{"starredAt":"2026-05-15T00:00:00Z"}`)
 	pc := mocks.NewPluginContext(
 		t,
 		mocks.WithGraphQL(mux),
+		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
 	)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
@@ -143,6 +163,60 @@ func TestRun_ChartsUseLast14DailyBuckets(t *testing.T) {
 	}
 	if last.New != 1 || last.Count != 10 {
 		t.Fatalf("last bucket = %+v, want New=1 Count=10", last)
+	}
+}
+
+func TestRun_ChartsHonourDaysInput(t *testing.T) {
+	restore := stargazers.SetNowForTest(func() time.Time {
+		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
+	})
+	defer restore()
+
+	created := time.Date(2026, 4, 4, 0, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name      string
+		days      any
+		user      *plugins.User
+		org       *plugins.Organization
+		wantLen   int
+		wantFirst string
+	}{
+		{name: "explicit", days: 3, wantLen: 3, wantFirst: "2026-05-12"},
+		{name: "string", days: "30", wantLen: 30, wantFirst: "2026-04-15"},
+		{name: "unparsable falls back to default", days: "soon", wantLen: 14, wantFirst: "2026-05-01"},
+		{name: "zero uses user age", days: 0, user: &plugins.User{CreatedAt: created}, wantLen: 40, wantFirst: "2026-04-05"},
+		{name: "zero uses organization age", days: "0", org: &plugins.Organization{CreatedAt: created}, wantLen: 40, wantFirst: "2026-04-05"},
+		{name: "negative clamps to zero", days: -5, user: &plugins.User{CreatedAt: created}, wantLen: 40, wantFirst: "2026-04-05"},
+		{name: "zero held to the metadata maximum on an old account", days: 0, user: &plugins.User{CreatedAt: time.Date(2008, 4, 10, 0, 0, 0, 0, time.UTC)}, wantLen: 3650, wantFirst: "2016-05-17"},
+		{name: "zero without creation date", days: 0, wantLen: 14, wantFirst: "2026-05-01"},
+		{name: "zero on a new account", days: 0, user: &plugins.User{CreatedAt: time.Date(2026, 5, 14, 1, 0, 0, 0, time.UTC)}, wantLen: 1, wantFirst: "2026-05-14"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := mocks.NewGraphQLMux(t)
+			data := singleRepo(mux, 3, `{"starredAt":"2026-04-10T00:00:00Z"},{"starredAt":"2026-05-12T00:00:00Z"},{"starredAt":"2026-05-14T09:00:00Z"}`)
+			data.User = tc.user
+			data.Organization = tc.org
+			pc := mocks.NewPluginContext(
+				t,
+				mocks.WithGraphQL(mux),
+				mocks.WithData(data),
+				mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true, "plugin_stargazers_days": tc.days}),
+			)
+			out, err := stargazers.Plugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			series := out.(*stargazers.Result).Charts.Series
+			if len(series) != tc.wantLen {
+				t.Fatalf("Series len = %d, want %d", len(series), tc.wantLen)
+			}
+			if got := series[0].Date.Format("2006-01-02"); got != tc.wantFirst {
+				t.Errorf("first date = %s, want %s", got, tc.wantFirst)
+			}
+			if last := series[len(series)-1]; last.Date.Format("2006-01-02") != "2026-05-14" || last.Count != 3 {
+				t.Errorf("last bucket = %+v, want 2026-05-14 with Count=3", last)
+			}
+		})
 	}
 }
 
@@ -284,15 +358,15 @@ func TestPartial_GraphChart(t *testing.T) {
 // production path.
 func TestPartial_ChartistOutputIdenticalToGraph(t *testing.T) {
 	t.Parallel()
-	const mockResponse = `{"data":{"repositoryOwner":{"__typename":"User","repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octocat/hello-world","stargazerCount":2,"stargazers":{"totalCount":2,"edges":[{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-04-01T00:00:00Z"}]}}]}}}}`
 
 	runAndRender := func(t *testing.T, chartsType string) string {
 		t.Helper()
 		mux := mocks.NewGraphQLMux(t)
-		mux.OnBody("OwnerStargazersRepos", http.StatusOK, mockResponse)
+		data := singleRepo(mux, 2, `{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-04-01T00:00:00Z"}`)
 		pc := mocks.NewPluginContext(
 			t,
 			mocks.WithGraphQL(mux),
+			mocks.WithData(data),
 			mocks.WithInputs(map[string]any{
 				"user":                          "octocat",
 				"plugin_stargazers":             true,
@@ -304,7 +378,7 @@ func TestPartial_ChartistOutputIdenticalToGraph(t *testing.T) {
 			t.Fatalf("Run(%s): %v", chartsType, err)
 		}
 		r := out.(*stargazers.Result)
-		data := plugins.NewData()
+		data = plugins.NewData()
 		data.SetPlugin("stargazers", r)
 		got, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data})
 		if err != nil {
@@ -482,38 +556,277 @@ func TestPartial_GraphLabelsDoNotCollide(t *testing.T) {
 	}
 }
 
-// TestRun_QueriesTargetOwnerIncludingOrganizations verifies the chart is
-// drawn from the repositories of the rendered login (not the token's
-// viewer) and that an organization owner is decoded like a user.
-func TestRun_QueriesTargetOwnerIncludingOrganizations(t *testing.T) {
+// TestRun_PagesEveryStargazerOfEachRepository checks the chart is drawn
+// from every page of stargazers of every repository in the account's
+// repository list, as upstream pages each repository until GitHub
+// reports no further page, and that the cumulative series ends at the
+// list's stargazer total.
+func TestRun_PagesEveryStargazerOfEachRepository(t *testing.T) {
 	restore := stargazers.SetNowForTest(func() time.Time {
 		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
 	})
 	defer restore()
 
+	var (
+		mu    sync.Mutex
+		calls []string
+	)
 	mux := mocks.NewGraphQLMux(t)
-	var gotLogin any
-	mux.OnFunc("OwnerStargazersRepos", func(vars map[string]any) (int, string) {
-		gotLogin = vars["login"]
-		return http.StatusOK, `{"data":{"repositoryOwner":{"__typename":"Organization","repositories":{"totalCount":1,"nodes":[{"nameWithOwner":"octo-org/tool","stargazerCount":8,"stargazers":{"totalCount":8,"edges":[{"starredAt":"2026-05-14T09:00:00Z"}]}}]}}}}`
+	mux.OnFunc("RepositoryStargazers", func(vars map[string]any) (int, string) {
+		after, _ := vars["after"].(string)
+		repo := vars["owner"].(string) + "/" + vars["name"].(string)
+		mu.Lock()
+		calls = append(calls, repo+"@"+after)
+		mu.Unlock()
+		switch repo + "@" + after {
+		case "octo-org/tool@":
+			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-12T09:00:00Z","node":{"login":"alice"}}`, "c1")
+		case "octo-org/tool@c1":
+			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-13T09:00:00Z","node":{"login":"bob"}}`, "c2")
+		case "octo-org/tool@c2":
+			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-14T09:00:00Z","node":{"login":"carol"}}`, "")
+		case "octo-org/site@":
+			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-14T08:00:00Z","node":{"login":"dave"}}`, "")
+		}
+		return http.StatusOK, `{"data":{"repository":null}}`
 	})
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{
+		{NameWithOwner: "octo-org/tool", Stars: 8},
+		{NameWithOwner: "octo-org/site", Stars: 2},
+	}
 	pc := mocks.NewPluginContext(
 		t,
 		mocks.WithGraphQL(mux),
+		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octo-org", "plugin_stargazers": true}),
 	)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if gotLogin != "octo-org" {
-		t.Errorf("query login = %v, want octo-org", gotLogin)
+	want := []string{"octo-org/tool@", "octo-org/tool@c1", "octo-org/tool@c2", "octo-org/site@"}
+	if !slices.Equal(calls, want) {
+		t.Errorf("queries = %v, want %v", calls, want)
 	}
 	r := out.(*stargazers.Result)
-	if r.Skipped || len(r.Charts.Series) != 14 {
-		t.Fatalf("Result = %+v, want an unskipped 14-day series", r)
+	if r.Skipped || r.Mode != plugins.ModeUser || len(r.Charts.Series) != 14 {
+		t.Fatalf("Result = %+v, want an unskipped 14-day user series", r)
 	}
-	if last := r.Charts.Series[13]; last.Count != 8 || last.New != 1 {
-		t.Errorf("last bucket = %+v, want Count=8 New=1", last)
+	tail := r.Charts.Series[11:]
+	for idx, want := range []stargazers.ChartPoint{{Count: 7, New: 1}, {Count: 8, New: 1}, {Count: 10, New: 2}} {
+		if tail[idx].Count != want.Count || tail[idx].New != want.New {
+			t.Errorf("bucket %s = %+v, want Count=%d New=%d", tail[idx].Date.Format("2006-01-02"), tail[idx], want.Count, want.New)
+		}
+	}
+}
+
+// TestRun_FetchErrorSkips checks a failed stargazers page skips the
+// section and records a retryable error.
+func TestRun_FetchErrorSkips(t *testing.T) {
+	t.Parallel()
+	mux := mocks.NewGraphQLMux(t)
+	data := singleRepo(mux, 1, "")
+	mux.OnBody("RepositoryStargazers", http.StatusOK, `{"errors":[{"message":"boom"}]}`)
+	pc := mocks.NewPluginContext(
+		t,
+		mocks.WithGraphQL(mux),
+		mocks.WithData(data),
+		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
+	)
+	out, err := stargazers.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r := out.(*stargazers.Result); !r.Skipped {
+		t.Errorf("Result = %+v, want Skipped", r)
+	}
+	if len(data.SnapshotErrors()) == 0 {
+		t.Error("want a recorded error")
+	}
+}
+
+// TestRun_RepositoryModeChartsTheTargetRepository checks the repository
+// template draws the chart from the target repository's stargazers.
+func TestRun_RepositoryModeChartsTheTargetRepository(t *testing.T) {
+	restore := stargazers.SetNowForTest(func() time.Time {
+		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
+	})
+	defer restore()
+
+	mux := mocks.NewGraphQLMux(t)
+	data := singleRepo(mux, 4, `{"starredAt":"2026-05-14T09:00:00Z"}`)
+	data.Repo = &plugins.Repo{Owner: "octocat", Name: "hello-world"}
+	pc := mocks.NewPluginContext(
+		t,
+		mocks.WithGraphQL(mux),
+		mocks.WithData(data),
+		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
+	)
+	out, err := stargazers.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*stargazers.Result)
+	if r.Skipped || r.Mode != plugins.ModeRepo || len(r.Charts.Series) != 14 {
+		t.Fatalf("Result = %+v, want an unskipped 14-day repo series", r)
+	}
+	if last := r.Charts.Series[13]; last.Count != 4 || last.New != 1 {
+		t.Errorf("last bucket = %+v, want Count=4 New=1", last)
+	}
+}
+
+// TestRun_DaysZeroReadsProviderProfile checks `plugin_stargazers_days=0`
+// takes the account's creation date from the data provider's profile,
+// which is where a normal run holds it.
+func TestRun_DaysZeroReadsProviderProfile(t *testing.T) {
+	restore := stargazers.SetNowForTest(func() time.Time {
+		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
+	})
+	defer restore()
+
+	mux := mocks.NewGraphQLMux(t)
+	data := singleRepo(mux, 1, `{"starredAt":"2026-05-14T09:00:00Z"}`)
+	provider := dataprovidertest.NewCountingMock()
+	provider.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return &plugins.Profile{Kind: plugins.ProfileKindUser, User: &plugins.User{CreatedAt: time.Date(2026, 4, 4, 0, 0, 0, 0, time.UTC)}}, nil
+	}
+	provider.RepositoriesFn = func(context.Context) ([]plugins.Repository, error) {
+		return data.Computed.RepositoryList, nil
+	}
+	pc := mocks.NewPluginContext(
+		t,
+		mocks.WithGraphQL(mux),
+		mocks.WithData(data),
+		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true, "plugin_stargazers_days": 0}),
+	)
+	pc.Provider = provider
+	out, err := stargazers.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if series := out.(*stargazers.Result).Charts.Series; len(series) != 40 {
+		t.Errorf("Series len = %d, want 40 days from the profile's creation date", len(series))
+	}
+}
+
+// TestRun_TotalBelowFetchedStargazers checks a repository total read
+// before a new star was given does not push earlier days below zero:
+// the series ends at the stargazers fetched.
+func TestRun_TotalBelowFetchedStargazers(t *testing.T) {
+	restore := stargazers.SetNowForTest(func() time.Time {
+		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
+	})
+	defer restore()
+
+	mux := mocks.NewGraphQLMux(t)
+	data := singleRepo(mux, 0, `{"starredAt":"2026-05-14T09:00:00Z"}`)
+	pc := mocks.NewPluginContext(
+		t,
+		mocks.WithGraphQL(mux),
+		mocks.WithData(data),
+		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
+	)
+	out, err := stargazers.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	series := out.(*stargazers.Result).Charts.Series
+	if first := series[0]; first.Count != 0 {
+		t.Errorf("first bucket = %+v, want Count=0", first)
+	}
+	if last := series[len(series)-1]; last.Count != 1 || last.New != 1 {
+		t.Errorf("last bucket = %+v, want Count=1 New=1", last)
+	}
+}
+
+// hiddenStargazersPage returns a REST stargazers page of count entries,
+// each starred at starredAt.
+func hiddenStargazersPage(count int, starredAt string) string {
+	entries := make([]string, count)
+	for idx := range entries {
+		entries[idx] = `{"starred_at":"` + starredAt + `","user":{"login":"fan` + strconv.Itoa(idx) + `"}}`
+	}
+	return "[" + strings.Join(entries, ",") + "]"
+}
+
+// TestRun_HiddenRepositoryReadsRESTByID checks a private repository
+// whose name is hidden has its stargazers read through REST by its ID,
+// page by page, with the star media type that carries starred_at.
+func TestRun_HiddenRepositoryReadsRESTByID(t *testing.T) {
+	restore := stargazers.SetNowForTest(func() time.Time {
+		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
+	})
+	defer restore()
+
+	rest := mocks.NewRESTMux(t)
+	rest.OnFunc("/repositories/42/stargazers", func(req *http.Request) (int, string, http.Header) {
+		if got := req.Header.Get("Accept"); got != "application/vnd.github.star+json" {
+			t.Errorf("Accept = %q, want the star media type", got)
+		}
+		switch req.URL.Query().Get("page") {
+		case "1":
+			return http.StatusOK, hiddenStargazersPage(100, "2026-01-01T00:00:00Z"), nil
+		case "2":
+			return http.StatusOK, hiddenStargazersPage(1, "2026-05-14T09:00:00Z"), nil
+		}
+		return http.StatusOK, "[]", nil
+	})
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{{Hidden: &plugins.HiddenRepository{ID: "42"}, Stars: 101}}
+	pc := mocks.NewPluginContext(
+		t,
+		mocks.WithGraphQL(mocks.NewGraphQLMux(t)),
+		mocks.WithREST(rest),
+		mocks.WithData(data),
+		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
+	)
+	out, err := stargazers.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if calls := rest.Calls("/repositories/42/stargazers"); calls != 2 {
+		t.Errorf("REST calls = %d, want 2 pages", calls)
+	}
+	r := out.(*stargazers.Result)
+	if r.Skipped {
+		t.Fatalf("Result = %+v, want unskipped", r)
+	}
+	if last := r.Charts.Series[len(r.Charts.Series)-1]; last.Count != 101 || last.New != 1 {
+		t.Errorf("last bucket = %+v, want Count=101 New=1", last)
+	}
+}
+
+// TestRun_HiddenRepositoryErrorHidesID checks a failed REST page of a
+// hidden repository skips the section with an error that names neither
+// the repository nor its ID.
+func TestRun_HiddenRepositoryErrorHidesID(t *testing.T) {
+	t.Parallel()
+	rest := mocks.NewRESTMux(t)
+	rest.OnBody("/repositories/42/stargazers", http.StatusInternalServerError, `{"message":"boom"}`)
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{{Hidden: &plugins.HiddenRepository{ID: "42"}, Stars: 1}}
+	pc := mocks.NewPluginContext(
+		t,
+		mocks.WithGraphQL(mocks.NewGraphQLMux(t)),
+		mocks.WithREST(rest),
+		mocks.WithData(data),
+		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
+	)
+	out, err := stargazers.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r := out.(*stargazers.Result); !r.Skipped {
+		t.Errorf("Result = %+v, want Skipped", r)
+	}
+	errs := data.SnapshotErrors()
+	if len(errs) == 0 {
+		t.Fatal("want a recorded error")
+	}
+	for _, recorded := range errs {
+		if strings.Contains(recorded.Error(), "42") {
+			t.Errorf("error %q names the hidden repository's ID", recorded)
+		}
 	}
 }
