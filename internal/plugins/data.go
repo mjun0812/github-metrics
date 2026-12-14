@@ -438,8 +438,10 @@ type Event struct {
 	Repo      EventRepo
 	CreatedAt time.Time
 	Public    bool
-	// PullRequest is the summary GitHub embeds in pull request events;
-	// nil for every other event type.
+	// Actor is the login that triggered the event.
+	Actor string
+	// PullRequest is the summary GitHub embeds in pull request, review
+	// and review comment events; nil for every other event type.
 	PullRequest *EventPullRequest
 	// CommitSHAs, BeforeSHA and HeadSHA describe a PushEvent: the SHAs
 	// of the pushed commits, and the SHAs the ref pointed at before and
@@ -457,6 +459,40 @@ type Event struct {
 	IssueAuthor   string
 	CommentAuthor string
 	Member        string
+	// Details names what the event acted on. Its titles and URLs name
+	// the repository, so the provider leaves it empty for an event whose
+	// repository name it removes.
+	Details EventDetails
+}
+
+// EventDetails holds the payload fields that name what an Event acted
+// on: the issue, review, ref, release or fork.
+type EventDetails struct {
+	// Action is the payload action, such as opened, closed, merged or
+	// created; empty for event types whose payload has none.
+	Action string
+	// Ref is the ref a CreateEvent or DeleteEvent made or removed (a
+	// short name, its kind in RefType), or the full ref a PushEvent
+	// updated, such as refs/heads/main.
+	Ref     string
+	RefType string
+	// Issue is the issue or pull request an IssuesEvent or
+	// IssueCommentEvent concerns; nil for every other event type.
+	Issue *EventIssue
+	// ReviewState is a PullRequestReviewEvent's review state, such as
+	// approved, commented or changes_requested.
+	ReviewState string
+	// ReleaseName is a ReleaseEvent's release name, or its tag when the
+	// release has no name.
+	ReleaseName string
+	// Forkee is the full name of the repository a ForkEvent created.
+	Forkee string
+}
+
+// EventIssue is the issue or pull request an issue event concerns.
+type EventIssue struct {
+	Number int
+	Title  string
 }
 
 // ShortSHA returns the seven-digit abbreviation of a commit SHA.
@@ -532,7 +568,11 @@ type EventRepo struct {
 // consumers fetch /repos/{owner}/{repo}/pulls/{Number} when they are
 // zero.
 type EventPullRequest struct {
-	Number       int
+	Number int
+	// Title and Merged, like the diff stats, are empty in the summary
+	// GitHub now embeds, which carries little more than the number.
+	Title        string
+	Merged       bool
 	Additions    int
 	Deletions    int
 	ChangedFiles int

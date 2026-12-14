@@ -63,10 +63,44 @@ type ActivityEvent struct {
 	Files *EventFiles `json:"files,omitempty"`
 	Lines *EventLines `json:"lines,omitempty"`
 
-	// prNumber is the GitHub number of a PullRequestEvent's pull
-	// request. It travels with the event because the feed is not ordered
-	// by created_at, so the sort moves events.
+	// The fields below mirror upstream's per-type event fields, and each
+	// is empty for the event types upstream does not give it. Actor is
+	// the login that triggered the event.
+	Actor string `json:"actor,omitempty"`
+	// Action is the payload action of pull request, issue, release and
+	// star events. A pull request closed by a merge reads "merged".
+	Action string `json:"action,omitempty"`
+	// User is the author of the issue or pull request an issue, pull
+	// request, review or comment event concerns, the commenter of a
+	// commit comment, or the member a MemberEvent added.
+	User string `json:"user,omitempty"`
+	// Number and Title identify the issue or pull request.
+	Number int    `json:"number,omitempty"`
+	Title  string `json:"title,omitempty"`
+	// Review is a PullRequestReviewEvent's review state.
+	Review string `json:"review,omitempty"`
+	// On is what a comment event comments on: issue, pr or commit.
+	On string `json:"on,omitempty"`
+	// Ref is the ref a CreateEvent or DeleteEvent made or removed.
+	Ref *EventRef `json:"ref,omitempty"`
+	// Branch is the branch a PushEvent updated.
+	Branch string `json:"branch,omitempty"`
+	// Name is a ReleaseEvent's release name.
+	Name string `json:"name,omitempty"`
+	// Forked is the full name of the repository a ForkEvent created.
+	Forked string `json:"forked,omitempty"`
+
+	// prNumber is the number of the pull request a pull request, review
+	// or review comment event concerns, used to fetch its details. It
+	// travels with the event because the feed is not ordered by
+	// created_at, so the sort moves events.
 	prNumber int
+}
+
+// EventRef mirrors upstream event.ref (a created or deleted ref).
+type EventRef struct {
+	Name string `json:"name"`
+	Type string `json:"type"`
 }
 
 // EventFiles mirrors upstream event.files (PR change counts).
@@ -80,20 +114,23 @@ type EventLines struct {
 	Deleted int `json:"deleted"`
 }
 
-// rawPullRequest carries the PR diff stats and PR number GitHub embeds
-// in a PullRequestEvent payload.
+// rawPullRequest is the part of `/repos/{owner}/{repo}/pulls/{number}`
+// the activity card uses.
 //
-// ⚠ The events API (`/users/{login}/events`) embeds only a *summary* of
-// the pull request — `additions`, `deletions`, and `changed_files` are
-// not populated there (they live on the full PR object). We keep the
-// fields here for the rare case GitHub returns them, but rely on
-// `Number` to fetch the full PR via `/repos/{owner}/{repo}/pulls/{num}`
-// when the embedded summary lacks the diff stats.
+// ⚠ The events API embeds only a *summary* of the pull request (its
+// number, URL, head and base): no title, no author, and no
+// `additions`, `deletions` or `changed_files`. Those come from the
+// full pull request fetched by number.
 type rawPullRequest struct {
-	Number       int `json:"number"`
-	Additions    int `json:"additions"`
-	Deletions    int `json:"deletions"`
-	ChangedFiles int `json:"changed_files"`
+	Number       int    `json:"number"`
+	Title        string `json:"title"`
+	Merged       bool   `json:"merged"`
+	Additions    int    `json:"additions"`
+	Deletions    int    `json:"deletions"`
+	ChangedFiles int    `json:"changed_files"`
+	User         struct {
+		Login string `json:"login"`
+	} `json:"user"`
 }
 
 type inputs struct {
@@ -182,17 +219,26 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 			Repo:       raw.Repo.Name,
 			Date:       raw.CreatedAt,
 			Visibility: vis,
+			Actor:      raw.Actor,
 		}
-		// PullRequestEvent: capture embedded summary now, defer the
-		// /pulls/{number} fallback fetch until after sort + truncate so
-		// only the kept events spend REST budget.
-		if raw.Type == plugins.EventTypePullRequest && raw.PullRequest != nil {
-			pr := raw.PullRequest
+		describe(&ae, raw)
+		// Pull request, review and review comment events: capture the
+		// embedded summary now, and defer the /pulls/{number} fetch until
+		// after sort + truncate so only the kept events spend REST budget.
+		if pr := raw.PullRequest; pr != nil && ae.Repo != "" && pullRequestEvent(raw.Type) {
 			ae.prNumber = pr.Number
-			if pr.Additions != 0 || pr.Deletions != 0 || pr.ChangedFiles != 0 {
-				// Rare: GitHub did populate the embedded stats.
-				ae.Files = &EventFiles{Changed: pr.ChangedFiles}
-				ae.Lines = &EventLines{Added: pr.Additions, Deleted: pr.Deletions}
+			ae.Number = pr.Number
+			ae.Title = pr.Title
+			ae.User = pr.Author
+			if raw.Type == plugins.EventTypePullRequest {
+				if pr.Additions != 0 || pr.Deletions != 0 || pr.ChangedFiles != 0 {
+					// Rare: GitHub did populate the embedded stats.
+					ae.Files = &EventFiles{Changed: pr.ChangedFiles}
+					ae.Lines = &EventLines{Added: pr.Additions, Deleted: pr.Deletions}
+				}
+				if ae.Action == "closed" && pr.Merged {
+					ae.Action = "merged"
+				}
 			}
 		}
 		events = append(events, ae)
@@ -209,31 +255,30 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		events = events[:in.limit]
 	}
 
-	// Phase 3: fetch PR diff stats for kept events that lack them, with
-	// dedup by (repo, number). The same PR can surface as several
-	// PullRequestEvent rows (opened / synchronize / closed) — fetching
-	// /pulls/{n} once and reusing the result keeps the REST spend at
-	// O(unique PRs in window) rather than O(events). Surface a single
-	// aggregated AppendError if any fetch hits rate-limit, mirroring
-	// the #531 surface-degradation contract.
+	// Phase 3: fetch the pull request of each kept pull request, review
+	// and review comment event for its title, author and, on pull
+	// request events, diff stats, with dedup by (repo, number). The same
+	// PR can surface as several rows (opened / reviewed / merged) —
+	// fetching /pulls/{n} once and reusing the result keeps the REST
+	// spend at O(unique PRs in window) rather than O(events). Surface a
+	// single aggregated AppendError if any fetch hits rate-limit,
+	// mirroring the #531 surface-degradation contract.
 	type prKey struct {
 		repo   string
 		number int
 	}
-	type prStats struct {
-		additions, deletions, changedFiles int
-	}
-	cache := make(map[prKey]prStats)
+	cache := make(map[prKey]rawPullRequest)
 	var droppedRateLimit, droppedOther int
 	var lastRLE *httpx.RateLimitedError
 	for i := range events {
-		if events[i].prNumber <= 0 || events[i].Files != nil {
+		event := &events[i]
+		if event.prNumber <= 0 || (event.Title != "" && (event.Type != plugins.EventTypePullRequest || event.Files != nil)) {
 			continue
 		}
-		key := prKey{repo: events[i].Repo, number: events[i].prNumber}
-		stats, cached := cache[key]
+		key := prKey{repo: event.Repo, number: event.prNumber}
+		pull, cached := cache[key]
 		if !cached {
-			additions, deletions, changedFiles, err := fetchPullRequestStats(ctx, pc, key.repo, key.number)
+			fetched, err := fetchPullRequest(ctx, pc, key.repo, key.number)
 			if err != nil {
 				var rle *httpx.RateLimitedError
 				if errors.As(err, &rle) {
@@ -242,20 +287,32 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 				} else {
 					droppedOther++
 				}
-				continue // leave Files/Lines nil; partial skips the line.
+				continue // leave the details unset; partial skips the line.
 			}
-			stats = prStats{additions: additions, deletions: deletions, changedFiles: changedFiles}
-			cache[key] = stats
+			pull = fetched
+			cache[key] = pull
 		}
-		events[i].Files = &EventFiles{Changed: stats.changedFiles}
-		events[i].Lines = &EventLines{Added: stats.additions, Deleted: stats.deletions}
+		event.Title = pull.Title
+		if pull.User.Login != "" {
+			event.User = pull.User.Login
+		}
+		if event.Type != plugins.EventTypePullRequest {
+			continue
+		}
+		if event.Action == "closed" && pull.Merged {
+			event.Action = "merged"
+		}
+		if event.Files == nil {
+			event.Files = &EventFiles{Changed: pull.ChangedFiles}
+			event.Lines = &EventLines{Added: pull.Additions, Deleted: pull.Deletions}
+		}
 	}
 	if droppedRateLimit > 0 {
-		pc.Data.AppendError(fmt.Errorf("activity: PR diff stats unavailable for %d PR(s) (rate limited): %w",
+		pc.Data.AppendError(fmt.Errorf("activity: PR details unavailable for %d PR(s) (rate limited): %w",
 			droppedRateLimit, lastRLE))
 	}
 	if droppedOther > 0 {
-		pc.Data.AppendError(fmt.Errorf("activity: PR diff stats unavailable for %d PR(s) (fetch failed)",
+		pc.Data.AppendError(fmt.Errorf("activity: PR details unavailable for %d PR(s) (fetch failed)",
 			droppedOther))
 	}
 
@@ -266,50 +323,109 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	}, nil
 }
 
-// fetchPullRequestStats fetches the diff stats for a single PR via
+// fetchPullRequest fetches a single PR via
 // `/repos/{owner}/{repo}/pulls/{number}`. The events API embeds only a
-// PR summary (base/head/id/number/url) and leaves additions/deletions/
-// changed_files at zero — without this fallback the rendered card shows
-// "0 files changed ++0 --0" which defeats the activity card's purpose.
+// PR summary (base/head/id/number/url), with no title or author and
+// additions/deletions/changed_files at zero — without this fetch the
+// rendered card shows "0 files changed ++0 --0" which defeats the
+// activity card's purpose.
 //
-// Returns (additions, deletions, changedFiles, error). The error is the
-// raw transport / decode / status failure so callers can errors.As it
-// against *httpx.RateLimitedError to distinguish rate-limit drops from
-// other failures (#531 surface-degradation contract).
-func fetchPullRequestStats(ctx context.Context, pc *plugins.PluginContext, repo string, number int) (int, int, int, error) {
+// The error is the raw transport / decode / status failure so callers
+// can errors.As it against *httpx.RateLimitedError to distinguish
+// rate-limit drops from other failures (#531 surface-degradation
+// contract).
+func fetchPullRequest(ctx context.Context, pc *plugins.PluginContext, repo string, number int) (rawPullRequest, error) {
 	if pc == nil || pc.REST == nil {
-		return 0, 0, 0, fmt.Errorf("nil REST client")
+		return rawPullRequest{}, fmt.Errorf("nil REST client")
 	}
 	if number <= 0 {
-		return 0, 0, 0, fmt.Errorf("invalid PR number %d", number)
+		return rawPullRequest{}, fmt.Errorf("invalid PR number %d", number)
 	}
 	owner, name, ok := splitRepo(repo)
 	if !ok {
-		return 0, 0, 0, fmt.Errorf("invalid repo %q", repo)
+		return rawPullRequest{}, fmt.Errorf("invalid repo %q", repo)
 	}
 	path := fmt.Sprintf("/repos/%s/%s/pulls/%d",
 		url.PathEscape(owner), url.PathEscape(name), number)
 	body, resp, err := pc.REST.Get(ctx, path, nil)
 	if err != nil {
-		return 0, 0, 0, err
+		return rawPullRequest{}, err
 	}
 	if resp == nil {
-		return 0, 0, 0, fmt.Errorf("nil response")
+		return rawPullRequest{}, fmt.Errorf("nil response")
 	}
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		// Pass the response through ClassifyRateLimit so a 403/429 with
 		// rate-limit headers surfaces as *httpx.RateLimitedError. Other
 		// 4xx/5xx stay as plain fetchStatusError.
 		if rle := httpx.ClassifyRateLimit(resp); rle != nil {
-			return 0, 0, 0, rle
+			return rawPullRequest{}, rle
 		}
-		return 0, 0, 0, &fetchStatusError{status: resp.StatusCode}
+		return rawPullRequest{}, &fetchStatusError{status: resp.StatusCode}
 	}
-	var pr rawPullRequest
-	if err := json.Unmarshal(body, &pr); err != nil {
-		return 0, 0, 0, fmt.Errorf("decode PR: %w", err)
+	var pull rawPullRequest
+	if err := json.Unmarshal(body, &pull); err != nil {
+		return rawPullRequest{}, fmt.Errorf("decode PR: %w", err)
 	}
-	return pr.Additions, pr.Deletions, pr.ChangedFiles, nil
+	return pull, nil
+}
+
+// pullRequestEvent reports whether events of eventType concern a pull
+// request whose details the card fetches.
+func pullRequestEvent(eventType plugins.EventType) bool {
+	switch eventType {
+	case plugins.EventTypePullRequest, plugins.EventTypePullRequestReview, plugins.EventTypePullRequestReviewComment:
+		return true
+	}
+	return false
+}
+
+// describe sets the upstream per-type fields of event from raw, apart
+// from those that come from the pull request fetched by number.
+func describe(event *ActivityEvent, raw plugins.Event) {
+	details := raw.Details
+	switch raw.Type {
+	case plugins.EventTypePullRequest, plugins.EventTypeWatch:
+		event.Action = details.Action
+	case plugins.EventTypeRelease:
+		event.Action = details.Action
+		event.Name = details.ReleaseName
+	case plugins.EventTypePullRequestReview:
+		event.Review = details.ReviewState
+	case plugins.EventTypePullRequestReviewComment:
+		event.On = "pr"
+	case plugins.EventTypeIssues:
+		event.Action = details.Action
+		describeIssue(event, raw)
+	case plugins.EventTypeIssueComment:
+		event.On = "issue"
+		describeIssue(event, raw)
+	case plugins.EventTypeCommitComment:
+		event.On = "commit"
+		event.User = raw.CommentAuthor
+	case plugins.EventTypeCreate, plugins.EventTypeDelete:
+		if details.Ref != "" || details.RefType != "" {
+			event.Ref = &EventRef{Name: details.Ref, Type: details.RefType}
+		}
+	case plugins.EventTypePush:
+		event.Branch = strings.TrimPrefix(details.Ref, "refs/heads/")
+		if event.Branch == details.Ref {
+			event.Branch = ""
+		}
+	case plugins.EventTypeMember:
+		event.User = raw.Member
+	case plugins.EventTypeFork:
+		event.Forked = details.Forkee
+	}
+}
+
+// describeIssue sets the issue fields of an issue or issue comment event.
+func describeIssue(event *ActivityEvent, raw plugins.Event) {
+	event.User = raw.IssueAuthor
+	if issue := raw.Details.Issue; issue != nil {
+		event.Number = issue.Number
+		event.Title = issue.Title
+	}
 }
 
 // splitRepo parses "owner/name" into its parts. Returns ok=false when

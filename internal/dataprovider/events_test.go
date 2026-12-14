@@ -74,7 +74,7 @@ var eventTime = time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)
 func pushEvent(repo string) eventfeed.Event {
 	return eventfeed.Event{
 		Type: "PushEvent", Repo: eventfeed.Repo{Name: repo}, CreatedAt: eventTime, Public: true,
-		Payload: &eventfeed.Payload{Before: "b0", Head: "h1"},
+		Payload: &eventfeed.Payload{Ref: "refs/heads/main", Before: "b0", Head: "h1"},
 	}
 }
 
@@ -149,6 +149,77 @@ func TestEvents_HidePrivateRemovesNames(t *testing.T) {
 	}
 	if got[1].HeadSHA != "h1" {
 		t.Errorf("private event HeadSHA = %q, want the payload kept", got[1].HeadSHA)
+	}
+	if got[0].Details.Ref != "refs/heads/main" {
+		t.Errorf("public event Details = %+v, want its ref kept", got[0].Details)
+	}
+	if got[1].Details != (plugins.EventDetails{}) {
+		t.Errorf("private event Details = %+v, want none: its refs, titles and names identify the repository", got[1].Details)
+	}
+}
+
+// TestEvents_DecodesDetails verifies the actor and the payload fields
+// that name what each event acted on reach plugins.Event.
+func TestEvents_DecodesDetails(t *testing.T) {
+	t.Parallel()
+	actor := &eventfeed.User{Login: "hubot"}
+	ev := func(typ string, payload eventfeed.Payload) eventfeed.Event {
+		return eventfeed.Event{Type: typ, Repo: eventfeed.Repo{Name: "octocat/a"}, CreatedAt: eventTime, Actor: actor, Payload: &payload}
+	}
+	mux := githubapi.NewMockTransport()
+	mux.SetJSON("GET", "/users/octocat/events", eventfeed.Feed(
+		ev("IssueCommentEvent", eventfeed.Payload{
+			Action: "created",
+			Issue:  &eventfeed.Authored{Number: 12, Title: "Broken build", User: eventfeed.User{Login: "reporter"}},
+		}),
+		ev("PullRequestReviewEvent", eventfeed.Payload{
+			Action:      "created",
+			Review:      &eventfeed.Review{State: "approved"},
+			PullRequest: &eventfeed.PullRequest{Number: 9},
+		}),
+		ev("PullRequestEvent", eventfeed.Payload{
+			Action:      "closed",
+			PullRequest: &eventfeed.PullRequest{Number: 8, Title: "Add widgets", Merged: true},
+		}),
+		ev("CreateEvent", eventfeed.Payload{Ref: "feature", RefType: "branch"}),
+		ev("ReleaseEvent", eventfeed.Payload{Action: "published", Release: &eventfeed.Release{TagName: "v1.2.0"}}),
+		ev("ForkEvent", eventfeed.Payload{Forkee: &eventfeed.Forkee{FullName: "hubot/a"}}),
+	))
+	p := newEventsProvider(t, "octocat", nil, mux)
+
+	got, err := p.Events(context.Background(), 0)
+	if err != nil {
+		t.Fatalf("Events: %v", err)
+	}
+	if len(got) != 6 {
+		t.Fatalf("len = %d, want 6", len(got))
+	}
+	for _, event := range got {
+		if event.Actor != "hubot" {
+			t.Errorf("%s Actor = %q, want hubot", event.Type, event.Actor)
+		}
+	}
+	comment := got[0].Details
+	if comment.Action != "created" || comment.Issue == nil || *comment.Issue != (plugins.EventIssue{Number: 12, Title: "Broken build"}) {
+		t.Errorf("issue comment Details = %+v (%+v), want created on #12 Broken build", comment, comment.Issue)
+	}
+	if got[0].IssueAuthor != "reporter" {
+		t.Errorf("issue comment IssueAuthor = %q, want reporter", got[0].IssueAuthor)
+	}
+	if review := got[1].Details; review.ReviewState != "approved" || got[1].PullRequest == nil || got[1].PullRequest.Number != 9 {
+		t.Errorf("review = %+v (%+v), want approved on #9", review, got[1].PullRequest)
+	}
+	if pr := got[2].PullRequest; got[2].Details.Action != "closed" || pr == nil || pr.Title != "Add widgets" || !pr.Merged {
+		t.Errorf("pull request = %+v (%+v), want closed and merged Add widgets", got[2].Details, pr)
+	}
+	if create := got[3].Details; create.Ref != "feature" || create.RefType != "branch" {
+		t.Errorf("create Details = %+v, want branch feature", create)
+	}
+	if release := got[4].Details; release.Action != "published" || release.ReleaseName != "v1.2.0" {
+		t.Errorf("release Details = %+v, want published v1.2.0, named by its tag", release)
+	}
+	if fork := got[5].Details; fork.Forkee != "hubot/a" {
+		t.Errorf("fork Details = %+v, want forkee hubot/a", fork)
 	}
 }
 
