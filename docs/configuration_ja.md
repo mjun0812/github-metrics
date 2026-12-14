@@ -17,7 +17,7 @@
 単一バイナリが Action と CLI を兼ねる (#646) ため、両者は同じ入力パイプラインを通る。優先順位は高い順に:
 
 1. **CLI フラグ** (`--user` / `--plugin key=value` など)
-2. **`--config <path>.yaml`** で読み込んだ値
+2. **`--config <path>.yaml`** で読み込んだ値 (`--config` がなければ `config` 入力が指すファイルの値)
 3. **`INPUT_<UPPER>` 環境変数 / `INPUTS` JSON** (Action ランナーが `action.yml` から生成)
 4. **`metadata.yml` のデフォルト値** (`action.yml` の `default` と同じ値。未指定の入力は `assembleInputs` が埋める。Action経由ではrunnerが `INPUT_<UPPER>` として渡してくる)
 
@@ -74,6 +74,20 @@ committer:
 ```
 
 トップレベルのキーはそのまま渡される。
+
+ワークフローでは `config` 入力で同じ形式のファイルを指定できる。ファイルはワークスペースから読むため、先にリポジトリをチェックアウトすること。パスとそれがたどるシンボリックリンクはワークスペース内に収まっていなければならない:
+
+```yaml
+- uses: actions/checkout@v7
+- uses: mjun0812/github-metrics@v5
+  with:
+    token: ${{ secrets.METRICS_TOKEN }}
+    config: .github/metrics.yaml
+```
+
+ランナーは宣言済みのデフォルト値もワークフローで設定した値と同じように渡すため、このファイルの値は `--config` と同じ順位で、他のすべての `with:` 入力より優先される。同じ入力をファイルと `with:` の両方で設定しないこと。`with:` でデフォルト以外の値を設定した入力をファイルが別の値で設定すると、その入力名を示す警告がログに出る。`with:` の値がデフォルトと同じ場合はランナーが渡した値と区別できないため警告は出ない。`--config` を渡すと `config` 入力は使われない。
+
+`config` 入力が指すファイルではトークン入力 (`token`、`committer_token`、`plugin_stargazers_worldmap_token`)、`github_api_rest`、`github_api_graphql`、`dryrun`、`filename`、`output_dir` を設定できない。ワークフローが `output_action: none` を設定している場合はファイルからその値を変更することもできない (ワークフローが `output_action` を設定していないか `none` 以外を設定していれば、ファイルで任意の出力アクションを選べる)。これらはワークフロー側に残るため、チェックアウトしたファイルがトークンを別のホストへ送らせたり、ワークフローが選んだ場所以外に出力を書かせたり、ワークフローが止めた push や書き込みを有効にしたりすることはできない。ファイルがこれらを設定すると入力ごとに警告をログに出して無視する。`--config` にはこれらの制限はない。
 
 ## 5. metadata.yml と action.yml
 

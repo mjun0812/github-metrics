@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 
@@ -377,16 +379,28 @@ func assembleInputs(cf *CLIFlags, env map[string]string) (map[string]any, map[st
 		}
 	}
 
-	// Layer 2: --config YAML overlay (beats env, loses to CLI flag).
+	// Layer 2: YAML overlay from --config, else from the `config` input
+	// (beats env, loses to CLI flag). The `config` input's file must lie
+	// in the workspace and cannot set workflowOnlyInputs.
+	var fileInputs map[string]any
 	if cf.Config != "" {
-		ycfg, yerr := LoadYAMLConfig(cf.Config)
-		if yerr != nil {
-			return nil, nil, yerr
+		loaded, err := LoadYAMLConfig(cf.Config)
+		if err != nil {
+			return nil, nil, err
 		}
-		for k, v := range ycfg {
-			inputs[k] = v
-			sources[k] = "config"
+		fileInputs = loaded
+	} else if path, _ := inputs["config"].(string); path != "" {
+		loaded, err := loadWorkspaceConfig(workspaceDir(env), path)
+		if err != nil {
+			return nil, nil, err
 		}
+		dropWorkflowOnlyInputs(loaded, inputs, slog.Default())
+		warnConfigConflicts(loaded, inputs, sources, slog.Default())
+		fileInputs = loaded
+	}
+	for k, v := range fileInputs {
+		inputs[k] = v
+		sources[k] = "config"
 	}
 
 	// Layer 3: CLI flag overrides (highest priority).
@@ -409,6 +423,74 @@ func assembleInputs(cf *CLIFlags, env map[string]string) (map[string]any, map[st
 	ClampNumberInputs(inputs, metadata.Inputs(), slog.Default())
 
 	return inputs, sources, nil
+}
+
+// workflowOnlyInputs are the inputs, besides every token, that the
+// file the `config` input names cannot set: where the token is sent,
+// where output is written, and the switch that keeps a run from
+// writing anything.
+var workflowOnlyInputs = []string{"github_api_rest", "github_api_graphql", "dryrun", "filename", "output_dir"}
+
+// dropWorkflowOnlyInputs removes from fileInputs, with a warning, each
+// token input and each of workflowOnlyInputs, so a file in the checkout
+// cannot redirect a token, choose where output is written or lift the
+// workflow's dryrun. It also removes an output_action other than none
+// when the workflow sets output_action: none, which is not its default,
+// so the file cannot turn on a push the workflow turned off.
+func dropWorkflowOnlyInputs(fileInputs, inputs map[string]any, logger *slog.Logger) {
+	decl := metadata.Inputs()
+	for _, key := range slices.Sorted(maps.Keys(fileInputs)) {
+		if decl[key].Type == "token" || slices.Contains(workflowOnlyInputs, key) {
+			delete(fileInputs, key)
+			logger.Warn("input cannot be set in the config file; set it in the workflow instead", "input", key)
+		}
+	}
+	if fileAction, ok := fileInputs["output_action"]; ok && isOutputActionNone(inputs["output_action"]) && !isOutputActionNone(fileAction) {
+		delete(fileInputs, "output_action")
+		logger.Warn("input cannot be changed by the config file while the workflow sets it to none", "input", "output_action")
+	}
+}
+
+// isOutputActionNone reports whether value is the output_action none.
+func isOutputActionNone(value any) bool {
+	text, ok := value.(string)
+	return ok && strings.EqualFold(strings.TrimSpace(text), "none")
+}
+
+// workspaceDir is the directory the `config` input's path is read
+// under: GITHUB_WORKSPACE, else the working directory.
+func workspaceDir(env map[string]string) string {
+	if dir := env["GITHUB_WORKSPACE"]; dir != "" {
+		return dir
+	}
+	return "."
+}
+
+// warnConfigConflicts logs a warning for each input that the file the
+// `config` input names and the workflow both set, to different values;
+// the file's value is used. An env value that equals the input's
+// action.yml default is taken as the runner's, not the workflow's, so
+// it never warns; a key from INPUTS JSON was always set on purpose.
+// The values stay out of the log, as an input may be a token.
+func warnConfigConflicts(fileInputs, inputs map[string]any, sources map[string]string, logger *slog.Logger) {
+	decl := metadata.Inputs()
+	keys := slices.Sorted(maps.Keys(fileInputs))
+	for _, key := range keys {
+		source := sources[key]
+		if source != "env" && source != "inputs_json" {
+			continue
+		}
+		in := decl[key]
+		envValue := inputs[key]
+		if source == "env" && metadata.SameValue(in, envValue, metadata.ActionDefault(key, in)) {
+			continue
+		}
+		if metadata.SameValue(in, envValue, fileInputs[key]) {
+			continue
+		}
+		logger.Warn("input set both in the workflow and in the config file; the config file's value is used",
+			"input", key)
+	}
 }
 
 // logResolvedSources emits a single slog.Debug record whose attrs name

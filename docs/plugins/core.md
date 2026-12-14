@@ -16,6 +16,7 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | <a id="token"></a>`token` | GitHub Personal Access Token (Action mode input). | `` | yes | token |
 | <a id="user"></a>`user` | GitHub username | `` | no | string |
 | <a id="repo"></a>`repo` | GitHub repository | `` | no | string |
+| <a id="config"></a>`config` | Path of a YAML file of inputs | `` | no | string |
 | <a id="committer_token"></a>`committer_token` | GitHub Token used to commit metrics (**not implemented**) | `${{ github.token }}` | no | token |
 | <a id="committer_branch"></a>`committer_branch` | Target branch | `` | no | string |
 | <a id="committer_message"></a>`committer_message` | Commit message | `Update ${filename} - [Skip GitHub Action]` | no | string |
@@ -114,7 +115,7 @@ Two additional input namespaces live outside this `core` page even though they s
 After the v3.0 mode unification ([#646](https://github.com/mjun0812/github-metrics/issues/646)) the binary has a single dispatch path. Every invocation resolves inputs from these layers, applied in this order (later layers override earlier ones):
 
 1. **Env layer**: `INPUT_<UPPER>` env vars (one per `with:` key set by the GitHub Actions runner) and the `INPUTS` env var (a single JSON object).
-2. **`--config <path>.yaml`**: nested `plugins:` / `config:` / `committer:` sub-maps flatten into the same `plugin_*` / `config_*` / `committer_*` namespace.
+2. **`--config <path>.yaml`**, or else the file the [`config`](#config) input names: nested `plugins:` / `config:` / `committer:` sub-maps flatten into the same `plugin_*` / `config_*` / `committer_*` namespace.
 3. **CLI flags**: `--user`, `--template`, `--plugin key=value`, ... (highest priority).
 
 Once the layers are merged, every input still unset gets the default its `metadata.yml` declares, which is what `action.yml` gives the runner, so a CLI run sees the same inputs as an Actions run. Then a number input outside the range shown in its plugin's input table is clamped to that range, as upstream does, with a warning in the log. `retries_delay`, `retries_delay_output_action` (seconds) and the languages analysis timeouts (minutes) also accept a duration with a unit, such as `90s`, `5m` or `1h`, which is clamped to the same range.
