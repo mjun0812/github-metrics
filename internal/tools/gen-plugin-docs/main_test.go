@@ -387,15 +387,15 @@ func TestGeneratePluginPage_JAOverlay(t *testing.T) {
 				t.Fatalf("generatePluginPage(ja): %v", err)
 			}
 
-			body, readErr := os.ReadFile(filepath.Join(root, "docs", "plugins", "x_ja.md"))
+			body, readErr := os.ReadFile(filepath.Join(root, "docs", "plugins", "x.ja.md"))
 			if !tc.wantPage {
 				if !os.IsNotExist(readErr) {
-					t.Errorf("expected no _ja.md file, read err: %v", readErr)
+					t.Errorf("expected no .ja.md file, read err: %v", readErr)
 				}
 				return
 			}
 			if readErr != nil {
-				t.Fatalf("read _ja.md: %v", readErr)
+				t.Fatalf("read .ja.md: %v", readErr)
 			}
 			for _, w := range tc.wantBody {
 				if !strings.Contains(string(body), w) {

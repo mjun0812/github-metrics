@@ -274,12 +274,12 @@ func applyTranslation(base, overlay metadata.Plugin) (metadata.Plugin, error) {
 
 // pluginPagePath returns the docs/plugins/<slug>[<suffix>].md path for
 // the requested locale. English uses no suffix (canonical); Japanese
-// uses the `_ja` suffix.
+// uses the `.ja` suffix.
 func pluginPagePath(root, slug string, ls localeStrings) string {
 	return filepath.Join(root, "docs", "plugins", slug+ls.FileSuffix+".md")
 }
 
-// generatePluginPage writes docs/plugins/<slug>[_ja].md for the given
+// generatePluginPage writes docs/plugins/<slug>[.ja].md for the given
 // locale. Existing human-authored zones (outside AUTOGEN markers) are
 // preserved. For non-English locales, if no translation overlay exists
 // the page is skipped entirely (see loadJATranslation for the rule).

@@ -1,0 +1,15 @@
+{{- $href := .Destination -}}
+{{- $url := urls.Parse $href -}}
+{{- if and (not $url.IsAbs) $url.Path -}}
+  {{- $dir := cond .Page.IsHome "" (path.Join "docs" .Page.File.Dir) -}}
+  {{- $file := path.Join $dir $url.Path -}}
+  {{- $path := strings.TrimPrefix "docs/" $file | strings.TrimSuffix ".md" | strings.TrimSuffix ".ja" -}}
+  {{- with or (site.GetPage $path) (hugo.Sites.Default.GetPage $path) -}}
+    {{- $href = .RelPermalink -}}
+  {{- else -}}
+    {{- $kind := cond (hasSuffix $url.Path "/") "tree" "blob" -}}
+    {{- $href = printf "https://github.com/mjun0812/github-metrics/%s/main/%s" $kind $file -}}
+  {{- end -}}
+  {{- with $url.Fragment }}{{ $href = printf "%s#%s" $href . }}{{ end -}}
+{{- end -}}
+<a href="{{ $href }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>

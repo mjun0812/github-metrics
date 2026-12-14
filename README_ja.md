@@ -11,7 +11,7 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 **GitHub Action**、**Standalone CLI**、**Docker** のいずれの形態でも動作します。
 
 既存の `lowlighter/metrics` ワークフローは `uses:` 行を差し替えるだけで動作します。
-移植ガイドと未移植機能の一覧は [`docs/migration-to-go_ja.md`](docs/migration-to-go_ja.md) を参照してください。
+移植ガイドと未移植機能の一覧は [`docs/migration-to-go.ja.md`](docs/migration-to-go.ja.md) を参照してください。
 
 ## プラグイン
 
@@ -185,7 +185,7 @@ README のセクションを置きたい位置にマーカーを書き、`markdo
 
 per-plugin モードは複数のファイルを書き出すため、`output_action` は `none` にし、後続のステップでコミットします。
 `combined: yes` では action が markdown ファイルをコミットしますが、埋め込む SVG がないため、markdown 形式を持たないプラグインは省略されます。
-[`docs/rendering.md`](docs/rendering_ja.md#7-markdown-出力) を参照してください。
+詳しくは[Markdownの出力方法](docs/rendering.ja.md#7-markdown-出力)を参照してください。
 
 ## `lowlighter/metrics` からの移行
 
@@ -200,7 +200,7 @@ per-plugin モードは複数のファイルを書き出すため、`output_acti
 
 3. 出力を比較します。JSON のキーは上記の差分を除いて一致するはずです。SVG は構造的に一致するはずです (差分を取る前に `xmllint --format` で整形します)。
 
-[`docs/migration-to-go_ja.md`](docs/migration-to-go_ja.md) には、採用済み plugin と未移植 plugin、テンプレート、出力形式、1 行ロールバック手順を含む完全なマトリクスを記載しています。
+[`docs/migration-to-go.ja.md`](docs/migration-to-go.ja.md) には、採用済み plugin と未移植 plugin、テンプレート、出力形式、1 行ロールバック手順を含む完全なマトリクスを記載しています。
 
 ## リリースの検証
 
@@ -226,7 +226,7 @@ cosign verify-blob metrics-cli_v5.0.0_linux_amd64 \
 
 ## Contribute
 
-バグ報告と pull request を歓迎します。PR を開く前に [`CONTRIBUTING.md`](CONTRIBUTING.md) の開発ワークフロー (ツールチェーン、hooks、テストカテゴリ) とプロジェクトのスコープ規律を必ず読んでください。未移植機能の一覧は [`docs/migration-to-go_ja.md`](docs/migration-to-go_ja.md) にあります。
+バグ報告と pull request を歓迎します。PR を開く前に [`CONTRIBUTING.md`](CONTRIBUTING.md) の開発ワークフロー (ツールチェーン、hooks、テストカテゴリ) とプロジェクトのスコープ規律を必ず読んでください。未移植機能の一覧は [`docs/migration-to-go.ja.md`](docs/migration-to-go.ja.md) にあります。
 
 ## License
 

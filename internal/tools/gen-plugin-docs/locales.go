@@ -107,7 +107,7 @@ var enStrings = localeStrings{
 
 var jaStrings = localeStrings{
 	Code:                     "ja",
-	FileSuffix:               "_ja",
+	FileSuffix:               ".ja",
 	PluginHeading:            "プラグイン",
 	SampleHeading:            "サンプル",
 	WhenToUseHeading:         "利用シーン",

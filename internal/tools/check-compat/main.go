@@ -150,7 +150,7 @@ type linkSource struct {
 
 // linkSources lists the files checkLinks reads: each plugin's
 // metadata*.yml, whose prose gen-plugin-docs renders into
-// docs/plugins/<slug>[_<locale>].md, and the vendored README*.md of
+// docs/plugins/<slug>[.<locale>].md, and the vendored README*.md of
 // each plugin and template, which GitHub renders in place.
 func linkSources(repoRoot string) ([]linkSource, error) {
 	docsDir := filepath.Join(repoRoot, "docs", "plugins")
@@ -160,7 +160,8 @@ func linkSources(repoRoot string) ([]linkSource, error) {
 		return nil, err
 	}
 	for _, file := range metadataFiles {
-		page := filepath.Base(filepath.Dir(file)) + strings.TrimSuffix(strings.TrimPrefix(filepath.Base(file), "metadata"), ".yml") + ".md"
+		suffix := strings.TrimSuffix(strings.TrimPrefix(filepath.Base(file), "metadata"), ".yml")
+		page := filepath.Base(filepath.Dir(file)) + strings.Replace(suffix, "_", ".", 1) + ".md"
 		sources = append(sources, linkSource{file: file, base: docsDir, page: filepath.Join(docsDir, page)})
 	}
 	for _, kind := range []string{"plugins", "templates"} {

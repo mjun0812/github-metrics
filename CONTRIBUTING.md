@@ -232,7 +232,7 @@ updates the README plugins-gallery AUTOGEN block. Human-authored
 zones between `<!-- AUTOGEN_START: ... -->` markers are preserved
 byte-identically across re-runs.
 
-**Japanese translations (`docs/plugins/<slug>_ja.md`)**
+**Japanese translations (`docs/plugins/<slug>.ja.md`)**
 
 `make docs` also emits a Japanese companion page for every plugin
 that ships a translation overlay at
@@ -245,7 +245,7 @@ that ships a translation overlay at
    `required`, `supports`, `scopes`) always come from the base
    `metadata.yml` and MUST NOT be duplicated in the overlay.
 2. Run `make docs` — the generator writes
-   `docs/plugins/<slug>_ja.md`, mirroring the English page structure
+   `docs/plugins/<slug>.ja.md`, mirroring the English page structure
    with translated headings.
 
 If no `metadata_ja.yml` exists for a plugin, the JA page is
@@ -307,6 +307,22 @@ git status            # expect: only docs/examples/, docs/plugins/ and README.md
 Use this before tagging a release to confirm the generator output is
 reproducible from `metadata.yml` alone (no hand-edited files leaked
 into the gen path).
+
+### Documentation site
+
+Run `bash site/build.sh server` from the repository root after `mise install`.
+Open the URL printed by Hugo. Restart the command after changing the source
+Markdown because the script prepares a copy under `site/content/` at startup.
+Use `bash site/build.sh --minify` for the production build in `site/public/`.
+
+Edit the root READMEs, `docs/*.md`, or the plugin sources described above.
+Pair `name.md` with `name.ja.md` in `docs/`. The script maps the two root
+READMEs to Hugo's home pages and uses each first H1 as the page title.
+Keep Markdown links relative so they work on GitHub too.
+
+The Pages workflow builds pull requests and deploys from `main`. Select
+**GitHub Actions** under **Settings → Pages → Build and deployment** before
+the first deployment.
 
 ## Project layout
 

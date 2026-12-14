@@ -350,9 +350,8 @@ func TestCompliance_DocsPluginPagesMatchAdoptedSet(t *testing.T) {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
 			continue
 		}
-		// Japanese translations use the `_ja.md` suffix; they are
-		// hand-maintained companions, not generated slug pages.
-		if strings.HasSuffix(entry.Name(), "_ja.md") {
+		// Count each plugin once, even when it has a Japanese translation.
+		if strings.HasSuffix(entry.Name(), ".ja.md") {
 			continue
 		}
 		slug := strings.TrimSuffix(entry.Name(), ".md")

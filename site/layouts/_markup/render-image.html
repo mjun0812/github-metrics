@@ -1,0 +1,6 @@
+{{- $src := .Destination -}}
+{{- if not (urls.Parse $src).IsAbs -}}
+  {{- $dir := cond .Page.IsHome "" (path.Join "docs" .Page.File.Dir) -}}
+  {{- $src = path.Join $dir $src | relURL -}}
+{{- end -}}
+<img src="{{ $src }}" alt="{{ .PlainText }}" loading="lazy">

@@ -56,7 +56,7 @@ SVG プリミティブ (`WrapSection` / `SVGText` / `SVGField` 等) は `interna
 | CSS 最適化 (任意) | HTML に出現しないセレクタを purge し、`tdewolff/minify` で minify                      | `css.go`          |
 | XML 整形 (任意)   | `<svg>` を再インデント整形                                                             | `xml_format.go`   |
 
-絵文字は octicon のみ対応する。SVGO 相当の SVG 最適化、twemoji / gemoji 置換は不採用 ([`scope.md`](scope_ja.md#33-その他の不採用))。
+絵文字は octicon のみ対応する。SVGO 相当の SVG 最適化、twemoji / gemoji 置換は不採用 ([`scope.md`](scope.ja.md#33-その他の不採用))。
 
 ## 4. resvg ラスタライズ
 
@@ -87,7 +87,7 @@ resvg のプレビルドバイナリは Docker イメージに同梱される。
 
 ## 7. Markdown 出力
 
-`config_output: markdown` (classic テンプレートのみ、[`scope.md` §2.3](scope_ja.md#23-markdown-出力)) は、README 内でリンクがクリックできる GitHub-flavored markdown を書き出す。ラスタライザは使わない。
+`classic`で`config_output: markdown`を指定すると、READMEでリンクをクリックできるGitHub Flavored Markdownを出力する。ラスタライザは使わない。対応範囲は[採用スコープの§2.3](scope.ja.md#23-markdown-出力)を参照。
 
 - `classic` は `templates.MarkdownTemplate` を実装する。`RunMarkdown` は有効なプラグインを `partials.PluginPartialOrder` の順にたどる。chrome セクションには markdown 形式がない。
 - プラグインは `init()` から `markdown.Register` (`internal/markdown`) で markdown partial を登録する。`notable` (`internal/plugins/notable/markdown.go`) がその例で、エントリごとに 1 行の表を出し、各公開リポジトリから描画対象ユーザーのそのリポジトリでのコミット (`/commits?author=`)、プルリクエスト、Issue へリンクする。`repositories` (`internal/plugins/repositories/markdown.go`) は SVG カードと同じリポジトリ (`cardRepositories`) を一覧し、各リポジトリのスター・フォーク・Issue・プルリクエストへリンクする。名前を除去した非公開リポジトリは省く。

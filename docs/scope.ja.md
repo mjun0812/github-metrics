@@ -34,7 +34,7 @@ README ギャラリーと `docs/plugins/*.md` に対応する 19 プラグイン
 
 `header` は識別情報カード (アバター / 名前 / 統計) を描画する opt-in プラグイン。SVG 埋め込み時に個別に含める / 除外できる (#602)。
 
-各プラグインの入出力 / 必要スコープは [`docs/plugins/`](plugins/) の自動生成ページを参照。データ取得方法 (REST / GraphQL / HTML スクレイピング / ローカル計算) の一覧は [`github-api-data-sources.md`](github-api-data-sources_ja.md) を参照。
+各プラグインの入出力 / 必要スコープは [`docs/plugins/`](plugins/) の自動生成ページを参照。データ取得方法 (REST / GraphQL / HTML スクレイピング / ローカル計算) の一覧は [`github-api-data-sources.md`](github-api-data-sources.ja.md) を参照。
 
 > `projects` プラグインは一度採用されたが、未使用のため #670 で廃止した。
 
@@ -77,7 +77,7 @@ HTTP サーバ / OAuth / Insights HTML / rate limiter / control endpoint など�
 | community プラグイン / テンプレートの動的取得                                     | 安全性 / メンテナンスコスト                                                     |
 | SVGO 相当の SVG 最適化                                                            | CSS purge + XML 整形で十分                                                      |
 
-採用する出力形式は **SVG / PNG / JPEG / JSON / Markdown** のみ (Markdown: [§2.3](#23-markdown-出力))。詳細は [`rendering.md`](rendering_ja.md) を参照。
+採用する出力形式は **SVG / PNG / JPEG / JSON / Markdown** のみ (Markdown: [§2.3](#23-markdown-出力))。詳細は [`rendering.md`](rendering.ja.md) を参照。
 
 ## 4. compliance ゲート
 

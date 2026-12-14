@@ -17,3 +17,4 @@ editorconfig-checker = "4.0.2"
 # The registry short name `oxfmt` resolves to the npm package, which would
 # pull Node into the toolchain; the aqua backend installs the native binary.
 "aqua:oxc-project/oxc/oxfmt" = "0.82.0"
+hugo = "0.172.2"
