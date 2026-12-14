@@ -115,7 +115,7 @@ func renderOnePlugin(
 	// #409 Phase C: the partial's native SVG already carries its final
 	// Go-computed height, so no resize pass is needed — emit the
 	// decorated SVG directly.
-	pr.Output = []byte(decorated)
+	pr.Output = []byte(render.EnsureTrailingNewline(decorated))
 	return pr
 }
 

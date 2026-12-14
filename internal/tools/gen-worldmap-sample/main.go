@@ -9,7 +9,7 @@
 // regen-doc-samples workflow will replace this file with a real-data
 // render.
 //
-// Invoke: go run ./internal/tools/gen-worldmap-sample
+// Invoke: go run ./internal/tools/gen-worldmap-sample docs/examples/plugin-stargazers-worldmap.svg
 package main
 
 import (
@@ -20,6 +20,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/stargazers"
+	"github.com/mjun0812/github-metrics/internal/render"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
 )
@@ -96,7 +97,7 @@ func main() {
 		fmt.Fprintln(os.Stderr, "partial:", err)
 		os.Exit(1)
 	}
-	svg := wrapStandalone(markup, height)
+	svg := render.EnsureTrailingNewline(wrapStandalone(markup, height))
 	outPath = filepath.Clean(outPath)
 	if err := os.MkdirAll(filepath.Dir(outPath), 0o750); err != nil { //nolint:gosec // dev-only tool, caller supplies path
 		fmt.Fprintln(os.Stderr, "mkdir:", err)

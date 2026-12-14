@@ -33,6 +33,13 @@ pre-commit:
       run: oxfmt --no-error-on-unmatched-pattern {staged_files}
       stage_fixed: true
 
+    - name: editorconfig-checker
+      # Checks the staged files against .editorconfig, which unsets every
+      # rule for binary files and docs/original_examples. -ignore-defaults
+      # drops the checker's built-in exclude list, which would otherwise
+      # skip every .svg (the rendered cards and goldens) and go.mod/go.sum.
+      run: editorconfig-checker -ignore-defaults {staged_files}
+
     - name: go-vet
       glob: "*.go"
       # go vet operates on packages, not files, so any .go change fans

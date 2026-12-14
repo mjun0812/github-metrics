@@ -1,0 +1,34 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# gofumpt owns Go indentation (tabs); raw strings hold space-indented
+# text, so no indent_style is set for Go here.
+
+[*.{yml,yaml,json,graphql,html,toml}]
+indent_style = space
+indent_size = 2
+
+# Markdown list continuations and CSS comment blocks align to the text
+# above them rather than to a multiple of 2.
+[*.{md,css}]
+indent_style = space
+
+# Binary files.
+[*.{png,ttf}]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset
+
+# Byte-identical copies of upstream lowlighter/metrics samples, which do
+# not end in a newline.
+[docs/original_examples/**]
+charset = unset
+end_of_line = unset
+insert_final_newline = unset
+trim_trailing_whitespace = unset

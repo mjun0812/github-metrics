@@ -61,7 +61,7 @@ func dispatchOutput(
 		if err != nil {
 			return nil, "", fmt.Errorf("engine: marshal json: %w", err)
 		}
-		return body, "application/json", nil
+		return append(body, '\n'), "application/json", nil
 
 	case "svg", "png", "jpeg":
 		if tmpl == nil {
@@ -91,7 +91,7 @@ func dispatchOutput(
 		// and returns the decorated SVG verbatim.
 		pad := stringSliceInput(req.Inputs, "config_padding")
 		if format == "svg" {
-			return []byte(render.PadSVG(decorated, pad, deps.Logger)), "image/svg+xml", nil
+			return []byte(render.EnsureTrailingNewline(render.PadSVG(decorated, pad, deps.Logger))), "image/svg+xml", nil
 		}
 
 		// Stage 5 (PNG/JPEG only): rasterize via the Renderer interface

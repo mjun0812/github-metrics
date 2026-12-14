@@ -34,7 +34,7 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 | [`traffic`](docs/plugins/traffic.md) | [`stargazers` — worldmap](docs/plugins/stargazers.md) | |
 <!-- AUTOGEN_END: plugins-gallery -->
 
-すべての入力は [`action.yml`](action.yml) を参考にしてください。対応する `lowlighter/metrics` の入力と同一です。  
+すべての入力は [`action.yml`](action.yml) を参考にしてください。対応する `lowlighter/metrics` の入力と同一です。
 templateは現在`classic` と `repository` の 2 種類があり、`classic` はユーザープロフィールを`repository` はリポジトリの情報を生成します。
 
 ## Usage

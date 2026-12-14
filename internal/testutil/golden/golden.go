@@ -16,8 +16,11 @@ import (
 // tests/integration/output_json_test.go and shared by all callers),
 // rewrites the golden file and passes. Without -update, fails the
 // test on byte mismatch with a first-divergent-offset diff window.
+// Golden files always end in an EOL, so `got` gains a trailing `\n`
+// when it lacks one before it is written or compared.
 func Compare(t *testing.T, got []byte, goldenPath string) {
 	t.Helper()
+	got = withTrailingNewline(got)
 	abs := resolveGoldenPath(t, goldenPath)
 	if updateFlag() {
 		writeGolden(t, abs, got)
@@ -163,10 +166,21 @@ func writeGolden(t *testing.T, abs string, got []byte) {
 	if err := os.MkdirAll(filepath.Dir(abs), 0o750); err != nil {
 		t.Fatalf("golden mkdir: %v", err)
 	}
+	got = withTrailingNewline(got)
 	if err := os.WriteFile(abs, got, 0o600); err != nil {
 		t.Fatalf("golden write: %v", err)
 	}
 	t.Logf("golden updated: %s (%d bytes)", abs, len(got))
+}
+
+// withTrailingNewline returns body with a `\n` appended when it is
+// non-empty and does not already end in one, so golden files end in an
+// EOL.
+func withTrailingNewline(body []byte) []byte {
+	if len(body) == 0 || body[len(body)-1] == '\n' {
+		return body
+	}
+	return append(body[:len(body):len(body)], '\n')
 }
 
 // writeJSONGolden is writeGolden + json pretty-print so seeded JSON

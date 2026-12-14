@@ -1,5 +1,5 @@
 query AchievementsMetrics {
- 	repository(owner: "lowlighter", name: "metrics") {
+  repository(owner: "lowlighter", name: "metrics") {
     viewerHasStarred
   }
   viewer {
