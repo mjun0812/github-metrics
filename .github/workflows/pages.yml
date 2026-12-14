@@ -4,18 +4,18 @@ on:
   pull_request:
     branches: [main]
     paths: &pages-paths
-      - 'site/**'
-      - 'docs/**'
-      - 'README.md'
-      - 'README_ja.md'
-      - 'assets/plugins/**/metadata*.yml'
-      - 'internal/tools/gen-plugin-docs/**'
-      - 'internal/metadata/**'
-      - 'go.mod'
-      - 'go.sum'
-      - 'Makefile'
-      - 'mise.toml'
-      - '.github/workflows/pages.yml'
+      - "site/**"
+      - "docs/**"
+      - "README.md"
+      - "README_ja.md"
+      - "assets/plugins/**/metadata*.yml"
+      - "internal/tools/gen-plugin-docs/**"
+      - "internal/metadata/**"
+      - "go.mod"
+      - "go.sum"
+      - "Makefile"
+      - "mise.toml"
+      - ".github/workflows/pages.yml"
   push:
     branches: [main]
     paths: *pages-paths
