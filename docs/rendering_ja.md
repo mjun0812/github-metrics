@@ -1,6 +1,6 @@
 # レンダリング
 
-出力は **SVG / PNG / JPEG / JSON** の 4 形式。v4.0.0 (#409) 以降、レンダリングは完全に browser-free で、Chromium / chromedp への実行時依存を持たない。SVG は Go 側で高さまで確定し、ラスタライズ (PNG / JPEG) だけを外部 `resvg` バイナリに委譲する。
+出力は **SVG / PNG / JPEG / JSON / Markdown** の 5 形式。v4.0.0 (#409) 以降、レンダリングは完全に browser-free で、Chromium / chromedp への実行時依存を持たない。SVG は Go 側で高さまで確定し、ラスタライズ (PNG / JPEG) だけを外部 `resvg` バイナリに委譲する。
 
 ## 目次
 
@@ -10,7 +10,8 @@
 - [4. resvg ラスタライズ](#4-resvg-ラスタライズ)
 - [5. padding](#5-padding)
 - [6. JSON 出力](#6-json-出力)
-- [7. SVG ハッシュ (data-changed 判定)](#7-svg-ハッシュ-data-changed-判定)
+- [7. Markdown 出力](#7-markdown-出力)
+- [8. SVG ハッシュ (data-changed 判定)](#8-svg-ハッシュ-data-changed-判定)
 
 ---
 
@@ -19,6 +20,7 @@
 `engine.Compute` はプラグイン実行後、`engine/dispatch.go` の `dispatchOutput` で `format` に応じて出力する。
 
 - **json**: `MarshalWithProvider` で `data` をシリアライズ ([§6](#6-json-出力))。
+- **markdown**: テンプレートの `RunMarkdown` ([§7](#7-markdown-出力))。
 - **svg / png / jpeg**:
   1. `template.Run(ctx, pc)` が partial を縦に積んで 1 枚の SVG 文字列を生成する ([§2](#2-partial-と高さの確定))。
   2. `render.Apply` の装飾ステージ (octicon 置換 → 画像インライン → 任意の CSS purge / XML 整形) を順に通す ([§3](#3-装飾パイプライン-renderapply))。
@@ -83,7 +85,18 @@ resvg のプレビルドバイナリは Docker イメージに同梱される。
 
 `data` をシリアライズして返す (MIME `application/json`)。プラグイン結果の JSON キーは `lowlighter/metrics` (`data.plugins.<name>`) と一致するよう各プラグインの struct タグで固定してある。
 
-## 7. SVG ハッシュ (data-changed 判定)
+## 7. Markdown 出力
+
+`config_output: markdown` (classic テンプレートのみ、[`scope.md` §2.3](scope_ja.md#23-markdown-出力)) は、README 内でリンクがクリックできる GitHub-flavored markdown を書き出す。ラスタライザは使わない。
+
+- `classic` は `templates.MarkdownTemplate` を実装する。`RunMarkdown` は有効なプラグインを `partials.PluginPartialOrder` の順にたどる。chrome セクションには markdown 形式がない。
+- プラグインは `init()` から `markdown.Register` (`internal/markdown`) で markdown partial を登録する。`notable` (`internal/plugins/notable/markdown.go`) がその例で、エントリごとに 1 行の表を出し、各公開リポジトリから描画対象ユーザーのそのリポジトリでのコミット (`/commits?author=`)、プルリクエスト、Issue へリンクする。`repositories` (`internal/plugins/repositories/markdown.go`) は SVG カードと同じリポジトリ (`cardRepositories`) を一覧し、各リポジトリのスター・フォーク・Issue・プルリクエストへリンクする。名前を除去した非公開リポジトリは省く。
+- それ以外のプラグインは `<img src="<dir>/<slug>.svg" width="480">` で埋め込む。その SVG があるのは per-plugin モードだけで、`engine.ComputeMarkdownBundle` が `ComputePerPlugin` と同様に SVG を描画し、同じデータから markdown を描画する。`<dir>` は markdown ファイルから `output_dir` へのパス。combined モード (`engine.Compute`) ではそれらのプラグインは警告を出して省略する。
+- partial は GitHub のサニタイザが残す HTML (`<a>`, `<img>`, `<table>`, `<sub>`, `<b>`, `<br>`) だけを出力する。テキストは `markdown.Escape` を通し、URL は `markdown.GitHubURL` / `WithQuery` で組み立てる。アバターは GitHub がプロキシするリモート URL のままにする (`data:` URI は除去される)。
+- 各セクションは `<!-- github-metrics:<slug>:start -->` / `:end` マーカーで囲む。`markdown` 入力のテンプレートファイルがあれば、`markdown.Assemble` がその単独マーカーまたは組を埋め、`all` は全セクションを表す。出力は次回のテンプレートになれるため、`markdown` と `filename` に同じファイルを指定できる。
+- markdown 出力では明示的な `filename` があっても per-plugin モードのままで、`filename` は作業ディレクトリ基準の markdown ファイルを指し、SVG は引き続き `output_dir` に書き出す。
+
+## 8. SVG ハッシュ (data-changed 判定)
 
 `output_condition=data-changed` のコミット可否判定に使う (`internal/render/svg_hash.go`, `Hash`)。
 

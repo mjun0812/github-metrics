@@ -38,6 +38,16 @@ For each plugin's inputs, outputs, and required scopes, see the auto-generated p
 
 > The `projects` plugin was adopted once but was removed in #670 as unused.
 
+### 2.3 Markdown output
+
+`config_output: markdown` is adopted as an output format of the `classic` template. It exists for links: GitHub shows an SVG through `<img>`, so links inside the card cannot be clicked, while links in a README's markdown can.
+
+- The output is GitHub-flavored markdown with inline HTML limited to what GitHub's sanitizer keeps (`<a>`, `<img>`, `<table>`, `<sub>`, ...). No `<map>`, no `data:` URIs, no styles.
+- A plugin that registers a markdown partial (`internal/markdown`) renders as markdown with links. `notable` links each repository to the rendered user's commits, pull requests and issues in it; `repositories` lists the repositories its card shows, linked to each one's stargazers, forks, issues and pull requests.
+- In per-plugin mode, every other enabled plugin is embedded as its per-plugin SVG through `<img>`, written next to the markdown file. In combined mode (a single file for the committer) those plugins are left out with a warning.
+- The `markdown` input names an optional local template file. Its `<!-- github-metrics:<slug> -->` markers, or `:start` / `:end` pairs, are replaced by that section; generated sections keep their pairs so the output can be used as the template of the next run.
+- Upstream's EJS markdown templates, `embed()`, remote template URLs and `markdown-pdf` stay unadopted ([§3.3](#33-other-non-adopted-items)).
+
 ## 3. Features not adopted (implementation prohibited)
 
 ### 3.1 Web instance (formerly M5)
@@ -46,7 +56,7 @@ The full set of features that expose metrics over HTTP, including an HTTP server
 
 **Reason for non-adoption**: judged to have high operational cost and to be unnecessary for README badge usage (the Action and CLI satisfy the purpose).
 
-Adding `terminal` / `markdown` etc. to `internal/templates/` is also prohibited, as it would conflict with this decision (gated by `TestCompliance_M7_TemplateInvariant`).
+Adding `terminal` / `markdown` etc. templates to `internal/templates/` is also prohibited, as it would conflict with this decision (gated by `TestCompliance_M7_TemplateInvariant`). The `markdown` output format of the classic template ([§2.3](#23-markdown-output)) is not a template and does not add one.
 
 ### 3.2 Social / external API plugins (formerly M8)
 
@@ -63,11 +73,11 @@ The group of plugins that require the user to prepare tokens / keys for external
 | ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
 | `lines` / `gists` / `followup` / `discussions` / `skyline` / `support` plugins | Low necessity, heavy API rate consumption, or deprecated `lowlighter/metrics` |
 | `code` plugin                                                                  | Risk of private code leakage                                                  |
-| Markdown / Markdown-PDF output                                                 | Low demand, and PDF generation would reintroduce a browser dependency         |
+| EJS markdown templates / Markdown-PDF output                                   | Code execution in templates; PDF generation would reintroduce a browser       |
 | Community plugin / dynamic template fetching                                   | Safety / maintenance cost                                                     |
 | SVGO-equivalent SVG optimization                                               | CSS purge + XML formatting is sufficient                                      |
 
-The only adopted output formats are **SVG / PNG / JPEG / JSON**. See [`rendering.md`](rendering.md) for details.
+The only adopted output formats are **SVG / PNG / JPEG / JSON / Markdown** (Markdown: [§2.3](#23-markdown-output)). See [`rendering.md`](rendering.md) for details.
 
 ## 4. Compliance gate
 
@@ -75,7 +85,7 @@ The following automated tests enforce the adopted scope in CI. A failure signals
 
 - `TestCompliance_M4_AdoptedPlugins`: the set of directories under `internal/plugins/` exactly matches the list of adopted plugins.
 - `TestNoUnadoptedPluginReference`: no unadopted plugin slug is present in production code (excluding comments).
-- `TestCompliance_M7_TemplateInvariant`: `internal/templates/` contains only `classic` / `repository`.
+- `TestCompliance_M7_TemplateInvariant`: `internal/templates/` contains only `classic` / `repository` (Markdown output is a format of `classic`, not a template).
 - `TestCompliance_DocsPluginPagesMatchAdoptedSet`: `docs/plugins/*.md` matches the set of 19 user-visible plugins.
 - `TestNoRemovedSentinelComments`: `// removed:` style removal-history comments must not be written.
 

@@ -122,7 +122,9 @@ inputs:
     description: |
       Markdown template path
 
-      It can be either a local path or a full link (e.g. https://raw.githubusercontent.com)
+      Used with [`config_output: markdown`](core.md#config_output). Each `<!-- github-metrics:<plugin> -->` marker, or `<!-- github-metrics:<plugin>:start -->` / `<!-- github-metrics:<plugin>:end -->` pair, is replaced by that plugin's section, and `<!-- github-metrics:all -->` by every section. The output keeps the pairs, so a file can be both the template and the [`filename`](core.md#filename). When the default file is absent, the output is every section in plugin order.
+
+      Only a local path is supported.
     type: string
     default: TEMPLATE.md
 
@@ -423,7 +425,7 @@ inputs:
       - `png`: PNG image (animations not supported)
       - `jpeg`: JPEG image (animations and transparency not supported)
       - `json`: JSON data dump
-      - `markdown`: Markdown rendered file
+      - `markdown`: Markdown with links, for a README (classic template). Plugins with a markdown form (`notable`, `repositories`) render as markdown; in per-plugin mode the others are embedded as their SVGs from [`output_dir`](core.md#output_dir)
       - `markdown-pdf`: PDF from markdown rendered file
       - `insights`: Metrics Insights self-contained HTML file (not configurable)
     type: string

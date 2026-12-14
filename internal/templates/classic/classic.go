@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/mjun0812/github-metrics/assets"
+	"github.com/mjun0812/github-metrics/internal/markdown"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
 	"github.com/mjun0812/github-metrics/internal/templates/classic/partials"
@@ -161,17 +162,7 @@ func (t *classicTemplate) Run(ctx context.Context, pc *templates.PartialContext)
 				continue
 			}
 		}
-		// Plugin result must exist and not be Skipped. We use the
-		// minimal SkippableResult interface so the dispatcher does not
-		// need a hard dependency on every plugin's Result type.
-		if pc.Data == nil {
-			continue
-		}
-		raw, present := pc.Data.GetPlugin(slug)
-		if !present || raw == nil {
-			continue
-		}
-		if sr, ok := raw.(interface{ IsSkipped() bool }); ok && sr.IsSkipped() {
+		if !pluginResultReady(pc, slug) {
 			continue
 		}
 		fn, ok := partials.Lookup("plugin." + slug)
@@ -224,6 +215,42 @@ func (t *classicTemplate) Run(ctx context.Context, pc *templates.PartialContext)
 	b.WriteString(body)
 	b.WriteString(`</svg>`)
 	return b.String(), nil
+}
+
+// pluginResultReady reports whether the plugin slug has a result that
+// is present and not Skipped. It uses the minimal IsSkipped interface
+// so the dispatcher does not need a hard dependency on every plugin's
+// Result type.
+func pluginResultReady(pc *templates.PartialContext, slug string) bool {
+	if pc.Data == nil {
+		return false
+	}
+	raw, present := pc.Data.GetPlugin(slug)
+	if !present || raw == nil {
+		return false
+	}
+	if sr, ok := raw.(interface{ IsSkipped() bool }); ok && sr.IsSkipped() {
+		return false
+	}
+	return true
+}
+
+// RunMarkdown renders the "markdown" output format (docs/scope.md
+// §2.3): the enabled plugins in [partials.PluginPartialOrder], each
+// through its markdown partial or embedded as its per-plugin SVG. The
+// chrome sections have no markdown form and are not rendered.
+func (t *classicTemplate) RunMarkdown(ctx context.Context, pc *templates.PartialContext, opts templates.MarkdownOptions) (string, []string, error) {
+	if pc == nil {
+		return "", nil, fmt.Errorf("classic: nil PartialContext")
+	}
+	enabled := func(slug string) bool {
+		return chrome.TruthyInput(pc.Inputs, "plugin_"+slug) && pluginResultReady(pc, slug)
+	}
+	sections, omitted, err := markdown.Render(ctx, pc, partials.PluginPartialOrder, enabled, opts.SVGPath)
+	if err != nil {
+		return "", nil, fmt.Errorf("classic: %w", err)
+	}
+	return markdown.Assemble(sections, opts.Template), omitted, nil
 }
 
 // partialEnabledByBase reports whether the named partial should be

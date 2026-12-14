@@ -65,13 +65,36 @@ type PartialContext struct {
 	Provider plugins.Provider
 }
 
-// AllowedFormats is the M1 set of output formats. terminal/markdown
-// templates are NOT adopted in this spec (constitution principle III).
+// AllowedFormats is the set of output formats. "markdown" is a format
+// of the classic template (docs/scope.md §2.3); terminal / markdown
+// templates are not adopted.
 var AllowedFormats = map[string]struct{}{
-	"svg":  {},
-	"png":  {},
-	"jpeg": {},
-	"json": {},
+	"svg":      {},
+	"png":      {},
+	"jpeg":     {},
+	"json":     {},
+	"markdown": {},
+}
+
+// MarkdownOptions tunes [MarkdownTemplate.RunMarkdown].
+type MarkdownOptions struct {
+	// SVGPath reports the path, relative to the markdown file, of the
+	// per-plugin SVG written for slug. A plugin without a markdown
+	// partial is embedded through `<img>` when it reports ok, and left
+	// out otherwise. Nil leaves every such plugin out.
+	SVGPath func(slug string) (path string, ok bool)
+	// Template is the text of the markdown template file. Empty
+	// renders the default document: every section, in plugin order.
+	Template string
+}
+
+// MarkdownTemplate is implemented by templates that render the
+// "markdown" output format.
+type MarkdownTemplate interface {
+	// RunMarkdown renders the markdown document. omitted lists the
+	// enabled plugins that have neither a markdown partial nor an SVG
+	// to embed.
+	RunMarkdown(ctx context.Context, pc *PartialContext, opts MarkdownOptions) (doc string, omitted []string, err error)
 }
 
 // CheckFormat returns an UnsupportedFormatError when format is not in

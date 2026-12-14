@@ -91,28 +91,37 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	header, y := chrome.SVGSectionHeader(reposHeaderOcticon, "Featured repositories")
 	body.WriteString(header)
 
-	// The pinned cards share the featured section, as upstream
-	// iterates a single `list` of featured + pinned items. Like
-	// upstream's `order.indexOf` sort, a section Order leaves out comes
-	// first, and a repository in both sections is drawn only in the one
-	// drawn first. The no-token test path sets `r.Pinned = r.Featured`,
-	// which the dedupe collapses to a no-op.
-	sections := [][]plugins.Repository{r.Featured, r.Pinned}
-	if slices.Index(r.Order, "pinned") < slices.Index(r.Order, "featured") {
-		sections = [][]plugins.Repository{r.Pinned, r.Featured}
-	}
-	drawn := make(map[string]struct{}, len(r.Featured)+len(r.Pinned))
-	for _, section := range sections {
-		for _, repo := range section {
-			if _, dup := drawn[repo.NameWithOwner]; !dup {
-				y += writeRepoCard(&body, repo, y)
-			}
-		}
-		markProcessed(drawn, section)
+	for _, repo := range cardRepositories(r) {
+		y += writeRepoCard(&body, repo, y)
 	}
 
 	height := int(y)
 	return chrome.WrapSection("repositories", height, body.String()), height, nil
+}
+
+// cardRepositories lists the repositories the section shows, in order.
+// The pinned cards share the featured section, as upstream iterates a
+// single `list` of featured + pinned items. Like upstream's
+// `order.indexOf` sort, a section Order leaves out comes first, and a
+// repository in both sections is shown only in the one shown first.
+// The no-token test path sets `r.Pinned = r.Featured`, which the dedupe
+// collapses to a no-op.
+func cardRepositories(r *Result) []plugins.Repository {
+	sections := [][]plugins.Repository{r.Featured, r.Pinned}
+	if slices.Index(r.Order, "pinned") < slices.Index(r.Order, "featured") {
+		sections = [][]plugins.Repository{r.Pinned, r.Featured}
+	}
+	out := make([]plugins.Repository, 0, len(r.Featured)+len(r.Pinned))
+	shown := make(map[string]struct{}, len(r.Featured)+len(r.Pinned))
+	for _, section := range sections {
+		for _, repo := range section {
+			if _, dup := shown[repo.NameWithOwner]; !dup {
+				out = append(out, repo)
+			}
+		}
+		markProcessed(shown, section)
+	}
+	return out
 }
 
 // writeRepoCard emits one native-SVG `<g class="repository">` card for a

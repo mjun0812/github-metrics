@@ -130,6 +130,7 @@ docker run --rm \
 | `svg`          | `image/svg+xml`    | Go テンプレート (高さは Go 側で算出)                   |
 | `png` / `jpeg` | `image/png/jpeg`   | SVG → resvg ラスタライザ (jpeg は Go 側で再エンコード) |
 | `json`         | `application/json` | `lowlighter/metrics` と同じ構造                        |
+| `markdown`     | `text/markdown`    | リンク付き markdown、per-plugin SVG を埋め込む (後述)  |
 
 JSON 出力は採用済み plugin について `lowlighter/metrics` と **同じ構造** ですが、バイト互換ではありません。
 一部の upstream フィールドがなく、いくつかの追加フィールドがあり、GitHub が返せなかった件数は `NaN` ではなく `0` になります。
@@ -151,6 +152,40 @@ SVG 出力は **DOM 構造が同等** です。要素 / 属性 / class の構造
 
 <img src="metrics-renders/activity.svg" width="100%">
 ```
+
+### リンク付き README (`config_output: markdown`)
+
+GitHub は SVG を `<img>` で表示するため、カード内はクリックできません。
+`config_output: markdown` はリンクが機能する README のセクションを書き出します。`notable` は表として描画され、各リポジトリからそのリポジトリでのあなたのコミット・プルリクエスト・Issue へリンクします。`repositories` は注目リポジトリを一覧し、各リポジトリのスター・フォーク・Issue・プルリクエストへリンクします。
+markdown 形式を持たないプラグインは、通常どおり `output_dir` に書き出した per-plugin SVG として埋め込まれます。
+
+README のセクションを置きたい位置にマーカーを書き、`markdown` (テンプレート) と `filename` (出力) の両方にそのファイルを指定します。
+実行ごとにマーカーの間だけが置き換わり、ファイルの他の部分は残ります。
+
+```markdown
+# Hi, I'm octocat
+
+<!-- github-metrics:header -->
+
+<!-- github-metrics:notable -->
+```
+
+```yaml
+- uses: mjun0812/github-metrics@v5
+  with:
+    token: ${{ secrets.METRICS_TOKEN }}
+    config_output: markdown
+    markdown: README.md
+    filename: README.md
+    output_action: none
+    plugin_header: yes
+    plugin_notable: yes
+# その後、README.md と metrics-renders/ を通常のコミットステップでコミットする
+```
+
+per-plugin モードは複数のファイルを書き出すため、`output_action` は `none` にし、後続のステップでコミットします。
+`combined: yes` では action が markdown ファイルをコミットしますが、埋め込む SVG がないため、markdown 形式を持たないプラグインは省略されます。
+[`docs/rendering.md`](docs/rendering_ja.md#7-markdown-出力) を参照してください。
 
 ## `lowlighter/metrics` からの移行
 
