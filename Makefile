@@ -195,9 +195,7 @@ hooks-uninstall:
 #                    github-metrics:local (which bundles resvg).
 # `docs-examples`  — convenience target: run docs-samples then docs in
 #                    the correct order.
-# `docs-lint`      — reports how many docs/plugins/*.md pages still
-#                    contain `<!-- TODO:` placeholders. Loose gating —
-#                    always exits 0.
+# `docs-lint`      — checks generated docs, locale parity and site links.
 docs:
 	$(GO) run ./internal/tools/gen-plugin-docs
 
@@ -207,10 +205,9 @@ docs-samples:
 docs-examples: docs-samples docs
 
 docs-lint:
-	@count=$$(grep -l '<!-- TODO:' docs/plugins/*.md 2>/dev/null | wc -l | tr -d ' '); \
-	total=$$(ls docs/plugins/*.md 2>/dev/null | wc -l | tr -d ' '); \
-	echo "docs-lint: $${count}/$${total} plugin docs still contain TODO placeholders"; \
-	exit 0
+	$(GO) run ./internal/tools/gen-plugin-docs -check
+	bash site/build.sh --minify --cleanDestinationDir
+	python3 site/check.py
 
 check-compat:
 	$(GO) run ./internal/tools/check-compat

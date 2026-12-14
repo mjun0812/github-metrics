@@ -1,0 +1,13 @@
+description: |
+  GitHub Sponsorsで自分が支援しているアカウントを表示します。
+
+inputs:
+  plugin_sponsorships:
+    description: |
+      支援先を表示します。
+  plugin_sponsorships_sections:
+    description: |
+      表示するセクションを選びます。
+  plugin_sponsorships_size:
+    description: |
+      支援先のプロフィール画像の表示サイズです。

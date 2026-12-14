@@ -4,7 +4,7 @@
   {{- $dir := cond .Page.IsHome "" (path.Join "docs" .Page.File.Dir) -}}
   {{- $file := path.Join $dir $url.Path -}}
   {{- $path := strings.TrimPrefix "docs/" $file | strings.TrimSuffix ".md" | strings.TrimSuffix ".ja" -}}
-  {{- with or (site.GetPage $path) (hugo.Sites.Default.GetPage $path) -}}
+  {{- with site.GetPage $path -}}
     {{- $href = .RelPermalink -}}
   {{- else -}}
     {{- $kind := cond (hasSuffix $url.Path "/") "tree" "blob" -}}

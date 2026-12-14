@@ -1,0 +1,10 @@
+description: |
+  過去数年分のコントリビューションをカレンダーに表示します。
+
+inputs:
+  plugin_calendar:
+    description: |
+      カレンダーを表示します。
+  plugin_calendar_limit:
+    description: |
+      表示する年数を指定します。

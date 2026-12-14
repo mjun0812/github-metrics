@@ -19,6 +19,7 @@ page() {
     }
     # The Markdown image hook does not process raw HTML.
     FILENAME == "../docs/comparison.md" { gsub(/<img src="/, "<img src=\"../docs/") }
+    FILENAME == "../docs/comparison.ja.md" { gsub(/<img src="/, "<img src=\"../../docs/") }
     title { print }
   ' "$1" > "content/$2"
 }
@@ -52,7 +53,7 @@ for file in ../docs/*.md ../docs/plugins/*.md; do
     configuration.*) page "$file" "$target" 10 ;;
     migration-to-go.md) page "$file" "$target" 30 "Migration guide" ;;
     migration-to-go.ja.md) page "$file" "$target" 30 "移行ガイド" ;;
-    comparison.md) page "$file" "$target" 40 ;;
+    comparison.*) page "$file" "$target" 40 ;;
     architecture.*) page "$file" "$target" 60 ;;
     github-api-data-sources.md) page "$file" "$target" 70 "GitHub data sources" ;;
     github-api-data-sources.ja.md) page "$file" "$target" 70 "GitHub のデータ取得" ;;
@@ -70,11 +71,7 @@ for suffix in '' .ja; do
     [[ $file == *.ja.md ]] && continue
     slug=${file##*/}
     slug=${slug%.md}
-    link="$slug/"
-    if [[ $suffix == .ja && ! -f content/plugins/$slug.ja.md ]]; then
-      link="../../plugins/$slug/"
-    fi
-    printf '{{< card link="%s" title="%s" >}}\n' "$link" "$slug"
+    printf '{{< card link="%s" title="%s" >}}\n' "$slug/" "$slug"
   done >> "content/plugins/_index$suffix.md"
   echo '{{< /cards >}}' >> "content/plugins/_index$suffix.md"
 done

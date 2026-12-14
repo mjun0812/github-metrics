@@ -1,0 +1,25 @@
+description: |
+  GitHubでの活動から獲得した実績をランクとともに表示します。
+
+inputs:
+  plugin_achievements:
+    description: |
+      実績を表示します。
+  plugin_achievements_threshold:
+    description: |
+      表示するランクの下限を指定します。`X`を指定すると未獲得の実績も表示します。
+  plugin_achievements_secrets:
+    description: |
+      隠し実績を表示します。
+  plugin_achievements_display:
+    description: |
+      詳細表示（`detailed`）と簡易表示（`compact`）を切り替えます。
+  plugin_achievements_limit:
+    description: |
+      表示する実績の上限です。
+  plugin_achievements_ignored:
+    description: |
+      除外する実績の名前をランクの形容詞を付けずに指定します。
+  plugin_achievements_only:
+    description: |
+      ここで指定した名前の実績だけを表示します。ランクの形容詞は省きます。

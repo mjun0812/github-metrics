@@ -157,7 +157,7 @@ func TestRenderPluginPage_SkipsEmptySections(t *testing.T) {
 // references every adopted slug exactly once, in alphabetical order.
 func TestRenderGallery_AllSlugsLinkedAlphabetically(t *testing.T) {
 	t.Parallel()
-	got := renderGallery()
+	got := renderGallery("")
 	for _, s := range adoptedSlugs {
 		if !strings.Contains(got, sampleImageBase(s)+".svg") {
 			t.Errorf("gallery missing image for slug %q", s)
@@ -192,14 +192,14 @@ table
 
 ## Output formats
 `
-	once, err := mergeReadme(readme, renderGallery())
+	once, err := mergeReadme(readme, renderGallery(""))
 	if err != nil {
 		t.Fatalf("first merge: %v", err)
 	}
 	if !strings.Contains(once, galleryMarkerStart) || !strings.Contains(once, galleryMarkerEnd) {
 		t.Errorf("gallery markers missing after merge:\n%s", once)
 	}
-	twice, err := mergeReadme(once, renderGallery())
+	twice, err := mergeReadme(once, renderGallery(""))
 	if err != nil {
 		t.Fatalf("second merge: %v", err)
 	}
@@ -208,11 +208,6 @@ table
 	}
 }
 
-// TestApplyTranslation_MergesDescriptionAndInputs verifies the JA
-// overlay merge: description and per-input description are pulled from
-// the overlay when present; unmodified fields fall through to the
-// base. Overlay entries for non-existent inputs are now rejected as
-// translator typos — see TestApplyTranslation_UnknownInputIsError.
 func TestApplyTranslation_MergesDescriptionAndInputs(t *testing.T) {
 	t.Parallel()
 	base := metadata.Plugin{
@@ -226,6 +221,7 @@ func TestApplyTranslation_MergesDescriptionAndInputs(t *testing.T) {
 		Description: "日本語の説明",
 		Inputs: map[string]metadata.Input{
 			"a": {Description: "日本語 A"},
+			"b": {Description: "日本語 B"},
 		},
 	}
 	got, err := applyTranslation(base, overlay)
@@ -242,17 +238,23 @@ func TestApplyTranslation_MergesDescriptionAndInputs(t *testing.T) {
 	if got.Inputs["a"].Type != "boolean" {
 		t.Errorf("input a type dropped: %q", got.Inputs["a"].Type)
 	}
-	// Input b was not in overlay — must keep English text.
-	if got.Inputs["b"].Description != "English B" {
+
+	if got.Inputs["b"].Description != "日本語 B" {
 		t.Errorf("input b description clobbered: %q", got.Inputs["b"].Description)
 	}
 }
 
-// TestApplyTranslation_UnknownInputIsError guards SHOULD FIX #1 (map-key
-// leg): an overlay entry for an input slug that does not exist in the
-// base is treated as a translator typo. Silently dropping it would ship
-// JA pages missing the intended translation without any warning — the
-// exact fail-silent trap the review flagged.
+func TestApplyTranslation_RequiresLocalizedNotes(t *testing.T) {
+	t.Parallel()
+	overlay := metadata.Plugin{Description: "説明", Inputs: map[string]metadata.Input{"example": {Description: "設定"}}}
+	for _, input := range []metadata.Input{{Warning: "new warning"}, {Zero: "new behaviour"}} {
+		base := metadata.Plugin{Inputs: map[string]metadata.Input{"example": input}}
+		if _, err := applyTranslation(base, overlay); err == nil || !strings.Contains(err.Error(), "example") {
+			t.Errorf("expected untranslated note error for example, got %v", err)
+		}
+	}
+}
+
 func TestApplyTranslation_UnknownInputIsError(t *testing.T) {
 	t.Parallel()
 	base := metadata.Plugin{
@@ -317,11 +319,6 @@ func TestRenderPluginPageLocale_JAUsesTranslatedHeadings(t *testing.T) {
 	}
 }
 
-// TestGeneratePluginPage_JAOverlay drives generatePluginPage for the JA
-// locale against a temporary repo layout. A page is written only when a
-// content-bearing overlay exists; an absent or content-empty overlay is
-// skipped without error ("half-translated is worse than none"), and a
-// mis-spelled key or malformed YAML fails loudly naming the source file.
 func TestGeneratePluginPage_JAOverlay(t *testing.T) {
 	t.Parallel()
 	const baseYAML = "name: test\ndescription: |\n  English description.\ninputs:\n  plugin_x:\n    description: |\n      Enable\n    type: boolean\n    default: no\n"
@@ -333,8 +330,11 @@ func TestGeneratePluginPage_JAOverlay(t *testing.T) {
 		wantPage bool
 		wantBody []string
 	}{
-		{name: "absent overlay is skipped"},
-		{name: "comment-only overlay is skipped", overlay: ptr("# TODO: translate\n\n")},
+		{name: "missing file", wantErr: []string{"metadata_ja.yml"}},
+		{name: "empty file", overlay: ptr("# TODO\n"), wantErr: []string{"metadata_ja.yml"}},
+		{name: "missing intro", overlay: ptr("description: ' '"), wantErr: []string{"metadata_ja.yml", "plugin description"}},
+		{name: "missing input", overlay: ptr("description: 説明"), wantErr: []string{"metadata_ja.yml", "plugin_x"}},
+		{name: "empty input", overlay: ptr("description: 説明\ninputs:\n  plugin_x:\n    description: ' '"), wantErr: []string{"metadata_ja.yml", "plugin_x"}},
 		{
 			name:    "typoed top-level key errors",
 			overlay: ptr("descripton: |\n  日本語の説明。\n"),
@@ -423,7 +423,7 @@ func TestFormatInputRow_Inherits(t *testing.T) {
 		want string
 	}{
 		{enStrings, in, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped)) | `` | no | array |\n"},
-		{jaStrings, ja, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.md#repositories_skipped) を継承) | `` | no | array |\n"},
+		{jaStrings, ja, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.ja.md#repositories_skipped) を継承) | `` | no | array |\n"},
 	}
 	for _, tc := range cases {
 		if got := formatInputRow("plugin_x_skipped", tc.in, tc.ls); got != tc.want {

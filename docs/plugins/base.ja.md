@@ -1,0 +1,54 @@
+<!-- AUTOGEN_START: title-and-description -->
+# プラグイン: base
+
+活動、コミュニティ、リポジトリの概要をカードに表示します。各セクションの表示は個別に切り替えられます。
+<!-- AUTOGEN_END: title-and-description -->
+
+## サンプル
+
+![base sample](../examples/plugin-base.svg)
+
+> `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`make docs-examples` で再生成できます。
+
+<!-- AUTOGEN_START: config-table -->
+## 設定 (inputs)
+
+| 入力 | 説明 | 既定値 | 必須 | 型 |
+| ----- | ----------- | ------- | -------- | ---- |
+| <a id="plugin_base"></a>`plugin_base` | 概要パネルをまとめて有効にします。個別に選ぶ場合は`chrome_*`を使います。 | `no` | no | boolean |
+| <a id="repositories_forks"></a>`repositories_forks` | 集計にフォークを含めます。 | `no` | no | boolean |
+<!-- AUTOGEN_END: config-table -->
+
+<!-- AUTOGEN_START: usage-snippet -->
+## 使い方
+
+### GitHub Action
+
+```yaml
+- uses: mjun0812/github-metrics@v5
+  with:
+    user: <your-login>
+    token: ${{ secrets.METRICS_TOKEN }}
+    plugin_base: yes
+```
+
+### CLI
+
+```sh
+# export GITHUB_TOKEN=$(gh auth token)
+metrics-cli --user <your-login> \
+  --output svg --filename - \
+  --plugin plugin_base=yes
+```
+<!-- AUTOGEN_END: usage-snippet -->
+
+## 前提条件
+
+`base` は共有の `internal/dataprovider` から `Provider.Profile(ctx)`、ユーザーのコントリビューション集計 (`Provider.UserContributions(ctx)`)、`Provider.RepositorySummary(ctx)` を参照します。いずれも標準の GraphQL user/organization、`contributionsCollection`、repositories ページングクエリで遅延的に構築されるため、`public_access` を超える API スコープは不要です。単独のカードは描画せず、2 つのパネル (`assets/plugins/chrome/metadata.yml` の `chrome_activity` / `chrome_community` および `chrome_repositories` で切り替え、#640) が他のプラグインの選択結果に合成され、従来の `base` chrome の見た目を復元します。
+
+## 参考
+
+- [`action.yml`](../../action.yml) — 入力スキーマのリファレンス
+- [`assets/plugins/base/metadata.yml`](../../assets/plugins/base/metadata.yml) — upstream 由来の metadata
+- 対応アカウント種別: user, organization
+- 必要なスコープ: public_access

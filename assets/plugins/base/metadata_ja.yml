@@ -1,0 +1,10 @@
+description: |
+  活動、コミュニティ、リポジトリの概要をカードに表示します。各セクションの表示は個別に切り替えられます。
+
+inputs:
+  plugin_base:
+    description: |
+      概要パネルをまとめて有効にします。個別に選ぶ場合は`chrome_*`を使います。
+  repositories_forks:
+    description: |
+      集計にフォークを含めます。

@@ -1,0 +1,19 @@
+description: |
+  GitHub Sponsorsで自分を支援する人と、スポンサー募集ページの紹介文を表示します。
+
+inputs:
+  plugin_sponsors:
+    description: |
+      スポンサーの情報を表示します。
+  plugin_sponsors_sections:
+    description: |
+      表示するセクションを選びます。
+  plugin_sponsors_past:
+    description: |
+      過去のスポンサーを含めます。
+  plugin_sponsors_size:
+    description: |
+      スポンサーのプロフィール画像の表示サイズです。
+  plugin_sponsors_title:
+    description: |
+      見出しに表示するテキストです。

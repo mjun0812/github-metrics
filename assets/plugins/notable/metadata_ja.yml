@@ -1,0 +1,31 @@
+description: |
+  ほかのリポジトリへの主な貢献を、リポジトリや所有者ごとに表示します。
+
+inputs:
+  plugin_notable:
+    description: |
+      主な貢献を表示します。
+  plugin_notable_filter:
+    description: |
+      GitHubの検索構文で対象を絞り込みます。
+  plugin_notable_skipped:
+    description: |
+      集計から除外するリポジトリを指定します。
+  plugin_notable_from:
+    description: |
+      リポジトリの所有者が組織か個人かで絞り込みます。
+  plugin_notable_repositories:
+    description: |
+      所有者に加えてリポジトリ名を表示します。個人所有の場合は常に両方を表示します。
+  plugin_notable_indepth:
+    description: |
+      貢献内容を詳しく集計します。
+  plugin_notable_limit:
+    description: |
+      表示する貢献の上限です。
+  plugin_notable_types:
+    description: |
+      対象とする貢献の種類を指定します。
+  plugin_notable_self:
+    description: |
+      自分が所有するリポジトリへの貢献も含めます。

@@ -1,0 +1,178 @@
+description: |
+  カードの生成と公開に共通する設定を管理し、各プラグインを並列に実行します。
+
+inputs:
+  token:
+    description: |
+      GitHub ActionsでAPI認証に使う個人アクセストークンです。
+  user:
+    description: |
+      表示対象のユーザー名または組織名です。省略するとトークンの所有者を使い、取得できない場合はリポジトリの所有者を使います。
+  repo:
+    description: |
+      表示対象のリポジトリ名です。
+  config:
+    description: |
+      チェックアウトしたワークスペース内のYAML設定ファイルを指定します。CLIの`--config`と同じ形式です。
+  committer_token:
+    description: |
+      生成結果のコミットに使うGitHubトークンです。
+  committer_branch:
+    description: |
+      生成結果を反映するブランチです。
+  committer_message:
+    description: |
+      生成結果を保存するときのコミットメッセージです。
+  committer_author:
+    description: |
+      コミットの著者名です。
+  committer_email:
+    description: |
+      コミットの著者のメールアドレスです。
+  committer_gist:
+    description: |
+      出力先のGistのIDです。
+  filename:
+    description: |
+      出力ファイルのパスです。拡張子の`*`は出力形式に応じて置き換わります。
+  output_dir:
+    description: |
+      プラグイン別に生成するSVGの保存先ディレクトリです。
+  combined:
+    description: |
+      複数のプラグインの出力を1ファイルにまとめます。
+  markdown:
+    description: |
+      Markdown出力に使うローカルのテンプレートファイルです。
+  markdown_cache:
+    description: |
+      Markdownのキャッシュを保存するパスです。
+  output_action:
+    description: |
+      生成後の処理を指定します。`none`はファイルへの書き出しだけを行います。
+  output_condition:
+    description: |
+      生成結果を反映する条件を指定します。
+  optimize:
+    description: |
+      出力に適用する最適化処理を選びます。
+  setup_community_templates:
+    description: |
+      セットアップするコミュニティテンプレートを指定します。
+  template:
+    description: |
+      カードのテンプレートを選択します。
+  query:
+    description: |
+      クエリパラメーターを指定します。
+  extras_css:
+    description: |
+      テンプレートに追加するCSSです。
+  extras_js:
+    description: |
+      レンダリング時に実行する追加のJavaScriptです。
+  github_api_rest:
+    description: |
+      GitHub REST APIの接続先です。
+  github_api_graphql:
+    description: |
+      GitHub GraphQL APIの接続先です。
+  config_timezone:
+    description: |
+      日付の表示に使うタイムゾーンです。
+  config_order:
+    description: |
+      プラグインの表示順を指定します。
+  config_twemoji:
+    description: |
+      絵文字にTwemojiを使います。
+  config_gemoji:
+    description: |
+      GitHub独自の絵文字を使います。
+  config_octicon:
+    description: |
+      GitHubのOcticonsを使います。
+  config_display:
+    description: |
+      画像の表示幅を指定します。
+  config_animations:
+    description: |
+      CSSアニメーションを有効にします。
+  config_base64:
+    description: |
+      画像をBase64に変換して埋め込みます。
+  config_padding:
+    description: |
+      出力の周囲に余白を追加します。
+  config_rate_limit_guard:
+    description: |
+      起動時にGitHub APIの利用枠の残量を確認します。
+  config_output:
+    description: |
+      出力形式を選びます。`classic`ではSVG、PNG、JPEG、JSON、Markdownを使えます。
+  retries:
+    description: |
+      レンダリング失敗時の再試行回数です。
+  retries_delay:
+    description: |
+      レンダリングを再試行するまでの待ち時間（秒）です。
+  retries_output_action:
+    description: |
+      生成結果の公開に失敗したときの再試行回数です。
+  retries_delay_output_action:
+    description: |
+      公開を再試行するまでの待ち時間（秒）です。
+  clean_workflows:
+    description: |
+      過去のワークフローのジョブを削除します。
+  delay:
+    description: |
+      ジョブの開始を遅らせます。
+  quota_required_rest:
+    description: |
+      実行に必要なREST APIの残りリクエスト数です。
+  quota_required_graphql:
+    description: |
+      実行に必要なGraphQL APIの残りポイント数です。
+  quota_required_search:
+    description: |
+      実行に必要な検索APIの残りリクエスト数です。
+  notice_releases:
+    description: |
+      新しいリリースを通知します。
+  repositories_private:
+    description: |
+      非公開リポジトリを表示する（`show`）、名前を伏せて集計する（`hide`）、集計から除外する（`exclude`）のいずれかを選びます。
+  repositories_skipped:
+    description: |
+      各プラグインで共通して除外するリポジトリを指定します。
+  users_ignored:
+    description: |
+      各プラグインで共通して除外するユーザーを指定します。
+  use_prebuilt_image:
+    description: |
+      ビルド済みのDockerイメージを使います。
+  plugins_errors_fatal:
+    description: |
+      プラグインでエラーが発生した場合に、実行全体を失敗として扱います。
+  debug:
+    description: |
+      デバッグモードを有効にします。
+  verify:
+    description: |
+      SVGの妥当性を検証します。
+  debug_flags:
+    description: |
+      デバッグ用のフラグを指定します。
+  debug_print:
+    description: |
+      出力をコンソールに表示します。
+  dryrun:
+    description: |
+      ファイルへの書き込みと公開を省き、生成処理を試します。
+  experimental_features:
+    description: |
+      有効にする実験的機能を指定します。
+  use_mocked_data:
+    description: |
+      実際のAPIを呼び出さずにテスト用データを使います。
