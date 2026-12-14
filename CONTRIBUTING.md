@@ -311,7 +311,12 @@ Pair `name.md` with `name.ja.md` in `docs/`. The script maps the two root
 READMEs to Hugo's home pages and uses each first H1 as the page title.
 Keep Markdown links relative so they work on GitHub too.
 
-The Pages workflow builds pull requests and deploys from `main`. Select
+The [Pages workflow](.github/workflows/pages.yml) builds pull requests and
+deploys pushes to `main` when the changed files match its `paths` filter.
+To republish without a matching change, run **Documentation** manually on
+`main` from the Actions tab.
+
+Select
 **GitHub Actions** under **Settings → Pages → Build and deployment** before
 the first deployment.
 
