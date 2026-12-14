@@ -31,7 +31,7 @@ If the token owner is not the repository owner, then the `user` option must be s
 
 *Example: render `lowlighter/metrics` repository*
 ```yml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     template: repository
     user: lowlighter
@@ -43,17 +43,13 @@ If the token owner is not the repository owner, then the `user` option must be s
 <!--examples-->
 ```yaml
 name: Example
-uses: lowlighter/metrics@latest
+uses: mjun0812/github-metrics@v5
 with:
   template: repository
   filename: metrics.repository.svg
   token: ${{ secrets.METRICS_TOKEN_WITH_SCOPES }}
   user: lowlighter
   repo: metrics
-  plugin_lines: yes
-  plugin_followup: yes
-  plugin_projects: yes
-  plugin_projects_repositories: lowlighter/metrics/projects/1
 
 ```
 <!--/examples-->

@@ -32,7 +32,7 @@ Configure `config_timezone` (see [supported timezone](https://en.wikipedia.org/w
 
 *Example: configuring timezone*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     config_timezone: Europe/Paris
 ```
@@ -43,7 +43,7 @@ Content can be manually ordered using `config_order` option.
 
 *Example: display base.header, isocalendar, languages and stars in this specific order*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     base: header
     plugin_isocalendar: yes
@@ -111,43 +111,13 @@ repositories_skipped: |
 
 > ⚠️ As patterns may contain commas, be sure to use newlines rather than commas as separator to ensure patterns are correctly parsed
 
-## 🪛 Using presets
-
-It is possible to reuse the same configuration across different repositories and workflows using configuration presets.
-A preset override the default values of inputs, and multiple presets can be provided at once through URLs or file paths.
-
-Options resolution is done in the following order:
-- default values
-- presets, from first to last
-- user values
-
-*Example: using a configuration preset from an url*
-```yaml
-- uses: lowlighter/metrics@latest
-  with:
-    config_presets: https://raw.githubusercontent.com/lowlighter/metrics/presets/lunar-red/preset.yaml
-```
-
-Some presets are hosted on this repository on the [`@presets`](https://github.com/lowlighter/metrics/tree/presets) branch and can be used directly by using their identifier prefixed by an arobase (`@`).
-
-*Example: using a pre-defined configuration preset*
-```yaml
-- uses: lowlighter/metrics@latest
-  with:
-    config_presets: "@lunar-red"
-```
-
-> ⚠️ `🔐 Tokens` and options marked with `⏯️ Cannot be preset`, as they suggest, cannot be preset and thus requires to be explicitly defined to be set.
-
-> ℹ️ Presets configurations use [schemas](https://github.com/lowlighter/metrics/tree/presets/%40schema) to ensure compatibility between format changes
-
 ## 🎨 Custom CSS styling
 
 Additional CSS can be injected using `extras_css` option.
 
 *Example: changing the color of `h2`*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     base: header
     extras_css: |
@@ -168,7 +138,7 @@ Additional JavaScript can be injected using `extras_js` option.
 
 *Example: removing all `h2`*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     base: header
     extras_js: |
@@ -205,21 +175,21 @@ Each value need to respect the following format:
 
 *Example: add 10px padding for both width and height*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     config_padding: 10
 ```
 
 *Example: add 10px padding to height and increase it by 8%*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     config_padding: 0, 10 + 8%
 ```
 
 *Example: remove 10% from height*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     config_padding: 0, -10%
 ```
@@ -234,7 +204,7 @@ The `columns` display will render a full-width image with automatic resizing: tw
 
 *Example: output a PNG image*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     config_display: large
 ```
@@ -245,7 +215,7 @@ Use `config_output` to change output format.
 
 *Example: output a PNG image*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     config_output: png
 ```
@@ -254,33 +224,9 @@ A JSON output can be used to retrieved collected data and use it elsewhere.
 
 *Example: output a JSON data dump*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     config_output: json
-```
-
-When using a PDF output, it is advised to set `config_base64: yes` to encode embed images in base64 in order to make self-contained documents.
-
-*Example: output a self-contained PDF document*
-```yaml
-- uses: lowlighter/metrics@latest
-  with:
-    markdown: TEMPLATE.md
-    config_output: markdown-pdf
-    config_base64: yes
-```
-
-## ✨ Render `Metrics insights` statically
-
-It is possible to generate a self-contained HTML file containing `✨ Metrics insights` output by using `config_output: insights`.
-
-> 💡 Note that like `✨ Metrics insights` content is not configurable, thus any other plugin option will actually be ignored
-
-*Example: output `✨ Metrics insights` report*
-```yaml
-- uses: lowlighter/metrics@latest
-  with:
-    config_output: insights
 ```
 
 ## 🧶 Configuring output action
@@ -306,7 +252,7 @@ metrics:
   permissions:
     contents: write
   steps:
-    - uses: lowlighter/metrics@latest
+    - uses: mjun0812/github-metrics@v5
       with:
         output_action: commit
         committer_branch: metrics-renders
@@ -328,12 +274,12 @@ metrics:
     contents: write
     pull-requests: write
   steps:
-    - uses: lowlighter/metrics@latest
+    - uses: mjun0812/github-metrics@v5
       with:
         filename: my-metrics-0.svg
         output_action: pull-request
 
-    - uses: lowlighter/metrics@latest
+    - uses: mjun0812/github-metrics@v5
       with:
         filename: my-metrics-1.svg
         output_action: pull-request-merge
@@ -350,7 +296,7 @@ It is required to provide a gist id to `committer_gist` option to make it work.
 ```yaml
 metrics:
   steps:
-    - uses: lowlighter/metrics@latest
+    - uses: mjun0812/github-metrics@v5
       with:
         output_action: gist
         committer_gist: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -359,7 +305,7 @@ metrics:
 ### Manual handling
 
 Use `output_action: none` to perform custom processing with outputs.
-They will be available under `/metrics_renders/{filename}` in the runner.
+They are written in the workspace: at `filename` with `combined: yes`, otherwise as `{output_dir}/{plugin}.svg`.
 
 *Example: generate outputs and manually push them*
 ```yaml
@@ -368,22 +314,18 @@ metrics:
     contents: write
   steps:
     - name: Checkout repository
-      uses: actions/checkout@v3
-        with:
-          fetch-depth: 0
+      uses: actions/checkout@v7
 
-    - uses: lowlighter/metrics@latest
+    - uses: mjun0812/github-metrics@v5
       with:
+        token: ${{ secrets.METRICS_TOKEN }}
+        combined: yes
         output_action: none
 
-    - uses: lowlighter/metrics@latest
-      run: |
-        set +e
-        git checkout metrics-renders
+    - run: |
         git config user.name github-actions[bot]
         git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-        sudo mv /metrics_renders/* ./
-        git add --all
+        git add github-metrics.svg
         git commit -m "chore: push metrics"
         git push
 ```
@@ -395,7 +337,7 @@ Use `retries` and `retries_delay` options to automatically retry rendering.
 
 *Example: retry render up to 3 times (wait 5 minutes between each fail)*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     retries: 3
     retries_delay: 300
@@ -408,7 +350,7 @@ Use `retries_output_action` and `retries_delay_output_action` options to automat
 
 *Example: retry output action up to 5 times (wait 2 minutes between each fail)*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     retries_output_action: 5
     retries_delay_output_action: 120
@@ -422,14 +364,14 @@ To reduce filesize and decrease loading time, *metrics* offers several optimizat
 
 *Example: optimize CSS and XML*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     optimize: css, xml
 ```
 
 *Example: optimize SVG (experimental)*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     optimize: svg
     experimental_features: --optimize-svg
@@ -445,7 +387,7 @@ On forks, this feature is disable to take into account any changes you made on i
 
 *Example: using prebuilt docker image*
 ```yaml
-- uses: lowlighter/metrics@latest
+- uses: mjun0812/github-metrics@v5
   with:
     use_prebuilt_image: yes
 ```
@@ -576,7 +518,7 @@ When doing so, any settings which defaults on user fetched values will not be te
     <td nowrap="nowrap"><h4><code>output_action</code></h4></td>
     <td rowspan="2"><p>Output action</p>
 <ul>
-<li><code>none</code>: just create file in <code>/metrics_renders</code> directory of action runner</li>
+<li><code>none</code>: just write the output file in the workspace, at <a href="/docs/plugins/core.md#filename"><code>filename</code></a>, or under <a href="/docs/plugins/core.md#output_dir"><code>output_dir</code></a> when rendering one file per plugin</li>
 <li><code>commit</code>: push output to <code>committer_branch</code></li>
 <li><code>pull-request</code>: push output to a new branch and open a pull request to <code>committer_branch</code></li>
 <li><code>pull-request-merge</code>: same as <code>pull-request</code> and additionally merge pull request</li>
@@ -900,21 +842,6 @@ It can result in cropped or oversized outputs.</p>
 <b>allowed values:</b><ul><li>auto</li><li>svg</li><li>png</li><li>jpeg</li><li>json</li><li>markdown</li><li>markdown-pdf</li><li>insights</li></ul></td>
   </tr>
   <tr>
-    <td nowrap="nowrap"><h4><code>config_presets</code></h4></td>
-    <td rowspan="2"><p>Configuration presets</p>
-<img width="900" height="1" alt=""></td>
-  </tr>
-  <tr>
-    <td nowrap="nowrap">⏯️ Cannot be preset<br>
-🌐 Web instances must configure <code>settings.json</code>:
-<ul>
-<li><i>metrics.setup.community.presets</i></li>
-</ul>
-<b>type:</b> <code>array</code>
-<i>(comma-separated)</i>
-<br></td>
-  </tr>
-  <tr>
     <td nowrap="nowrap"><h4><code>retries</code></h4></td>
     <td rowspan="2"><p>Retries in case of failures (for rendering)</p>
 <img width="900" height="1" alt=""></td>
@@ -1156,7 +1083,7 @@ This option has no effects on forks (images will always be rebuilt from Dockerfi
     <td nowrap="nowrap"><h4><code>dryrun</code></h4></td>
     <td rowspan="2"><p>Dry-run</p>
 <blockquote>
-<p>⚠️ Unlike <a href="/docs/plugins/core.md#output_action"><code>output_action: none</code></a>, output file won&#39;t be available in <code>/metrics_renders</code> directory</p>
+<p>⚠️ Unlike <a href="/docs/plugins/core.md#output_action"><code>output_action: none</code></a>, no output file is written to the workspace</p>
 </blockquote>
 <img width="900" height="1" alt=""></td>
   </tr>

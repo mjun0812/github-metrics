@@ -164,7 +164,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 <!--examples-->
 ```yaml
 name: Recent activity
-uses: lowlighter/metrics@latest
+uses: mjun0812/github-metrics@v5
 with:
   filename: metrics.plugin.activity.svg
   token: ${{ secrets.METRICS_TOKEN }}

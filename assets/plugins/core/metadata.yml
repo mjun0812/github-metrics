@@ -136,7 +136,7 @@ inputs:
   output_action:
     description: |
       Output action
-      - `none`: just create file in `/metrics_renders` directory of action runner
+      - `none`: just write the output file in the workspace, at [`filename`](core.md#filename), or under [`output_dir`](core.md#output_dir) when rendering one file per plugin
       - `commit`: push output to `committer_branch`
       - `pull-request`: push output to a new branch and open a pull request to `committer_branch`
       - `pull-request-merge`: same as `pull-request` and additionally merge pull request
@@ -687,7 +687,7 @@ inputs:
     description: |
       Dry-run
 
-      > ⚠️ Unlike [`output_action: none`](core.md#output_action), output file won't be available in `/metrics_renders` directory
+      > ⚠️ Unlike [`output_action: none`](core.md#output_action), no output file is written to the workspace
     type: boolean
     default: no
     testing: yes
