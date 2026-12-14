@@ -3,9 +3,27 @@ name: Documentation
 on:
   pull_request:
     branches: [main]
+    paths: &pages-paths
+      - "site/**"
+      - "docs/**"
+      - "README.md"
+      - "README_ja.md"
+      - "assets/plugins/**/metadata*.yml"
+      - "internal/tools/gen-plugin-docs/**"
+      - "internal/metadata/**"
+      - "go.mod"
+      - "go.sum"
+      - "Makefile"
+      - "mise.toml"
+      - ".github/workflows/pages.yml"
   push:
     branches: [main]
+    paths: *pages-paths
   workflow_dispatch:
+
+# Serialize builds and deployments together. Unrelated pushes to main do
+# not start a replacement run, so they must not invalidate a pending deploy.
+concurrency: github-pages-${{ github.ref }}
 
 permissions:
   contents: read
@@ -34,19 +52,9 @@ jobs:
       contents: read
       pages: write
       id-token: write
-    concurrency: github-pages
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      # Builds can finish out of order. Check main after acquiring the deploy slot.
-      - name: Check the latest commit on main
-        id: main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - id: deployment
-        if: steps.main.outputs.sha == github.sha
         uses: actions/deploy-pages@v5
