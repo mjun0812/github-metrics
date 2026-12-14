@@ -31,6 +31,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     concurrency: github-pages
@@ -38,5 +39,14 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      # Builds can finish out of order. Check main after acquiring the deploy slot.
+      - name: Check the latest commit on main
+        id: main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - id: deployment
+        if: steps.main.outputs.sha == github.sha
         uses: actions/deploy-pages@v5
