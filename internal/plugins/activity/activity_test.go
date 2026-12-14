@@ -62,13 +62,13 @@ func ev(typ, repo string, when time.Time, public bool) eventfeed.Event {
 	return eventfeed.Event{Type: typ, Repo: eventfeed.Repo{Name: repo}, CreatedAt: when.UTC(), Public: public}
 }
 
-// prEv renders a PullRequestEvent carrying the diff-stat payload
-// (additions/deletions/changed_files) GitHub embeds under
-// payload.pull_request.
+// prEv renders a PullRequestEvent carrying a full pull request under
+// payload.pull_request: its title and diff stats
+// (additions/deletions/changed_files).
 func prEv(repo string, when time.Time, public bool, additions, deletions, changed int) eventfeed.Event {
 	e := ev("PullRequestEvent", repo, when, public)
 	e.Payload = &eventfeed.Payload{PullRequest: &eventfeed.PullRequest{
-		Number: 1, Additions: additions, Deletions: deletions, ChangedFiles: changed,
+		Number: 1, Title: "Add widgets", Additions: additions, Deletions: deletions, ChangedFiles: changed,
 	}}
 	return e
 }
@@ -241,6 +241,70 @@ func TestRun_PullRequestStats(t *testing.T) {
 	}
 	if n := mux.Calls("/repos/octocat/beta/pulls/1"); n != 0 {
 		t.Errorf("/pulls/1 calls = %d, want 0 when the payload embeds the stats", n)
+	}
+}
+
+// TestRun_EventDetails asserts each event carries upstream's per-type
+// fields, and that a pull request's title and author come from one
+// /pulls/{number} fetch shared by its pull request and review events,
+// whose payloads carry only the pull request summary.
+func TestRun_EventDetails(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	withPayload := func(event eventfeed.Event, payload eventfeed.Payload) eventfeed.Event {
+		event.Actor = &eventfeed.User{Login: "hubot"}
+		event.Payload = &payload
+		return event
+	}
+	mux := mocks.NewRESTMux(t)
+	mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(
+		withPayload(ev("PullRequestEvent", "octocat/beta", now.Add(-1*time.Hour), true), eventfeed.Payload{
+			Action: "closed", PullRequest: &eventfeed.PullRequest{Number: 9},
+		}),
+		withPayload(ev("PullRequestReviewEvent", "octocat/beta", now.Add(-2*time.Hour), true), eventfeed.Payload{
+			Action: "created", Review: &eventfeed.Review{State: "approved"}, PullRequest: &eventfeed.PullRequest{Number: 9},
+		}),
+		withPayload(ev("IssueCommentEvent", "octocat/beta", now.Add(-3*time.Hour), true), eventfeed.Payload{
+			Action: "created",
+			Issue:  &eventfeed.Authored{Number: 12, Title: "Broken build", User: eventfeed.User{Login: "reporter"}},
+		}),
+		withPayload(ev("PushEvent", "octocat/beta", now.Add(-4*time.Hour), true), eventfeed.Payload{Ref: "refs/heads/main"}),
+		withPayload(ev("CreateEvent", "octocat/beta", now.Add(-5*time.Hour), true), eventfeed.Payload{Ref: "feature", RefType: "branch"}),
+	))
+	mux.OnBody("/repos/octocat/beta/pulls/9", http.StatusOK,
+		`{"number":9,"title":"Add widgets","merged":true,"user":{"login":"author"},"additions":3,"deletions":1,"changed_files":2}`)
+	out, err := activity.Plugin.Run(context.Background(), newPC(t, mux, nil))
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	events := out.(*activity.Result).Events
+	if len(events) != 5 {
+		t.Fatalf("Events len = %d, want 5", len(events))
+	}
+	pr, review, comment, push, create := events[0], events[1], events[2], events[3], events[4]
+	if pr.Action != "merged" || pr.Number != 9 || pr.Title != "Add widgets" || pr.User != "author" || pr.Files == nil {
+		t.Errorf("pull request = %+v, want merged #9 Add widgets by author with diff stats", pr)
+	}
+	if review.Review != "approved" || review.Number != 9 || review.Title != "Add widgets" || review.User != "author" ||
+		review.Action != "" || review.Files != nil {
+		t.Errorf("review = %+v, want approved on #9 Add widgets by author, with no action or diff stats", review)
+	}
+	if comment.On != "issue" || comment.Number != 12 || comment.Title != "Broken build" || comment.User != "reporter" {
+		t.Errorf("comment = %+v, want on issue #12 Broken build by reporter", comment)
+	}
+	if push.Branch != "main" {
+		t.Errorf("push Branch = %q, want main", push.Branch)
+	}
+	if create.Ref == nil || *create.Ref != (activity.EventRef{Name: "feature", Type: "branch"}) {
+		t.Errorf("create Ref = %+v, want branch feature", create.Ref)
+	}
+	for _, event := range events {
+		if event.Actor != "hubot" {
+			t.Errorf("%s Actor = %q, want hubot", event.Type, event.Actor)
+		}
+	}
+	if n := mux.Calls("/repos/octocat/beta/pulls/9"); n != 1 {
+		t.Errorf("/pulls/9 calls = %d, want 1 shared by the pull request and its review", n)
 	}
 }
 

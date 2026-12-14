@@ -142,6 +142,7 @@ func (p *Provider) fetchEventsPage(ctx context.Context, feed *eventsFeed) error 
 		}
 		if p.hidePrivate && !ev.Public {
 			ev.Repo = plugins.EventRepo{Hidden: p.hidden(raw.Repo.Name, strconv.FormatInt(raw.Repo.ID, 10))}
+			ev.Details = plugins.EventDetails{}
 		}
 		feed.list = append(feed.list, ev)
 	}
@@ -156,13 +157,19 @@ type rawEvent struct {
 	Type      string    `json:"type"`
 	CreatedAt time.Time `json:"created_at"`
 	Public    bool      `json:"public"`
+	Actor     eventUser `json:"actor"`
 	Repo      struct {
 		ID   int64  `json:"id"`
 		Name string `json:"name"`
 	} `json:"repo"`
 	Payload struct {
+		Action      string `json:"action"`
+		Ref         string `json:"ref"`
+		RefType     string `json:"ref_type"`
 		PullRequest *struct {
 			Number       int       `json:"number"`
+			Title        string    `json:"title"`
+			Merged       bool      `json:"merged"`
 			Additions    int       `json:"additions"`
 			Deletions    int       `json:"deletions"`
 			ChangedFiles int       `json:"changed_files"`
@@ -175,11 +182,23 @@ type rawEvent struct {
 			} `json:"author"`
 		} `json:"commits"`
 		Issue *struct {
-			User eventUser `json:"user"`
+			Number int       `json:"number"`
+			Title  string    `json:"title"`
+			User   eventUser `json:"user"`
 		} `json:"issue"`
 		Comment *struct {
 			User eventUser `json:"user"`
 		} `json:"comment"`
+		Review *struct {
+			State string `json:"state"`
+		} `json:"review"`
+		Release *struct {
+			Name    string `json:"name"`
+			TagName string `json:"tag_name"`
+		} `json:"release"`
+		Forkee *struct {
+			FullName string `json:"full_name"`
+		} `json:"forkee"`
 		Member *eventUser `json:"member"`
 		Before string     `json:"before"`
 		Head   string     `json:"head"`
@@ -199,12 +218,16 @@ func (e rawEvent) event() (plugins.Event, bool) {
 		Repo:      plugins.EventRepo{Name: e.Repo.Name},
 		CreatedAt: e.CreatedAt,
 		Public:    e.Public,
+		Actor:     e.Actor.Login,
 		BeforeSHA: e.Payload.Before,
 		HeadSHA:   e.Payload.Head,
+		Details:   e.details(),
 	}
 	if pr := e.Payload.PullRequest; pr != nil {
 		out.PullRequest = &plugins.EventPullRequest{
 			Number:       pr.Number,
+			Title:        pr.Title,
+			Merged:       pr.Merged,
 			Additions:    pr.Additions,
 			Deletions:    pr.Deletions,
 			ChangedFiles: pr.ChangedFiles,
@@ -227,4 +250,30 @@ func (e rawEvent) event() (plugins.Event, bool) {
 		out.Member = m.Login
 	}
 	return out, known
+}
+
+// details collects the payload fields that name what the event acted on.
+func (e rawEvent) details() plugins.EventDetails {
+	payload := e.Payload
+	out := plugins.EventDetails{
+		Action:  payload.Action,
+		Ref:     payload.Ref,
+		RefType: payload.RefType,
+	}
+	if issue := payload.Issue; issue != nil {
+		out.Issue = &plugins.EventIssue{Number: issue.Number, Title: issue.Title}
+	}
+	if review := payload.Review; review != nil {
+		out.ReviewState = review.State
+	}
+	if release := payload.Release; release != nil {
+		out.ReleaseName = release.Name
+		if out.ReleaseName == "" {
+			out.ReleaseName = release.TagName
+		}
+	}
+	if forkee := payload.Forkee; forkee != nil {
+		out.Forkee = forkee.FullName
+	}
+	return out
 }

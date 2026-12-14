@@ -15,6 +15,7 @@ type Event struct {
 	Repo      Repo      `json:"repo"`
 	CreatedAt time.Time `json:"created_at"`
 	Public    bool      `json:"public"`
+	Actor     *User     `json:"actor,omitempty"`
 	Payload   *Payload  `json:"payload,omitempty"`
 }
 
@@ -26,9 +27,15 @@ type Repo struct {
 
 // Payload holds the per-type payload fields the plugins read.
 type Payload struct {
+	Action      string       `json:"action,omitempty"`
+	Ref         string       `json:"ref,omitempty"`
+	RefType     string       `json:"ref_type,omitempty"`
 	PullRequest *PullRequest `json:"pull_request,omitempty"`
 	Issue       *Authored    `json:"issue,omitempty"`
 	Comment     *Authored    `json:"comment,omitempty"`
+	Review      *Review      `json:"review,omitempty"`
+	Release     *Release     `json:"release,omitempty"`
+	Forkee      *Forkee      `json:"forkee,omitempty"`
 	Member      *User        `json:"member,omitempty"`
 	Commits     []Commit     `json:"commits,omitempty"`
 	Before      string       `json:"before,omitempty"`
@@ -39,6 +46,8 @@ type Payload struct {
 type PullRequest struct {
 	Number       int    `json:"number,omitempty"`
 	URL          string `json:"url,omitempty"`
+	Title        string `json:"title,omitempty"`
+	Merged       bool   `json:"merged,omitempty"`
 	Additions    int    `json:"additions,omitempty"`
 	Deletions    int    `json:"deletions,omitempty"`
 	ChangedFiles int    `json:"changed_files,omitempty"`
@@ -50,9 +59,28 @@ type User struct {
 	Login string `json:"login"`
 }
 
-// Authored is an issue or comment, reduced to its author.
+// Authored is an issue or comment, reduced to its author and, for an
+// issue, its number and title.
 type Authored struct {
-	User User `json:"user"`
+	Number int    `json:"number,omitempty"`
+	Title  string `json:"title,omitempty"`
+	User   User   `json:"user"`
+}
+
+// Review is the review of a PullRequestReviewEvent.
+type Review struct {
+	State string `json:"state"`
+}
+
+// Release is the release of a ReleaseEvent.
+type Release struct {
+	Name    string `json:"name,omitempty"`
+	TagName string `json:"tag_name,omitempty"`
+}
+
+// Forkee is the repository a ForkEvent created.
+type Forkee struct {
+	FullName string `json:"full_name"`
 }
 
 // Commit is one commit of a PushEvent.
