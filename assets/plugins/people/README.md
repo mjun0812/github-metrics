@@ -167,7 +167,7 @@ This will fetch additional data (10 times <a href="/docs/plugins/people.md#plugi
 <!--examples-->
 ```yaml
 name: Followers
-uses: lowlighter/metrics@latest
+uses: mjun0812/github-metrics@v5
 with:
   filename: metrics.plugin.people.followers.svg
   token: ${{ secrets.METRICS_TOKEN }}
@@ -178,7 +178,7 @@ with:
 ```
 ```yaml
 name: Contributors
-uses: lowlighter/metrics@latest
+uses: mjun0812/github-metrics@v5
 with:
   filename: metrics.plugin.people.repository.svg
   token: ${{ secrets.METRICS_TOKEN }}

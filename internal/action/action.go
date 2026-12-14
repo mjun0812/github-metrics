@@ -597,9 +597,10 @@ func accountForTemplate(template string) plugins.AccountKind {
 }
 
 func defaultOutputDir(cwd string) string {
-	// Action mode writes to /renders inside the Docker container.
-	// Falls back to the supplied working directory when /renders is
-	// absent (= running outside the container, e.g., local CLI / tests).
+	// /renders exists when a `docker run` mounts a host directory
+	// there, as the README's Docker example does. Otherwise, the Action
+	// included, output goes to the working directory, which the runner
+	// sets to the workspace for a Docker action.
 	if _, err := os.Stat("/renders"); err == nil {
 		return "/renders"
 	}

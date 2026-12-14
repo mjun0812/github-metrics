@@ -29,12 +29,11 @@ This is also the default template.</p>
 <!--examples-->
 ```yaml
 name: Example
-uses: lowlighter/metrics@latest
+uses: mjun0812/github-metrics@v5
 with:
   filename: metrics.classic.svg
   token: ${{ secrets.METRICS_TOKEN }}
   base: header, repositories
-  plugin_lines: yes
 
 ```
 <!--/examples-->
