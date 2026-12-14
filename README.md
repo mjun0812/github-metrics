@@ -10,6 +10,8 @@ It is a single Go binary that generates GitHub profile or repository metrics as 
 without the Node runtime or headless Chrome that `lowlighter/metrics` requires.
 It runs as a **GitHub Action**, a **standalone CLI**, or a **Docker** container.
 
+[Quick start](docs/quickstart.md) — Add a profile card to your README with GitHub Actions, or try the CLI or Docker locally.
+
 Existing `lowlighter/metrics` workflows continue to work by swapping only the `uses:` line.
 See [`docs/migration-to-go.md`](docs/migration-to-go.md) for the migration guide and the list of unported features.
 
@@ -103,12 +105,8 @@ curl -L -o metrics-cli \
   "https://github.com/mjun0812/github-metrics/releases/download/${VERSION}/metrics-cli_${VERSION}_darwin_arm64"
 chmod +x metrics-cli
 
-# Or via go install (requires Go 1.26+):
-go install github.com/mjun0812/github-metrics/cmd/metrics-cli@latest
-
-# Render an SVG to stdout. Set GITHUB_TOKEN in your shell beforehand.
-GITHUB_TOKEN=$(gh auth token) metrics-cli --user octocat \
-  --output svg --dryrun --filename -
+GITHUB_TOKEN="$(gh auth token)" ./metrics-cli --user octocat \
+  --combined --plugin plugin_header=yes --dryrun --filename -
 ```
 
 ### Docker

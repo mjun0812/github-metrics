@@ -10,6 +10,8 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 `lowlighter/metrics`で必要だった、NodeランタイムとChrome headlessは不要です。
 **GitHub Action**、**Standalone CLI**、**Docker** のいずれの形態でも動作します。
 
+[クイックスタート](docs/quickstart.ja.md)では、GitHub ActionsでプロフィールREADMEにカードを表示する手順と、CLIやDockerで試す方法を紹介します。
+
 既存の `lowlighter/metrics` ワークフローは `uses:` 行を差し替えるだけで動作します。
 移植ガイドと未移植機能の一覧は [`docs/migration-to-go.ja.md`](docs/migration-to-go.ja.md) を参照してください。
 
@@ -103,12 +105,8 @@ curl -L -o metrics-cli \
   "https://github.com/mjun0812/github-metrics/releases/download/${VERSION}/metrics-cli_${VERSION}_darwin_arm64"
 chmod +x metrics-cli
 
-# あるいは go install 経由 (Go 1.26+ が必要):
-go install github.com/mjun0812/github-metrics/cmd/metrics-cli@latest
-
-# SVG を標準出力にレンダリングします。GITHUB_TOKEN をシェルで設定しておいてください。
-GITHUB_TOKEN=$(gh auth token) metrics-cli --user octocat \
-  --output svg --dryrun --filename -
+GITHUB_TOKEN="$(gh auth token)" ./metrics-cli --user octocat \
+  --combined --plugin plugin_header=yes --dryrun --filename -
 ```
 
 ### Docker

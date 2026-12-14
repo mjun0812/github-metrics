@@ -50,6 +50,7 @@ separator developers .ja "開発者向け" 50
 for file in ../docs/*.md ../docs/plugins/*.md; do
   target=${file#../docs/}
   case "$target" in
+    quickstart.*) page "$file" "$target" 5 ;;
     configuration.*) page "$file" "$target" 10 ;;
     migration-to-go.md) page "$file" "$target" 30 "Migration guide" ;;
     migration-to-go.ja.md) page "$file" "$target" 30 "移行ガイド" ;;
