@@ -66,8 +66,7 @@ JSON 出力では `computed.repositories.stargazers` / `watchers` を合計の�
 ```json
 {
   "complete": { "owner/alpha": ["ann", "bob"], "owner/beta": [] },
-  "incomplete": { "owner/gamma": { "totalCount": 6200, "logins": ["carl", "..."] } },
-  "count": 2
+  "incomplete": { "owner/gamma": { "totalCount": 6200, "logins": ["carl", "..."] } }
 }
 ```
 
