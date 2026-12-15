@@ -58,12 +58,12 @@ type loginPageFunc func(ctx context.Context, owner, name string, after *string) 
 // deferUniqueLogins defers the fixups that list the watchers and
 // stargazers of targets into summary, so a person counts once however
 // many of the account's repositories they watch or star. They are the
-// costliest refinement, so they are queued last. An organization's card
-// shows the distinct counts, so they run for every output; a user's
-// card counts their own repositories, where the double counting is
-// slight, so they run only for the JSON output, which carries the
-// lists. On a user account (isUser) the lists leave out the user's own
-// login. Until a fixup runs, its list stays nil.
+// costliest refinement, so they are queued last. An organization's
+// fixups run for every output that refines the summary; a user's card
+// counts their own repositories, where the double counting is slight,
+// so theirs run only for the JSON output, which carries the lists. On a
+// user account (isUser) the lists leave out the user's own login. Until
+// a fixup runs, its list stays nil.
 func (p *Provider) deferUniqueLogins(isUser bool, targets []loginTarget, summary *plugins.ComputedRepositories) {
 	if summary == nil || len(targets) == 0 {
 		return

@@ -48,7 +48,8 @@ type repoResult struct {
 	// all is repos with the forks repositories_forks leaves out.
 	all []plugins.Repository
 	// refine queues the deferred fixups that make summary's watcher and
-	// stargazer totals exact; nil when there are none.
+	// stargazer totals exact, then those that list its distinct watchers
+	// and stargazers; nil when there are none.
 	refine func()
 }
 
@@ -283,10 +284,12 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 				"login", p.login, "batch", state.batch, "elapsed", elapsed, "fetched", len(state.acc))
 			if !hasNext || endCursor == nil || *endCursor == "" {
 				res := state.result()
-				if isUser {
-					res.refine = func() { p.deferOwnerFixups(state.tokenOwner, state.counted, res.summary) }
+				res.refine = func() {
+					if isUser {
+						p.deferOwnerFixups(state.tokenOwner, state.counted, res.summary)
+					}
+					p.deferUniqueLogins(isUser, state.loginTargets, res.summary)
 				}
-				p.deferUniqueLogins(isUser, state.loginTargets, res.summary)
 				return res, nil
 			}
 			cursor := *endCursor

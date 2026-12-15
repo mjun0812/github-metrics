@@ -365,7 +365,9 @@ func (p *Provider) RepositorySummary(ctx context.Context) (*plugins.ComputedRepo
 
 // RefineRepositorySummary implements plugins.Provider: it queues, once,
 // the deferred fixups that leave the user's own watches and stars out of
-// the summary's totals. A failed repository fetch queues none.
+// the summary's totals, then those that list its distinct watchers and
+// stargazers. A failed repository fetch queues none, as does
+// repository-template mode.
 func (p *Provider) RefineRepositorySummary(ctx context.Context) {
 	res, err := p.repoResult(ctx)
 	if err != nil || res.refine == nil {
