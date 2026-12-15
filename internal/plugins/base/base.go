@@ -103,6 +103,9 @@ func (*basePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, err
 		return res, nil //nolint:nilerr // same plugin-local failure contract; do not propagate so other plugins still render.
 	}
 	res.RepositorySummary = summary
+	if repositoriesEnabledForInputs(pc.Inputs) {
+		pc.Provider.RefineRepositorySummary(ctx)
+	}
 
 	return res, nil
 }

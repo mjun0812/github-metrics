@@ -12,6 +12,19 @@ import (
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
 
+// outputFormat is the format dispatchOutput writes: req.Format, else
+// the template's first format, else json.
+func outputFormat(req Request, tmpl templates.Template) string {
+	switch {
+	case req.Format != "":
+		return req.Format
+	case tmpl != nil && tmpl.Metadata() != nil && len(tmpl.Metadata().Formats) > 0:
+		return tmpl.Metadata().Formats[0]
+	default:
+		return "json"
+	}
+}
+
 // dispatchOutput routes Request.Format through the right marshaller
 // and returns the (Output, MIME) pair Compute records in Result.
 //
@@ -44,16 +57,7 @@ func dispatchOutput(
 	pcPartial *templates.PartialContext,
 	res *Result,
 ) ([]byte, string, error) {
-	format := req.Format
-	if format == "" {
-		switch {
-		case tmpl != nil && tmpl.Metadata() != nil && len(tmpl.Metadata().Formats) > 0:
-			format = tmpl.Metadata().Formats[0]
-		default:
-			format = "json"
-		}
-	}
-
+	format := outputFormat(req, tmpl)
 	switch format {
 	case "json":
 		var provider plugins.Provider

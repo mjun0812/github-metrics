@@ -124,9 +124,23 @@ func (g *GraphQL) Repository(ctx context.Context, login, repo string) (*Reposito
 // beginning when after is nil). Callers thread the
 // `pageInfo.endCursor` from one response into the next to walk the
 // entire connection; the base plugin's repositories.go does so with a
-// batch-halving retry strategy that mirrors upstream.
-func (g *GraphQL) UserRepositories(ctx context.Context, login string, first int, after *string) (*UserRepositoriesResponse, error) {
-	return UserRepositories(ctx, g.client, login, first, after)
+// batch-halving retry strategy that mirrors upstream. tokenOwner, set
+// when the token belongs to login, adds whether the token's owner watches
+// and starred each repository.
+func (g *GraphQL) UserRepositories(ctx context.Context, login string, first int, after *string, tokenOwner bool) (*UserRepositoriesResponse, error) {
+	return UserRepositories(ctx, g.client, login, first, after, tokenOwner)
+}
+
+// UserWatching fetches a page of 100 of the repositories login watches,
+// from the `after` cursor.
+func (g *GraphQL) UserWatching(ctx context.Context, login string, after *string) (*UserWatchingResponse, error) {
+	return UserWatching(ctx, g.client, login, after)
+}
+
+// UserStarredNames fetches a page of the names of 100 of the
+// repositories login starred, from the `after` cursor.
+func (g *GraphQL) UserStarredNames(ctx context.Context, login string, after *string) (*UserStarredNamesResponse, error) {
+	return UserStarredNames(ctx, g.client, login, after)
 }
 
 // OrganizationRepositories is the organization-side equivalent of
@@ -134,6 +148,12 @@ func (g *GraphQL) UserRepositories(ctx context.Context, login string, first int,
 // same way.
 func (g *GraphQL) OrganizationRepositories(ctx context.Context, login string, first int, after *string) (*OrganizationRepositoriesResponse, error) {
 	return OrganizationRepositories(ctx, g.client, login, first, after)
+}
+
+// RepositoryWatchers fetches a page of the logins watching the
+// repository owner/name, first at most 100, from the `after` cursor.
+func (g *GraphQL) RepositoryWatchers(ctx context.Context, owner, name string, first int, after *string) (*RepositoryWatchersResponse, error) {
+	return RepositoryWatchers(ctx, g.client, owner, name, first, after)
 }
 
 // OrganizationMembers fetches a page of an organization's members. The

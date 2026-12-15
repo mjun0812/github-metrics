@@ -55,6 +55,10 @@ type Request struct {
 	// collected in Result.Data.Plugins[name] and Compute still returns
 	// nil (matching upstream `die=false`).
 	Die bool
+	// fixupFormat, when set, is the format the deferred fixups serve in
+	// place of the output format: the per-plugin runs collect their data
+	// as json but output svg.
+	fixupFormat string
 }
 
 // Result is the engine's output.
@@ -278,6 +282,27 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 	}
 
 	res := &Result{Data: data, Provider: provider}
+	res.Errors = collectPluginErrors(data)
+	if req.Die && len(res.Errors) > 0 {
+		return nil, res.Errors[0]
+	}
+
+	// Stage 2b: the costly, optional fetches, once every plugin has its
+	// data, so a rate limit they hit leaves nothing a plugin needs out.
+	// They are skipped when a plugin error under die already ends the
+	// request.
+	// The JSON output always writes the repository totals, so they are
+	// refined; an error fetching them is reported again when the output
+	// reads them.
+	format := outputFormat(req, tmpl)
+	if format == "json" {
+		provider.RefineRepositorySummary(ctx)
+	}
+	if req.fixupFormat != "" {
+		format = req.fixupFormat
+	}
+	provider.RunDeferred(ctx, format)
+
 	res.Errors = collectPluginErrors(data)
 	if req.Die && len(res.Errors) > 0 {
 		return nil, res.Errors[0]

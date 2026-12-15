@@ -53,6 +53,29 @@ func newPC(t *testing.T, mux http.RoundTripper, inputs map[string]any) *plugins.
 	return pc
 }
 
+// runActivity runs the plugin, then the deferred fixups it queued for a
+// json output, as the engine does.
+func runActivity(pc *plugins.PluginContext) (any, error) {
+	return runActivityFor(pc, "json")
+}
+
+// runActivityFor is runActivity for an output in format.
+func runActivityFor(pc *plugins.PluginContext, format string) (any, error) {
+	out, err := activity.Plugin.Run(context.Background(), pc)
+	runDeferred(pc, format)
+	return out, err
+}
+
+// runDeferred runs the deferred fixups queued on pc's provider for an
+// output in format.
+func runDeferred(pc *plugins.PluginContext, format string) {
+	if deferred, ok := pc.Provider.(interface {
+		RunDeferred(ctx context.Context, format string)
+	}); ok {
+		deferred.RunDeferred(context.Background(), format)
+	}
+}
+
 // eventsBody renders an events feed page.
 func eventsBody(events ...eventfeed.Event) string {
 	return eventfeed.Feed(events...)
@@ -109,7 +132,7 @@ func TestRun_Normal(t *testing.T) {
 		),
 	)
 	pc := newPC(t, mux, nil)
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -142,7 +165,7 @@ func TestRun_DefaultLimit(t *testing.T) {
 	}
 	mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(evs...))
 	pc := newPC(t, mux, nil) // no plugin_activity_limit → default
-	out, _ := activity.Plugin.Run(context.Background(), pc)
+	out, _ := runActivity(pc)
 	r := out.(*activity.Result)
 	if len(r.Events) != 5 {
 		t.Errorf("default Events len = %d, want 5", len(r.Events))
@@ -166,7 +189,7 @@ func TestRun_NegativeLimitAndLoad_NoPanic(t *testing.T) {
 		"plugin_activity_limit": -1,
 		"plugin_activity_load":  -1,
 	})
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -181,7 +204,7 @@ func TestRun_EventFeedErrors(t *testing.T) {
 	for status, retryable := range map[int]bool{http.StatusInternalServerError: true, http.StatusNotFound: false} {
 		mux := mocks.NewRESTMux(t)
 		mux.OnBody("/users/octocat/events", status, `{"message":"boom"}`)
-		_, err := activity.Plugin.Run(context.Background(), newPC(t, mux, nil))
+		_, err := runActivity(newPC(t, mux, nil))
 		var transient *xerrors.RetryableError
 		if err == nil || errors.As(err, &transient) != retryable {
 			t.Errorf("HTTP %d: got %v, want error with retryable=%v", status, err, retryable)
@@ -206,7 +229,7 @@ func TestRun_PullRequestStats(t *testing.T) {
 		),
 	)
 	pc := newPC(t, mux, nil)
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -273,7 +296,7 @@ func TestRun_EventDetails(t *testing.T) {
 	))
 	mux.OnBody("/repos/octocat/beta/pulls/9", http.StatusOK,
 		`{"number":9,"title":"Add widgets","merged":true,"user":{"login":"author"},"additions":3,"deletions":1,"changed_files":2}`)
-	out, err := activity.Plugin.Run(context.Background(), newPC(t, mux, nil))
+	out, err := runActivity(newPC(t, mux, nil))
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -325,7 +348,7 @@ func TestRun_PullRequestStats_FallbackToPRDetail(t *testing.T) {
 	)
 	mux.OnBody("/repos/octocat/beta/pulls/42", http.StatusOK, prDetail(34, 5, 2))
 	pc := newPC(t, mux, nil)
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -361,7 +384,7 @@ func TestRun_PullRequestStats_OutOfOrderFeed(t *testing.T) {
 	mux.OnBody("/repos/octocat/older/pulls/7", http.StatusOK, prDetail(70, 7, 1))
 	mux.OnBody("/repos/octocat/newer/pulls/8", http.StatusOK, prDetail(80, 8, 2))
 	pc := newPC(t, mux, nil)
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -411,7 +434,7 @@ func TestRun_PullRequestStats_FallbackFailsGracefully(t *testing.T) {
 	)
 	mux.OnBody("/repos/octocat/beta/pulls/42", http.StatusNotFound, `{"message":"not found"}`)
 	pc := newPC(t, mux, nil)
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -445,7 +468,7 @@ func TestRun_VisibilityFilter(t *testing.T) {
 		"plugin_activity_visibility": "private",
 		"repositories_private":       "show",
 	})
-	out, _ := activity.Plugin.Run(context.Background(), pc)
+	out, _ := runActivity(pc)
 	r := out.(*activity.Result)
 	if len(r.Events) != 1 {
 		t.Fatalf("Events len = %d, want 1; %+v", len(r.Events), r.Events)
@@ -472,7 +495,7 @@ func TestRun_VisibilityInvalidErrors(t *testing.T) {
 	} {
 		mux := mocks.NewRESTMux(t)
 		pc := newPC(t, mux, map[string]any{"plugin_activity_visibility": tc.value})
-		_, err := activity.Plugin.Run(context.Background(), pc)
+		_, err := runActivity(pc)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("visibility %v: Run error = %v, want %q", tc.value, err, tc.want)
 		}
@@ -528,7 +551,7 @@ func runRepos(t *testing.T, inputs map[string]any, events ...eventfeed.Event) []
 	for k, v := range inputs {
 		in[k] = v
 	}
-	out, err := activity.Plugin.Run(context.Background(), newPC(t, mux, in))
+	out, err := runActivity(newPC(t, mux, in))
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -655,7 +678,7 @@ func TestRun_FilterUnknownErrors(t *testing.T) {
 		mux := mocks.NewRESTMux(t)
 		mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody())
 		pc := newPC(t, mux, map[string]any{"plugin_activity_filter": filter})
-		_, err := activity.Plugin.Run(context.Background(), pc)
+		_, err := runActivity(pc)
 		if err == nil || !strings.Contains(err.Error(), `"PushEvent"`) {
 			t.Errorf("filter %q: Run error = %v, want unknown filter \"PushEvent\"", filter, err)
 		}
@@ -711,7 +734,7 @@ func TestRun_PullRequestStats_DedupAcrossEvents(t *testing.T) {
 	)
 	mux.OnBody("/repos/octocat/beta/pulls/42", http.StatusOK, prDetail(34, 5, 2))
 	pc := newPC(t, mux, nil)
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -756,7 +779,7 @@ func TestRun_PullRequestStats_LimitCapsFetchBudget(t *testing.T) {
 			http.StatusOK, prDetail(1, 1, 1))
 	}
 	pc := newPC(t, mux, map[string]any{"plugin_activity_limit": 3})
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -775,10 +798,12 @@ func TestRun_PullRequestStats_LimitCapsFetchBudget(t *testing.T) {
 }
 
 // TestRun_PullRequestStats_RateLimitedSurfacesAsAppendError asserts a
-// rate-limited /pulls/{n} fetch records a single aggregated
-// AppendError on Data so the #531 surface-degradation contract holds.
-// The PR event itself stays surfaced with Files/Lines nil so the
-// partial skips the stats line.
+// rate-limited /pulls/{n} fetch records an aggregated AppendError on
+// Data for each detail it leaves out, the stats and, in the JSON output,
+// the title, counting the pull request once though two events concern
+// it, so the #531 surface-degradation contract holds, and is not
+// fetched again. The PR event itself stays surfaced with Files/Lines nil
+// so the partial skips the stats line.
 func TestRun_PullRequestStats_RateLimitedSurfacesAsAppendError(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
@@ -786,7 +811,10 @@ func TestRun_PullRequestStats_RateLimitedSurfacesAsAppendError(t *testing.T) {
 	mux.OnBody(
 		"/users/octocat/events",
 		http.StatusOK,
-		eventsBody(prEvSummaryOnly("octocat/beta", now.Add(-1*time.Hour), true, 42)),
+		eventsBody(
+			prEvSummaryOnly("octocat/beta", now.Add(-1*time.Hour), true, 42),
+			prEvSummaryOnly("octocat/beta", now.Add(-2*time.Hour), true, 42),
+		),
 	)
 	// 403 + Retry-After + X-RateLimit-* → httpx.ClassifyRateLimit (and
 	// our fetcher's direct ClassifyRateLimit call) returns a
@@ -799,23 +827,30 @@ func TestRun_PullRequestStats_RateLimitedSurfacesAsAppendError(t *testing.T) {
 		http.StatusForbidden, `{"message":"rate limited"}`, h)
 
 	pc := newPC(t, mux, nil)
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
 	r := out.(*activity.Result)
-	if len(r.Events) != 1 {
-		t.Fatalf("Events len = %d, want 1", len(r.Events))
+	if len(r.Events) != 2 {
+		t.Fatalf("Events len = %d, want 2", len(r.Events))
 	}
-	if r.Events[0].Files != nil || r.Events[0].Lines != nil {
-		t.Errorf("rate-limited fetch should leave Files/Lines nil; got %+v", r.Events[0])
+	for _, event := range r.Events {
+		if event.Files != nil || event.Lines != nil {
+			t.Errorf("rate-limited fetch should leave Files/Lines nil; got %+v", event)
+		}
 	}
 	errs := pc.Data.SnapshotErrors()
-	if len(errs) != 1 {
-		t.Fatalf("SnapshotErrors len = %d, want 1; errors: %v", len(errs), errs)
+	if len(errs) != 2 {
+		t.Fatalf("SnapshotErrors len = %d, want 2; errors: %v", len(errs), errs)
 	}
-	if !strings.Contains(errs[0].Error(), "rate limit") {
-		t.Errorf("error message should mention rate limit; got %q", errs[0].Error())
+	for i, what := range []string{"PR stats", "PR titles"} {
+		if !strings.Contains(errs[i].Error(), what+" unavailable for 1 PR(s)") || !strings.Contains(errs[i].Error(), "rate limit") {
+			t.Errorf("error %d = %q, want %s rate limited for 1 PR", i, errs[i].Error(), what)
+		}
+	}
+	if got := mux.Calls("/repos/octocat/beta/pulls/42"); got != 1 {
+		t.Errorf("pull request fetched %d times, want 1", got)
 	}
 }
 
@@ -842,7 +877,7 @@ func TestRun_UsesProviderEvents(t *testing.T) {
 	}
 	pc.Provider = provider
 
-	out, err := activity.Plugin.Run(context.Background(), pc)
+	out, err := runActivity(pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -883,7 +918,7 @@ func TestRun_PartialEvents(t *testing.T) {
 			return feed, &plugins.EventsPartialError{Err: &plugins.EventsStatusError{Status: 502}}
 		}
 		pc.Provider = provider
-		out, err := activity.Plugin.Run(context.Background(), pc)
+		out, err := runActivity(pc)
 		if tc.events < 0 {
 			var retry *xerrors.RetryableError
 			if !errors.As(err, &retry) {
@@ -913,12 +948,59 @@ func TestRun_Days(t *testing.T) {
 			ev("PushEvent", "octocat/alpha", now.Add(-1*time.Hour), true),
 			ev("PushEvent", "octocat/beta", now.AddDate(0, 0, -400), true),
 		))
-		out, err := activity.Plugin.Run(context.Background(), newPC(t, mux, map[string]any{"plugin_activity_days": tc.days}))
+		out, err := runActivity(newPC(t, mux, map[string]any{"plugin_activity_days": tc.days}))
 		if err != nil {
 			t.Fatalf("days %d: Run: %v", tc.days, err)
 		}
 		if got := len(out.(*activity.Result).Events); got != tc.want {
 			t.Errorf("days %d: %d events, want %d", tc.days, got, tc.want)
+		}
+	}
+}
+
+// TestRun_PullRequestDetailsByFormat fetches, in deferred fixups, the
+// pull request behind a pull request event for its diff stats in every
+// output, and the one behind a review only for its title and author,
+// which only the JSON output carries.
+func TestRun_PullRequestDetailsByFormat(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	review := ev("PullRequestReviewEvent", "octocat/beta", now.Add(-2*time.Hour), true)
+	review.Payload = &eventfeed.Payload{
+		Action: "created", Review: &eventfeed.Review{State: "approved"}, PullRequest: &eventfeed.PullRequest{Number: 10},
+	}
+	for _, tc := range []struct {
+		format        string
+		reviewFetches int
+		reviewTitle   string
+	}{
+		{"svg", 0, ""},
+		{"json", 1, "Fix gadgets"},
+	} {
+		mux := mocks.NewRESTMux(t)
+		mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(
+			prEvSummaryOnly("octocat/beta", now.Add(-1*time.Hour), true, 9),
+			review,
+		))
+		mux.OnBody("/repos/octocat/beta/pulls/9", http.StatusOK,
+			`{"number":9,"title":"Add widgets","user":{"login":"author"},"additions":3,"deletions":1,"changed_files":2}`)
+		mux.OnBody("/repos/octocat/beta/pulls/10", http.StatusOK,
+			`{"number":10,"title":"Fix gadgets","user":{"login":"author"},"additions":1,"deletions":1,"changed_files":1}`)
+		pc := newPC(t, mux, nil)
+		out, err := activity.Plugin.Run(context.Background(), pc)
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		if got := mux.Calls("/repos/octocat/beta/pulls/9") + mux.Calls("/repos/octocat/beta/pulls/10"); got != 0 {
+			t.Errorf("%s: %d pull request fetches during Run, want none before the deferred fixups", tc.format, got)
+		}
+		runDeferred(pc, tc.format)
+		events := out.(*activity.Result).Events
+		if pr := events[0]; pr.Files == nil || pr.Files.Changed != 2 || pr.Title != "Add widgets" {
+			t.Errorf("%s: pull request = %+v, want Add widgets with diff stats", tc.format, pr)
+		}
+		if got := mux.Calls("/repos/octocat/beta/pulls/10"); got != tc.reviewFetches || events[1].Title != tc.reviewTitle {
+			t.Errorf("%s: review fetched %d times, title %q; want %d, %q", tc.format, got, events[1].Title, tc.reviewFetches, tc.reviewTitle)
 		}
 	}
 }

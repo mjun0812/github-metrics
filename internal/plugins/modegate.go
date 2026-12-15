@@ -114,6 +114,22 @@ func loggerFor(pc *PluginContext) *slog.Logger {
 	return slog.Default()
 }
 
+// RendersTokenOwner reports whether the rendered login is the user the
+// token belongs to. Then the fields GitHub gives about the
+// token's owner (viewerHasStarred, viewerSubscription, ...) describe
+// the rendered user. It reads provider's memoized profile and reports
+// false when there is no provider or the lookup failed.
+func RendersTokenOwner(ctx context.Context, provider Provider) bool {
+	if provider == nil {
+		return false
+	}
+	prof, err := provider.Profile(ctx)
+	if err != nil || prof == nil {
+		return false
+	}
+	return prof.Kind == ProfileKindUser && prof.User != nil && prof.User.OwnsToken
+}
+
 // IsOrganization reports whether the rendered login is known to be an
 // organization. It reads provider's memoized profile; when there is no
 // provider, or that lookup failed (logged as a warning to logger, or

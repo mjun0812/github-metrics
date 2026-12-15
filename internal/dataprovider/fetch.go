@@ -47,6 +47,9 @@ type repoResult struct {
 	summary *plugins.ComputedRepositories
 	// all is repos with the forks repositories_forks leaves out.
 	all []plugins.Repository
+	// refine queues the deferred fixups that make summary's watcher and
+	// stargazer totals exact; nil when there are none.
+	refine func()
 }
 
 // fetchProfile discovers whether p.login refers to a user or an
@@ -106,6 +109,7 @@ func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 	}
 	return &plugins.User{
 		Login:                    u.Login,
+		OwnsToken:                u.OwnsToken,
 		Name:                     derefString(u.Name),
 		AvatarURL:                u.AvatarUrl,
 		CreatedAt:                u.CreatedAt,
@@ -267,7 +271,7 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 		return nil, err
 	}
 	isUser := prof.Kind == plugins.ProfileKindUser
-	state := &repoPagingState{batch: defaultRepoBatch}
+	state := &repoPagingState{batch: defaultRepoBatch, tokenOwner: isUser && prof.User != nil && prof.User.OwnsToken}
 
 	for {
 		pageCtx := httpx.WithoutRetryOn(ctx, http.StatusBadGateway, http.StatusGatewayTimeout)
@@ -278,7 +282,12 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 			p.logger.Debug("dataprovider: repositories page fetched",
 				"login", p.login, "batch", state.batch, "elapsed", elapsed, "fetched", len(state.acc))
 			if !hasNext || endCursor == nil || *endCursor == "" {
-				return state.result(), nil
+				res := state.result()
+				if isUser {
+					res.refine = func() { p.deferOwnerFixups(state.tokenOwner, state.counted, res.summary) }
+				}
+				p.deferUniqueLogins(isUser, state.loginTargets, res.summary)
+				return res, nil
 			}
 			cursor := *endCursor
 			state.cursor = &cursor
@@ -363,6 +372,22 @@ type repoPagingState struct {
 	// skippedForks counts.
 	all          []plugins.Repository
 	skippedForks int
+	// loginTargets are the repositories of acc whose watchers and
+	// stargazers the deferUniqueLogins fixup lists.
+	loginTargets []loginTarget
+
+	// tokenOwner is set when the token belongs to the rendered user, so
+	// the pages carry viewerSubscription / viewerHasStarred.
+	tokenOwner bool
+	// counted holds the nameWithOwner of each repository of a user's
+	// acc, for deferOwnerFixups.
+	counted []string
+	// ownerWatched and ownerStarred count the repositories of acc the
+	// rendered user watches and starred, from the pages of a token of
+	// their own, which result leaves out of the watcher and stargazer
+	// totals.
+	ownerWatched int
+	ownerStarred int
 
 	count         int
 	stargazers    int
@@ -384,15 +409,16 @@ type repoPagingState struct {
 
 // result snapshots the accumulator + totals into a repoResult.
 func (s *repoPagingState) result() *repoResult {
+	owner := ownerCounts(s.tokenOwner, s.counted)
 	return &repoResult{
 		repos: s.acc,
 		all:   s.all,
 		summary: &plugins.ComputedRepositories{
 			Count:             s.count - s.skippedForks,
-			Stargazers:        s.stargazers,
+			Stargazers:        max(s.stargazers-s.ownerStarred, 0),
 			Forks:             s.forks,
 			Forked:            s.forked,
-			Watchers:          s.watchers,
+			Watchers:          max(s.watchers-s.ownerWatched, 0),
 			Releases:          s.releases,
 			Packages:          s.packages,
 			DiskUsage:         s.diskUsage,
@@ -400,13 +426,15 @@ func (s *repoPagingState) result() *repoResult {
 			Issues:            s.issues,
 			PullRequests:      s.pullRequests,
 			LicensePreference: topLicenseShares(s.licenseCounts, s.licensedRepos, licensePreferenceTopN),
+			OwnerWatches:      owner,
+			OwnerStars:        owner,
 		},
 	}
 }
 
 func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *repoPagingState) (bool, *string, error) {
 	if isUser {
-		resp, err := p.gql.UserRepositories(ctx, p.login, state.batch, state.cursor)
+		resp, err := p.gql.UserRepositories(ctx, p.login, state.batch, state.cursor, state.tokenOwner)
 		if err != nil {
 			return false, nil, err
 		}
@@ -440,6 +468,14 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 				continue
 			}
 			state.acc = append(state.acc, repo)
+			state.counted = append(state.counted, node.NameWithOwner)
+			if node.ViewerSubscription != nil && *node.ViewerSubscription == githubapi.SubscriptionStateSubscribed {
+				state.ownerWatched++
+			}
+			if node.ViewerHasStarred {
+				state.ownerStarred++
+			}
+			state.loginTargets = append(state.loginTargets, newLoginTarget(node.NameWithOwner, repo, node.StargazerCount, totalCount(node.Watchers)))
 			state.stargazers += node.StargazerCount
 			state.forks += node.ForkCount
 			if node.IsFork {
@@ -510,6 +546,7 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			continue
 		}
 		state.acc = append(state.acc, repo)
+		state.loginTargets = append(state.loginTargets, newLoginTarget(node.NameWithOwner, repo, node.StargazerCount, totalCount(node.Watchers)))
 		state.stargazers += node.StargazerCount
 		state.forks += node.ForkCount
 		if node.IsFork {

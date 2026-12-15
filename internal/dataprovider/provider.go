@@ -75,6 +75,14 @@ type Provider struct {
 	cache sync.Map // string -> *result
 
 	events eventsFeed
+
+	// fixups are the deferred fixups Defer queued for RunDeferred.
+	fixupsMu sync.Mutex
+	fixups   []plugins.Fixup
+	// runMu lets one RunDeferred run at a time.
+	runMu sync.Mutex
+	// refineOnce queues the fixups of RefineRepositorySummary once.
+	refineOnce sync.Once
 }
 
 // Options carries optional Provider configuration. Use the zero value
@@ -353,6 +361,17 @@ func (p *Provider) RepositorySummary(ctx context.Context) (*plugins.ComputedRepo
 		return nil, err
 	}
 	return res.summary, nil
+}
+
+// RefineRepositorySummary implements plugins.Provider: it queues, once,
+// the deferred fixups that leave the user's own watches and stars out of
+// the summary's totals. A failed repository fetch queues none.
+func (p *Provider) RefineRepositorySummary(ctx context.Context) {
+	res, err := p.repoResult(ctx)
+	if err != nil || res.refine == nil {
+		return
+	}
+	p.refineOnce.Do(res.refine)
 }
 
 // repoResult memoizes the combined repository list + summary under a

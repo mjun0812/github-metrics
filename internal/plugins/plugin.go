@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 
@@ -78,6 +79,11 @@ type Provider interface {
 	// repositories_forks leaves out.
 	AllRepositories(ctx context.Context) ([]Repository, error)
 	RepositorySummary(ctx context.Context) (*ComputedRepositories, error)
+	// RefineRepositorySummary queues, once, the deferred fixups that
+	// make the watcher and stargazer totals of RepositorySummary exact.
+	// Call it only for an output that shows those totals, as the fixups
+	// can cost many requests.
+	RefineRepositorySummary(ctx context.Context)
 	CommitCalendar(ctx context.Context) (*ContributionCalendar, error)
 	// CachedCommitCalendar returns the CommitCalendar payload when a
 	// call already fetched it, without fetching.
@@ -97,6 +103,37 @@ type Provider interface {
 	// to clone. clone sees the URL; the error CloneHidden returns names
 	// the repository PrivateRepoLabel.
 	CloneHidden(ctx context.Context, hidden *HiddenRepository, dst string, clone CloneFunc) (string, error)
+	// Defer queues fixup to run once every plugin has collected its
+	// data and before the output is rendered, so the API limits it may
+	// exhaust cannot leave out data a plugin needs.
+	Defer(fixup Fixup)
+}
+
+// FixupStage orders deferred fixups: every fixup of a stage runs before
+// those of a later stage, also one queued by a running fixup.
+type FixupStage int
+
+const (
+	// FixupMissingData fills in data the output shows that collection
+	// left out.
+	FixupMissingData FixupStage = iota
+	// FixupRefinement makes data already shown more exact.
+	FixupRefinement
+)
+
+// Fixup is a costly fetch Provider.Defer leaves until every plugin has
+// collected its data. Fixups run one at a time, by Stage, then in the
+// order they were queued. Run must leave the data it completes or
+// refines valid when it fails or is cut short, and say so where that
+// data is shown.
+type Fixup struct {
+	Name  string
+	Stage FixupStage
+	// Formats lists the output formats that show what the fixup
+	// fetches; it is skipped for any other. Empty runs it for every
+	// format.
+	Formats []string
+	Run     func(ctx context.Context)
 }
 
 // CloneFunc clones the repository at url into dst and returns the
@@ -244,4 +281,21 @@ func Reset() {
 	registryMu.Lock()
 	defer registryMu.Unlock()
 	registry = map[string]Plugin{}
+}
+
+// NextFixup removes from queue and returns the fixup to run next: the
+// first queued of the earliest stage. ok is false when queue is empty.
+func NextFixup(queue *[]Fixup) (fixup Fixup, ok bool) {
+	if len(*queue) == 0 {
+		return Fixup{}, false
+	}
+	next := 0
+	for i, queued := range *queue {
+		if queued.Stage < (*queue)[next].Stage {
+			next = i
+		}
+	}
+	fixup = (*queue)[next]
+	*queue = slices.Delete(*queue, next, next+1)
+	return fixup, true
 }

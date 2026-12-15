@@ -1,4 +1,4 @@
-query UserRepositories($login: String!, $first: Int!, $after: String) {
+query UserRepositories($login: String!, $first: Int!, $after: String, $tokenOwner: Boolean!) {
   user(login: $login) {
     repositories(
       first: $first
@@ -25,6 +25,12 @@ query UserRepositories($login: String!, $first: Int!, $after: String) {
         updatedAt
         stargazerCount
         forkCount
+        # Whether the token's owner watches / starred the repository,
+        # requested only when the token belongs to the rendered user
+        # ($tokenOwner), to leave the owner out of the watcher and
+        # stargazer totals.
+        viewerSubscription @include(if: $tokenOwner)
+        viewerHasStarred @include(if: $tokenOwner)
         # #466: per-card issue / PR counters rendered by the repositories
         # plugin's info row (upstream repositories.ejs).
         issues {

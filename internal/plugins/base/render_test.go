@@ -326,6 +326,58 @@ func TestRepositoriesPartial_LegacyPluginBaseEnables(t *testing.T) {
 	}
 }
 
+// TestRepositoriesPartial_OwnerCountsNotes notes on the watchers and
+// stargazers rows when the totals may still count the user's own
+// watches or stars, and adds no note once they are left out.
+func TestRepositoriesPartial_OwnerCountsNotes(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		watches, stars plugins.OwnerCounts
+		want, absent   []string
+	}{
+		{
+			plugins.OwnerCountsRemoved, plugins.OwnerCountsRemoved,
+			nil,
+			[]string{"<title>"},
+		},
+		{
+			plugins.OwnerCountsIncomplete, plugins.OwnerCountsKept,
+			[]string{
+				"<title>May include some of the user&#39;s watches of their own repositories: listing what they watch did not finish</title>",
+				"<title>Includes the user&#39;s stars of their own repositories</title>",
+			},
+			nil,
+		},
+		{
+			plugins.OwnerCountsRemoved, plugins.OwnerCountsIncomplete,
+			[]string{"<title>May include some of the user&#39;s stars of their own repositories: listing what they starred did not finish</title>"},
+			[]string{"watches of their own"},
+		},
+	} {
+		d := plugins.NewData()
+		putResult(d, &base.Result{
+			Profile: &plugins.Profile{Kind: plugins.ProfileKindUser, User: &plugins.User{Login: "octocat"}},
+			RepositorySummary: &plugins.ComputedRepositories{
+				Count: 2, Stargazers: 7, Watchers: 5, OwnerWatches: tc.watches, OwnerStars: tc.stars,
+			},
+		})
+		got, _, err := base.RepositoriesPartial(context.Background(), newPC(d, gates()))
+		if err != nil {
+			t.Fatalf("RepositoriesPartial: %v", err)
+		}
+		for _, want := range tc.want {
+			if !strings.Contains(got, want) {
+				t.Errorf("watches %v, stars %v: missing %q in:\n%s", tc.watches, tc.stars, want, got)
+			}
+		}
+		for _, absent := range tc.absent {
+			if strings.Contains(got, absent) {
+				t.Errorf("watches %v, stars %v: unexpected %q in:\n%s", tc.watches, tc.stars, absent, got)
+			}
+		}
+	}
+}
+
 func TestRepositoriesPartial_OrgProfileRendersWithoutSponsors(t *testing.T) {
 	t.Parallel()
 	d := plugins.NewData()
@@ -357,6 +409,60 @@ func TestRepositoriesPartial_OrgProfileRendersWithoutSponsors(t *testing.T) {
 	}
 	if strings.Contains(got, "Sponsor") {
 		t.Errorf("organization repositories output must omit the sponsors row:\n%s", got)
+	}
+}
+
+// TestRepositoriesPartial_UniqueCounts shows the distinct watchers when
+// every list of logins is complete, the per-repository sum when one is
+// not, each with a tooltip saying which it is, and no tooltip while the
+// lists were not fetched.
+func TestRepositoriesPartial_UniqueCounts(t *testing.T) {
+	t.Parallel()
+	summary := &plugins.ComputedRepositories{
+		Count:      2,
+		Stargazers: 7,
+		Watchers:   5,
+		UniqueWatchers: &plugins.RepositoryLogins{
+			Complete: map[string][]string{
+				"octolabs/alpha": {"ann", "bob", "octocat"},
+				"octolabs/beta":  {"ann", "octocat"},
+			},
+		},
+		UniqueStargazers: &plugins.RepositoryLogins{
+			Complete:   map[string][]string{"octolabs/alpha": {"ann"}},
+			Incomplete: map[string]plugins.PartialLogins{"octolabs/beta": {TotalCount: 6, Logins: []string{"ann"}}},
+		},
+	}
+	d := plugins.NewData()
+	putResult(d, &base.Result{
+		Profile: &plugins.Profile{
+			Kind:         plugins.ProfileKindOrganization,
+			Organization: &plugins.Organization{Login: "octolabs"},
+		},
+		RepositorySummary: summary,
+	})
+	got, _, err := base.RepositoriesPartial(context.Background(), newPC(d, gates()))
+	if err != nil {
+		t.Fatalf("RepositoriesPartial: %v", err)
+	}
+	for _, want := range []string{
+		`3 Watchers`,
+		`<title>Each watcher counted once across repositories</title>`,
+		`7 Stargazers`,
+		`<title>Sum over repositories, not deduplicated: some stargazer lists are incomplete</title>`,
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in repositories output:\n%s", want, got)
+		}
+	}
+
+	summary.UniqueWatchers, summary.UniqueStargazers = nil, nil
+	got, _, err = base.RepositoriesPartial(context.Background(), newPC(d, gates()))
+	if err != nil {
+		t.Fatalf("RepositoriesPartial: %v", err)
+	}
+	if !strings.Contains(got, `5 Watchers`) || strings.Contains(got, "<title>") {
+		t.Errorf("with the inputs off, want 5 Watchers and no tooltip:\n%s", got)
 	}
 }
 

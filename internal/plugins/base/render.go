@@ -3,6 +3,8 @@ package base
 import (
 	"context"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/mjun0812/github-metrics/internal/format"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -120,17 +122,15 @@ func activityEnabled(pc *templates.PartialContext) bool {
 // `plugin_base=yes` alone (no chrome_* declared) is the legacy compat
 // fallback.
 func repositoriesEnabled(pc *templates.PartialContext) bool {
-	if pc == nil {
-		return false
-	}
-	if chrome.TruthyInput(pc.Inputs, "chrome_repositories") {
+	return pc != nil && repositoriesEnabledForInputs(pc.Inputs)
+}
+
+// repositoriesEnabledForInputs is repositoriesEnabled for the inputs in.
+func repositoriesEnabledForInputs(in map[string]any) bool {
+	if chrome.TruthyInput(in, "chrome_repositories") {
 		return true
 	}
-	if !chrome.AnyChromeInputPresent(pc.Inputs) &&
-		chrome.TruthyInput(pc.Inputs, "plugin_"+Name) {
-		return true
-	}
-	return false
+	return !chrome.AnyChromeInputPresent(in) && chrome.TruthyInput(in, "plugin_"+Name)
 }
 
 // ActivityPartial renders the activity + community two-column summary as
@@ -228,9 +228,13 @@ func RepositoriesPartial(_ context.Context, pc *templates.PartialContext) (strin
 		right.Field(octHeartSponsor, countLabel(r.Profile.User.SponsorshipsAsMaintainer,
 			"Sponsor", "Sponsors"))
 	}
-	right.Field(octStar, countLabel(summary.Stargazers, "Stargazer", "Stargazers"))
+	stargazers, stargazersTitle := uniqueCount(summary.Stargazers, summary.UniqueStargazers, "stargazer")
+	right.FieldWithTitle(octStar, countLabel(stargazers, "Stargazer", "Stargazers"),
+		joinNotes(stargazersTitle, uniqueOr(summary.UniqueStargazers, ownerStarsNote(summary.OwnerStars))))
 	right.Field(octForker, countLabel(summary.Forks, "Forker", "Forkers"))
-	right.Field(octEye, countLabel(summary.Watchers, "Watcher", "Watchers"))
+	watchers, watchersTitle := uniqueCount(summary.Watchers, summary.UniqueWatchers, "watcher")
+	right.FieldWithTitle(octEye, countLabel(watchers, "Watcher", "Watchers"),
+		joinNotes(watchersTitle, uniqueOr(summary.UniqueWatchers, ownerWatchesNote(summary.OwnerWatches))))
 	// Traffic views are surfaced inline at the bottom of the right
 	// column to mirror upstream's base.repositories.ejs behaviour
 	// (`<%= plugins.traffic.views.count %> view[s] in last two weeks`).
@@ -248,6 +252,67 @@ func RepositoriesPartial(_ context.Context, pc *templates.PartialContext) (strin
 	height := int(colTop + maxF(left.Height(), right.Height()))
 	return chrome.WrapSection("repositories", height,
 		head+left.Markup()+right.Markup()), height, nil
+}
+
+// ownerWatchesNote is the tooltip of the watchers row when the total
+// may still count the user's watches of their own repositories, and
+// empty when it does not.
+func ownerWatchesNote(status plugins.OwnerCounts) string {
+	switch status {
+	case plugins.OwnerCountsKept:
+		return "Includes the user's watches of their own repositories"
+	case plugins.OwnerCountsIncomplete:
+		return "May include some of the user's watches of their own repositories: listing what they watch did not finish"
+	default:
+		return ""
+	}
+}
+
+// ownerStarsNote is the tooltip of the stargazers row when the total may
+// still count the user's stars of their own repositories, and empty
+// when it does not.
+func ownerStarsNote(status plugins.OwnerCounts) string {
+	switch status {
+	case plugins.OwnerCountsKept:
+		return "Includes the user's stars of their own repositories"
+	case plugins.OwnerCountsIncomplete:
+		return "May include some of the user's stars of their own repositories: listing what they starred did not finish"
+	default:
+		return ""
+	}
+}
+
+// uniqueCount returns the count a stargazers or watchers row shows and
+// the tooltip that says how it was counted. With every repository's
+// list of logins complete it is the number of distinct people; with
+// logins nil (the deferred fixup that lists them did not run) or a
+// list incomplete it is sum, the total over repositories, in which a
+// person counts once per repository.
+// The tooltip is empty when logins is nil.
+func uniqueCount(sum int, logins *plugins.RepositoryLogins, noun string) (count int, title string) {
+	if logins == nil {
+		return sum, ""
+	}
+	if unique, complete := logins.Unique(); complete {
+		return unique, fmt.Sprintf("Each %s counted once across repositories", noun)
+	}
+	return sum, fmt.Sprintf("Sum over repositories, not deduplicated: some %s lists are incomplete", noun)
+}
+
+// uniqueOr returns note, the tooltip of a total that may count the
+// user's own watches or stars, unless logins is complete: the distinct
+// count leaves the user out.
+func uniqueOr(logins *plugins.RepositoryLogins, note string) string {
+	if _, complete := logins.Unique(); complete {
+		return ""
+	}
+	return note
+}
+
+// joinNotes joins the non-empty tooltips of a row into one.
+func joinNotes(notes ...string) string {
+	kept := slices.DeleteFunc(notes, func(note string) bool { return note == "" })
+	return strings.Join(kept, ". ")
 }
 
 // countLabel returns the "<count> <noun>" field label where `noun` is

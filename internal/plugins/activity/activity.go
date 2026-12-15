@@ -255,72 +255,128 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		events = events[:in.limit]
 	}
 
-	// Phase 3: fetch the pull request of each kept pull request, review
-	// and review comment event for its title, author and, on pull
-	// request events, diff stats, with dedup by (repo, number). The same
-	// PR can surface as several rows (opened / reviewed / merged) —
-	// fetching /pulls/{n} once and reusing the result keeps the REST
-	// spend at O(unique PRs in window) rather than O(events). Surface a
-	// single aggregated AppendError if any fetch hits rate-limit,
-	// mirroring the #531 surface-degradation contract.
-	type prKey struct {
-		repo   string
-		number int
-	}
-	cache := make(map[prKey]rawPullRequest)
-	var droppedRateLimit, droppedOther int
-	var lastRLE *httpx.RateLimitedError
-	for i := range events {
-		event := &events[i]
-		if event.prNumber <= 0 || (event.Title != "" && (event.Type != plugins.EventTypePullRequest || event.Files != nil)) {
-			continue
-		}
-		key := prKey{repo: event.Repo, number: event.prNumber}
-		pull, cached := cache[key]
-		if !cached {
-			fetched, err := fetchPullRequest(ctx, pc, key.repo, key.number)
-			if err != nil {
-				var rle *httpx.RateLimitedError
-				if errors.As(err, &rle) {
-					droppedRateLimit++
-					lastRLE = rle
-				} else {
-					droppedOther++
-				}
-				continue // leave the details unset; partial skips the line.
-			}
-			pull = fetched
-			cache[key] = pull
-		}
-		event.Title = pull.Title
-		if pull.User.Login != "" {
-			event.User = pull.User.Login
-		}
-		if event.Type != plugins.EventTypePullRequest {
-			continue
-		}
-		if event.Action == "closed" && pull.Merged {
-			event.Action = "merged"
-		}
-		if event.Files == nil {
-			event.Files = &EventFiles{Changed: pull.ChangedFiles}
-			event.Lines = &EventLines{Added: pull.Additions, Deleted: pull.Deletions}
-		}
-	}
-	if droppedRateLimit > 0 {
-		pc.Data.AppendError(fmt.Errorf("activity: PR details unavailable for %d PR(s) (rate limited): %w",
-			droppedRateLimit, lastRLE))
-	}
-	if droppedOther > 0 {
-		pc.Data.AppendError(fmt.Errorf("activity: PR details unavailable for %d PR(s) (fetch failed)",
-			droppedOther))
-	}
-
-	return &Result{
+	// Phase 3: the pull request of each kept pull request, review and
+	// review comment event gives its title, author and, on pull request
+	// events, diff stats. Fetching them is deferred until every plugin
+	// has collected its data: the diff stats, which the card shows, for
+	// every output, then the titles and authors, which only the JSON
+	// output carries.
+	res := &Result{
 		Mode:   plugins.AggregationMode(pc.Data),
 		Events: events,
 		Days:   in.days,
-	}, nil
+	}
+	details := &pullDetails{pc: pc, res: res, cache: map[prKey]rawPullRequest{}, failed: map[prKey]error{}}
+	pc.Provider.Defer(plugins.Fixup{
+		Name:  "activity pull request stats",
+		Stage: plugins.FixupMissingData,
+		Run: func(ctx context.Context) {
+			details.fill(ctx, "stats", func(event *ActivityEvent) bool {
+				return event.Type == plugins.EventTypePullRequest && event.Files == nil
+			})
+		},
+	})
+	pc.Provider.Defer(plugins.Fixup{
+		Name:    "activity pull request titles",
+		Stage:   plugins.FixupMissingData,
+		Formats: []string{"json"},
+		Run: func(ctx context.Context) {
+			details.fill(ctx, "titles", func(event *ActivityEvent) bool { return event.Title == "" })
+		},
+	})
+	return res, nil
+}
+
+// prKey identifies a pull request.
+type prKey struct {
+	repo   string
+	number int
+}
+
+// pullDetails fills in the events of res from their pull requests, in
+// deferred fixups that share cache and failed, the error of each pull
+// request whose fetch failed, which they do not fetch again.
+type pullDetails struct {
+	pc     *plugins.PluginContext
+	res    *Result
+	cache  map[prKey]rawPullRequest
+	failed map[prKey]error
+}
+
+// fill fetches the pull request of each event of a pull request that
+// wants selects as missing the details named what. It fetches each
+// (repo, number) once across fills, as the same pull request can surface
+// as several rows (opened / reviewed / merged), so the REST spend is
+// O(unique PRs in window) rather than O(events). It sets the title,
+// author and, on pull request events, the merged action and diff stats.
+// An event whose fetch fails, in this fill or an earlier one, keeps the
+// details it has and the partial skips its details line; fill then
+// records one aggregated error saying what is unavailable for how many
+// pull requests, mirroring the #531 surface-degradation contract.
+func (d *pullDetails) fill(ctx context.Context, what string, wants func(*ActivityEvent) bool) {
+	var droppedRateLimit, droppedOther int
+	var lastRLE *httpx.RateLimitedError
+	dropped := map[prKey]struct{}{}
+	for i := range d.res.Events {
+		event := &d.res.Events[i]
+		if event.prNumber <= 0 || !wants(event) {
+			continue
+		}
+		key := prKey{repo: event.Repo, number: event.prNumber}
+		err, failed := d.failed[key]
+		pull, cached := d.cache[key]
+		if !cached && !failed {
+			pull, err = fetchPullRequest(ctx, d.pc, key.repo, key.number)
+			if err == nil {
+				d.cache[key] = pull
+			} else {
+				d.failed[key] = err
+			}
+		}
+		if err != nil {
+			if _, counted := dropped[key]; counted {
+				continue
+			}
+			dropped[key] = struct{}{}
+			var rle *httpx.RateLimitedError
+			if errors.As(err, &rle) {
+				droppedRateLimit++
+				lastRLE = rle
+			} else {
+				droppedOther++
+			}
+			continue
+		}
+		applyPullRequest(event, pull)
+	}
+	if droppedRateLimit > 0 {
+		d.pc.Data.AppendError(fmt.Errorf("activity: PR %s unavailable for %d PR(s) (rate limited): %w",
+			what, droppedRateLimit, lastRLE))
+	}
+	if droppedOther > 0 {
+		d.pc.Data.AppendError(fmt.Errorf("activity: PR %s unavailable for %d PR(s) (fetch failed)",
+			what, droppedOther))
+	}
+}
+
+// applyPullRequest sets the details pull gives on event: the title,
+// the author and, on a pull request event, the merged action and the
+// diff stats it lacks.
+func applyPullRequest(event *ActivityEvent, pull rawPullRequest) {
+	event.Title = pull.Title
+	if pull.User.Login != "" {
+		event.User = pull.User.Login
+	}
+	if event.Type != plugins.EventTypePullRequest {
+		return
+	}
+	if event.Action == "closed" && pull.Merged {
+		event.Action = "merged"
+	}
+	if event.Files == nil {
+		event.Files = &EventFiles{Changed: pull.ChangedFiles}
+		event.Lines = &EventLines{Added: pull.Additions, Deleted: pull.Deletions}
+	}
 }
 
 // fetchPullRequest fetches a single PR via
