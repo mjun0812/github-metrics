@@ -32,7 +32,7 @@ Configure `config_timezone` (see [supported timezone](https://en.wikipedia.org/w
 
 *Example: configuring timezone*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     config_timezone: Europe/Paris
 ```
@@ -43,7 +43,7 @@ Content can be manually ordered using `config_order` option.
 
 *Example: display base.header, isocalendar, languages and stars in this specific order*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     base: header
     plugin_isocalendar: yes
@@ -117,7 +117,7 @@ Additional CSS can be injected using `extras_css` option.
 
 *Example: changing the color of `h2`*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     base: header
     extras_css: |
@@ -138,7 +138,7 @@ Additional JavaScript can be injected using `extras_js` option.
 
 *Example: removing all `h2`*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     base: header
     extras_js: |
@@ -175,21 +175,21 @@ Each value need to respect the following format:
 
 *Example: add 10px padding for both width and height*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     config_padding: 10
 ```
 
 *Example: add 10px padding to height and increase it by 8%*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     config_padding: 0, 10 + 8%
 ```
 
 *Example: remove 10% from height*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     config_padding: 0, -10%
 ```
@@ -204,7 +204,7 @@ The `columns` display will render a full-width image with automatic resizing: tw
 
 *Example: output a PNG image*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     config_display: large
 ```
@@ -215,7 +215,7 @@ Use `config_output` to change output format.
 
 *Example: output a PNG image*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     config_output: png
 ```
@@ -224,7 +224,7 @@ A JSON output can be used to retrieved collected data and use it elsewhere.
 
 *Example: output a JSON data dump*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     config_output: json
 ```
@@ -252,7 +252,7 @@ metrics:
   permissions:
     contents: write
   steps:
-    - uses: mjun0812/github-metrics@v5
+    - uses: mjun0812/github-metrics@v6
       with:
         output_action: commit
         committer_branch: metrics-renders
@@ -274,12 +274,12 @@ metrics:
     contents: write
     pull-requests: write
   steps:
-    - uses: mjun0812/github-metrics@v5
+    - uses: mjun0812/github-metrics@v6
       with:
         filename: my-metrics-0.svg
         output_action: pull-request
 
-    - uses: mjun0812/github-metrics@v5
+    - uses: mjun0812/github-metrics@v6
       with:
         filename: my-metrics-1.svg
         output_action: pull-request-merge
@@ -296,7 +296,7 @@ It is required to provide a gist id to `committer_gist` option to make it work.
 ```yaml
 metrics:
   steps:
-    - uses: mjun0812/github-metrics@v5
+    - uses: mjun0812/github-metrics@v6
       with:
         output_action: gist
         committer_gist: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
@@ -316,7 +316,7 @@ metrics:
     - name: Checkout repository
       uses: actions/checkout@v7
 
-    - uses: mjun0812/github-metrics@v5
+    - uses: mjun0812/github-metrics@v6
       with:
         token: ${{ secrets.METRICS_TOKEN }}
         combined: yes
@@ -337,7 +337,7 @@ Use `retries` and `retries_delay` options to automatically retry rendering.
 
 *Example: retry render up to 3 times (wait 5 minutes between each fail)*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     retries: 3
     retries_delay: 300
@@ -350,7 +350,7 @@ Use `retries_output_action` and `retries_delay_output_action` options to automat
 
 *Example: retry output action up to 5 times (wait 2 minutes between each fail)*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     retries_output_action: 5
     retries_delay_output_action: 120
@@ -364,14 +364,14 @@ To reduce filesize and decrease loading time, *metrics* offers several optimizat
 
 *Example: optimize CSS and XML*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     optimize: css, xml
 ```
 
 *Example: optimize SVG (experimental)*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     optimize: svg
     experimental_features: --optimize-svg
@@ -387,7 +387,7 @@ On forks, this feature is disable to take into account any changes you made on i
 
 *Example: using prebuilt docker image*
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     use_prebuilt_image: yes
 ```

@@ -63,7 +63,7 @@ jobs:
   github-metrics:
     runs-on: ubuntu-latest
     steps:
-      - uses: mjun0812/github-metrics@v5
+      - uses: mjun0812/github-metrics@v6
         with:
           user: octocat
           token: ${{ secrets.METRICS_TOKEN }}
@@ -76,7 +76,7 @@ jobs:
           output_condition: data-changed
 
       # Repository
-      - uses: mjun0812/github-metrics@v5
+      - uses: mjun0812/github-metrics@v6
         with:
           user: ${{ github.repository_owner }}
           repo: ${{ github.event.repository.name }}
@@ -169,7 +169,7 @@ README のセクションを置きたい位置にマーカーを書き、`markdo
 ```
 
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     token: ${{ secrets.METRICS_TOKEN }}
     config_output: markdown
@@ -191,7 +191,7 @@ per-plugin モードは複数のファイルを書き出すため、`output_acti
 
    ```diff
    - uses: lowlighter/metrics@v3.34
-   + uses: mjun0812/github-metrics@v5
+   + uses: mjun0812/github-metrics@v6
    ```
 
 2. ワークフローを再実行します。未移植 plugin のゲートは `with:` ブロックに残ったままでも問題ありません。都合の良いタイミングで削除します。
@@ -205,7 +205,7 @@ per-plugin モードは複数のファイルを書き出すため、`output_acti
 すべてのリリースは GitHub Actions issuer に対して cosign keyless OIDC で署名されます。イメージマニフェストを検証するには次を実行します。
 
 ```sh
-cosign verify ghcr.io/mjun0812/github-metrics:v5.0.0 \
+cosign verify ghcr.io/mjun0812/github-metrics:v6.0.0 \
   --certificate-identity-regexp \
     'https://github.com/mjun0812/github-metrics/.github/workflows/release.yml@refs/tags/v.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -215,8 +215,8 @@ GitHub Release に添付されるバイナリには、`SHA256SUMS` ファイル�
 バイナリの検証には `cosign verify-blob` を使います。
 
 ```sh
-cosign verify-blob metrics-cli_v5.0.0_linux_amd64 \
-  --bundle metrics-cli_v5.0.0_linux_amd64.cosign.bundle \
+cosign verify-blob metrics-cli_v6.0.0_linux_amd64 \
+  --bundle metrics-cli_v6.0.0_linux_amd64.cosign.bundle \
   --certificate-identity-regexp \
     'https://github.com/mjun0812/github-metrics/.github/workflows/release.yml@refs/tags/v.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com

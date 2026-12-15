@@ -313,7 +313,7 @@ func renderPluginPageLocale(slug string, meta metadata.Plugin, inputKeys []strin
 		// `config_*`, `optimize`, etc.).
 		fmt.Fprintf(&b, "### %s\n\n", ls.GHActionSubheading)
 		b.WriteString("```yaml\n")
-		b.WriteString("- uses: mjun0812/github-metrics@v5\n")
+		b.WriteString("- uses: mjun0812/github-metrics@v6\n")
 		b.WriteString("  with:\n")
 		b.WriteString("    user: <your-login>\n")
 		b.WriteString("    token: ${{ secrets.METRICS_TOKEN }}\n")
@@ -332,7 +332,7 @@ func renderPluginPageLocale(slug string, meta metadata.Plugin, inputKeys []strin
 	default:
 		fmt.Fprintf(&b, "### %s\n\n", ls.GHActionSubheading)
 		b.WriteString("```yaml\n")
-		b.WriteString("- uses: mjun0812/github-metrics@v5\n")
+		b.WriteString("- uses: mjun0812/github-metrics@v6\n")
 		b.WriteString("  with:\n")
 		b.WriteString("    user: <your-login>\n")
 		b.WriteString("    token: ${{ secrets.METRICS_TOKEN }}\n")

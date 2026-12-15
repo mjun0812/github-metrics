@@ -79,7 +79,7 @@ committer:
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     token: ${{ secrets.METRICS_TOKEN }}
     config: .github/metrics.yaml

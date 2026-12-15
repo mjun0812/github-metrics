@@ -26,7 +26,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: mjun0812/github-metrics@v5
+      - uses: mjun0812/github-metrics@v6
         with:
           user: ${{ github.repository_owner }}
           token: ${{ github.token }}
@@ -59,11 +59,11 @@ jobs:
 
 ### CLI
 
-次の例はAppleシリコン搭載のMac向けです。ほかの環境では[リリースの配布ファイル](https://github.com/mjun0812/github-metrics/releases/tag/v5.0.6)からOSとCPUに合う名前を選び、`-p`の値を置き換えます。
+次の例はAppleシリコン搭載のMac向けです。ほかの環境では[リリースの配布ファイル](https://github.com/mjun0812/github-metrics/releases/tag/v6.0.0)からOSとCPUに合う名前を選び、`-p`の値を置き換えます。
 
 ```sh
-gh release download v5.0.6 -R mjun0812/github-metrics \
-  -p metrics-cli_v5.0.6_darwin_arm64 -O metrics-cli
+gh release download v6.0.0 -R mjun0812/github-metrics \
+  -p metrics-cli_v6.0.0_darwin_arm64 -O metrics-cli
 chmod +x metrics-cli
 
 GITHUB_TOKEN="$(gh auth token)" ./metrics-cli \
@@ -77,7 +77,7 @@ Dockerを起動し、次のコマンドを実行します。コンテナの標�
 
 ```sh
 GITHUB_TOKEN="$(gh auth token)" docker run --rm -e GITHUB_TOKEN \
-  ghcr.io/mjun0812/github-metrics:v5.0.6 \
+  ghcr.io/mjun0812/github-metrics:v6.0.0 \
   --user octocat --combined --plugin plugin_header=yes \
   --dryrun --filename - > github-metrics.svg
 ```

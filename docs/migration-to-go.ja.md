@@ -165,7 +165,7 @@
 下記の workflow は **そのまま** Go 移植版で動作する:
 
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     user: octocat
     plugin_languages: yes # 採用 → 出力に反映
@@ -208,12 +208,12 @@ bash scripts/migrate-from-lowlighter.sh --strip-unported
 
 ```diff
 - uses: lowlighter/metrics@v3.34
-+ uses: mjun0812/github-metrics@v5
++ uses: mjun0812/github-metrics@v6
 ```
 
-`@v5` は major floating tag で、最新の `v5.x.y` に追従する (新しい
+`@v6` は major floating tag で、最新の `v6.x.y` に追従する (新しい
 minor / patch リリースが出ても workflow の変更不要)。バイト単位で
-ピン留めしたい場合は `@v5.0.0` 等の exact `vX.Y.Z` 形式を使える。
+ピン留めしたい場合は `@v6.0.0` 等の exact `vX.Y.Z` 形式を使える。
 
 ### Step 2: (任意) 未対応 input を削除
 
@@ -241,7 +241,7 @@ scheduled run を待つ。`output_action: commit` 等の出力ア
 は drop-in 互換のため、設定ファイル側の調整は不要である):
 
 ```diff
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
 + uses: lowlighter/metrics@v3.34
 ```
 

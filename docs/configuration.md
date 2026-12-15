@@ -79,7 +79,7 @@ In a workflow, the `config` input names the same kind of file. It is read from t
 
 ```yaml
 - uses: actions/checkout@v7
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     token: ${{ secrets.METRICS_TOKEN }}
     config: .github/metrics.yaml
