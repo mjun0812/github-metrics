@@ -69,8 +69,7 @@ The JSON output keeps `computed.repositories.stargazers` / `watchers` as the sum
 ```json
 {
   "complete": { "owner/alpha": ["ann", "bob"], "owner/beta": [] },
-  "incomplete": { "owner/gamma": { "totalCount": 6200, "logins": ["carl", "..."] } },
-  "count": 2
+  "incomplete": { "owner/gamma": { "totalCount": 6200, "logins": ["carl", "..."] } }
 }
 ```
 
