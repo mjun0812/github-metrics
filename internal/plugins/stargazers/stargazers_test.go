@@ -577,11 +577,11 @@ func TestRun_PagesUntilChartStart(t *testing.T) {
 		case "octo-org/tool@":
 			return http.StatusOK, stargazersPage(8, `{"starredAt":"2026-05-14T09:00:00Z","node":{"login":"alice"}}`, "c1")
 		case "octo-org/tool@c1":
-			return http.StatusOK, stargazersPage(8, `{"starredAt":"2026-05-13T09:00:00Z","node":{"login":"bob"}}`, "c2")
+			return http.StatusOK, stargazersPage(9, `{"starredAt":"2026-05-13T09:00:00Z","node":{"login":"bob"}}`, "c2")
 		case "octo-org/tool@c2":
-			return http.StatusOK, stargazersPage(8, `{"starredAt":"2026-05-12T00:00:00Z","node":{"login":"carol"}}`, "c3")
+			return http.StatusOK, stargazersPage(9, `{"starredAt":"2026-05-12T00:00:00Z","node":{"login":"carol"}}`, "c3")
 		case "octo-org/tool@c3":
-			return http.StatusOK, stargazersPage(8, `{"starredAt":"2026-05-11T23:59:59Z"}`, "c4")
+			return http.StatusOK, stargazersPage(9, `{"starredAt":"2026-05-11T23:59:59Z"}`, "c4")
 		case "octo-org/site@":
 			return http.StatusOK, stargazersPage(2, `{"starredAt":"2026-05-14T08:00:00Z","node":{"login":"dave"}}`, "")
 		}
@@ -589,7 +589,7 @@ func TestRun_PagesUntilChartStart(t *testing.T) {
 	})
 	data := plugins.NewData()
 	data.Computed.RepositoryList = []plugins.Repository{
-		// The eighth star arrived after the repository list was read.
+		// The eighth star arrived after listing repositories, the ninth after page one.
 		{NameWithOwner: "octo-org/tool", Stars: 7},
 		{NameWithOwner: "octo-org/site", Stars: 2},
 		{NameWithOwner: "octo-org/empty"},
