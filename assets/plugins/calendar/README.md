@@ -72,7 +72,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 <!--examples-->
 ```yaml
 name: Current year calendar
-uses: mjun0812/github-metrics@v5
+uses: mjun0812/github-metrics@v6
 with:
   filename: metrics.plugin.calendar.svg
   token: ${{ secrets.METRICS_TOKEN }}
@@ -82,7 +82,7 @@ with:
 ```
 ```yaml
 name: Full history calendar
-uses: mjun0812/github-metrics@v5
+uses: mjun0812/github-metrics@v6
 with:
   filename: metrics.plugin.calendar.full.svg
   token: ${{ secrets.METRICS_TOKEN }}

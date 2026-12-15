@@ -29,7 +29,7 @@ This is also the default template.</p>
 <!--examples-->
 ```yaml
 name: Example
-uses: mjun0812/github-metrics@v5
+uses: mjun0812/github-metrics@v6
 with:
   filename: metrics.classic.svg
   token: ${{ secrets.METRICS_TOKEN }}

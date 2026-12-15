@@ -129,7 +129,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 <!--examples-->
 ```yaml
 name: Detailed display
-uses: mjun0812/github-metrics@v5
+uses: mjun0812/github-metrics@v6
 with:
   filename: metrics.plugin.achievements.svg
   token: ${{ secrets.METRICS_TOKEN }}
@@ -140,7 +140,7 @@ with:
 ```
 ```yaml
 name: Compact display
-uses: mjun0812/github-metrics@v5
+uses: mjun0812/github-metrics@v6
 with:
   filename: metrics.plugin.achievements.compact.svg
   token: ${{ secrets.METRICS_TOKEN }}

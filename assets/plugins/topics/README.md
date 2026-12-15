@@ -105,7 +105,7 @@ All product and company names are trademarks™ or registered® trademarks of th
 <!--examples-->
 ```yaml
 name: Labels
-uses: mjun0812/github-metrics@v5
+uses: mjun0812/github-metrics@v6
 with:
   filename: metrics.plugin.topics.svg
   token: NOT_NEEDED
@@ -116,7 +116,7 @@ with:
 ```
 ```yaml
 name: Icons
-uses: mjun0812/github-metrics@v5
+uses: mjun0812/github-metrics@v6
 with:
   filename: metrics.plugin.topics.icons.svg
   token: NOT_NEEDED

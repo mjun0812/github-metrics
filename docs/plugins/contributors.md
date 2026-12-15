@@ -30,7 +30,7 @@ This plugin display repositories contributors from a commit range along with add
 ### GitHub Action
 
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     user: <your-login>
     token: ${{ secrets.METRICS_TOKEN }}

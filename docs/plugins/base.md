@@ -28,7 +28,7 @@ read aggregated data from the shared `dataprovider.Provider`
 ### GitHub Action
 
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     user: <your-login>
     token: ${{ secrets.METRICS_TOKEN }}

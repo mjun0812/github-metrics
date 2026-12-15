@@ -168,7 +168,7 @@ in `lowlighter/metrics` falls under this list, migration is not recommended.
 The following workflow works **as-is** with the Go port:
 
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     user: octocat
     plugin_languages: yes # Supported -> reflected in output
@@ -212,13 +212,13 @@ for how the action handles `with:` inputs.
 
 ```diff
 - uses: lowlighter/metrics@v3.34
-+ uses: mjun0812/github-metrics@v5
++ uses: mjun0812/github-metrics@v6
 ```
 
-`@v5` is a floating major tag that tracks the latest `v5.x.y` release (no
+`@v6` is a floating major tag that tracks the latest `v6.x.y` release (no
 workflow changes are needed when new minor / patch releases ship). If you
 want to pin to a byte-exact version, use the exact `vX.Y.Z` form
-(e.g. `@v5.0.0`).
+(e.g. `@v6.0.0`).
 
 ### Step 2: (Optional) remove unsupported inputs
 
@@ -248,7 +248,7 @@ You can fully roll back by reverting the `uses:` line to its previous value
 your configuration files):
 
 ```diff
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
 + uses: lowlighter/metrics@v3.34
 ```
 

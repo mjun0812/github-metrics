@@ -63,7 +63,7 @@ jobs:
   github-metrics:
     runs-on: ubuntu-latest
     steps:
-      - uses: mjun0812/github-metrics@v5
+      - uses: mjun0812/github-metrics@v6
         with:
           user: octocat
           token: ${{ secrets.METRICS_TOKEN }}
@@ -76,7 +76,7 @@ jobs:
           output_condition: data-changed
 
       # Repository
-      - uses: mjun0812/github-metrics@v5
+      - uses: mjun0812/github-metrics@v6
         with:
           user: ${{ github.repository_owner }}
           repo: ${{ github.event.repository.name }}
@@ -169,7 +169,7 @@ Each run replaces what is between the markers and keeps the rest of the file.
 ```
 
 ```yaml
-- uses: mjun0812/github-metrics@v5
+- uses: mjun0812/github-metrics@v6
   with:
     token: ${{ secrets.METRICS_TOKEN }}
     config_output: markdown
@@ -191,7 +191,7 @@ See [`docs/rendering.md`](docs/rendering.md#7-markdown-output).
 
    ```diff
    - uses: lowlighter/metrics@v3.34
-   + uses: mjun0812/github-metrics@v5
+   + uses: mjun0812/github-metrics@v6
    ```
 
 2. Re-run the workflow. Unported plugin gates can remain in the `with:` block; remove them whenever convenient.
@@ -205,7 +205,7 @@ See [`docs/rendering.md`](docs/rendering.md#7-markdown-output).
 Every release is signed with cosign keyless OIDC against the GitHub Actions issuer. To verify an image manifest, run:
 
 ```sh
-cosign verify ghcr.io/mjun0812/github-metrics:v5.0.0 \
+cosign verify ghcr.io/mjun0812/github-metrics:v6.0.0 \
   --certificate-identity-regexp \
     'https://github.com/mjun0812/github-metrics/.github/workflows/release.yml@refs/tags/v.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
@@ -215,8 +215,8 @@ Binaries attached to each GitHub Release ship with a `SHA256SUMS` file plus per-
 Use `cosign verify-blob` to verify a binary.
 
 ```sh
-cosign verify-blob metrics-cli_v5.0.0_linux_amd64 \
-  --bundle metrics-cli_v5.0.0_linux_amd64.cosign.bundle \
+cosign verify-blob metrics-cli_v6.0.0_linux_amd64 \
+  --bundle metrics-cli_v6.0.0_linux_amd64.cosign.bundle \
   --certificate-identity-regexp \
     'https://github.com/mjun0812/github-metrics/.github/workflows/release.yml@refs/tags/v.*' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com

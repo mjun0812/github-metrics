@@ -26,7 +26,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: mjun0812/github-metrics@v5
+      - uses: mjun0812/github-metrics@v6
         with:
           user: ${{ github.repository_owner }}
           token: ${{ github.token }}
@@ -59,11 +59,11 @@ Choose the CLI or Docker. For either example, sign in to the [GitHub CLI](https:
 
 ### CLI
 
-This example uses a Mac with Apple silicon. For other platforms, replace the value of `-p` with the filename for your OS and CPU from the [release assets](https://github.com/mjun0812/github-metrics/releases/tag/v5.0.6).
+This example uses a Mac with Apple silicon. For other platforms, replace the value of `-p` with the filename for your OS and CPU from the [release assets](https://github.com/mjun0812/github-metrics/releases/tag/v6.0.0).
 
 ```sh
-gh release download v5.0.6 -R mjun0812/github-metrics \
-  -p metrics-cli_v5.0.6_darwin_arm64 -O metrics-cli
+gh release download v6.0.0 -R mjun0812/github-metrics \
+  -p metrics-cli_v6.0.0_darwin_arm64 -O metrics-cli
 chmod +x metrics-cli
 
 GITHUB_TOKEN="$(gh auth token)" ./metrics-cli \
@@ -77,7 +77,7 @@ Start Docker and run this command. It redirects the container’s output to a lo
 
 ```sh
 GITHUB_TOKEN="$(gh auth token)" docker run --rm -e GITHUB_TOKEN \
-  ghcr.io/mjun0812/github-metrics:v5.0.6 \
+  ghcr.io/mjun0812/github-metrics:v6.0.0 \
   --user octocat --combined --plugin plugin_header=yes \
   --dryrun --filename - > github-metrics.svg
 ```
