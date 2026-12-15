@@ -961,7 +961,7 @@ func TestRun_Days(t *testing.T) {
 // TestRun_PullRequestDetailsByFormat fetches, in deferred fixups, the
 // pull request behind a pull request event for its diff stats in every
 // output, and the one behind a review only for its title and author,
-// which only the JSON output carries.
+// which only the JSON and markdown outputs show.
 func TestRun_PullRequestDetailsByFormat(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
@@ -976,6 +976,7 @@ func TestRun_PullRequestDetailsByFormat(t *testing.T) {
 	}{
 		{"svg", 0, ""},
 		{"json", 1, "Fix gadgets"},
+		{"markdown", 1, "Fix gadgets"},
 	} {
 		mux := mocks.NewRESTMux(t)
 		mux.OnBody("/users/octocat/events", http.StatusOK, eventsBody(
