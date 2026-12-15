@@ -49,9 +49,15 @@ func (p *Provider) fetchRepo(ctx context.Context) (*plugins.Repo, error) {
 			fmt.Errorf("repository %q not found", login+"/"+repo))
 	}
 	r := resp.Repository
+	// Use the owner login GitHub returns, not the queried login, which
+	// may not match it exactly.
+	owner := login
+	if before, _, found := strings.Cut(r.NameWithOwner, "/"); found && before != "" {
+		owner = before
+	}
 
 	out := &plugins.Repo{
-		Owner:         login,
+		Owner:         owner,
 		Name:          r.Name,
 		Description:   derefString(r.Description),
 		CreatedAt:     r.CreatedAt,

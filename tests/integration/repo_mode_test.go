@@ -4,10 +4,14 @@
 package integration_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"log/slog"
+	"strings"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
@@ -71,5 +75,37 @@ func TestRepoMode_TagModeRepo(t *testing.T) {
 	}
 	if !any {
 		t.Errorf("no plugin tagged Mode=\"repo\" — mode-tagging contract not exercised")
+	}
+}
+
+// TestRepoMode_NamesFromGitHub replaces user and repo inputs that do
+// not exactly match the repository GitHub returns with its names under
+// the repository template, with a warning, so the card shows GitHub's
+// owner.
+func TestRepoMode_NamesFromGitHub(t *testing.T) {
+	t.Parallel()
+	deps, _ := newEngineDeps(t, map[string]string{"User": userOctocat, "Repository": repositoryHelloWorld})
+	var logs bytes.Buffer
+	deps.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	res, err := engine.Compute(context.Background(), engine.Request{
+		Login:    "OctoCat",
+		Repo:     "Hello-World",
+		Account:  plugins.AccountRepository,
+		Template: "repository",
+		Format:   "json",
+		Inputs:   map[string]any{"user": "OctoCat", "repo": "Hello-World"},
+	}, deps)
+	if err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	if repo := res.Data.RepoRef(); repo == nil || repo.Owner != "octocat" || repo.Name != "hello-world" {
+		t.Errorf("repo = %+v, want octocat/hello-world", repo)
+	}
+	if prov, ok := res.Provider.(*dataprovider.Provider); !ok || prov.Login() != "octocat" {
+		t.Errorf("provider login = %v, want octocat", res.Provider)
+	}
+	if !strings.Contains(logs.String(), "do not exactly match the repository GitHub returns") ||
+		!strings.Contains(logs.String(), "repository=OctoCat/Hello-World") {
+		t.Errorf("log has no warning for the user and repo inputs:\n%s", logs.String())
 	}
 }

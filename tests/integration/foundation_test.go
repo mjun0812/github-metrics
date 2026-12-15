@@ -6,10 +6,12 @@
 package integration_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -17,6 +19,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/config"
+	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
@@ -381,6 +384,31 @@ func TestEngine_ComputeUser(t *testing.T) {
 	}
 	if got := fixture.calls.Load(); got < 2 {
 		t.Errorf("expected at least 2 GraphQL calls, got %d", got)
+	}
+}
+
+// TestEngine_ComputeUserLoginFromGitHub replaces a user input that does not
+// exactly match the login GitHub returns with that login, with a
+// warning, before any plugin runs.
+func TestEngine_ComputeUserLoginFromGitHub(t *testing.T) {
+	t.Parallel()
+	deps, _ := newEngineDeps(t, map[string]string{"User": userOctocat})
+	var logs bytes.Buffer
+	deps.Logger = slog.New(slog.NewTextHandler(&logs, nil))
+	res, err := engine.Compute(context.Background(), engine.Request{
+		Login:   "OctoCat",
+		Format:  "json",
+		Account: plugins.AccountUser,
+	}, deps)
+	if err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	prov, ok := res.Provider.(*dataprovider.Provider)
+	if !ok || prov.Login() != "octocat" {
+		t.Errorf("provider login = %v, want octocat", res.Provider)
+	}
+	if !strings.Contains(logs.String(), "does not exactly match the login GitHub returns") || !strings.Contains(logs.String(), "user=OctoCat") {
+		t.Errorf("log has no warning for the user input:\n%s", logs.String())
 	}
 }
 

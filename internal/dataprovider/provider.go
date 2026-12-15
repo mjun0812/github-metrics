@@ -4,10 +4,10 @@
 // fields with on-demand accessors plugins call when they actually need
 // the data.
 //
-// Every method is safe for concurrent use: in-flight calls collapse via
-// golang.org/x/sync/singleflight, and both first-success and first-error
-// outcomes are cached forever so subsequent calls return without
-// touching the network. The lifetime of a Provider matches a single
+// Every method but SetLogin is safe for concurrent use: in-flight calls
+// collapse via golang.org/x/sync/singleflight, and both first-success
+// and first-error outcomes are cached forever so subsequent calls return
+// without touching the network. The lifetime of a Provider matches a single
 // engine.Compute request; tests construct their own via New or supply
 // the plugins.Provider interface directly.
 package dataprovider
@@ -41,6 +41,8 @@ const (
 // every plugin goroutine.
 type Provider struct {
 	login string
+	// loginSet records that SetLogin replaced login.
+	loginSet bool
 	// repo is the single repository name for the M7 repository template
 	// (Account == AccountRepository). Empty for the classic user /
 	// organization templates. When set, Repositories / RepositorySummary
@@ -175,6 +177,20 @@ func (p *Provider) CloneHidden(ctx context.Context, hidden *plugins.HiddenReposi
 // when the resolved profile is for the other kind. Callers can use
 // errors.Is for branch-specific fallback.
 var ErrWrongAccountKind = errors.New("dataprovider: profile is the wrong account kind")
+
+// Login returns the login the provider fetches the data of.
+func (p *Provider) Login() string { return p.login }
+
+// SetLogin replaces the login given to New with the login GitHub
+// stores for it. It fails when called again. It is not safe for
+// concurrent use: the engine calls it before any plugin runs.
+func (p *Provider) SetLogin(login string) error {
+	if p.loginSet {
+		return fmt.Errorf("dataprovider: SetLogin(%q) after the login was already replaced with %q", login, p.login)
+	}
+	p.login, p.loginSet = login, true
+	return nil
+}
 
 // Profile resolves the user-or-organization profile. The discriminated
 // union returned by Profile is the canonical entry point: callers that
