@@ -1,0 +1,95 @@
+name: docker-build
+
+# Builds the production Docker image (linux/amd64) and smoke-tests it,
+# so a broken Dockerfile shows up on the pull request that breaks it
+# rather than at release time (release.yml is the only other workflow
+# that builds the image).
+#
+# Pull requests run it only when they touch a file that shapes the image
+# or its build, or svg2png, which runs only inside the image. Other Go
+# source changes do not: go-ci.yml covers them, and the Dockerfile
+# compiles them with a plain `go build`. Run it by hand from the Actions
+# tab (workflow_dispatch) for anything else.
+#
+# The checks: `metrics-cli --help` runs, svg2png rasterizes a golden
+# card to a non-empty PNG (so the rasterizer and its fonts work inside
+# the image), and the image stays within the 500 MB budget that
+# tests/integration/dockerfile_test.go also asserts.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .dockerignore
+      - .github/workflows/docker-build.yml
+      - .github/workflows/release.yml
+      - Dockerfile
+      - go.mod
+      - go.sum
+      # svg2png ships in the image and runs in the rasterize check below.
+      - internal/tools/svg2png/**
+      - tests/integration/dockerfile_test.go
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request supersedes the running build.
+concurrency:
+  group: docker-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and smoke-test image (linux/amd64)
+    runs-on: ubuntu-latest
+    env:
+      IMAGE: github-metrics:ci
+      # Keep in step with dockerSmokeSizeBudgetBytes in
+      # tests/integration/dockerfile_test.go.
+      SIZE_BUDGET_BYTES: "524288000"
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            VERSION=ci-${{ github.sha }}
+          tags: ${{ env.IMAGE }}
+          load: true
+          # A scope of its own, apart from release.yml's per-arch
+          # scopes. Pull requests from forks cannot write the cache, so
+          # a failed cache export must not fail the build.
+          cache-from: type=gha,scope=docker-build-amd64
+          cache-to: type=gha,mode=max,scope=docker-build-amd64,ignore-error=true
+
+      - name: metrics-cli --help
+        run: docker run --rm "$IMAGE" --help
+
+      - name: Rasterize a golden card
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/png"
+          mkdir -p "$out"
+          docker run --rm --entrypoint svg2png \
+            -v "$PWD/tests/golden:/golden:ro" \
+            -v "$out:/out" \
+            "$IMAGE" --out /out /golden/classic/octocat.svg
+          test -s "$out/octocat.png"
+
+      - name: Image size budget
+        run: |
+          set -euo pipefail
+          size=$(docker image inspect --format '{{.Size}}' "$IMAGE")
+          echo "image size: $((size / 1024 / 1024)) MB (budget $((SIZE_BUDGET_BYTES / 1024 / 1024)) MB)"
+          if [ "$size" -gt "$SIZE_BUDGET_BYTES" ]; then
+            echo "::error::image is $size bytes, over the $SIZE_BUDGET_BYTES byte budget"
+            exit 1
+          fi
