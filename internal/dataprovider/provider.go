@@ -73,6 +73,10 @@ type Provider struct {
 	cache sync.Map // string -> *result
 
 	events eventsFeed
+
+	// fixups are the deferred fixups Defer queued for RunDeferred.
+	fixupsMu sync.Mutex
+	fixups   []plugins.Fixup
 }
 
 // Options carries optional Provider configuration. Use the zero value

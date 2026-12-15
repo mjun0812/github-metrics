@@ -106,6 +106,8 @@ func computePerPlugin(ctx context.Context, req Request, deps Deps) (*perPluginRu
 	dataReq := req
 	dataReq.Template = "noop"
 	dataReq.Format = "json"
+	// The plugins render as svg, which markdown also embeds.
+	dataReq.fixupFormat = "svg"
 	res, err := Compute(ctx, dataReq, deps)
 	if err != nil {
 		return nil, fmt.Errorf("engine: ComputePerPlugin: data collection: %w", err)

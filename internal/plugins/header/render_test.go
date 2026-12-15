@@ -77,6 +77,8 @@ func (p *providerStub) CloneHidden(context.Context, *plugins.HiddenRepository, s
 	return "", nil
 }
 
+func (p *providerStub) Defer(plugins.Fixup) {}
+
 // newPC returns a minimal PartialContext seeded with the given Data.
 func newPC(d *plugins.Data) *templates.PartialContext {
 	return &templates.PartialContext{Data: d}
