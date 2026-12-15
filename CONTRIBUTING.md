@@ -82,6 +82,9 @@ so bumping a version there updates local hooks and CI together.
 | govulncheck   | `make lint`, `go-ci.yml`                                            |
 | lefthook      | the git hooks defined in `lefthook.yml`                             |
 | oxfmt         | formats Markdown, YAML, and JSON in `lefthook.yml` and `go-ci.yml`  |
+| Rust          | `make resvg-wasm` (with the `wasm32-wasip1` target), `go-ci.yml`    |
+| wasm-opt      | shrinks the resvg module in `make resvg-wasm` (binaryen)            |
+| cargo-about   | license notices of the crates in the resvg module                   |
 
 oxfmt skips the files listed in `.oxfmtrc.json`: generated output
 (`action.yml`, `docs/plugins/`, and the root `README.md` / `README_ja.md`,
@@ -92,28 +95,60 @@ mise installs oxfmt as a native binary through its aqua backend.
 Go is also pinned in places mise does not reach: `GO_VERSION` in
 `.github/workflows/release.yml` and `.github/workflows/regen-doc-samples.yml`,
 and the `golang:<version>-bookworm` container image of the `test-race` job
-in `go-ci.yml`. Bump them together with `go` in `mise.toml`.
+in `go-ci.yml`. Bump them together with `go` in `mise.toml`. Likewise
+Rust is pinned in the `Dockerfile`'s `rust:<version>-bookworm` stage; bump
+it with `rust` in `mise.toml`, and cargo-about is pinned there too
+(`CARGO_ABOUT_VERSION` and its checksums); bump it with
+`github:EmbarkStudios/cargo-about`.
+
+### The embedded resvg module
+
+PNG / JPEG output runs resvg compiled to WebAssembly and embedded in the
+binary (`internal/wasm`). Neither the module nor resvg's
+source is in the repository: `make resvg-wasm` runs
+`scripts/build-resvg-wasm.sh`, which downloads the resvg crate pinned
+there from crates.io, checks its checksum, and builds it into the
+gitignored `internal/wasm/resvg/`, along with `NOTICES.txt`,
+the license texts of the crates compiled into it, which cargo-about
+generates from `scripts/resvg-wasm/about.toml` and `about.hbs`.
+`make build`, `make test`
+and the other targets that build or test the binaries run it first when
+the module is missing or the script has changed.
+
+A plain `go build` or `go install` without the module still works: the
+binary falls back to a `resvg` executable named by `METRICS_RESVG_PATH`
+or found on `PATH`, and fails PNG / JPEG output with an error when there
+is none. Setting `METRICS_RESVG_PATH` also selects an external binary
+when the module is embedded.
+
+To move to a new resvg release, change `RESVG_VERSION` and
+`RESVG_CRATE_SHA256` in the script (the checksum is the `cksum` of that
+version in the crates.io index) and `RESVG_VERSION` in the `test-resvg`
+job of `go-ci.yml`. If the new release brings in a crate under a license
+missing from `accepted` in `about.toml`, or changes a license file that
+`about.toml` clarifies, the build fails until `about.toml` is updated.
 
 ## Test categories
 
-Default `make test` deliberately keeps three categories optional so a
+A plain `go test ./...` deliberately keeps three categories optional so a
 clean checkout passes on a stock Go toolchain. CI runs all of them in
 parallel jobs.
 
 ### resvg tests
 
 The PNG / JPEG rasterization tests and the `tests/visual` golden-SVG
-regression suite shell out to the `resvg` binary. They skip
-automatically when the binary is absent, so contributors without resvg
-installed stay green; `make test-resvg` runs them for real once resvg
-is available.
+regression suite need resvg: the embedded module, or a resvg binary.
+They skip when neither is available. `make test` builds the module
+first, so they run there.
+
+`make test-resvg` runs only these tests. With a resvg binary of the
+same version as the module on `PATH` or in `METRICS_RESVG_PATH`, it also
+checks that the module and the binary render the golden cards to
+identical PNGs:
 
 ```sh
-# Install resvg (any platform with a Rust toolchain):
 cargo install resvg --version 0.47.0 --locked
-
-# Then point the tests at it (or add it to PATH):
-METRICS_RESVG_PATH="$HOME/.cargo/bin/resvg" make test-resvg
+make test-resvg
 ```
 
 ### heavy tests
@@ -140,8 +175,9 @@ In CI, the [docker-build workflow](.github/workflows/docker-build.yml)
 builds the image and runs similar checks, plus rasterizing a golden
 card inside the image with `svg2png`. It runs on pull requests targeting
 `main` that change the `Dockerfile`, `.dockerignore`, `go.mod` /
-`go.sum`, `internal/tools/svg2png`, the docker-build or release
-workflows, or this smoke test. Changes to other Go source alone do not
+`go.sum`, `internal/tools/svg2png`, the resvg module's build script and
+configuration, the docker-build or release workflows, or this smoke
+test. Changes to other Go source alone do not
 trigger it; run it by hand from the Actions tab
 (`gh workflow run docker-build.yml --ref <branch>`) when you need it.
 
@@ -243,9 +279,8 @@ Without `-f branch=...` the workflow uses the published `latest` image.
   `read:user` / `read:org` / `read:project` if the corresponding
   plugin is enabled for the sample render — see the per-plugin doc
   pages for scope notes).
-- No local rasterizer needed: the docker image bundles the `resvg`
-  binary (and its `METRICS_RESVG_PATH`), so sample rendering rasterizes
-  inside the container.
+- No local rasterizer needed: the binaries in the docker image embed
+  resvg, so sample rendering rasterizes inside the container.
 - Docker image `github-metrics:local` built from this checkout:
   ```sh
   docker build -t github-metrics:local .
@@ -360,7 +395,7 @@ internal/             All non-public packages (logger, errors,
 internal/testutil/    Shared mocks + golden file helpers (test-only)
 assets/               Embedded plugin / template metadata
                       (vendored from ./org_repo via scripts/sync-assets.sh)
-Dockerfile            Production image (multi-stage; bundles resvg)
+Dockerfile            Production image (multi-stage; builds and embeds resvg)
 scripts/              release-verify.sh and other maintainer helpers
 tests/                Fixtures, golden files, compliance + integration tests
 docs/migration-to-go.md   User-facing migration guide

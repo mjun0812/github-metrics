@@ -6,8 +6,8 @@
 // the M10 image-size budget.
 //
 // Gated by the `docker_smoke` build tag so default `make test` skips
-// it (the multi-stage build — including compiling resvg from source —
-// is slow, and not every contributor has docker installed). Invoke via
+// it (the multi-stage build — including compiling resvg to WebAssembly
+// from source — is slow, and not every contributor has docker installed). Invoke via
 // `make docker-smoke` or
 // `go test -tags=docker_smoke ./tests/integration/...`.
 //
@@ -31,9 +31,10 @@ const (
 
 	// dockerSmokeSizeBudgetBytes mirrors FR-006 / SC-003: ≤ 500 MB
 	// per platform after build. #409 Phase D (#694) replaced the
-	// chromium renderer (~500 MB, the dominant image cost) with the
-	// ~6 MB resvg binary, so the runtime is now bookworm-slim + the Go
-	// binaries + resvg + fonts (~200 MB observed). The 500 MB ceiling
+	// chromium renderer (~500 MB, the dominant image cost) with resvg,
+	// now embedded in the Go binaries as a ~3 MB WebAssembly module,
+	// so the runtime is bookworm-slim + the Go binaries + fonts
+	// (~200 MB observed). The 500 MB ceiling
 	// keeps generous margin while still catching an accidental chromium
 	// / heavy dependency creeping back in. Dropping the Noto CJK fonts
 	// would save ~80 MB but breaks rendering for CJK repository names —

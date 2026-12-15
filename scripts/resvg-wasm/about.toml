@@ -1,0 +1,44 @@
+# cargo-about configuration for the license notices of the crates
+# compiled into resvg.wasm (scripts/build-resvg-wasm.sh).
+#
+# Every crate's license must be one of these. Crates offering a choice
+# get the first listed option they offer: MIT comes first because its
+# text carries each crate's own copyright line and, unlike Apache-2.0,
+# it has no NOTICE-file requirements.
+accepted = [
+  "MIT",
+  "Apache-2.0",
+  "BSD-3-Clause",
+  "BSD-2-Clause",
+  "Zlib",
+  "Unlicense",
+  "0BSD",
+]
+targets = ["wasm32-wasip1"]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+
+# Crates whose packaged license files cargo-about cannot use as they are.
+# Each checksum pins the file's content, so a version that changes it
+# fails the build (--fail) until it is reviewed here.
+
+# libm's LICENSE.txt grants MIT but names no copyright holder in that
+# part; the file goes on to carry musl's copyright notices, so ship it
+# whole.
+[libm.clarify]
+license = "MIT"
+
+[[libm.clarify.files]]
+path = "LICENSE.txt"
+license = "MIT"
+checksum = "3823dda7cf046602f4b4e77ec8e227863dc4736037cc85bb33d9f19febe16bb7"
+
+# siphasher ships no license text, only COPYING, which names its
+# copyright holders and its MIT / Apache-2.0 choice.
+[siphasher.clarify]
+license = "MIT"
+
+[[siphasher.clarify.files]]
+path = "COPYING"
+license = "MIT"
+checksum = "4d40ffd1478e61d103063fe87b133d13b6784688b8855acd7ebc2aeb64095c6d"

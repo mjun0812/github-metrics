@@ -18,3 +18,9 @@ editorconfig-checker = "4.0.2"
 # pull Node into the toolchain; the aqua backend installs the native binary.
 "aqua:oxc-project/oxc/oxfmt" = "0.82.0"
 hugo = "0.172.2"
+# Builds the resvg rasterizer to WebAssembly (wasm32-wasip1), which the
+# Go binary embeds. wasm-opt (binaryen) shrinks the built module, and
+# cargo-about generates the license notices of the crates inside it.
+rust = { version = "1.100.1", targets = "wasm32-wasip1" }
+"aqua:WebAssembly/binaryen" = "133"
+"github:EmbarkStudios/cargo-about" = "0.9.3"

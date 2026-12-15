@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"image/png"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -15,18 +14,12 @@ import (
 	"github.com/mjun0812/github-metrics/internal/render"
 )
 
-// withResvg constructs a *render.Resvg or skips the test when the binary
-// is unavailable. Resolution mirrors render.ResvgOpts.normalize
-// (METRICS_RESVG_PATH → PATH), so the default `go test` run stays green
-// on machines without resvg while the CI test-resvg job (which installs
-// the binary) exercises the real rasterization.
+// withResvg constructs a *render.Resvg or skips the test when no resvg
+// is available: neither the embedded module (built by `make
+// resvg-wasm`) nor a resvg binary (METRICS_RESVG_PATH or PATH). CI
+// builds the module, so these tests run there.
 func withResvg(t *testing.T) *render.Resvg {
 	t.Helper()
-	if os.Getenv("METRICS_RESVG_PATH") == "" {
-		if _, err := exec.LookPath("resvg"); err != nil {
-			t.Skip("resvg binary unavailable: set METRICS_RESVG_PATH or add resvg to PATH")
-		}
-	}
 	r, err := render.NewResvg(render.ResvgOpts{})
 	if err != nil {
 		t.Skipf("resvg unavailable: %v", err)

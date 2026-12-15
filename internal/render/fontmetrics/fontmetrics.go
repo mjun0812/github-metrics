@@ -2,17 +2,23 @@
 // an embedded TrueType font, so Go render code can compute layout
 // (e.g. partial height) for native SVG output without a browser.
 //
-// The embedded font is Liberation Sans (Regular/Bold), a
+// Measurement uses the embedded Liberation Sans (Regular/Bold), a
 // metrics-compatible substitute for Arial released under the SIL Open
 // Font License 1.1 — see fonts/LICENSE.txt. Because the font actually
 // used to rasterize a given SVG may differ (system font stacks vary),
 // measurements here are an approximation good enough for allocating
 // layout space, not pixel-perfect typesetting.
+//
+// The package also embeds Liberation Serif and Liberation Mono
+// (Regular/Bold), which it does not measure with: Files hands every
+// embedded face to the rasterizer, so the `sans-serif`, `serif` and
+// `monospace` generic families always resolve.
 package fontmetrics
 
 import (
 	"embed"
 	"fmt"
+	"io/fs"
 	"math"
 	"strings"
 	"sync"
@@ -23,8 +29,23 @@ import (
 	"golang.org/x/text/width"
 )
 
-//go:embed fonts/LiberationSans-Regular.ttf fonts/LiberationSans-Bold.ttf
+// The fonts' OFL-1.1 license is embedded with them, so every binary
+// carries it.
+//
+//go:embed fonts/*.ttf fonts/LICENSE.txt
 var fontFS embed.FS
+
+// Files returns the embedded TrueType files (Liberation Sans, Serif
+// and Mono, Regular and Bold) and their LICENSE.txt at the root
+// of the returned FS.
+func Files() fs.FS {
+	sub, err := fs.Sub(fontFS, "fonts")
+	if err != nil {
+		// fs.Sub fails only for an invalid path; "fonts" is valid.
+		panic(err)
+	}
+	return sub
+}
 
 // fallbackAdvanceRatio approximates, as a fraction of sizePx, the
 // advance width used for runes with no glyph in the embedded font

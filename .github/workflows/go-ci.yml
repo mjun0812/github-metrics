@@ -13,6 +13,11 @@ permissions:
 # runs through jdx/mise-action (`install_args`), at the versions pinned
 # there.
 #
+# The test and test-resvg jobs build resvg to WebAssembly (cached), so
+# the rasterizer tests run against the embedded module. Other jobs
+# compile without it: the embed falls back cleanly (internal/wasm), and
+# only tests that rasterize skip.
+#
 # Job placement: every Linux/x86 job (test / vet / lint / format /
 # editorconfig / vuln / test-race / test-resvg / test-heavy /
 # compliance) runs on the GitHub-hosted `ubuntu-latest` runner.
@@ -30,9 +35,32 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: go
+      # resvg compiled to WebAssembly, which the binaries and tests embed
+      # (scripts/build-resvg-wasm.sh), with its license notices. The
+      # cache key covers the script, which pins the resvg version, its
+      # cargo-about configuration, and mise.toml, which pins the tools;
+      # on a hit the files are restored and nothing is built.
+      - name: cache resvg.wasm
+        id: resvg-wasm-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            internal/wasm/resvg/resvg.wasm
+            internal/wasm/resvg/VERSION
+            internal/wasm/resvg/NOTICES.txt
+          key: resvg-wasm-${{ hashFiles('scripts/build-resvg-wasm.sh', 'scripts/resvg-wasm/*', 'mise.toml') }}
+      - if: steps.resvg-wasm-cache.outputs.cache-hit != 'true'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: rust aqua:WebAssembly/binaryen github:EmbarkStudios/cargo-about
+      - name: build resvg.wasm
+        if: steps.resvg-wasm-cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-resvg-wasm.sh
       - name: go test
-        # resvg-dependent tests skip when the binary is absent (covered
-        # for real by test-resvg); the rest of the suite runs here.
+        env:
+          # Fail, rather than skip, the rasterizer tests if the module
+          # was not embedded.
+          METRICS_REQUIRE_EMBEDDED_RESVG: "1"
         run: go test ./...
 
   vet:
@@ -123,11 +151,33 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: go
-      # resvg publishes a prebuilt linux/x86_64 binary; CI is amd64-only
-      # so curl it (much faster than the `cargo install` the Docker image
-      # uses for multi-arch) and verify the pinned checksum before trusting
-      # it. The rasterizer-dependent Go tests skip when the binary is
-      # absent, so this job is what actually exercises the resvg path.
+      # resvg compiled to WebAssembly, which the binaries and tests embed
+      # (scripts/build-resvg-wasm.sh), with its license notices. The
+      # cache key covers the script, which pins the resvg version, its
+      # cargo-about configuration, and mise.toml, which pins the tools;
+      # on a hit the files are restored and nothing is built.
+      - name: cache resvg.wasm
+        id: resvg-wasm-cache
+        uses: actions/cache@v6
+        with:
+          path: |
+            internal/wasm/resvg/resvg.wasm
+            internal/wasm/resvg/VERSION
+            internal/wasm/resvg/NOTICES.txt
+          key: resvg-wasm-${{ hashFiles('scripts/build-resvg-wasm.sh', 'scripts/resvg-wasm/*', 'mise.toml') }}
+      - if: steps.resvg-wasm-cache.outputs.cache-hit != 'true'
+        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: rust aqua:WebAssembly/binaryen github:EmbarkStudios/cargo-about
+      - name: build resvg.wasm
+        if: steps.resvg-wasm-cache.outputs.cache-hit != 'true'
+        run: ./scripts/build-resvg-wasm.sh
+      # The native resvg binary of the same version, to check that the
+      # embedded module renders identically (TestResvgWasm_MatchesBinary)
+      # and to exercise the external-binary path, which METRICS_RESVG_PATH
+      # selects. resvg publishes a prebuilt linux/x86_64 binary; verify
+      # the pinned checksum before trusting it. Keep RESVG_VERSION in
+      # step with scripts/build-resvg-wasm.sh.
       - name: install resvg
         run: |
           set -euo pipefail
@@ -140,22 +190,20 @@ jobs:
           mkdir -p "$HOME/.local/bin"
           install -m 0755 resvg "$HOME/.local/bin/resvg"
           echo "METRICS_RESVG_PATH=$HOME/.local/bin/resvg" >> "$GITHUB_ENV"
-      # The ARC runner pod ships no fonts, so resvg would skip every
-      # <text> and tests/visual's non-transparent-ratio floor trips.
-      # Reuse the Liberation Sans files already embedded for Go-side
-      # measurement (internal/render/fontmetrics) — resvg scans
-      # ~/.local/share/fonts, and using the identical TTFs keeps the
-      # raster deterministic against the measurement font.
+      # The runner ships no fonts the binary could use, so give it the
+      # Liberation Sans / Serif / Mono files the embedded module carries
+      # (internal/render/fontmetrics). resvg scans ~/.local/share/fonts,
+      # and both variants then see identical faces.
       - name: install fonts for resvg
         run: |
           set -euo pipefail
           mkdir -p "$HOME/.local/share/fonts"
-          cp internal/render/fontmetrics/fonts/LiberationSans-*.ttf "$HOME/.local/share/fonts/"
-      # Run only the rasterizer-dependent tests here; the default `test`
-      # job already covers the rest of the suite (where they skip).
+          cp internal/render/fontmetrics/fonts/*.ttf "$HOME/.local/share/fonts/"
       - name: go test (resvg)
+        env:
+          METRICS_REQUIRE_EMBEDDED_RESVG: "1"
         run: |
-          go test ./internal/render -run 'Resvg|ApplyPadding'
+          go test ./internal/render/... -run 'Resvg|ApplyPadding|Run_'
           go test ./tests/integration -run 'Resvg'
           go test ./tests/visual
 
@@ -166,7 +214,8 @@ jobs:
     # embedded language database and go-git's shallow clone path
     # (languages.recent, languages.indepth). Both are pure Go; we just
     # want the wall-time cost off the default `test` job. Parallel with
-    # `test` + `test-resvg`.
+    # `test` + `test-resvg`. Built without resvg.wasm, so any rasterizing
+    # test skips here.
     steps:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
