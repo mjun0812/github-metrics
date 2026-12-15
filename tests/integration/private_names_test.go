@@ -394,7 +394,7 @@ const privateNamesPinned = `{"data":{"user":{"pinnedItems":{"nodes": [
 	{"__typename": "Repository", "nameWithOwner": "octocat/beta", "description": "public beta", "url": "https://github.com/octocat/beta", "isPrivate": false, "isFork": false, "createdAt": "2021-01-01T00:00:00Z", "stargazerCount": 40, "forkCount": 2, "issues": {"totalCount": 0}, "pullRequests": {"totalCount": 0}, "licenseInfo": null, "primaryLanguage": {"name": "JavaScript", "color": "#f1e05a"}}
 ]}}}}`
 
-const privateNamesStargazers = `{"data":{"repository":{"stargazers":{"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[
+const privateNamesStargazers = `{"data":{"repository":{"stargazers":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[
 	{"starredAt": "2026-01-03T00:00:00Z", "node": {"login": "fan1", "location": "Tokyo"}},
 	{"starredAt": "2026-01-04T00:00:00Z", "node": {"login": "fan2", "location": null}}
 ]}}}}`

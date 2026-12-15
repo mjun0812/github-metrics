@@ -33,12 +33,12 @@ func runWith(t *testing.T, inputs map[string]any) *stargazers.Result {
 // stargazersPage is one RepositoryStargazers response carrying the given
 // JSON edges; next is the end cursor of a following page, or "" for the
 // last page.
-func stargazersPage(edges, next string) string {
+func stargazersPage(total int, edges, next string) string {
 	pageInfo := `{"hasNextPage":false,"endCursor":null}`
 	if next != "" {
 		pageInfo = `{"hasNextPage":true,"endCursor":"` + next + `"}`
 	}
-	return `{"data":{"repository":{"stargazers":{"pageInfo":` + pageInfo + `,"edges":[` + edges + `]}}}}`
+	return `{"data":{"repository":{"stargazers":{"totalCount":` + strconv.Itoa(total) + `,"pageInfo":` + pageInfo + `,"edges":[` + edges + `]}}}}`
 }
 
 // singleRepo returns Data whose repository list is octocat/hello-world
@@ -47,7 +47,7 @@ func stargazersPage(edges, next string) string {
 func singleRepo(mux *mocks.GraphQLMux, stars int, edges string) *plugins.Data {
 	data := plugins.NewData()
 	data.Computed.RepositoryList = []plugins.Repository{{NameWithOwner: "octocat/hello-world", Stars: stars}}
-	mux.OnBody("RepositoryStargazers", http.StatusOK, stargazersPage(edges, ""))
+	mux.OnBody("RepositoryStargazers", http.StatusOK, stargazersPage(stars, edges, ""))
 	return data
 }
 
@@ -575,21 +575,22 @@ func TestRun_PagesUntilChartStart(t *testing.T) {
 		mu.Unlock()
 		switch repo + "@" + after {
 		case "octo-org/tool@":
-			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-14T09:00:00Z","node":{"login":"alice"}}`, "c1")
+			return http.StatusOK, stargazersPage(8, `{"starredAt":"2026-05-14T09:00:00Z","node":{"login":"alice"}}`, "c1")
 		case "octo-org/tool@c1":
-			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-13T09:00:00Z","node":{"login":"bob"}}`, "c2")
+			return http.StatusOK, stargazersPage(8, `{"starredAt":"2026-05-13T09:00:00Z","node":{"login":"bob"}}`, "c2")
 		case "octo-org/tool@c2":
-			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-12T00:00:00Z","node":{"login":"carol"}}`, "c3")
+			return http.StatusOK, stargazersPage(8, `{"starredAt":"2026-05-12T00:00:00Z","node":{"login":"carol"}}`, "c3")
 		case "octo-org/tool@c3":
-			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-11T23:59:59Z"}`, "c4")
+			return http.StatusOK, stargazersPage(8, `{"starredAt":"2026-05-11T23:59:59Z"}`, "c4")
 		case "octo-org/site@":
-			return http.StatusOK, stargazersPage(`{"starredAt":"2026-05-14T08:00:00Z","node":{"login":"dave"}}`, "")
+			return http.StatusOK, stargazersPage(2, `{"starredAt":"2026-05-14T08:00:00Z","node":{"login":"dave"}}`, "")
 		}
 		return http.StatusOK, `{"data":{"repository":null}}`
 	})
 	data := plugins.NewData()
 	data.Computed.RepositoryList = []plugins.Repository{
-		{NameWithOwner: "octo-org/tool", Stars: 8},
+		// The eighth star arrived after the repository list was read.
+		{NameWithOwner: "octo-org/tool", Stars: 7},
 		{NameWithOwner: "octo-org/site", Stars: 2},
 		{NameWithOwner: "octo-org/empty"},
 	}

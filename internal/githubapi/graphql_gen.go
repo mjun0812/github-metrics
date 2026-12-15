@@ -1519,8 +1519,14 @@ func (v *RepositoryStargazersRepository) GetStargazers() *RepositoryStargazersRe
 
 // RepositoryStargazersRepositoryStargazersStargazerConnection includes the requested fields of the GraphQL type StargazerConnection.
 type RepositoryStargazersRepositoryStargazersStargazerConnection struct {
-	PageInfo *RepositoryStargazersRepositoryStargazersStargazerConnectionPageInfo             `json:"pageInfo"`
-	Edges    []*RepositoryStargazersRepositoryStargazersStargazerConnectionEdgesStargazerEdge `json:"edges"`
+	TotalCount int                                                                              `json:"totalCount"`
+	PageInfo   *RepositoryStargazersRepositoryStargazersStargazerConnectionPageInfo             `json:"pageInfo"`
+	Edges      []*RepositoryStargazersRepositoryStargazersStargazerConnectionEdgesStargazerEdge `json:"edges"`
+}
+
+// GetTotalCount returns RepositoryStargazersRepositoryStargazersStargazerConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *RepositoryStargazersRepositoryStargazersStargazerConnection) GetTotalCount() int {
+	return v.TotalCount
 }
 
 // GetPageInfo returns RepositoryStargazersRepositoryStargazersStargazerConnection.PageInfo, and is useful for accessing the field via an interface.
@@ -6013,6 +6019,7 @@ const RepositoryStargazers_Operation = `
 query RepositoryStargazers ($owner: String!, $name: String!, $after: String) {
 	repository(owner: $owner, name: $name) {
 		stargazers(first: 100, after: $after, orderBy: {field:STARRED_AT,direction:DESC}) {
+			totalCount
 			pageInfo {
 				hasNextPage
 				endCursor
