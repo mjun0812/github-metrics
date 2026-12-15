@@ -10,6 +10,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/httpx"
+	fixtures "github.com/mjun0812/github-metrics/tests/fixtures/github/graphql"
 )
 
 //go:generate go run ../tools/gen-graphql
@@ -24,6 +25,11 @@ type GraphQL struct {
 	client    graphql.Client
 	baseURL   string
 	tokenKind TokenKind
+}
+
+// NewMockGraphQL serves the offline demo without an HTTP transport.
+func NewMockGraphQL() *GraphQL {
+	return &GraphQL{client: fixtures.Client{}, tokenKind: TokenMocked}
 }
 
 // NewGraphQL constructs the GraphQL client. The token is validated and
@@ -259,7 +265,7 @@ func (g *GraphQL) UserNotable(ctx context.Context, login string, first int, afte
 }
 
 // RepositoryStargazers fetches one page of up to 100 stargazers of
-// owner/name, oldest first, starting after the given cursor (nil for the
+// owner/name, newest first, starting after the given cursor (nil for the
 // first page). Consumed by the "stargazers" plugin.
 func (g *GraphQL) RepositoryStargazers(ctx context.Context, owner, name string, after *string) (*RepositoryStargazersResponse, error) {
 	return RepositoryStargazers(ctx, g.client, owner, name, after)

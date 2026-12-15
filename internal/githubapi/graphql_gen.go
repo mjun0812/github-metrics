@@ -1519,8 +1519,14 @@ func (v *RepositoryStargazersRepository) GetStargazers() *RepositoryStargazersRe
 
 // RepositoryStargazersRepositoryStargazersStargazerConnection includes the requested fields of the GraphQL type StargazerConnection.
 type RepositoryStargazersRepositoryStargazersStargazerConnection struct {
-	PageInfo *RepositoryStargazersRepositoryStargazersStargazerConnectionPageInfo             `json:"pageInfo"`
-	Edges    []*RepositoryStargazersRepositoryStargazersStargazerConnectionEdgesStargazerEdge `json:"edges"`
+	TotalCount int                                                                              `json:"totalCount"`
+	PageInfo   *RepositoryStargazersRepositoryStargazersStargazerConnectionPageInfo             `json:"pageInfo"`
+	Edges      []*RepositoryStargazersRepositoryStargazersStargazerConnectionEdgesStargazerEdge `json:"edges"`
+}
+
+// GetTotalCount returns RepositoryStargazersRepositoryStargazersStargazerConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *RepositoryStargazersRepositoryStargazersStargazerConnection) GetTotalCount() int {
+	return v.TotalCount
 }
 
 // GetPageInfo returns RepositoryStargazersRepositoryStargazersStargazerConnection.PageInfo, and is useful for accessing the field via an interface.
@@ -6278,7 +6284,8 @@ func Repository(
 const RepositoryStargazers_Operation = `
 query RepositoryStargazers ($owner: String!, $name: String!, $after: String) {
 	repository(owner: $owner, name: $name) {
-		stargazers(first: 100, after: $after, orderBy: {field:STARRED_AT,direction:ASC}) {
+		stargazers(first: 100, after: $after, orderBy: {field:STARRED_AT,direction:DESC}) {
+			totalCount
 			pageInfo {
 				hasNextPage
 				endCursor
@@ -6295,10 +6302,7 @@ query RepositoryStargazers ($owner: String!, $name: String!, $after: String) {
 }
 `
 
-// Query: one page of a repository's stargazers for the "stargazers"
-// plugin, oldest first. The plugin pages through every stargazer of each
-// repository in the account's repository list, as upstream's
-// `queries/stargazers.graphql` does.
+// Newest first so charts can stop at the start of the displayed window.
 func RepositoryStargazers(
 	ctx_ context.Context,
 	client_ graphql.Client,
