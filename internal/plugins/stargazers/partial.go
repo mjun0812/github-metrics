@@ -60,8 +60,8 @@ func bgLevel(p float64) int {
 //
 //   - classic: two side-by-side `.chart-bars` columns rendered as native
 //     `<rect>` bars for cumulative totals and new stars. Short windows
-//     show daily bars and month captions. Longer windows group consecutive
-//     days into bars with spaced date ticks; or
+//     show daily bars and month captions. Longer windows thin the ticks
+//     and group consecutive days when daily bars no longer fit; or
 //   - graph: two stacked native line/area charts (`stargazers-graph`).
 //
 // Returns the markup and the pixel height it consumes.
@@ -110,16 +110,16 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 func writeClassicSection(b *strings.Builder, series []ChartPoint, top float64) float64 {
 	colW := float64(chrome.CardWidth) / chartColumns
 	innerW := colW - 2*chartColumnPad
-	// Daily slots fit two-digit day ticks. Grouped slots leave room for
-	// longer value labels and date ticks on alternating bars.
-	const dailySlotWidth, groupedSlotWidth = 16, 28
-	grouped := len(series) > int(innerW/dailySlotWidth)
+	// A bar needs less space than a two-digit day tick.
+	dense := len(series) > int(innerW/chrome.VBarLabelPitch)
 	incrementTitle := "New stargazers per day"
 	dateRange := ""
-	if grouped {
+	if dense {
 		const dateFormat = "Jan 2, 2006"
 		dateRange = series[0].Date.UTC().Format(dateFormat) + " – " + series[len(series)-1].Date.UTC().Format(dateFormat)
-		series = groupClassicDays(series, int(innerW/groupedSlotWidth))
+	}
+	if capacity := int(innerW / chrome.VBarMinPitch); len(series) > capacity {
+		series = groupClassicDays(series, capacity)
 		incrementTitle = "New stargazers per period"
 	}
 
@@ -143,9 +143,9 @@ func writeClassicSection(b *strings.Builder, series []ChartPoint, top float64) f
 	for idx, point := range series {
 		date := point.Date.UTC()
 		label, caption := "", ""
-		if grouped {
-			// Date ticks mark period ends, with a full slot between labels.
-			if idx == last || (idx%2 == 0 && idx < last-1) {
+		if dense {
+			// Space four ticks across the full window, including both end bars.
+			if idx == 0 || idx == last/3 || idx == 2*last/3 || idx == last {
 				label, caption = date.Format("Jan 2"), date.Format("2006")
 			}
 		} else {
@@ -170,7 +170,7 @@ func writeClassicSection(b *strings.Builder, series []ChartPoint, top float64) f
 	b.WriteString(bars1)
 
 	bottom := barsTop + max(h0, h1)
-	if grouped {
+	if dense {
 		bottom += 16
 		b.WriteString(chrome.SVGText(colW, bottom, dateRange, chrome.SVGTextOpts{
 			Size: 10, Fill: "#666666", Anchor: "middle",

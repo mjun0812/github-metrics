@@ -3,7 +3,6 @@ package stargazers_test
 import (
 	"context"
 	"encoding/xml"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -18,7 +17,7 @@ import (
 
 func TestPartial_ClassicBarSpacing(t *testing.T) {
 	t.Parallel()
-	for _, days := range []int{14, 365} {
+	for _, days := range []int{14, 15, 28, 29, 365, 3650} {
 		t.Run(strconv.Itoa(days)+" days", func(t *testing.T) {
 			start := time.Date(2025, 6, 26, 0, 0, 0, 0, time.UTC)
 			series := make([]stargazers.ChartPoint, days)
@@ -60,9 +59,9 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 				t.Fatal(err)
 			}
 			rangeY := 0.0
-			if days == 365 {
+			if days > 14 {
 				for _, label := range section.Text {
-					if label.Text == "Jun 26, 2025 – Jun 25, 2026" {
+					if label.Text == "Jun 26, 2025 – "+series[days-1].Date.Format("Jan 2, 2006") {
 						rangeY = label.Y
 					}
 				}
@@ -75,19 +74,19 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 				if chart.Block != "chart-bars" {
 					continue
 				}
-				if days == 14 && len(chart.Bars) != days {
-					t.Errorf("column %d: got %d bars, want %d daily bars", column, len(chart.Bars), days)
+				if want := min(days, 28); len(chart.Bars) != want {
+					t.Fatalf("column %d: got %d bars, want %d bars", column, len(chart.Bars), want)
 				}
 				for idx := 1; idx < len(chart.Bars); idx++ {
 					prev, cur := chart.Bars[idx-1], chart.Bars[idx]
-					if gap := cur.X - (prev.X + prev.Width); gap < 1 {
-						t.Errorf("column %d: bar %d has a %.1f px gap from its neighbor, want at least 1 px", column, idx, gap)
+					if gap := cur.X - (prev.X + prev.Width); gap < 2 || (days >= 28 && (cur.Width != 6 || gap != 2)) {
+						t.Errorf("column %d: bar %d has a %.1f px gap from its neighbor, want at least 2 px and 6 px bars at full density", column, idx, gap)
 						break
 					}
 				}
 				rightEdge := make(map[float64]float64)
 				overlap := false
-				var firstDateX, firstValueX float64
+				var firstValueX float64
 				var dates, values []string
 				for _, label := range chart.Labels {
 					if label.Size < 10 {
@@ -106,8 +105,8 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 						overlap = true
 					}
 					rightEdge[label.Y] = label.X + half
-					if len(dates) == 0 {
-						firstDateX = label.X
+					if days > 14 && (label.X-half < float64(column*240) || label.X+half > float64((column+1)*240)) {
+						t.Errorf("column %d: tick %q crosses the chart boundary", column, label.Text)
 					}
 					dates = append(dates, label.Text)
 				}
@@ -117,12 +116,13 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 						t.Errorf("column %d: daily labels = %v, want %v", column, dates, want)
 					}
 				} else {
-					if len(dates) < 4 || !slices.Equal(dates[len(dates)-2:], []string{"Jun 25", "2026"}) {
+					end := series[days-1].Date
+					if len(dates) != 8 || !slices.Equal(dates[len(dates)-2:], []string{end.Format("Jan 2"), end.Format("2006")}) {
 						t.Fatalf("column %d: expected the final date on the chart, got %v", column, dates)
 					}
 					firstEnd, err := time.Parse("Jan 2 2006", dates[0]+" "+dates[1])
 					firstEndIndex := int(firstEnd.Sub(start).Hours() / 24)
-					if err != nil || firstEndIndex < 0 || firstEndIndex >= len(series) {
+					if err != nil || firstEndIndex != days/len(chart.Bars)-1 {
 						t.Fatalf("column %d: invalid first bar date %q %q", column, dates[0], dates[1])
 					}
 					count := series[firstEndIndex].Count
@@ -130,7 +130,8 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 					if column == 1 {
 						want = "+" + strconv.Itoa(count-100)
 					}
-					if len(values) == 0 || math.Abs(firstDateX-firstValueX) > 1 || values[0] != want {
+					first := chart.Bars[0]
+					if len(values) == 0 || firstValueX < first.X || firstValueX > first.X+first.Width || values[0] != want {
 						t.Errorf("column %d: first bar ending %s should show %s, chart values = %v", column, firstEnd.Format(time.DateOnly), want, values)
 					}
 				}

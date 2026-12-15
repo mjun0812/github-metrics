@@ -583,12 +583,12 @@ func SVGSubHeader(centerX, top, maxWidth float64, label string) (string, float64
 }
 
 const (
-	// `.chart-bars` bar geometry: 7px-wide rounded bars whose height maps
-	// a 0..1 share onto svgBarMaxHeight (upstream `.bar { width: 7px;
-	// border-radius: 5px }` with the height set inline). The tiny value
-	// label above each bar is 6px (`.value { font-size: 6px }`); the
-	// x-axis label below is 10px grey (`.entry { font-size: 10px; color:
-	// #666666 }`).
+	// VBarLabelPitch leaves room for a two-digit day tick with fallback fonts.
+	VBarLabelPitch = 16.0
+	// VBarMinPitch allows a 6px bar and a 2px gap.
+	VBarMinPitch = 6.0 + svgBarGap
+	svgBarGap    = 2.0
+
 	svgBarWidth     = 7.0
 	svgBarMaxHeight = 50.0
 	svgBarRadius    = 3.0
@@ -626,13 +626,21 @@ func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 	if len(bars) == 0 {
 		return "", 0
 	}
+	span := width / float64(len(bars))
+	dense := span < VBarLabelPitch
+	barWidth := min(svgBarWidth, max(1, math.Floor(span)-svgBarGap))
 	valueRoom := svgBarValueFont + svgBarValueGap
+	if dense {
+		// Rotated values extend upwards by their text width.
+		for _, bar := range bars {
+			valueRoom = max(valueRoom, math.Ceil(fontmetrics.Width(bar.Value, svgBarValueFont)*svgBarTextSafety)+svgBarValueGap)
+		}
+	}
 	barsTop := top + svgBarTopGap
 	baseline := barsTop + valueRoom + svgBarMaxHeight
 	labelBaseline := baseline + svgBarLabelGap + svgBarLabelFont
 	captionBaseline := labelBaseline + svgBarLabelFont
 
-	span := width / float64(len(bars))
 	hasCaption := false
 
 	var b strings.Builder
@@ -644,15 +652,24 @@ func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 			barH = 0
 		}
 		barTop := baseline - barH
-		if bar.Value != "" {
+		if dense && bar.Value != "" {
+			baselineX, baselineY := pos(center+svgBarValueFont/3), pos(barTop-svgBarValueGap)
+			fmt.Fprintf(&b, `<text x="%s" y="%s" transform="rotate(-90 %s %s)" font-size="%d" fill="%s">%s</text>`,
+				baselineX, baselineY, baselineX, baselineY, int(svgBarValueFont), svgBarLabelFill, escapeXML(bar.Value))
+		} else if bar.Value != "" {
 			b.WriteString(SVGText(barTextCenter(center, bar.Value, svgBarValueFont), barTop-svgBarValueGap, bar.Value, SVGTextOpts{
 				Size: svgBarValueFont, Fill: svgBarLabelFill, Anchor: "middle",
 			}))
 		}
 		fmt.Fprintf(&b,
 			`<rect x="%s" y="%s" width="%d" height="%s" rx="%d" ry="%d" fill=%q/>`,
-			pos(center-svgBarWidth/2), pos(barTop), int(svgBarWidth), pos(barH),
+			pos(center-barWidth/2), pos(barTop), int(barWidth), pos(barH),
 			int(svgBarRadius), int(svgBarRadius), CalendarLevelColor(bar.Level))
+		if dense && bar.Label != "" {
+			// Keep both lines of each tick together inside its own column.
+			half := max(fontmetrics.Width(bar.Label, svgBarLabelFont), fontmetrics.Width(bar.Caption, svgBarLabelFont)) * svgBarTextSafety / 2
+			center = min(max(center, x+half), x+width-half)
+		}
 		b.WriteString(SVGText(barTextCenter(center, bar.Label, svgBarLabelFont), labelBaseline, bar.Label, SVGTextOpts{
 			Size: svgBarLabelFont, Fill: svgBarLabelFill, Anchor: "middle",
 		}))
