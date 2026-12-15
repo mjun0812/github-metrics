@@ -100,7 +100,7 @@ HTTP サーバ / OAuth / Insights HTML / rate limiter / control endpoint など�
 | community プラグイン / テンプレートの動的取得 (WASM プラグイン: [§2.4](#24-wasm-プラグイン)) | 安全性 / メンテナンスコスト                                                     |
 | SVGO 相当の SVG 最適化                                                                       | CSS purge + XML 整形で十分                                                      |
 
-採用する出力形式は **SVG / PNG / JPEG / JSON / Markdown** のみ (Markdown: [§2.3](#23-markdown-出力))。詳細は [`rendering.md`](rendering.ja.md) を参照。
+採用する出力形式は **SVG / PNG / JPEG / JSON / YAML / Markdown** のみ (YAML は JSON データダンプを YAML で書き直したもの。Markdown: [§2.3](#23-markdown-出力))。詳細は [`rendering.md`](rendering.ja.md) を参照。
 
 ## 4. compliance ゲート
 

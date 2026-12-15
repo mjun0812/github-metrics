@@ -121,7 +121,7 @@ inputs:
       起動時にGitHub APIの利用枠の残量を確認します。
   config_output:
     description: |
-      出力形式を選びます。`classic`ではSVG、PNG、JPEG、JSON、Markdownを使えます。
+      出力形式を選びます。`classic`ではSVG、PNG、JPEG、JSON、YAML、Markdownを使えます。
   retries:
     description: |
       レンダリング失敗時の再試行回数です。

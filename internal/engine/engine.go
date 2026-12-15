@@ -36,7 +36,7 @@ type Request struct {
 	// Pass "noop" (or any registered no-op template) to wire the
 	// pipeline without actually rendering anything (M1 default).
 	Template string
-	// Format is "svg" / "png" / "jpeg" / "json" / "markdown"; the
+	// Format is "svg" / "png" / "jpeg" / "json" / "yaml" / "markdown"; the
 	// active Template validates it via Check.
 	Format string
 	// MarkdownTemplate is the text of the markdown template file the
@@ -75,6 +75,7 @@ type Result struct {
 	// values for the corresponding MIME (see [Result.MIME]):
 	//
 	//   application/json   when Request.Format == "json"
+	//   application/yaml   when Request.Format == "yaml"
 	//   image/svg+xml      when Request.Format == "svg"  (Template.Run
 	//                                                     output after
 	//                                                     the decoration
@@ -308,10 +309,14 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 	// data, so a rate limit they hit leaves nothing a plugin needs out.
 	// They are skipped when a plugin error under die already ends the
 	// request.
-	// The JSON output always writes the repository totals, so they are
-	// refined; an error fetching them is reported again when the output
-	// reads them.
+	// The JSON and YAML outputs always write the repository totals, so
+	// they are refined; an error fetching them is reported again when
+	// the output reads them. YAML carries the JSON document, so it runs
+	// the fixups of the json format.
 	format := outputFormat(req, tmpl)
+	if format == "yaml" {
+		format = "json"
+	}
 	if format == "json" {
 		provider.RefineRepositorySummary(ctx)
 	}

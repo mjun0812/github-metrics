@@ -42,19 +42,19 @@ Other major core inputs (`assets/plugins/core/metadata.yml`): `token` (GitHub PA
 
 Flags accepted by `internal/action/cli.go` (`ParseFlags`):
 
-| Flag                            | Corresponding input      | Notes                                         |
-| ------------------------------- | ------------------------ | --------------------------------------------- |
-| `--user <login>`                | `user`                   |                                               |
-| `--template <name>`             | `template`               | Default `classic`                             |
-| `--repo <name>`                 | `repo`                   | Required with `--template=repository`         |
-| `--plugin key=value`            | Any input                | Repeatable. Strongest override                |
-| `--output svg\|png\|jpeg\|json` | `config_output`          | Default `svg`                                 |
-| `--filename <path>`             | `filename`               | `-` for stdout. Implies `--combined` when set |
-| `--output-dir <dir>`            | `output_dir`             | Per-plugin SVG output (default mode)          |
-| `--combined`                    | `combined`               | Single-SVG mode                               |
-| `--config <path>.yaml`          | ([§4](#4---config-yaml)) |                                               |
-| `--dryrun`                      | `dryrun`                 | Skips file, commit and PR; `-` still prints   |
-| `--no-env`                      | —                        | Ignores the env layer                         |
+| Flag                                            | Corresponding input      | Notes                                                                                       |
+| ----------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `--user <login>`                                | `user`                   |                                                                                             |
+| `--template <name>`                             | `template`               | Default `classic`                                                                           |
+| `--repo <name>`                                 | `repo`                   | Required with `--template=repository`                                                       |
+| `--plugin key=value`                            | Any input                | Repeatable. Strongest override                                                              |
+| `--output svg\|png\|jpeg\|json\|yaml\|markdown` | `config_output`          | Default `svg`                                                                               |
+| `--filename <path>`                             | `filename`               | `-` for stdout. Implies `--combined` when set, except a path other than `-` with `markdown` |
+| `--output-dir <dir>`                            | `output_dir`             | Per-plugin SVG output (default mode)                                                        |
+| `--combined`                                    | `combined`               | Single-SVG mode                                                                             |
+| `--config <path>.yaml`                          | ([§4](#4---config-yaml)) |                                                                                             |
+| `--dryrun`                                      | `dryrun`                 | Skips file, commit and PR; `-` still prints                                                 |
+| `--no-env`                                      | —                        | Ignores the env layer                                                                       |
 
 Only flags the user explicitly passed (`fs.Visit`) override env values. For example, with `INPUT_TOKEN=secret metrics-cli --dryrun`, `INPUT_TOKEN` is left untouched.
 

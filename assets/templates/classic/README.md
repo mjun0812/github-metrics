@@ -13,7 +13,7 @@ This is also the default template.</p>
     <td><code>👤 Users</code> <code>👥 Organizations</code></td>
   </tr>
   <tr>
-    <td><code>*️⃣ SVG</code> <code>*️⃣ PNG</code> <code>*️⃣ JPEG</code> <code>#️⃣ JSON</code></td>
+    <td><code>*️⃣ SVG</code> <code>*️⃣ PNG</code> <code>*️⃣ JPEG</code> <code>#️⃣ JSON</code> <code>#️⃣ YAML</code></td>
   </tr>
   <tr>
     <td colspan="2" align="center">

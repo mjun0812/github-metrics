@@ -11,3 +11,4 @@ formats:
   - png
   - jpeg
   - json
+  - yaml

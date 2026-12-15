@@ -33,6 +33,7 @@ func outputFormat(req Request, tmpl templates.Template) string {
 //   - empty Format: defaults to Template.Metadata().Formats[0] when a
 //     template is registered; "json" otherwise.
 //   - "json": [Marshal](data) → application/json.
+//   - "yaml": the json document re-encoded as YAML → application/yaml.
 //   - "svg": tmpl.Run + decoration stages, returned verbatim (the
 //     template already wrote a Go-computed height — no rasterizer).
 //   - "png" / "jpeg": the SVG path plus a resvg rasterization. Renderer
@@ -59,7 +60,7 @@ func dispatchOutput(
 ) ([]byte, string, error) {
 	format := outputFormat(req, tmpl)
 	switch format {
-	case "json":
+	case "json", "yaml":
 		var provider plugins.Provider
 		if pcPartial != nil {
 			provider = pcPartial.Provider
@@ -67,6 +68,13 @@ func dispatchOutput(
 		body, err := marshalEnabled(ctx, data, provider, req.Inputs)
 		if err != nil {
 			return nil, "", fmt.Errorf("engine: marshal json: %w", err)
+		}
+		if format == "yaml" {
+			body, err = jsonToYAML(body)
+			if err != nil {
+				return nil, "", err
+			}
+			return body, YAMLMIME, nil
 		}
 		return append(body, '\n'), "application/json", nil
 

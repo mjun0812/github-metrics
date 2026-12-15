@@ -75,6 +75,7 @@ var AllowedFormats = map[string]struct{}{
 	"png":      {},
 	"jpeg":     {},
 	"json":     {},
+	"yaml":     {},
 	"markdown": {},
 }
 

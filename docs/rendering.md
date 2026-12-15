@@ -1,6 +1,6 @@
 # Rendering
 
-Output comes in 5 formats: **SVG / PNG / JPEG / JSON / Markdown**. Since v4.0.0 (#409), rendering is completely browser-free, with no runtime dependency on Chromium / chromedp. The SVG's height is finalized on the Go side, and only rasterization (PNG / JPEG) is delegated to the external `resvg` binary.
+Output comes in 6 formats: **SVG / PNG / JPEG / JSON / YAML / Markdown**. Since v4.0.0 (#409), rendering is completely browser-free, with no runtime dependency on Chromium / chromedp. The SVG's height is finalized on the Go side, and only rasterization (PNG / JPEG) is delegated to the external `resvg` binary.
 
 ## Table of Contents
 

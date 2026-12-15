@@ -8,8 +8,11 @@ import (
 	"context"
 	"encoding/json"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
+
+	"gopkg.in/yaml.v3"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/engine"
@@ -107,5 +110,50 @@ func TestRepoMode_NamesFromGitHub(t *testing.T) {
 	if !strings.Contains(logs.String(), "do not exactly match the repository GitHub returns") ||
 		!strings.Contains(logs.String(), "repository=OctoCat/Hello-World") {
 		t.Errorf("log has no warning for the user and repo inputs:\n%s", logs.String())
+	}
+}
+
+// TestRepoMode_YAML asserts the repository template writes the yaml
+// output, with the same data as its json output.
+func TestRepoMode_YAML(t *testing.T) {
+	t.Parallel()
+	outputs := map[string]any{}
+	for _, format := range []string{"json", "yaml"} {
+		deps, _ := newEngineDeps(t, map[string]string{
+			"User":       userOctocat,
+			"Repository": repositoryHelloWorld,
+		})
+		res, err := engine.Compute(context.Background(), engine.Request{
+			Login:    "octocat",
+			Repo:     "hello-world",
+			Account:  plugins.AccountRepository,
+			Template: "repository",
+			Format:   format,
+			Inputs:   map[string]any{"user": "octocat", "repo": "hello-world"},
+		}, deps)
+		if err != nil {
+			t.Fatalf("Compute %s: %v", format, err)
+		}
+		var decoded any
+		if format == "json" {
+			err = json.Unmarshal(res.Output, &decoded)
+		} else {
+			err = yaml.Unmarshal(res.Output, &decoded)
+		}
+		if err != nil {
+			t.Fatalf("decode %s: %v\n%s", format, err, res.Output)
+		}
+		// A round trip through JSON gives both the same number types.
+		normalized, err := json.Marshal(decoded)
+		if err != nil {
+			t.Fatalf("json.Marshal %s: %v", format, err)
+		}
+		if err = json.Unmarshal(normalized, &decoded); err != nil {
+			t.Fatalf("json.Unmarshal %s: %v", format, err)
+		}
+		outputs[format] = decoded
+	}
+	if !reflect.DeepEqual(outputs["json"], outputs["yaml"]) {
+		t.Errorf("yaml output differs from json output:\njson: %v\nyaml: %v", outputs["json"], outputs["yaml"])
 	}
 }

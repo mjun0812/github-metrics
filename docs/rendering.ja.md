@@ -1,6 +1,6 @@
 # レンダリング
 
-出力は **SVG / PNG / JPEG / JSON / Markdown** の 5 形式。v4.0.0 (#409) 以降、レンダリングは完全に browser-free で、Chromium / chromedp への実行時依存を持たない。SVG は Go 側で高さまで確定し、ラスタライズ (PNG / JPEG) だけを外部 `resvg` バイナリに委譲する。
+出力は **SVG / PNG / JPEG / JSON / YAML / Markdown** の 6 形式。v4.0.0 (#409) 以降、レンダリングは完全に browser-free で、Chromium / chromedp への実行時依存を持たない。SVG は Go 側で高さまで確定し、ラスタライズ (PNG / JPEG) だけを外部 `resvg` バイナリに委譲する。
 
 ## 目次
 
