@@ -80,9 +80,10 @@ type Provider interface {
 	AllRepositories(ctx context.Context) ([]Repository, error)
 	RepositorySummary(ctx context.Context) (*ComputedRepositories, error)
 	// RefineRepositorySummary queues, once, the deferred fixups that
-	// make the watcher and stargazer totals of RepositorySummary exact.
-	// Call it only for an output that shows those totals, as the fixups
-	// can cost many requests.
+	// make the watcher and stargazer totals of RepositorySummary exact
+	// and list its distinct watchers and stargazers. Call it only for an
+	// output that shows those totals, as the fixups can cost many
+	// requests.
 	RefineRepositorySummary(ctx context.Context)
 	CommitCalendar(ctx context.Context) (*ContributionCalendar, error)
 	// CachedCommitCalendar returns the CommitCalendar payload when a

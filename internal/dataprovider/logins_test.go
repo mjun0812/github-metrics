@@ -133,10 +133,11 @@ func newLoginsProvider(t *testing.T, transport http.RoundTripper, logger *slog.L
 }
 
 // TestProvider_UniqueLogins lists the watchers and stargazers of every
-// repository in deferred fixups: until they run every list with anyone
-// in it is incomplete; then a person watching two repositories counts
-// once, the user is left out, a list whose page fails is incomplete,
-// and the private repository is keyed by its label, also in the log.
+// repository in deferred fixups RefineRepositorySummary queues: until
+// they run the lists are nil; then a person watching two repositories
+// counts once, the user is left out, a list whose page fails is
+// incomplete, and the private repository is keyed by its label, also in
+// the log.
 func TestProvider_UniqueLogins(t *testing.T) {
 	t.Parallel()
 	transport := &loginsTransport{pages: map[string]string{
@@ -157,6 +158,7 @@ func TestProvider_UniqueLogins(t *testing.T) {
 	if summary.Watchers != 5 || summary.Stargazers != 3 {
 		t.Errorf("Watchers/Stargazers = %d/%d, want the per-repository sums 5/3", summary.Watchers, summary.Stargazers)
 	}
+	prov.RefineRepositorySummary(context.Background())
 	if summary.UniqueWatchers != nil || len(transport.requests) != 0 {
 		t.Fatalf("before RunDeferred: UniqueWatchers = %+v, requests %v; want nil, none", summary.UniqueWatchers, transport.requests)
 	}
@@ -221,6 +223,7 @@ func TestProvider_UniqueLoginsShortList(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RepositorySummary: %v", err)
 	}
+	prov.RefineRepositorySummary(context.Background())
 	prov.RunDeferred(context.Background(), "json")
 	want := &plugins.RepositoryLogins{
 		Complete: map[string][]string{"octocat/beta": {}},
@@ -238,8 +241,8 @@ func TestProvider_UniqueLoginsShortList(t *testing.T) {
 }
 
 // TestProvider_UniqueLoginsByAccount lists the logins for an
-// organization's card in every output, and for a user's only in the
-// JSON output.
+// organization's card in every output that refines the summary, and
+// for a user's only in the JSON output.
 func TestProvider_UniqueLoginsByAccount(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -263,6 +266,7 @@ func TestProvider_UniqueLoginsByAccount(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: RepositorySummary: %v", tc.name, err)
 		}
+		prov.RefineRepositorySummary(context.Background())
 		prov.RunDeferred(context.Background(), tc.format)
 		if listed := summary.UniqueWatchers != nil && summary.UniqueStargazers != nil; listed != tc.listed {
 			t.Errorf("%s: listed = %t, want %t (requests %v)", tc.name, listed, tc.listed, transport.requests)
@@ -274,6 +278,34 @@ func TestProvider_UniqueLoginsByAccount(t *testing.T) {
 		// login stays in the lists.
 		if count, _ := summary.UniqueWatchers.Unique(); tc.org && count != 4 {
 			t.Errorf("%s: distinct watchers = %d, want 4", tc.name, count)
+		}
+	}
+}
+
+// TestProvider_UniqueLoginsNeedRefine lists no logins, and requests
+// none, when no output asked for the summary to be refined, for an
+// organization as for a user.
+func TestProvider_UniqueLoginsNeedRefine(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		org  bool
+	}{
+		{"user", false},
+		{"organization", true},
+	} {
+		transport := &loginsTransport{org: tc.org, pages: map[string]string{}}
+		prov := newLoginsProvider(t, transport, nil, dataprovider.Options{})
+		summary, err := prov.RepositorySummary(context.Background())
+		if err != nil {
+			t.Fatalf("%s: RepositorySummary: %v", tc.name, err)
+		}
+		prov.RunDeferred(context.Background(), "json")
+		if summary.UniqueWatchers != nil || summary.UniqueStargazers != nil {
+			t.Errorf("%s: UniqueWatchers/UniqueStargazers = %+v/%+v, want nil", tc.name, summary.UniqueWatchers, summary.UniqueStargazers)
+		}
+		if len(transport.requests) != 0 {
+			t.Errorf("%s: requests = %v, want none", tc.name, transport.requests)
 		}
 	}
 }
