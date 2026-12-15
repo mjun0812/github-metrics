@@ -44,10 +44,10 @@
           </text>
           <rect x="211" y="36" width="35" height="16" rx="8" ry="8" fill="#EB355E" fill-opacity="0.15" stroke="#EB355E"/>
           <text x="228" y="47" font-size="10" fill="#EB355E" text-anchor="middle">
-            1406
+            2031
           </text>
           <text x="52" y="62" font-size="12" fill="#666666">
-            Opened 1406 pull requests
+            Opened 2031 pull requests
           </text>
         </g>
         <g class="achievement s" data-rank="S" data-icon="code-square">
@@ -68,10 +68,10 @@
           </text>
           <rect x="193" y="88" width="23" height="16" rx="8" ry="8" fill="#EB355E" fill-opacity="0.15" stroke="#EB355E"/>
           <text x="204" y="99" font-size="10" fill="#EB355E" text-anchor="middle">
-            33
+            28
           </text>
           <text x="52" y="114" font-size="12" fill="#666666">
-            Has used 33 programming languages across owned repositories
+            Has used 28 programming languages across owned repositories
           </text>
         </g>
         <g class="achievement a" data-rank="A" data-icon="repo">
@@ -99,10 +99,10 @@
           </text>
           <rect x="201" y="140" width="23" height="16" rx="8" ry="8" fill="#E7BD69" fill-opacity="0.15" stroke="#D79533"/>
           <text x="212" y="151" font-size="10" fill="#D79533" text-anchor="middle">
-            63
+            57
           </text>
           <text x="52" y="166" font-size="12" fill="#666666">
-            Published 63 public repositories
+            Published 57 public repositories
           </text>
         </g>
         <g class="achievement a" data-rank="A" data-icon="repo-forked">
@@ -130,10 +130,10 @@
           </text>
           <rect x="175" y="192" width="23" height="16" rx="8" ry="8" fill="#E7BD69" fill-opacity="0.15" stroke="#D79533"/>
           <text x="186" y="203" font-size="10" fill="#D79533" text-anchor="middle">
-            12
+            13
           </text>
           <text x="52" y="218" font-size="12" fill="#666666">
-            Forked 12 public repositories
+            Forked 13 public repositories
           </text>
         </g>
         <g class="achievement a" data-rank="A" data-icon="calendar">
@@ -185,10 +185,10 @@
           </text>
           <rect x="191" y="296" width="29" height="16" rx="8" ry="8" fill="#9E91FF" fill-opacity="0.15" stroke="#9D8FFF"/>
           <text x="205" y="307" font-size="10" fill="#9D8FFF" text-anchor="middle">
-            315
+            363
           </text>
           <text x="52" y="322" font-size="12" fill="#666666">
-            Performed 315 deployments across owned repositories
+            Performed 363 deployments across owned repositories
           </text>
         </g>
         <g class="achievement b" data-rank="B" data-icon="tools">
@@ -214,10 +214,10 @@
           </text>
           <rect x="202" y="348" width="35" height="16" rx="8" ry="8" fill="#9E91FF" fill-opacity="0.15" stroke="#9D8FFF"/>
           <text x="220" y="359" font-size="10" fill="#9D8FFF" text-anchor="middle">
-            1762
+            1807
           </text>
           <text x="52" y="374" font-size="12" fill="#666666">
-            Most popular repository has 1762 stars
+            Most popular repository has 1807 stars
           </text>
         </g>
         <g class="achievement b" data-rank="B" data-icon="eye">
@@ -247,10 +247,10 @@
           </text>
           <rect x="190" y="400" width="29" height="16" rx="8" ry="8" fill="#9E91FF" fill-opacity="0.15" stroke="#9D8FFF"/>
           <text x="204" y="411" font-size="10" fill="#9D8FFF" text-anchor="middle">
-            218
+            423
           </text>
           <text x="52" y="426" font-size="12" fill="#666666">
-            Reviewed 218 pull requests
+            Reviewed 423 pull requests
           </text>
         </g>
         <g class="achievement b" data-rank="B" data-icon="star">
@@ -271,10 +271,10 @@
           </text>
           <rect x="195" y="452" width="29" height="16" rx="8" ry="8" fill="#9E91FF" fill-opacity="0.15" stroke="#9D8FFF"/>
           <text x="210" y="463" font-size="10" fill="#9D8FFF" text-anchor="middle">
-            353
+            374
           </text>
           <text x="52" y="478" font-size="12" fill="#666666">
-            Starred 353 repositories
+            Starred 374 repositories
           </text>
         </g>
         <g class="achievement c" data-rank="C" data-icon="person-add">
@@ -294,10 +294,10 @@
           </text>
           <rect x="151" y="504" width="23" height="16" rx="8" ry="8" fill="#58A6FF" fill-opacity="0.15" stroke="#58A6FF"/>
           <text x="162" y="515" font-size="10" fill="#58A6FF" text-anchor="middle">
-            29
+            30
           </text>
           <text x="52" y="530" font-size="12" fill="#666666">
-            Following 29 users
+            Following 30 users
           </text>
         </g>
         <g class="achievement c" data-rank="C" data-icon="people">
@@ -337,10 +337,10 @@
           </text>
           <rect x="159" y="556" width="23" height="16" rx="8" ry="8" fill="#58A6FF" fill-opacity="0.15" stroke="#58A6FF"/>
           <text x="171" y="567" font-size="10" fill="#58A6FF" text-anchor="middle">
-            81
+            80
           </text>
           <text x="52" y="582" font-size="12" fill="#666666">
-            Followed by 81 users
+            Followed by 80 users
           </text>
         </g>
         <g class="achievement c" data-rank="C" data-icon="repo-forked">
@@ -374,10 +374,10 @@
           </text>
           <rect x="145" y="608" width="23" height="16" rx="8" ry="8" fill="#58A6FF" fill-opacity="0.15" stroke="#58A6FF"/>
           <text x="156" y="619" font-size="10" fill="#58A6FF" text-anchor="middle">
-            82
+            87
           </text>
           <text x="52" y="634" font-size="12" fill="#666666">
-            Most forked repository has 82 forks
+            Most forked repository has 87 forks
           </text>
         </g>
         <g class="achievement c" data-rank="C" data-icon="organization">

@@ -17,154 +17,146 @@
         <text x="37" y="22" font-size="16" fill="#0366d6">
           Recently starred repositories
         </text>
-        <g class="repository" data-stars="478" data-forks="17">
+        <g class="repository" data-stars="5331" data-forks="163">
           <g transform="translate(13,36)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M2 2.5A2.5 2.5 0 014.5 0h8.75a.75.75 0 01.75.75v12.5a.75.75 0 01-.75.75h-2.5a.75.75 0 110-1.5h1.75v-2h-8a1 1 0 00-.714 1.7.75.75 0 01-1.072 1.05A2.495 2.495 0 012 11.5v-9zm10.5-1V9h-8c-.356 0-.694.074-1 .208V2.5a1 1 0 011-1h8zM5 12.25v3.25a.25.25 0 00.4.2l1.45-1.087a.25.25 0 01.3 0L8.6 15.7a.25.25 0 00.4-.2v-3.25a.25.25 0 00-.25-.25h-3.5a.25.25 0 00-.25.25z"/>
             </svg>
           </g>
           <text x="477" y="47" font-size="10" fill="#666666" text-anchor="end">
-            starred 7 days ago
+            starred 11 days ago
           </text>
           <text x="37" y="48" font-size="14" fill="#58a6ff">
-            jdx/mr-boxington
+            MeanderingProgrammer/render-markdown.nvim
+          </text>
+          <text x="38" y="67" font-size="13" fill="#666666">
+            Improve viewing Markdown in Neovim
           </text>
           <g class="language">
-            <g transform="translate(38,55)" fill="#959da5">
+            <g transform="translate(38,73)" fill="#959da5">
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path fill="#dea584" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+                <path fill="#000080" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
               </svg>
             </g>
-            <text x="58" y="67" font-size="13" fill="#666666">
-              Rust
+            <text x="58" y="85" font-size="13" fill="#666666">
+              Lua
             </text>
           </g>
-          <g transform="translate(101,55)" fill="#959da5">
+          <g transform="translate(96,73)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M8.75.75a.75.75 0 00-1.5 0V2h-.984c-.305 0-.604.08-.869.23l-1.288.737A.25.25 0 013.984 3H1.75a.75.75 0 000 1.5h.428L.066 9.192a.75.75 0 00.154.838l.53-.53-.53.53v.001l.002.002.002.002.006.006.016.015.045.04a3.514 3.514 0 00.686.45A4.492 4.492 0 003 11c.88 0 1.556-.22 2.023-.454a3.515 3.515 0 00.686-.45l.045-.04.016-.015.006-.006.002-.002.001-.002L5.25 9.5l.53.53a.75.75 0 00.154-.838L3.822 4.5h.162c.305 0 .604-.08.869-.23l1.289-.737a.25.25 0 01.124-.033h.984V13h-2.5a.75.75 0 000 1.5h6.5a.75.75 0 000-1.5h-2.5V3.5h.984a.25.25 0 01.124.033l1.29.736c.264.152.563.231.868.231h.162l-2.112 4.692a.75.75 0 00.154.838l.53-.53-.53.53v.001l.002.002.002.002.006.006.016.015.045.04a3.517 3.517 0 00.686.45A4.492 4.492 0 0013 11c.88 0 1.556-.22 2.023-.454a3.512 3.512 0 00.686-.45l.045-.04.01-.01.006-.005.006-.006.002-.002.001-.002-.529-.531.53.53a.75.75 0 00.154-.838L13.823 4.5h.427a.75.75 0 000-1.5h-2.234a.25.25 0 01-.124-.033l-1.29-.736A1.75 1.75 0 009.735 2H8.75V.75zM1.695 9.227c.285.135.718.273 1.305.273s1.02-.138 1.305-.273L3 6.327l-1.305 2.9zm10 0c.285.135.718.273 1.305.273s1.02-.138 1.305-.273L13 6.327l-1.305 2.9z"/>
             </svg>
           </g>
-          <text x="121" y="67" font-size="13" fill="#666666">
+          <text x="116" y="85" font-size="13" fill="#666666">
             MIT
           </text>
-          <g transform="translate(159,55)" fill="#959da5">
+          <g transform="translate(154,73)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25zm0 2.445L6.615 5.5a.75.75 0 01-.564.41l-3.097.45 2.24 2.184a.75.75 0 01.216.664l-.528 3.084 2.769-1.456a.75.75 0 01.698 0l2.77 1.456-.53-3.084a.75.75 0 01.216-.664l2.24-2.183-3.096-.45a.75.75 0 01-.564-.41L8 2.694v.001z"/>
             </svg>
           </g>
-          <text x="179" y="67" font-size="13" fill="#666666">
-            478
+          <text x="174" y="85" font-size="13" fill="#666666">
+            5.3k
           </text>
-          <g transform="translate(217,55)" fill="#959da5">
+          <g transform="translate(215,73)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M5 3.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm0 2.122a2.25 2.25 0 10-1.5 0v.878A2.25 2.25 0 005.75 8.5h1.5v2.128a2.251 2.251 0 101.5 0V8.5h1.5a2.25 2.25 0 002.25-2.25v-.878a2.25 2.25 0 10-1.5 0v.878a.75.75 0 01-.75.75h-4.5A.75.75 0 015 6.25v-.878zm3.75 7.378a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm3-8.75a.75.75 0 100-1.5.75.75 0 000 1.5z"/>
             </svg>
           </g>
-          <text x="237" y="67" font-size="13" fill="#666666">
-            17
+          <text x="235" y="85" font-size="13" fill="#666666">
+            163
           </text>
-          <g transform="translate(267,55)" fill="#959da5">
+          <g transform="translate(272,73)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path d="M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
               <path fill-rule="evenodd" d="M8 0a8 8 0 100 16A8 8 0 008 0zM1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0z"/>
             </svg>
           </g>
-          <text x="287" y="67" font-size="13" fill="#666666">
-            10
+          <text x="292" y="85" font-size="13" fill="#666666">
+            554
           </text>
-          <g transform="translate(318,55)" fill="#959da5">
+          <g transform="translate(330,73)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M7.177 3.073L9.573.677A.25.25 0 0110 .854v4.792a.25.25 0 01-.427.177L7.177 3.427a.25.25 0 010-.354zM3.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122v5.256a2.251 2.251 0 11-1.5 0V5.372A2.25 2.25 0 011.5 3.25zM11 2.5h-1V4h1a1 1 0 011 1v5.628a2.251 2.251 0 101.5 0V5A2.5 2.5 0 0011 2.5zm1 10.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0zM3.75 12a.75.75 0 100 1.5.75.75 0 000-1.5z"/>
             </svg>
           </g>
-          <text x="338" y="67" font-size="13" fill="#666666">
-            598
+          <text x="350" y="85" font-size="13" fill="#666666">
+            94
           </text>
         </g>
-        <g class="repository" data-stars="157667" data-forks="8469">
-          <g transform="translate(13,86)" fill="#959da5">
+        <g class="repository" data-stars="25276" data-forks="2933">
+          <g transform="translate(13,104)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M2 2.5A2.5 2.5 0 014.5 0h8.75a.75.75 0 01.75.75v12.5a.75.75 0 01-.75.75h-2.5a.75.75 0 110-1.5h1.75v-2h-8a1 1 0 00-.714 1.7.75.75 0 01-1.072 1.05A2.495 2.495 0 012 11.5v-9zm10.5-1V9h-8c-.356 0-.694.074-1 .208V2.5a1 1 0 011-1h8zM5 12.25v3.25a.25.25 0 00.4.2l1.45-1.087a.25.25 0 01.3 0L8.6 15.7a.25.25 0 00.4-.2v-3.25a.25.25 0 00-.25-.25h-3.5a.25.25 0 00-.25.25z"/>
             </svg>
           </g>
-          <text x="477" y="97" font-size="10" fill="#666666" text-anchor="end">
-            starred 9 days ago
+          <text x="477" y="115" font-size="10" fill="#666666" text-anchor="end">
+            starred 17 days ago
           </text>
-          <text x="37" y="98" font-size="14" fill="#58a6ff">
-            DietrichGebert/ponytail
-          </text>
-          <text x="38" y="117" font-size="13" fill="#666666">
-            Makes your AI agent think like the laziest senior dev in the room. The best
+          <text x="37" y="116" font-size="14" fill="#58a6ff">
+            cursor/plugins
           </text>
           <text x="38" y="135" font-size="13" fill="#666666">
-            code is the code you never wrote.
+            Cursor plugin specification and official plugins
           </text>
           <g class="language">
             <g transform="translate(38,140)" fill="#959da5">
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path fill="#f1e05a" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+                <path fill="#3178c6" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
               </svg>
             </g>
             <text x="58" y="152" font-size="13" fill="#666666">
-              JavaScript
+              TypeScript
             </text>
           </g>
-          <g transform="translate(135,140)" fill="#959da5">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill-rule="evenodd" d="M8.75.75a.75.75 0 00-1.5 0V2h-.984c-.305 0-.604.08-.869.23l-1.288.737A.25.25 0 013.984 3H1.75a.75.75 0 000 1.5h.428L.066 9.192a.75.75 0 00.154.838l.53-.53-.53.53v.001l.002.002.002.002.006.006.016.015.045.04a3.514 3.514 0 00.686.45A4.492 4.492 0 003 11c.88 0 1.556-.22 2.023-.454a3.515 3.515 0 00.686-.45l.045-.04.016-.015.006-.006.002-.002.001-.002L5.25 9.5l.53.53a.75.75 0 00.154-.838L3.822 4.5h.162c.305 0 .604-.08.869-.23l1.289-.737a.25.25 0 01.124-.033h.984V13h-2.5a.75.75 0 000 1.5h6.5a.75.75 0 000-1.5h-2.5V3.5h.984a.25.25 0 01.124.033l1.29.736c.264.152.563.231.868.231h.162l-2.112 4.692a.75.75 0 00.154.838l.53-.53-.53.53v.001l.002.002.002.002.006.006.016.015.045.04a3.517 3.517 0 00.686.45A4.492 4.492 0 0013 11c.88 0 1.556-.22 2.023-.454a3.512 3.512 0 00.686-.45l.045-.04.01-.01.006-.005.006-.006.002-.002.001-.002-.529-.531.53.53a.75.75 0 00.154-.838L13.823 4.5h.427a.75.75 0 000-1.5h-2.234a.25.25 0 01-.124-.033l-1.29-.736A1.75 1.75 0 009.735 2H8.75V.75zM1.695 9.227c.285.135.718.273 1.305.273s1.02-.138 1.305-.273L3 6.327l-1.305 2.9zm10 0c.285.135.718.273 1.305.273s1.02-.138 1.305-.273L13 6.327l-1.305 2.9z"/>
-            </svg>
-          </g>
-          <text x="155" y="152" font-size="13" fill="#666666">
-            MIT
-          </text>
-          <g transform="translate(193,140)" fill="#959da5">
+          <g transform="translate(136,140)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25zm0 2.445L6.615 5.5a.75.75 0 01-.564.41l-3.097.45 2.24 2.184a.75.75 0 01.216.664l-.528 3.084 2.769-1.456a.75.75 0 01.698 0l2.77 1.456-.53-3.084a.75.75 0 01.216-.664l2.24-2.183-3.096-.45a.75.75 0 01-.564-.41L8 2.694v.001z"/>
             </svg>
           </g>
-          <text x="213" y="152" font-size="13" fill="#666666">
-            157.7k
+          <text x="156" y="152" font-size="13" fill="#666666">
+            25.3k
           </text>
-          <g transform="translate(268,140)" fill="#959da5">
+          <g transform="translate(204,140)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M5 3.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm0 2.122a2.25 2.25 0 10-1.5 0v.878A2.25 2.25 0 005.75 8.5h1.5v2.128a2.251 2.251 0 101.5 0V8.5h1.5a2.25 2.25 0 002.25-2.25v-.878a2.25 2.25 0 10-1.5 0v.878a.75.75 0 01-.75.75h-4.5A.75.75 0 015 6.25v-.878zm3.75 7.378a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm3-8.75a.75.75 0 100-1.5.75.75 0 000 1.5z"/>
             </svg>
           </g>
-          <text x="288" y="152" font-size="13" fill="#666666">
-            8.5k
+          <text x="224" y="152" font-size="13" fill="#666666">
+            2.9k
           </text>
-          <g transform="translate(329,140)" fill="#959da5">
+          <g transform="translate(265,140)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path d="M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
               <path fill-rule="evenodd" d="M8 0a8 8 0 100 16A8 8 0 008 0zM1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0z"/>
             </svg>
           </g>
-          <text x="349" y="152" font-size="13" fill="#666666">
-            353
+          <text x="285" y="152" font-size="13" fill="#666666">
+            196
           </text>
-          <g transform="translate(386,140)" fill="#959da5">
+          <g transform="translate(322,140)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M7.177 3.073L9.573.677A.25.25 0 0110 .854v4.792a.25.25 0 01-.427.177L7.177 3.427a.25.25 0 010-.354zM3.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122v5.256a2.251 2.251 0 11-1.5 0V5.372A2.25 2.25 0 011.5 3.25zM11 2.5h-1V4h1a1 1 0 011 1v5.628a2.251 2.251 0 101.5 0V5A2.5 2.5 0 0011 2.5zm1 10.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0zM3.75 12a.75.75 0 100 1.5.75.75 0 000-1.5z"/>
             </svg>
           </g>
-          <text x="406" y="152" font-size="13" fill="#666666">
-            698
+          <text x="342" y="152" font-size="13" fill="#666666">
+            1.3k
           </text>
         </g>
-        <g class="repository" data-stars="7261" data-forks="430">
+        <g class="repository" data-stars="119" data-forks="5">
           <g transform="translate(13,171)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M2 2.5A2.5 2.5 0 014.5 0h8.75a.75.75 0 01.75.75v12.5a.75.75 0 01-.75.75h-2.5a.75.75 0 110-1.5h1.75v-2h-8a1 1 0 00-.714 1.7.75.75 0 01-1.072 1.05A2.495 2.495 0 012 11.5v-9zm10.5-1V9h-8c-.356 0-.694.074-1 .208V2.5a1 1 0 011-1h8zM5 12.25v3.25a.25.25 0 00.4.2l1.45-1.087a.25.25 0 01.3 0L8.6 15.7a.25.25 0 00.4-.2v-3.25a.25.25 0 00-.25-.25h-3.5a.25.25 0 00-.25.25z"/>
             </svg>
           </g>
           <text x="477" y="182" font-size="10" fill="#666666" text-anchor="end">
-            starred Sep 05 2026
+            starred 17 days ago
           </text>
           <text x="37" y="184" font-size="14" fill="#58a6ff">
-            jupytext/jupytext
+            tsukushi-gate/Griffith
           </text>
           <text x="38" y="202" font-size="13" fill="#666666">
-            Jupyter Notebooks as Markdown Documents, Julia, Python or R scripts
+            Griffith
           </text>
           <g class="language">
             <g transform="translate(38,208)" fill="#959da5">
@@ -182,107 +174,107 @@
             </svg>
           </g>
           <text x="134" y="220" font-size="13" fill="#666666">
-            MIT
+            Apache-2.0
           </text>
-          <g transform="translate(173,208)" fill="#959da5">
+          <g transform="translate(217,208)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25zm0 2.445L6.615 5.5a.75.75 0 01-.564.41l-3.097.45 2.24 2.184a.75.75 0 01.216.664l-.528 3.084 2.769-1.456a.75.75 0 01.698 0l2.77 1.456-.53-3.084a.75.75 0 01.216-.664l2.24-2.183-3.096-.45a.75.75 0 01-.564-.41L8 2.694v.001z"/>
             </svg>
           </g>
-          <text x="193" y="220" font-size="13" fill="#666666">
-            7.3k
+          <text x="237" y="220" font-size="13" fill="#666666">
+            119
           </text>
-          <g transform="translate(233,208)" fill="#959da5">
+          <g transform="translate(275,208)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M5 3.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm0 2.122a2.25 2.25 0 10-1.5 0v.878A2.25 2.25 0 005.75 8.5h1.5v2.128a2.251 2.251 0 101.5 0V8.5h1.5a2.25 2.25 0 002.25-2.25v-.878a2.25 2.25 0 10-1.5 0v.878a.75.75 0 01-.75.75h-4.5A.75.75 0 015 6.25v-.878zm3.75 7.378a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm3-8.75a.75.75 0 100-1.5.75.75 0 000 1.5z"/>
             </svg>
           </g>
-          <text x="253" y="220" font-size="13" fill="#666666">
-            430
+          <text x="295" y="220" font-size="13" fill="#666666">
+            5
           </text>
-          <g transform="translate(291,208)" fill="#959da5">
+          <g transform="translate(318,208)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path d="M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
               <path fill-rule="evenodd" d="M8 0a8 8 0 100 16A8 8 0 008 0zM1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0z"/>
             </svg>
           </g>
-          <text x="311" y="220" font-size="13" fill="#666666">
-            793
+          <text x="338" y="220" font-size="13" fill="#666666">
+            2
           </text>
-          <g transform="translate(349,208)" fill="#959da5">
+          <g transform="translate(361,208)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M7.177 3.073L9.573.677A.25.25 0 0110 .854v4.792a.25.25 0 01-.427.177L7.177 3.427a.25.25 0 010-.354zM3.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122v5.256a2.251 2.251 0 11-1.5 0V5.372A2.25 2.25 0 011.5 3.25zM11 2.5h-1V4h1a1 1 0 011 1v5.628a2.251 2.251 0 101.5 0V5A2.5 2.5 0 0011 2.5zm1 10.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0zM3.75 12a.75.75 0 100 1.5.75.75 0 000-1.5z"/>
             </svg>
           </g>
-          <text x="369" y="220" font-size="13" fill="#666666">
-            863
+          <text x="381" y="220" font-size="13" fill="#666666">
+            16
           </text>
         </g>
-        <g class="repository" data-stars="3978" data-forks="384">
+        <g class="repository" data-stars="5193" data-forks="367">
           <g transform="translate(13,239)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M2 2.5A2.5 2.5 0 014.5 0h8.75a.75.75 0 01.75.75v12.5a.75.75 0 01-.75.75h-2.5a.75.75 0 110-1.5h1.75v-2h-8a1 1 0 00-.714 1.7.75.75 0 01-1.072 1.05A2.495 2.495 0 012 11.5v-9zm10.5-1V9h-8c-.356 0-.694.074-1 .208V2.5a1 1 0 011-1h8zM5 12.25v3.25a.25.25 0 00.4.2l1.45-1.087a.25.25 0 01.3 0L8.6 15.7a.25.25 0 00.4-.2v-3.25a.25.25 0 00-.25-.25h-3.5a.25.25 0 00-.25.25z"/>
             </svg>
           </g>
           <text x="477" y="250" font-size="10" fill="#666666" text-anchor="end">
-            starred Sep 05 2026
+            starred 17 days ago
           </text>
           <text x="37" y="251" font-size="14" fill="#58a6ff">
-            microsoft/apm
+            google-gemini/gemini-api-cli
           </text>
           <text x="38" y="270" font-size="13" fill="#666666">
-            Agent Package Manager
+            An (experimental) CLI for the Gemini API
           </text>
           <g class="language">
             <g transform="translate(38,275)" fill="#959da5">
               <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-                <path fill="#3572A5" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+                <path fill="#00ADD8" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
               </svg>
             </g>
             <text x="58" y="287" font-size="13" fill="#666666">
-              Python
+              Go
             </text>
           </g>
-          <g transform="translate(114,275)" fill="#959da5">
+          <g transform="translate(91,275)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M8.75.75a.75.75 0 00-1.5 0V2h-.984c-.305 0-.604.08-.869.23l-1.288.737A.25.25 0 013.984 3H1.75a.75.75 0 000 1.5h.428L.066 9.192a.75.75 0 00.154.838l.53-.53-.53.53v.001l.002.002.002.002.006.006.016.015.045.04a3.514 3.514 0 00.686.45A4.492 4.492 0 003 11c.88 0 1.556-.22 2.023-.454a3.515 3.515 0 00.686-.45l.045-.04.016-.015.006-.006.002-.002.001-.002L5.25 9.5l.53.53a.75.75 0 00.154-.838L3.822 4.5h.162c.305 0 .604-.08.869-.23l1.289-.737a.25.25 0 01.124-.033h.984V13h-2.5a.75.75 0 000 1.5h6.5a.75.75 0 000-1.5h-2.5V3.5h.984a.25.25 0 01.124.033l1.29.736c.264.152.563.231.868.231h.162l-2.112 4.692a.75.75 0 00.154.838l.53-.53-.53.53v.001l.002.002.002.002.006.006.016.015.045.04a3.517 3.517 0 00.686.45A4.492 4.492 0 0013 11c.88 0 1.556-.22 2.023-.454a3.512 3.512 0 00.686-.45l.045-.04.01-.01.006-.005.006-.006.002-.002.001-.002-.529-.531.53.53a.75.75 0 00.154-.838L13.823 4.5h.427a.75.75 0 000-1.5h-2.234a.25.25 0 01-.124-.033l-1.29-.736A1.75 1.75 0 009.735 2H8.75V.75zM1.695 9.227c.285.135.718.273 1.305.273s1.02-.138 1.305-.273L3 6.327l-1.305 2.9zm10 0c.285.135.718.273 1.305.273s1.02-.138 1.305-.273L13 6.327l-1.305 2.9z"/>
             </svg>
           </g>
-          <text x="134" y="287" font-size="13" fill="#666666">
-            MIT
+          <text x="111" y="287" font-size="13" fill="#666666">
+            Apache-2.0
           </text>
-          <g transform="translate(173,275)" fill="#959da5">
+          <g transform="translate(194,275)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M8 .25a.75.75 0 01.673.418l1.882 3.815 4.21.612a.75.75 0 01.416 1.279l-3.046 2.97.719 4.192a.75.75 0 01-1.088.791L8 12.347l-3.766 1.98a.75.75 0 01-1.088-.79l.72-4.194L.818 6.374a.75.75 0 01.416-1.28l4.21-.611L7.327.668A.75.75 0 018 .25zm0 2.445L6.615 5.5a.75.75 0 01-.564.41l-3.097.45 2.24 2.184a.75.75 0 01.216.664l-.528 3.084 2.769-1.456a.75.75 0 01.698 0l2.77 1.456-.53-3.084a.75.75 0 01.216-.664l2.24-2.183-3.096-.45a.75.75 0 01-.564-.41L8 2.694v.001z"/>
             </svg>
           </g>
-          <text x="193" y="287" font-size="13" fill="#666666">
-            4k
+          <text x="214" y="287" font-size="13" fill="#666666">
+            5.2k
           </text>
-          <g transform="translate(223,275)" fill="#959da5">
+          <g transform="translate(254,275)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M5 3.25a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm0 2.122a2.25 2.25 0 10-1.5 0v.878A2.25 2.25 0 005.75 8.5h1.5v2.128a2.251 2.251 0 101.5 0V8.5h1.5a2.25 2.25 0 002.25-2.25v-.878a2.25 2.25 0 10-1.5 0v.878a.75.75 0 01-.75.75h-4.5A.75.75 0 015 6.25v-.878zm3.75 7.378a.75.75 0 11-1.5 0 .75.75 0 011.5 0zm3-8.75a.75.75 0 100-1.5.75.75 0 000 1.5z"/>
             </svg>
           </g>
-          <text x="243" y="287" font-size="13" fill="#666666">
-            384
+          <text x="274" y="287" font-size="13" fill="#666666">
+            367
           </text>
-          <g transform="translate(280,275)" fill="#959da5">
+          <g transform="translate(312,275)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path d="M8 9.5a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
               <path fill-rule="evenodd" d="M8 0a8 8 0 100 16A8 8 0 008 0zM1.5 8a6.5 6.5 0 1113 0 6.5 6.5 0 01-13 0z"/>
             </svg>
           </g>
-          <text x="300" y="287" font-size="13" fill="#666666">
-            1.4k
+          <text x="332" y="287" font-size="13" fill="#666666">
+            19
           </text>
-          <g transform="translate(341,275)" fill="#959da5">
+          <g transform="translate(363,275)" fill="#959da5">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill-rule="evenodd" d="M7.177 3.073L9.573.677A.25.25 0 0110 .854v4.792a.25.25 0 01-.427.177L7.177 3.427a.25.25 0 010-.354zM3.75 2.5a.75.75 0 100 1.5.75.75 0 000-1.5zm-2.25.75a2.25 2.25 0 113 2.122v5.256a2.251 2.251 0 11-1.5 0V5.372A2.25 2.25 0 011.5 3.25zM11 2.5h-1V4h1a1 1 0 011 1v5.628a2.251 2.251 0 101.5 0V5A2.5 2.5 0 0011 2.5zm1 10.25a.75.75 0 111.5 0 .75.75 0 01-1.5 0zM3.75 12a.75.75 0 100 1.5.75.75 0 000-1.5z"/>
             </svg>
           </g>
-          <text x="361" y="287" font-size="13" fill="#666666">
-            1.7k
+          <text x="383" y="287" font-size="13" fill="#666666">
+            276
           </text>
         </g>
       </svg>

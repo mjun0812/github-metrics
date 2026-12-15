@@ -47,7 +47,7 @@
           </g>
           <rect x="54" y="101" width="35" height="16" rx="8" ry="8" fill="#EB355E" fill-opacity="0.15" stroke="#EB355E"/>
           <text x="72" y="112" font-size="10" fill="#EB355E" text-anchor="middle">
-            1406
+            2032
           </text>
         </g>
         <g class="achievement s" data-rank="S" data-icon="code-square">
@@ -71,7 +71,7 @@
           </g>
           <rect x="134" y="101" width="23" height="16" rx="8" ry="8" fill="#EB355E" fill-opacity="0.15" stroke="#EB355E"/>
           <text x="145" y="112" font-size="10" fill="#EB355E" text-anchor="middle">
-            33
+            28
           </text>
         </g>
         <g class="achievement a" data-rank="A" data-icon="repo">
@@ -102,7 +102,7 @@
           </g>
           <rect x="214" y="101" width="23" height="16" rx="8" ry="8" fill="#E7BD69" fill-opacity="0.15" stroke="#D79533"/>
           <text x="225" y="112" font-size="10" fill="#D79533" text-anchor="middle">
-            63
+            57
           </text>
         </g>
         <g class="achievement a" data-rank="A" data-icon="repo-forked">
@@ -133,7 +133,7 @@
           </g>
           <rect x="294" y="101" width="23" height="16" rx="8" ry="8" fill="#E7BD69" fill-opacity="0.15" stroke="#D79533"/>
           <text x="305" y="112" font-size="10" fill="#D79533" text-anchor="middle">
-            12
+            13
           </text>
         </g>
         <g class="achievement a" data-rank="A" data-icon="calendar">
@@ -188,7 +188,7 @@
           </g>
           <rect x="450" y="101" width="29" height="16" rx="8" ry="8" fill="#9E91FF" fill-opacity="0.15" stroke="#9D8FFF"/>
           <text x="464" y="112" font-size="10" fill="#9D8FFF" text-anchor="middle">
-            315
+            363
           </text>
         </g>
         <g class="achievement b" data-rank="B" data-icon="tools">
@@ -217,7 +217,7 @@
           </g>
           <rect x="54" y="186" width="35" height="16" rx="8" ry="8" fill="#9E91FF" fill-opacity="0.15" stroke="#9D8FFF"/>
           <text x="72" y="197" font-size="10" fill="#9D8FFF" text-anchor="middle">
-            1762
+            1807
           </text>
         </g>
         <g class="achievement b" data-rank="B" data-icon="eye">
@@ -250,7 +250,7 @@
           </g>
           <rect x="134" y="186" width="29" height="16" rx="8" ry="8" fill="#9E91FF" fill-opacity="0.15" stroke="#9D8FFF"/>
           <text x="149" y="197" font-size="10" fill="#9D8FFF" text-anchor="middle">
-            219
+            423
           </text>
         </g>
         <g class="achievement b" data-rank="B" data-icon="star">
@@ -274,7 +274,7 @@
           </g>
           <rect x="214" y="186" width="29" height="16" rx="8" ry="8" fill="#9E91FF" fill-opacity="0.15" stroke="#9D8FFF"/>
           <text x="229" y="197" font-size="10" fill="#9D8FFF" text-anchor="middle">
-            353
+            374
           </text>
         </g>
         <g class="achievement c" data-rank="C" data-icon="person-add">
@@ -294,7 +294,7 @@
           </g>
           <rect x="294" y="186" width="23" height="16" rx="8" ry="8" fill="#58A6FF" fill-opacity="0.15" stroke="#58A6FF"/>
           <text x="305" y="197" font-size="10" fill="#58A6FF" text-anchor="middle">
-            29
+            30
           </text>
         </g>
         <g class="achievement c" data-rank="C" data-icon="people">
@@ -334,7 +334,7 @@
           </g>
           <rect x="374" y="186" width="23" height="16" rx="8" ry="8" fill="#58A6FF" fill-opacity="0.15" stroke="#58A6FF"/>
           <text x="385" y="197" font-size="10" fill="#58A6FF" text-anchor="middle">
-            81
+            80
           </text>
         </g>
         <g class="achievement c" data-rank="C" data-icon="repo-forked">
@@ -368,7 +368,7 @@
           </g>
           <rect x="454" y="186" width="23" height="16" rx="8" ry="8" fill="#58A6FF" fill-opacity="0.15" stroke="#58A6FF"/>
           <text x="465" y="197" font-size="10" fill="#58A6FF" text-anchor="middle">
-            82
+            87
           </text>
         </g>
         <g class="achievement c" data-rank="C" data-icon="organization">
