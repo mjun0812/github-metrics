@@ -37,6 +37,15 @@ import (
 // InputKey is the input that lists the WASM plugin modules to load.
 const InputKey = "plugins_wasm"
 
+// NetworkInputKey is the input that allows the modules' requests to the
+// hosts their manifests declare. Without it every request is refused.
+const NetworkInputKey = "plugins_wasm_network"
+
+// PrivateInputKey is the input that gives the modules that declare no
+// hosts the data of private repositories. Without it every module gets
+// the public-only envelope and only its own inputs.
+const PrivateInputKey = "plugins_wasm_private"
+
 // Exports a module provides. ExportRenderMarkdown is optional; the
 // others are required.
 const (
@@ -160,6 +169,14 @@ type Manifest struct {
 	// Hosts are the hostnames the module's build may send HTTPS GET
 	// requests to. Enabling the plugin grants access to exactly these.
 	Hosts []string `json:"hosts"`
+}
+
+// PublicOnly reports whether the module gets no private repository
+// data: the public-only envelope and only its own inputs. A module that
+// declares hosts always does, as it could send the data to them; one
+// that declares none does unless allowPrivate is set.
+func (m *Module) PublicOnly(allowPrivate bool) bool {
+	return len(m.manifest.Hosts) > 0 || !allowPrivate
 }
 
 // Manifest returns a copy of what the module's manifest declared.

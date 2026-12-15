@@ -64,6 +64,8 @@
 | <a id="users_ignored"></a>`users_ignored` | 各プラグインで共通して除外するユーザーを指定します。 | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
 | <a id="use_prebuilt_image"></a>`use_prebuilt_image` | ビルド済みのDockerイメージを使います。(**未実装**) | `yes` | no | boolean |
 | <a id="plugins_wasm"></a>`plugins_wasm` | WASMプラグインのモジュールのパスを、作業ディレクトリからの相対パスでカンマ区切りで指定します。 | `` | no | array |
+| <a id="plugins_wasm_network"></a>`plugins_wasm_network` | 有効にすると、各モジュールはマニフェストで宣言したホストにだけ HTTPS GET リクエストを送れます。モックデータの実行では、有効でもすべてのリクエストが拒否されます。無効のとき、ホストを宣言したモジュールは実行されますが、リクエストはすべて拒否され、警告が記録されます。ワークフローでのみ設定でき、`config` 入力のファイルでは設定できません。 | `no` | no | boolean |
+| <a id="plugins_wasm_private"></a>`plugins_wasm_private` | 有効にすると、ホストを宣言していないモジュールに完全なエンベロープ (プライベートリポジトリ・非公開イベント・組み込みプラグインの結果・エラー) と、組み込みプラグインが宣言する入力 (トークンと `plugins_wasm` を除く) を渡します。無効のとき、すべてのモジュールはプライベートリポジトリの名前・非公開イベント・組み込みプラグインの結果・エラーを含まないエンベロープと、自身の `plugin_<slug>*` 入力だけを受け取ります。ホストを宣言したモジュールは、送信できてしまうため、常にプライベートなデータを受け取りません。ワークフローでのみ設定でき、`config` 入力のファイルでは設定できません。 | `no` | no | boolean |
 | <a id="plugins_errors_fatal"></a>`plugins_errors_fatal` | プラグインでエラーが発生した場合に、実行全体を失敗として扱います。 | `no` | no | boolean |
 | <a id="debug"></a>`debug` | デバッグモードを有効にします。 | `no` | no | boolean |
 | <a id="verify"></a>`verify` | SVGの妥当性を検証します。(**未実装**) | `no` | no | boolean |

@@ -1,6 +1,6 @@
 # WASM plugins
 
-A WASM plugin is a WebAssembly module that adds a section to the card without being built into github-metrics. It receives the same data the JSON output writes, picks what it needs, and renders its section as SVG and, optionally, as markdown. Modules run under [wazero](https://wazero.io/) with WASI preview 1 in a sandbox with no filesystem, environment or arguments. A module reaches the network only if its manifest declares hosts, and then only those hosts, over HTTPS, while it builds its result ([§6](#6-network-access)).
+A WASM plugin is a WebAssembly module that adds a section to the card without being built into github-metrics. It receives the data the JSON output writes, by default without private repository data ([§4](#4-the-envelope)), picks what it needs, and renders its section as SVG and, optionally, as markdown. Modules run under [wazero](https://wazero.io/) with WASI preview 1 in a sandbox with no filesystem, environment or arguments. A module reaches the network only if its manifest declares hosts and the workflow sets `plugins_wasm_network`, and then only those hosts, over HTTPS, while it builds its result ([§6](#6-network-access)).
 
 > [!WARNING]
 > WASM plugins are experimental. The interface, the envelope, the host functions and the limits may change, break or be removed in any release, without notice or a deprecation period.
@@ -29,7 +29,9 @@ A WASM plugin is a WebAssembly module that adds a section to the card without be
 - [`plugins_wasm`](plugins/core.md#plugins_wasm) lists module paths, comma-separated, relative to the working directory (the workspace in an Action run, so check the repository out first). Only the workflow, or a `metrics-cli --plugin plugins_wasm=...` flag, can set it: the file the [`config`](plugins/core.md#config) input names cannot, so a file in the checkout cannot choose which modules run.
 - An entry may pin the module's SHA-256 digest, as `path/to/plugin.wasm#sha256=<64 lowercase hex digits>`. A file with any other digest is refused, and the plugin fails as a plugin error. Pinning keeps a changed `.wasm` file, such as one replaced in a pull request, from running until the workflow is updated too.
 - A module's file name without `.wasm` is its **slug**. A slug is lowercase letters `a-z` only, and cannot be the slug of a built-in plugin or of another listed module.
-- `plugin_<slug>: yes` enables the plugin, and with it access to the hosts its manifest declares. Its other inputs are `plugin_<slug>_*`, which the module reads itself. They are not declared in `action.yml`, so the Actions runner warns about them; the warning is harmless.
+- [`plugins_wasm_network: yes`](plugins/core.md#plugins_wasm_network) lets the modules reach the hosts their manifests declare. It is off by default: a module that declares hosts then runs with every request refused, and the run's log warns. As with `plugins_wasm`, only the workflow can set it.
+- [`plugins_wasm_private: yes`](plugins/core.md#plugins_wasm_private) gives the modules that declare no hosts private repository data: the full envelope and the declared inputs ([§4](#4-the-envelope)). It is off by default, so every module gets the public-only envelope and only its own inputs. A module that declares hosts never gets private data. Only the workflow can set it.
+- `plugin_<slug>: yes` enables the plugin. Its other inputs are `plugin_<slug>_*`, which the module reads itself. They are not declared in `action.yml`, so the Actions runner warns about them; the warning is harmless.
 
 `metrics-cli --wasm-info <path>` prints what a module declares, its hosts among them, and its SHA-256 digest for a pin, without running its build:
 
@@ -49,12 +51,12 @@ The repository has these WASM plugins as demonstrators of the interface. They ar
 <!-- AUTOGEN_END: wasm-plugins -->
 
 - [`introduction`](../wasm/plugins/introduction/main.go) is a port of upstream's introduction plugin. `plugin_introduction_title` (default `yes`) shows the section title.
-- [`depsdev`](../wasm/plugins/depsdev/main.go) looks up the account's most starred public repositories, or the repository of a repository card, on [deps.dev](https://deps.dev). It shows each repository's OpenSSF Scorecard and the packages published from it, with their latest version and how many packages depend on them. `plugin_depsdev_repositories` (default `10`, at most `30`) is how many repositories it looks up, `plugin_depsdev_packages` (default `3`, at most `10`) how many packages it shows per repository, and `plugin_depsdev_forks` (default `no`) includes forks. It needs the repository list, so enable a built-in plugin that fetches it, such as `repositories` or `languages`. When deps.dev answers 429, it shows what it found so far with a note.
+- [`depsdev`](../wasm/plugins/depsdev/main.go) looks up the account's most starred public repositories, or the repository of a repository card, on [deps.dev](https://deps.dev). It shows each repository's OpenSSF Scorecard and the packages published from it, with their latest version and how many packages depend on them. `plugin_depsdev_repositories` (default `10`, at most `30`) is how many repositories it looks up, `plugin_depsdev_packages` (default `3`, at most `10`) how many packages it shows per repository, and `plugin_depsdev_forks` (default `no`) includes forks. It needs `plugins_wasm_network: yes`, and the repository list, so enable a built-in plugin that fetches it, such as `repositories` or `languages`. When deps.dev answers 429, it shows what it found so far with a note.
 
 ## 2. How a run uses it
 
 1. The built-in plugins run.
-2. The envelope is built from their results ([§4](#4-the-envelope)), once in full and once without private data for the modules that declare hosts ([§6](#6-network-access)).
+2. The envelope is built from their results ([§4](#4-the-envelope)), once in full and once public-only, without private data, for the modules that get no private data ([§4](#4-the-envelope)).
 3. Each enabled module's `build` runs, in `plugins_wasm` order, and its result is stored under its slug. A WASM plugin does not see another WASM plugin's result.
 4. Output:
    - **JSON**: `plugins.<slug>` is the value `build` returned.
@@ -89,7 +91,7 @@ The host calls `manifest` when it loads the module, before anything else and wit
 Any output of the other calls may be `{"error": "..."}` instead. `inputs` holds, as given (a number may arrive as a string, and a boolean as `"yes"`):
 
 - the plugin's own inputs: `plugin_<slug>` and every `plugin_<slug>_*` input, including one that holds a token for the plugin's own service. Name a token input `plugin_<slug>_token` (or any name ending in `_token`): the `config` input's file cannot set such an input, so it cannot replace the workflow's secret;
-- every input a built-in `metadata.yml` declares, such as `user` or `config_timezone`, except tokens and `plugins_wasm`.
+- for a module that gets private data ([§4](#4-the-envelope)), every input a built-in `metadata.yml` declares, such as `user` or `config_timezone`, except tokens and `plugins_wasm`. Any other module gets only its own inputs, as declared inputs such as `repo` or `repositories_skipped` can name private repositories.
 
 A module never sees the GitHub tokens, the module list, or another WASM plugin's inputs: two plugins that each take an API token see only their own. As slugs are letters only, `plugin_<slug>_*` cannot match another plugin's inputs.
 
@@ -119,9 +121,9 @@ The envelope is the [JSON output](rendering.md#6-json-output) for the run's inpu
 | `repositories` | The account's repositories, as the built-in plugins see them; private repositories are hidden as `repositories_private` says |
 | `events`       | The public events the built-in plugins fetched, in feed order                                                                |
 
-`repositories` is present unless fetching the repository list failed; the envelope's repository totals already page the list, so it costs no extra request. `events` is present only when an events-driven plugin such as `activity` ran: the envelope does not fetch data for a WASM plugin, so enable the built-in plugins whose data it needs. `plugins` holds the results of the enabled built-in plugins.
+`repositories` is present unless fetching the repository list failed; the envelope's repository totals already page the list, so it costs no extra request. `events` is present only when an events-driven plugin such as `activity` ran: the envelope does not fetch data for a WASM plugin, so enable the built-in plugins whose data it needs. `plugins` holds the results of the enabled built-in plugins, in the full envelope.
 
-A module that declares hosts gets a narrower envelope ([§6](#6-network-access)): `repositories` without private repositories, `events` with public events only, no `repo` when the repository card's repository is private, and an empty `plugins`, as built-in results can name private repositories. The totals in `user` and `computed` are not narrowed: like the card's own totals, they count every repository the token can read, private ones included.
+A module gets private data, the full envelope, only when the workflow sets `plugins_wasm_private: yes` and the module declares no hosts. Any other module, including every module that declares hosts ([§6](#6-network-access)), gets the public-only envelope: `repositories` without private repositories, `events` with public events only, no `repo` when the repository card's repository is private, and an empty `plugins` and `errors`, as built-in results and errors can name private repositories. The totals in `user` and `computed` are not narrowed: like the card's own totals, they count every repository the token can read, private ones included.
 
 ## 5. Writing a plugin in Go
 
@@ -171,16 +173,16 @@ Plugin code outside the module (tests run with `go test`) gets an approximate `T
 
 ## 6. Network access
 
-A module whose manifest declares hosts may send HTTPS GET requests to them from `build`. Enabling the plugin with `plugin_<slug>: yes` grants that access; the run's log names the hosts at info level, and `--wasm-info` and the table in [§1](#1-using-a-wasm-plugin) show them beforehand.
+A module whose manifest declares hosts may send HTTPS GET requests to them from `build`. Enabling the plugin with `plugin_<slug>: yes` while the workflow sets `plugins_wasm_network: yes` grants that access. The run's log names the hosts at info level, or warns when the run refuses their requests, and `--wasm-info` and the table in [§1](#1-using-a-wasm-plugin) show them beforehand.
 
 - A request goes only to `https://` on port 443 of a declared host, with no credentials in the URL. A redirect is followed only to a declared host.
 - Requests carry no token or cookie and the `User-Agent` `github-metrics`, which names neither the account nor the workflow.
 - `render_svg`, `render_markdown` and `manifest` have no network access, so rendering never depends on a request.
-- A module that declares hosts gets an envelope that names no private repository and holds no non-public event or built-in plugin result ([§4](#4-the-envelope)). Its account totals still count private repositories, as the card's totals do. Its own inputs, such as its API token, are still its to send, to its declared hosts.
+- A module that declares hosts gets an envelope that names no private repository and holds no non-public event or built-in plugin result ([§4](#4-the-envelope)), and only its own inputs ([§3](#3-module-interface)). Its account totals still count private repositories, as the card's totals do. Its own inputs, such as its API token, are still its to send, to its declared hosts.
 - The run's log shows a request's scheme, host and path, never its query, which may hold the plugin's API key.
 - Each response is cached for the rest of the run by URL and `Accept` header, so modules asking for the same URL cost one request.
 - The host does not retry. A 429 or 5xx reaches the module as a status, and handling it is the module's job.
-- Under `use_mocked_data`, every request is refused.
+- Without `plugins_wasm_network: yes`, or under `use_mocked_data`, every request is refused with an `error` that says why.
 
 `build` calls `http_get` with a JSON request `{"url": "https://...", "accept": "application/json"}` (`accept` defaults to `application/json`). It returns a handle in the high 32 bits and a response length in the low 32 bits. `http_read` copies that response, `{"status": 200, "body": "<base64>", "error": "..."}`, into the `len` bytes at `ptr` and returns the bytes copied, or `-1`. `body` is base64 encoded, so a body that is not UTF-8 arrives unchanged. A request refused, or failed before a response arrived, has `error` set and no status; one whose body could not be read or was over the size limit has both `error` and the response's status. A handle can be read once, and only during the call that made it. Once a build has made 200 calls, refused ones included, `http_get` returns 0. Past 16 MiB of unread responses, it answers with an error until some are read.
 

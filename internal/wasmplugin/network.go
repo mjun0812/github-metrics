@@ -93,8 +93,9 @@ type NetworkOptions struct {
 	// Transport sends the requests; nil uses http.DefaultTransport.
 	// Tests set it to answer from a local server.
 	Transport http.RoundTripper
-	// Disabled refuses every request, as in a run on mocked data.
-	Disabled bool
+	// Disabled, when set, refuses every request and says why: the
+	// run did not allow network access, or runs on mocked data.
+	Disabled string
 }
 
 // Network sends the HTTPS requests of the WASM plugins of one run and
@@ -102,12 +103,21 @@ type NetworkOptions struct {
 // for the same URL cost one request.
 type Network struct {
 	client   *http.Client
-	disabled bool
+	disabled string
 	logger   *slog.Logger
 
 	mu         sync.Mutex
 	cache      map[string]httpResponse
 	cacheBytes int
+}
+
+// Disabled returns why every request is refused, or "" when requests
+// are allowed.
+func (network *Network) Disabled() string {
+	if network == nil {
+		return "no network"
+	}
+	return network.disabled
 }
 
 // NewNetwork returns the Network of one run.
@@ -205,8 +215,8 @@ func (session *callSession) get(ctx context.Context, raw []byte) httpResponse {
 	if session.network == nil {
 		return httpResponse{Error: "network access is only available during build"}
 	}
-	if session.network.disabled {
-		return httpResponse{Error: "network access is disabled in this run"}
+	if session.network.disabled != "" {
+		return httpResponse{Error: "network access is disabled: " + session.network.disabled}
 	}
 	var req httpRequest
 	if err := json.Unmarshal(raw, &req); err != nil {

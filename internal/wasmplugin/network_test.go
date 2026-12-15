@@ -63,7 +63,7 @@ func startProbeServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
 func fetchProbe(t *testing.T, module *wasmplugin.Module, network *wasmplugin.Network, target string) map[string]any {
 	t.Helper()
 	inputs := map[string]any{"plugin_probe": "yes", "plugin_probe_mode": "fetch", "plugin_probe_url": target}
-	res, err := module.Build(context.Background(), []byte(`{}`), inputs, network)
+	res, err := module.Build(context.Background(), []byte(`{}`), inputs, network, false)
 	if err != nil {
 		t.Fatalf("Build(%s): %v", target, err)
 	}
@@ -134,14 +134,14 @@ func TestNetwork_RefusedOutsideBuild(t *testing.T) {
 	if got := fetchProbe(t, module, nil, "https://probe.example.test/x"); !strings.Contains(got["error"].(string), "only available during build") {
 		t.Errorf("nil network: %v", got)
 	}
-	disabled := wasmplugin.NewNetwork(nil, wasmplugin.NetworkOptions{Transport: redirectTransport{server: server}, Disabled: true})
+	disabled := wasmplugin.NewNetwork(nil, wasmplugin.NetworkOptions{Transport: redirectTransport{server: server}, Disabled: "test"})
 	if got := fetchProbe(t, module, disabled, "https://probe.example.test/x"); !strings.Contains(got["error"].(string), "disabled") {
 		t.Errorf("disabled network: %v", got)
 	}
 
 	network := wasmplugin.NewNetwork(nil, wasmplugin.NetworkOptions{Transport: redirectTransport{server: server}})
 	inputs := map[string]any{"plugin_probe": "yes", "plugin_probe_mode": "fetch", "plugin_probe_url": "https://probe.example.test/x"}
-	res, err := module.Build(context.Background(), []byte(`{}`), inputs, network)
+	res, err := module.Build(context.Background(), []byte(`{}`), inputs, network, false)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}
@@ -160,7 +160,7 @@ func TestNetwork_CallLimit(t *testing.T) {
 	module := loadProbe(t)
 	network := wasmplugin.NewNetwork(nil, wasmplugin.NetworkOptions{})
 	inputs := map[string]any{"plugin_probe": "yes", "plugin_probe_mode": "flood"}
-	res, err := module.Build(context.Background(), []byte(`{}`), inputs, network)
+	res, err := module.Build(context.Background(), []byte(`{}`), inputs, network, false)
 	if err != nil {
 		t.Fatalf("Build: %v", err)
 	}

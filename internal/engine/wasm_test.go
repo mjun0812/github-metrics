@@ -3,6 +3,7 @@ package engine_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -116,25 +117,40 @@ func TestPluginEnvelope_AddsBioRepositoriesAndEvents(t *testing.T) {
 	}
 }
 
-func TestPluginEnvelope_PublicOnlyOmitsPrivateRepo(t *testing.T) {
+func TestPluginEnvelope_PublicOnlyOmitsPrivateCard(t *testing.T) {
 	t.Parallel()
 	mock := dataprovidertest.NewCountingMock()
+	// A repository card's list holds its repository without visibility.
+	mock.RepositoriesFn = func(context.Context) ([]plugins.Repository, error) {
+		return []plugins.Repository{{NameWithOwner: "octocat/card"}}, nil
+	}
 	for _, private := range []bool{false, true} {
 		data := plugins.NewData()
 		data.SetRepo(&plugins.Repo{Owner: "octocat", Name: "card", IsPrivate: private})
+		data.AppendError(errors.New("contributors: /stats/contributors unavailable for octocat/card"))
 		for _, publicOnly := range []bool{false, true} {
 			raw, err := engine.PluginEnvelope(context.Background(), data, mock, map[string]any{}, publicOnly)
 			if err != nil {
 				t.Fatalf("PluginEnvelope: %v", err)
 			}
 			var doc struct {
-				Repo map[string]any `json:"repo"`
+				Repo         map[string]any      `json:"repo"`
+				Repositories []map[string]any    `json:"repositories"`
+				Errors       []map[string]string `json:"errors"`
 			}
 			if err := json.Unmarshal(raw, &doc); err != nil {
 				t.Fatalf("decode: %v", err)
 			}
 			if want := !private || !publicOnly; (doc.Repo != nil) != want {
 				t.Errorf("private %v, publicOnly %v: repo = %v, want present %v", private, publicOnly, doc.Repo, want)
+			}
+			if want := !private || !publicOnly; (len(doc.Repositories) == 1) != want {
+				t.Errorf("private %v, publicOnly %v: repositories = %v, want the card's present %v",
+					private, publicOnly, doc.Repositories, want)
+			}
+			// Errors can name the repository, so a public-only envelope has none.
+			if want := map[bool]int{false: 1, true: 0}[publicOnly]; len(doc.Errors) != want {
+				t.Errorf("private %v, publicOnly %v: errors = %v, want %d", private, publicOnly, doc.Errors, want)
 			}
 		}
 	}

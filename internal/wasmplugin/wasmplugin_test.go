@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -79,7 +80,7 @@ func buildProbe(t *testing.T, module *wasmplugin.Module, mode string) (*wasmplug
 		"config_timezone":    "Asia/Tokyo",
 		"user":               "octocat",
 	}
-	return module.Build(context.Background(), []byte(`{"user":{"login":"octocat"}}`), inputs, nil)
+	return module.Build(context.Background(), []byte(`{"user":{"login":"octocat"}}`), inputs, nil, false)
 }
 
 func TestLoad_Pin(t *testing.T) {
@@ -201,11 +202,11 @@ func TestModule_BuildAndRender(t *testing.T) {
 	if width, _ := published["width"].(float64); width <= 0 {
 		t.Errorf("text_width host function returned %v, want a positive width", published["width"])
 	}
-	// The guest saw its own inputs, including its token, and the
-	// declared non-token inputs; never the GitHub tokens, the module
-	// list or another WASM plugin's inputs.
+	// The probe declares hosts, so the guest saw only its own inputs,
+	// including its token: never the declared inputs, the GitHub
+	// tokens, the module list or another WASM plugin's inputs.
 	seen, _ := published["inputs"].([]any)
-	want := []any{"config_timezone", "plugin_probe", "plugin_probe_mode", "plugin_probe_token", "user"}
+	want := []any{"plugin_probe", "plugin_probe_mode", "plugin_probe_token"}
 	if len(seen) != len(want) {
 		t.Fatalf("guest saw inputs %v, want %v", seen, want)
 	}
@@ -269,29 +270,34 @@ func TestModule_Failures(t *testing.T) {
 	}
 }
 
+// pluginInputsFixture holds the inputs of a run with two WASM plugins.
+var pluginInputsFixture = map[string]any{
+	"plugin_intro":                     "yes",
+	"plugin_intro_title":               "no",
+	"plugin_intro_token":               "mine",
+	"plugin_introx":                    "yes",
+	"plugin_introx_token":              "theirs",
+	"plugin_other_intro":               "yes",
+	"plugin_stars":                     "yes",
+	"plugin_stargazers_worldmap_token": "declared token",
+	"token":                            "ghp_x",
+	"committer_token":                  "ghp_x",
+	"plugins_wasm":                     "intro.wasm, introx.wasm",
+	"user":                             "octocat",
+	"not_declared":                     "x",
+	"repo":                             "octocat/secret",
+}
+
 func TestPluginInputs(t *testing.T) {
 	t.Parallel()
-	got := wasmplugin.PluginInputs(map[string]any{
-		"plugin_intro":                     "yes",
-		"plugin_intro_title":               "no",
-		"plugin_intro_token":               "mine",
-		"plugin_introx":                    "yes",
-		"plugin_introx_token":              "theirs",
-		"plugin_other_intro":               "yes",
-		"plugin_stars":                     "yes",
-		"plugin_stargazers_worldmap_token": "declared token",
-		"token":                            "ghp_x",
-		"committer_token":                  "ghp_x",
-		"plugins_wasm":                     "intro.wasm, introx.wasm",
-		"user":                             "octocat",
-		"not_declared":                     "x",
-	}, "intro")
+	got := wasmplugin.PluginInputs(pluginInputsFixture, "intro", false)
 	want := map[string]any{
 		"plugin_intro":       "yes",
 		"plugin_intro_title": "no",
 		"plugin_intro_token": "mine",
 		"plugin_stars":       "yes",
 		"user":               "octocat",
+		"repo":               "octocat/secret",
 	}
 	if len(got) != len(want) {
 		t.Fatalf("PluginInputs = %v, want %v", got, want)
@@ -300,6 +306,19 @@ func TestPluginInputs(t *testing.T) {
 		if got[key] != value {
 			t.Fatalf("PluginInputs = %v, want %v", got, want)
 		}
+	}
+}
+
+func TestPluginInputs_OwnOnly(t *testing.T) {
+	t.Parallel()
+	got := wasmplugin.PluginInputs(pluginInputsFixture, "intro", true)
+	want := map[string]any{
+		"plugin_intro":       "yes",
+		"plugin_intro_title": "no",
+		"plugin_intro_token": "mine",
+	}
+	if !maps.Equal(got, want) {
+		t.Fatalf("PluginInputs = %v, want %v", got, want)
 	}
 }
 

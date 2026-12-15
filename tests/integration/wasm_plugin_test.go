@@ -19,7 +19,9 @@ import (
 // wasmBio is the bio the mock serves for the introduction WASM plugin.
 const wasmBio = "Builds <things> & *stars*"
 
-// startBioMock is startGitHubMock with a bio on the user.
+// startBioMock answers the GitHub API for a run with a bio on the user.
+// The run uses it with a token instead of use_mocked_data, which answers
+// from the offline demo's fixtures without asking the API.
 func startBioMock(t *testing.T) *httptest.Server {
 	t.Helper()
 	mux := http.NewServeMux()
@@ -27,14 +29,14 @@ func startBioMock(t *testing.T) *httptest.Server {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"resources":{"core":{"remaining":5000,"limit":5000,"reset":0},"graphql":{"remaining":5000,"limit":5000,"reset":0},"search":{"remaining":30,"limit":30,"reset":0}}}`)
 	})
-	mux.HandleFunc("/graphql", func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(r.Body)
-		_ = r.Body.Close()
+	mux.HandleFunc("/graphql", func(w http.ResponseWriter, req *http.Request) {
+		body, _ := io.ReadAll(req.Body)
+		_ = req.Body.Close()
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case bytes.Contains(body, []byte(`"operationName":"User"`)):
 			bio, _ := json.Marshal(wasmBio)
-			_, _ = fmt.Fprintf(w, `{"data":{"user":{"databaseId":1,"id":"u","login":"octocat","name":"The Octocat","bio":%s,"avatarUrl":"https://x","createdAt":"2008-01-14T04:33:35Z"}}}`, bio)
+			_, _ = fmt.Fprintf(w, `{"data":{"user":{"databaseId":1,"id":"u","login":"octocat","name":"The Octocat","bio":%s,"avatarUrl":"http://%s/avatar.png","createdAt":"2008-01-14T04:33:35Z"}}}`, bio, req.Host)
 		case bytes.Contains(body, []byte(`"operationName":"UserRepositories"`)):
 			_, _ = io.WriteString(w, `{"data":{"user":{"repositories":{"totalCount":0,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}`)
 		default:
@@ -86,7 +88,6 @@ output: %s
 filename: %s
 combined: true
 output_action: none
-use_mocked_data: true
 github_api_rest: %s
 github_api_graphql: %s/graphql
 plugins_wasm: %s

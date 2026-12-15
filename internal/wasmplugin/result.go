@@ -67,21 +67,27 @@ type markdownOutput struct {
 func (out *markdownOutput) guestError() string { return out.Error }
 
 // PluginInputs returns the inputs the WASM plugin slug receives: its
-// own, plugin_<slug> and every plugin_<slug>_* input, and every input
-// a metadata.yml declares except tokens and plugins_wasm. Inputs no
-// metadata.yml declares belong to WASM plugins, so another WASM
-// plugin's inputs, such as its API token, are left out.
-func PluginInputs(inputs map[string]any, slug string) map[string]any {
-	return pluginInputs(inputs, slug, metadata.Inputs())
+// own, plugin_<slug> and every plugin_<slug>_* input, and unless
+// ownOnly is set, every input a metadata.yml declares except tokens and
+// plugins_wasm. Inputs no metadata.yml declares belong to WASM plugins,
+// so another WASM plugin's inputs, such as its API token, are left out.
+// ownOnly is for a plugin that gets no private repository data
+// (Module.PublicOnly): declared inputs such as repo or
+// repositories_skipped can name private repositories.
+func PluginInputs(inputs map[string]any, slug string, ownOnly bool) map[string]any {
+	return pluginInputs(inputs, slug, metadata.Inputs(), ownOnly)
 }
 
 // pluginInputs is PluginInputs with the declared inputs given.
-func pluginInputs(inputs map[string]any, slug string, declared map[string]metadata.Input) map[string]any {
+func pluginInputs(inputs map[string]any, slug string, declared map[string]metadata.Input, ownOnly bool) map[string]any {
 	gate := "plugin_" + slug
 	out := map[string]any{}
 	for key, value := range inputs {
 		if key == gate || strings.HasPrefix(key, gate+"_") {
 			out[key] = value
+			continue
+		}
+		if ownOnly {
 			continue
 		}
 		if decl, ok := declared[key]; ok && decl.Type != "token" && key != InputKey {
@@ -93,10 +99,12 @@ func pluginInputs(inputs map[string]any, slug string, declared map[string]metada
 
 // Build calls the module's build with envelope, the JSON document
 // engine.PluginEnvelope produces, and the plugin's inputs taken from
-// inputs. Its requests to the hosts its manifest declares go through
+// inputs: only its own when PublicOnly(allowPrivate) holds. Its requests to the hosts its manifest declares go through
 // network; a nil network refuses them.
-func (m *Module) Build(ctx context.Context, envelope []byte, inputs map[string]any, network *Network) (*Result, error) {
-	own := PluginInputs(inputs, m.Slug)
+func (m *Module) Build(
+	ctx context.Context, envelope []byte, inputs map[string]any, network *Network, allowPrivate bool,
+) (*Result, error) {
+	own := PluginInputs(inputs, m.Slug, m.PublicOnly(allowPrivate))
 	var out buildOutput
 	session := newSession(m, network)
 	defer session.logSummary()

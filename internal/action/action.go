@@ -455,8 +455,9 @@ func assembleInputs(cf *CLIFlags, env map[string]string) (map[string]any, map[st
 // workflowOnlyInputs are the inputs, besides every token, that the
 // file the `config` input names cannot set: where the token is sent,
 // where output is written, the switch that keeps a run from writing
-// anything, and the WASM plugin modules that run.
-var workflowOnlyInputs = []string{"github_api_rest", "github_api_graphql", "dryrun", "filename", "output_dir", wasmplugin.InputKey}
+// anything, the WASM plugin modules that run, and whether they may
+// reach the network or read private repository data.
+var workflowOnlyInputs = []string{"github_api_rest", "github_api_graphql", "dryrun", "filename", "output_dir", wasmplugin.InputKey, wasmplugin.NetworkInputKey, wasmplugin.PrivateInputKey}
 
 // dropWorkflowOnlyInputs removes from fileInputs, with a warning, each
 // token input (declared, or an undeclared input such as a WASM plugin's

@@ -58,7 +58,8 @@ func enabledBy(inputs map[string]any) func(name string, result any) bool {
 // added. A list or field nothing fetched is left out. publicOnly, for a
 // plugin that can send what it reads over the network, leaves out
 // private repositories, non-public events, a private repository card's
-// repo, and every built-in plugin's result.
+// repo, every built-in plugin's result, and the errors, which can name
+// private repositories.
 func PluginEnvelope(
 	ctx context.Context, data *plugins.Data, provider plugins.Provider, inputs map[string]any, publicOnly bool,
 ) ([]byte, error) {
@@ -180,7 +181,7 @@ func buildEnvelope(
 		}
 	}
 	if opts.extended {
-		extendEnvelope(ctx, envelope, account, user, provider, cd, opts.publicOnly)
+		extendEnvelope(ctx, envelope, account, user, provider, cd, opts.publicOnly, data.RepoRef())
 	}
 	envelope["user"] = account
 	if r := data.RepoRef(); r != nil && (!opts.publicOnly || !r.IsPrivate) {
@@ -226,6 +227,10 @@ func buildEnvelope(
 	envelope["plugins"] = plugins
 
 	errs := make([]map[string]string, 0, len(data.Errors)+1)
+	if opts.publicOnly {
+		envelope["errors"] = errs
+		return envelope
+	}
 	for _, e := range data.Errors {
 		if e == nil {
 			continue
@@ -242,10 +247,12 @@ func buildEnvelope(
 // extendEnvelope adds PluginEnvelope's fields to envelope: the user's
 // bio on account, and the repository list and the cached events when
 // provider has them. publicOnly leaves private repositories out of the
-// list.
+// list, including the private repository of a repository card, which
+// the list carries without its visibility so the built-in plugins show
+// it.
 func extendEnvelope(
 	ctx context.Context, envelope map[string]any, account any, user *plugins.User, provider plugins.Provider,
-	cd *cycleDetector, publicOnly bool,
+	cd *cycleDetector, publicOnly bool, card *plugins.Repo,
 ) {
 	if m, ok := account.(map[string]any); ok && user != nil {
 		m["bio"] = user.Bio
@@ -255,8 +262,13 @@ func extendEnvelope(
 	}
 	if repos, err := provider.Repositories(ctx); err == nil {
 		if publicOnly {
+			privateCard := ""
+			if card != nil && card.IsPrivate {
+				privateCard = card.Owner + "/" + card.Name
+			}
 			repos = slices.DeleteFunc(slices.Clone(repos), func(repo plugins.Repository) bool {
-				return repo.IsPrivate() || repo.Hidden != nil
+				return repo.IsPrivate() || repo.Hidden != nil ||
+					(privateCard != "" && strings.EqualFold(repo.NameWithOwner, privateCard))
 			})
 		}
 		envelope["repositories"] = cd.normalize(repos)

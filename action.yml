@@ -852,6 +852,16 @@ inputs:
     description: 'WASM plugins'
     required: false
 
+  plugins_wasm_network:
+    description: 'WASM plugins network access'
+    default: 'no'
+    required: false
+
+  plugins_wasm_private:
+    description: 'WASM plugins private repository access'
+    default: 'no'
+    required: false
+
   query:
     description: 'Query parameters'
     default: '{}'
