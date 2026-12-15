@@ -23,7 +23,7 @@
           </svg>
         </g>
         <text x="37" y="42" font-size="14" fill="#777777">
-          6.6k Commits
+          8k Commits
         </text>
         <g transform="translate(13,50)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -31,7 +31,7 @@
           </svg>
         </g>
         <text x="37" y="62" font-size="14" fill="#777777">
-          219 Pull requests reviewed
+          423 Pull requests reviewed
         </text>
         <g transform="translate(13,70)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -39,7 +39,7 @@
           </svg>
         </g>
         <text x="37" y="82" font-size="14" fill="#777777">
-          1.4k Pull requests opened
+          2k Pull requests opened
         </text>
         <g transform="translate(13,90)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -48,7 +48,7 @@
           </svg>
         </g>
         <text x="37" y="102" font-size="14" fill="#777777">
-          1.2k Issues opened
+          1.4k Issues opened
         </text>
         <g transform="translate(13,110)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -56,7 +56,7 @@
           </svg>
         </g>
         <text x="37" y="122" font-size="14" fill="#777777">
-          904 issue comments
+          1.1k issue comments
         </text>
         <g transform="translate(253,9)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -81,7 +81,7 @@
           </svg>
         </g>
         <text x="277" y="62" font-size="14" fill="#777777">
-          Following 29 users
+          Following 30 users
         </text>
         <g transform="translate(253,70)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -97,7 +97,7 @@
           </svg>
         </g>
         <text x="277" y="102" font-size="14" fill="#777777">
-          Starred 353 repositories
+          Starred 374 repositories
         </text>
         <g transform="translate(253,110)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -119,7 +119,7 @@
           </svg>
         </g>
         <text x="37" y="22" font-size="16" fill="#0366d6">
-          63 Repositories
+          57 Repositories
         </text>
         <g transform="translate(13,30)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -135,7 +135,7 @@
           </svg>
         </g>
         <text x="37" y="62" font-size="14" fill="#777777">
-          217 Releases
+          250 Releases
         </text>
         <g transform="translate(13,70)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -151,7 +151,7 @@
           </svg>
         </g>
         <text x="37" y="102" font-size="14" fill="#777777">
-          4.2 GB used
+          7.4 GB used
         </text>
         <g transform="translate(253,30)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -175,7 +175,7 @@
           </svg>
         </g>
         <text x="277" y="82" font-size="14" fill="#777777">
-          97 Forkers
+          103 Forkers
         </text>
         <g transform="translate(253,90)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -183,7 +183,7 @@
           </svg>
         </g>
         <text x="277" y="102" font-size="14" fill="#777777">
-          33 Watchers
+          7 Watchers
         </text>
       </svg>
     </g>
