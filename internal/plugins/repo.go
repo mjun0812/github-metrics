@@ -63,6 +63,9 @@ type Repo struct {
 	// IsArchived flips on for archived repos so partials can either
 	// surface a badge or quietly skip the activity section.
 	IsArchived bool
+	// IsPrivate is set for a private repository. A WASM plugin that can
+	// reach the network gets no envelope repo for one.
+	IsPrivate bool
 	// SponsorshipsAsMaintainer mirrors `template.mjs:21` —
 	// `data.repo.sponsorshipsAsMaintainer = data.user.sponsorshipsAsMaintainer`.
 	// Copied from the user payload by the base plugin.

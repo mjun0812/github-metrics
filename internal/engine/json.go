@@ -36,15 +36,45 @@ func Marshal(data *plugins.Data) ([]byte, error) {
 // slices). Cycles in Data.Plugins[*] are replaced with the literal
 // string "[Circular]" so the call never panics on pathological inputs.
 func MarshalWithProvider(ctx context.Context, data *plugins.Data, provider plugins.Provider) ([]byte, error) {
-	return json.Marshal(buildEnvelope(ctx, data, provider, nil))
+	return json.Marshal(buildEnvelope(ctx, data, provider, envelopeOptions{}))
 }
 
 // marshalEnabled is MarshalWithProvider for a computed request: only
 // the plugins its inputs enable are written, as upstream writes
 // data.plugins[name] only for a plugin whose input is set.
 func marshalEnabled(ctx context.Context, data *plugins.Data, provider plugins.Provider, inputs map[string]any) ([]byte, error) {
-	enabled := func(name string, result any) bool { return pluginEnabled(inputs, name, result) }
-	return json.Marshal(buildEnvelope(ctx, data, provider, enabled))
+	return json.Marshal(buildEnvelope(ctx, data, provider, envelopeOptions{enabled: enabledBy(inputs)}))
+}
+
+// enabledBy is the envelopeOptions.enabled filter that keeps the
+// plugins inputs enable.
+func enabledBy(inputs map[string]any) func(name string, result any) bool {
+	return func(name string, result any) bool { return pluginEnabled(inputs, name, result) }
+}
+
+// PluginEnvelope is the JSON document a WASM plugin's build function
+// receives: the envelope the json output writes for inputs, with the
+// account's bio, the repository list and the events fetched so far
+// added. A list or field nothing fetched is left out. publicOnly, for a
+// plugin that can send what it reads over the network, leaves out
+// private repositories, non-public events, a private repository card's
+// repo, and every built-in plugin's result.
+func PluginEnvelope(
+	ctx context.Context, data *plugins.Data, provider plugins.Provider, inputs map[string]any, publicOnly bool,
+) ([]byte, error) {
+	return json.Marshal(buildEnvelope(ctx, data, provider, envelopeOptions{
+		enabled: enabledBy(inputs), extended: true, publicOnly: publicOnly,
+	}))
+}
+
+// envelopeOptions tunes buildEnvelope.
+type envelopeOptions struct {
+	// enabled filters the plugins written; nil writes them all.
+	enabled func(name string, result any) bool
+	// extended adds what PluginEnvelope documents.
+	extended bool
+	// publicOnly leaves private repositories out of the extended list.
+	publicOnly bool
 }
 
 // pluginEnabled reports whether the plugin_<name> input enables the
@@ -70,9 +100,9 @@ func pluginEnabled(inputs map[string]any, name string, result any) bool {
 // JSON output reflects the canonical Provider-resolved values rather
 // than whatever the (Provider-migrated) plugin pipeline left on Data.
 //
-// A non-nil enabled filters the plugins written; nil writes them all.
+// opts selects the plugins written and the extended fields.
 func buildEnvelope(
-	ctx context.Context, data *plugins.Data, provider plugins.Provider, enabled func(name string, result any) bool,
+	ctx context.Context, data *plugins.Data, provider plugins.Provider, opts envelopeOptions,
 ) map[string]any {
 	envelope := map[string]any{
 		"account": "",
@@ -149,8 +179,11 @@ func buildEnvelope(
 			account = om
 		}
 	}
+	if opts.extended {
+		extendEnvelope(ctx, envelope, account, user, provider, cd, opts.publicOnly)
+	}
 	envelope["user"] = account
-	if r := data.RepoRef(); r != nil {
+	if r := data.RepoRef(); r != nil && (!opts.publicOnly || !r.IsPrivate) {
 		// M7: emit `data.repo` only when the repository template
 		// populated it. Classic-template runs omit the field entirely
 		// (golden classic shape stays unchanged).
@@ -170,15 +203,25 @@ func buildEnvelope(
 
 	plugins := map[string]any{}
 	for name, raw := range data.Plugins {
-		if enabled != nil && !enabled(name, raw) {
+		// Built-in results can name private repositories in many
+		// shapes, so a public-only envelope carries none of them.
+		if opts.publicOnly {
+			break
+		}
+		if opts.enabled != nil && !opts.enabled(name, raw) {
 			continue
 		}
-		v := cd.normalize(raw)
+		value := cd.normalize(raw)
 		// A plugin whose result has no published fields adds nothing.
-		if m, ok := v.(map[string]any); ok && len(m) == 0 {
+		if m, ok := value.(map[string]any); ok && len(m) == 0 {
 			continue
 		}
-		plugins[name] = v
+		// A Publisher (plugins.Publisher, a name the local plugins map
+		// shadows here) that publishes nothing is skipped.
+		if _, ok := raw.(interface{ Published() any }); ok && value == nil {
+			continue
+		}
+		plugins[name] = value
 	}
 	envelope["plugins"] = plugins
 
@@ -194,6 +237,36 @@ func buildEnvelope(
 	}
 	envelope["errors"] = errs
 	return envelope
+}
+
+// extendEnvelope adds PluginEnvelope's fields to envelope: the user's
+// bio on account, and the repository list and the cached events when
+// provider has them. publicOnly leaves private repositories out of the
+// list.
+func extendEnvelope(
+	ctx context.Context, envelope map[string]any, account any, user *plugins.User, provider plugins.Provider,
+	cd *cycleDetector, publicOnly bool,
+) {
+	if m, ok := account.(map[string]any); ok && user != nil {
+		m["bio"] = user.Bio
+	}
+	if provider == nil {
+		return
+	}
+	if repos, err := provider.Repositories(ctx); err == nil {
+		if publicOnly {
+			repos = slices.DeleteFunc(slices.Clone(repos), func(repo plugins.Repository) bool {
+				return repo.IsPrivate() || repo.Hidden != nil
+			})
+		}
+		envelope["repositories"] = cd.normalize(repos)
+	}
+	if events, ok := provider.CachedEvents(); ok {
+		if publicOnly {
+			events = slices.DeleteFunc(slices.Clone(events), func(event plugins.Event) bool { return !event.Public })
+		}
+		envelope["events"] = cd.normalize(events)
+	}
 }
 
 // userToMap renders the User in upstream's data.user shape: scalar
@@ -425,6 +498,8 @@ func (c *cycleDetector) normalize(v any) any {
 		return map[string]string{"error": x.Error()}
 	case config.Token:
 		return x.String()
+	case plugins.Publisher:
+		return c.normalize(x.Published())
 	}
 	rv := reflect.ValueOf(v)
 	return c.normalizeReflect(rv)

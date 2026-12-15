@@ -63,6 +63,7 @@
 | <a id="repositories_skipped"></a>`repositories_skipped` | 各プラグインで共通して除外するリポジトリを指定します。 | `` | no | array |
 | <a id="users_ignored"></a>`users_ignored` | 各プラグインで共通して除外するユーザーを指定します。 | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
 | <a id="use_prebuilt_image"></a>`use_prebuilt_image` | ビルド済みのDockerイメージを使います。(**未実装**) | `yes` | no | boolean |
+| <a id="plugins_wasm"></a>`plugins_wasm` | WASMプラグインのモジュールのパスを、作業ディレクトリからの相対パスでカンマ区切りで指定します。 | `` | no | array |
 | <a id="plugins_errors_fatal"></a>`plugins_errors_fatal` | プラグインでエラーが発生した場合に、実行全体を失敗として扱います。 | `no` | no | boolean |
 | <a id="debug"></a>`debug` | デバッグモードを有効にします。 | `no` | no | boolean |
 | <a id="verify"></a>`verify` | SVGの妥当性を検証します。(**未実装**) | `no` | no | boolean |

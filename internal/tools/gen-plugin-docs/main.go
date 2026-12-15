@@ -150,6 +150,9 @@ func run(root string) error {
 			return fmt.Errorf("plugin %s (ja): %w", slug, err)
 		}
 	}
+	if err := updateWASMPluginDocs(root); err != nil {
+		return err
+	}
 	return updateReadme(root)
 }
 

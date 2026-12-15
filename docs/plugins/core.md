@@ -63,6 +63,7 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | <a id="repositories_skipped"></a>`repositories_skipped` | Default skipped repositories | `` | no | array |
 | <a id="users_ignored"></a>`users_ignored` | Default ignored users | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
 | <a id="use_prebuilt_image"></a>`use_prebuilt_image` | Use pre-built docker image from [GitHub container registry](https://github.com/lowlighter/metrics/pkgs/container/metrics) (**not implemented**) | `yes` | no | boolean |
+| <a id="plugins_wasm"></a>`plugins_wasm` | WASM plugins | `` | no | array |
 | <a id="plugins_errors_fatal"></a>`plugins_errors_fatal` | Fatal plugin errors | `no` | no | boolean |
 | <a id="debug"></a>`debug` | Debug mode | `no` | no | boolean |
 | <a id="verify"></a>`verify` | SVG validity check (**not implemented**) | `no` | no | boolean |

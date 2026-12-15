@@ -35,6 +35,7 @@ type CountingMock struct {
 	CachedCalendarFn    func() (*plugins.ContributionCalendar, bool)
 	RepoFn              func(ctx context.Context) (*plugins.Repo, error)
 	EventsFn            func(ctx context.Context, limit int) ([]plugins.Event, error)
+	CachedEventsFn      func() ([]plugins.Event, bool)
 	CloneHiddenFn       func(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error)
 }
 
@@ -144,6 +145,15 @@ func (m *CountingMock) RepositorySummary(ctx context.Context) (*plugins.Computed
 func (m *CountingMock) CachedCommitCalendar() (*plugins.ContributionCalendar, bool) {
 	if m.CachedCalendarFn != nil {
 		return m.CachedCalendarFn()
+	}
+	return nil, false
+}
+
+// CachedEvents implements plugins.Provider. Unless overridden it
+// reports nothing cached.
+func (m *CountingMock) CachedEvents() ([]plugins.Event, bool) {
+	if m.CachedEventsFn != nil {
+		return m.CachedEventsFn()
 	}
 	return nil, false
 }

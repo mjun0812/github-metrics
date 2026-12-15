@@ -148,7 +148,7 @@ func (t *repositoryTemplate) Run(ctx context.Context, pc *templates.PartialConte
 		if !partialEnabledByBase(name, baseSections) {
 			continue
 		}
-		if pluginPartialName(name) && !pluginEnabled(pc, name) {
+		if pluginPartialName(name) && (!pluginEnabled(pc, name) || templates.IsExternal(pc, name)) {
 			continue
 		}
 		fn, ok := lookupPartial(name)
@@ -161,6 +161,10 @@ func (t *repositoryTemplate) Run(ctx context.Context, pc *templates.PartialConte
 		}
 		sections = append(sections, chrome.StackedSection{Markup: frag, Height: h})
 	}
+
+	// External plugins (WASM plugins) render their own sections, after
+	// the registered plugins; one replaces the partial of its name.
+	sections = append(sections, chrome.ExternalSections(ctx, pc)...)
 
 	if footer, h := chrome.MetadataFooter(pc, baseSections, chrome.FooterOpts{}); footer != "" {
 		sections = append(sections, chrome.StackedSection{Markup: footer, Height: h})

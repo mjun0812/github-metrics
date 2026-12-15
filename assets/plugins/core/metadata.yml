@@ -46,7 +46,7 @@ inputs:
 
       The same file the CLI reads with `--config`: nested `plugins:` / `config:` / `committer:` maps flatten into `plugin_*` / `config_*` / `committer_*` inputs, `output:` sets [`config_output`](core.md#config_output), and other top-level keys are inputs as written.
       The path is relative to the workspace, which needs a checkout first, and it must stay inside the workspace, symlinks included.
-      The file cannot set a token, `github_api_rest`, `github_api_graphql`, `dryrun`, `filename` or `output_dir`, nor change `output_action` when the workflow sets it to `none`; each one it sets is ignored with a warning.
+      The file cannot set a token, `github_api_rest`, `github_api_graphql`, `dryrun`, `filename`, `output_dir` or `plugins_wasm`, nor change `output_action` when the workflow sets it to `none`; each one it sets is ignored with a warning.
 
       Values from the file take precedence over every other `with:` input, as the runner passes declared defaults the same way as values set in the workflow.
       An input that `with:` sets to something other than its default and the file sets to a different value logs a warning.
@@ -624,6 +624,21 @@ inputs:
     type: boolean
     default: yes
     testing: yes
+    preset: no
+
+  plugins_wasm:
+    description: |
+      WASM plugins
+
+      Paths of WebAssembly plugin modules, relative to the working directory (the workspace in an Action run).
+      An entry may end in `#sha256=<digest>` to refuse a module file with any other SHA-256 digest; `metrics-cli --wasm-info <path>` prints it.
+      A module's file name without `.wasm` is its slug, which must be lowercase letters only; `plugin_<slug>: yes` enables it, and its other inputs are `plugin_<slug>_*`.
+      Modules run after the built-in plugins in a sandbox with no file access; a module reaches only the hosts its manifest declares, and enabling it grants that access.
+      Only the workflow can set this input: the file the [`config`](core.md#config) input names cannot.
+      Experimental: the interface may change, break or be removed in any release without notice. See [WASM plugins](../wasm-plugins.md) for the interface a module implements.
+    type: array
+    format: comma-separated
+    default: ""
     preset: no
 
   plugins_errors_fatal:

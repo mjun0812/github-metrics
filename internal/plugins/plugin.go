@@ -89,6 +89,10 @@ type Provider interface {
 	// by CreatedAt and the API takes no ordering parameter, so callers
 	// that need date order must sort.
 	Events(ctx context.Context, limit int) ([]Event, error)
+	// CachedEvents returns the events Events has fetched so far, in
+	// feed order, without fetching. It reports false when no page was
+	// fetched.
+	CachedEvents() ([]Event, bool)
 	// Repo returns the single repository payload for the M7 repository
 	// template, or (nil, nil) when the Provider is not in repository mode.
 	Repo(ctx context.Context) (*Repo, error)
@@ -135,6 +139,25 @@ func ProfileWithContributions(ctx context.Context, p Provider) (*Profile, error)
 		return nil, err
 	}
 	return &Profile{Kind: ProfileKindUser, User: u}, nil
+}
+
+// SectionRenderer is a plugin result that renders its own card
+// section, as a WASM plugin's result does. Templates call it for the
+// plugins Data.ExternalPlugins lists.
+type SectionRenderer interface {
+	// RenderSVG returns the section's SVG body and the height in px it
+	// consumes. The template wraps the body in the section element that
+	// clips it to the card width and that height.
+	RenderSVG(ctx context.Context) (markup string, height int, err error)
+	// RenderMarkdown returns the section's markdown, or ok false when
+	// the plugin has no markdown form and is embedded as its SVG.
+	RenderMarkdown(ctx context.Context) (body string, ok bool, err error)
+}
+
+// Publisher is a plugin result that gives the value the json output
+// writes under plugins.<name> in place of its own fields.
+type Publisher interface {
+	Published() any
 }
 
 // PluginImports lets a plugin read another plugin's published result

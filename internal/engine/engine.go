@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
@@ -20,6 +21,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/render"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/wasmplugin"
 )
 
 // Request groups the per-call inputs the engine consumes.
@@ -114,6 +116,10 @@ type Deps struct {
 	// *render.FakeRenderer so they never shell out to resvg. JSON- and
 	// svg-format requests never read this field.
 	Render render.Renderer
+	// WASMTransport sends the requests of WASM plugins that declare
+	// hosts; nil uses http.DefaultTransport. Tests set it to answer
+	// from a local server.
+	WASMTransport http.RoundTripper
 }
 
 // Compute drives a single end-to-end run.
@@ -253,6 +259,17 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		return nil, fmt.Errorf("engine: run-plugins: %w", err)
 	}
 
+	// Stage 2b: the WASM plugins, which read the registered plugins'
+	// results from the envelope, so they run once those are all stored.
+	network := wasmplugin.NewNetwork(deps.Logger, wasmplugin.NetworkOptions{
+		Transport: deps.WASMTransport,
+		Disabled:  wasmNetworkDisabled(inputs, deps),
+	})
+	runWASMPlugins(ctx, pc, network)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("engine: wasm plugins: %w", err)
+	}
+
 	res := &Result{Data: data, Provider: provider}
 	res.Errors = collectPluginErrors(data)
 	if req.Die && len(res.Errors) > 0 {
@@ -331,6 +348,13 @@ func collectPluginErrors(d *plugins.Data) []error {
 			}
 			return nil
 		})
+		for _, name := range d.ExternalPlugins() {
+			if v, ok := d.GetPlugin(name); ok {
+				if err, isErr := v.(error); isErr {
+					out = append(out, fmt.Errorf("plugin %q: %w", name, err))
+				}
+			}
+		}
 	}
 	out = append(out, d.SnapshotErrors()...)
 	return out

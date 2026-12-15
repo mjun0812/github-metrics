@@ -188,9 +188,13 @@ func SVGEmbed(slug, path string) string {
 
 // Render renders the sections of the enabled plugins listed in order.
 // enabled reports whether a plugin is on and has a non-skipped result.
-// A plugin with a markdown partial renders through it; any other is
-// embedded through svgPath when that reports a file, and listed in
-// omitted otherwise.
+// An external plugin (templates.ExternalRenderer) renders through its
+// result's RenderMarkdown, and a plugin with a markdown partial
+// through the partial. A plugin with neither, or whose RenderMarkdown
+// has no markdown form, is embedded through svgPath when that reports
+// a file, and listed in omitted otherwise. An external plugin whose
+// RenderMarkdown fails is logged and treated as having no markdown
+// form.
 func Render(
 	ctx context.Context,
 	pc *templates.PartialContext,
@@ -202,7 +206,18 @@ func Render(
 		if !enabled(slug) {
 			continue
 		}
-		if fn, ok := Lookup(slug); ok {
+		if renderer, ok := templates.ExternalRenderer(pc, slug); ok {
+			body, rendered, rerr := renderer.RenderMarkdown(ctx)
+			if rerr != nil && pc.Logger != nil {
+				pc.Logger.Warn("external plugin markdown failed; embedding its SVG", "plugin", slug, "err", rerr)
+			}
+			if rerr == nil && rendered {
+				if body != "" {
+					sections = append(sections, Section{Slug: slug, Body: body})
+				}
+				continue
+			}
+		} else if fn, ok := Lookup(slug); ok {
 			body, ferr := fn(ctx, pc)
 			if ferr != nil {
 				return nil, nil, fmt.Errorf("markdown: plugin %q: %w", slug, ferr)

@@ -60,6 +60,8 @@ for file in ../docs/*.md ../docs/plugins/*.md; do
     github-api-data-sources.ja.md) page "$file" "$target" 70 "GitHub のデータ取得" ;;
     rendering.*) page "$file" "$target" 80 ;;
     scope.*) page "$file" "$target" 90 ;;
+    wasm-plugins.md) page "$file" "$target" 85 "WASM plugins" ;;
+    wasm-plugins.ja.md) page "$file" "$target" 85 "WASM プラグイン" ;;
     *) page "$file" "$target" ;;
   esac
 done

@@ -17,7 +17,7 @@ BINARIES := metrics-cli
         docker-smoke release-dry-run \
         hooks-install hooks-run hooks-uninstall \
         check-compat sync-assets clean help \
-        docs docs-samples docs-examples docs-lint
+        docs docs-samples docs-examples docs-lint wasm
 
 all: build
 
@@ -25,6 +25,7 @@ help:
 	@echo "Targets:"
 	@echo "  build               Build cmd/metrics-cli into bin/"
 	@echo "  build-cli           Build only cmd/metrics-cli"
+	@echo "  wasm                Build the WASM plugins in wasm/plugins/ into bin/wasm/"
 	@echo "  gen-action-yml      Generate action.yml from assets/plugins/*/metadata.yml + core inputs (M6)"
 	@echo "  docker-build        Build the metrics-cli Docker image from Dockerfile (tagged :dev)"
 	@echo "  docker-run-cli      Run the metrics-cli Docker image in CLI mode against mocked octocat"
@@ -65,6 +66,16 @@ $(BIN_DIR)/%: cmd/%/main.go
 # fails when the committed action.yml differs from this target's output.
 gen-action-yml:
 	$(GO) run ./internal/tools/gen-action-yml --output ./action.yml
+
+# Build the WASM plugins under wasm/plugins/ into bin/wasm/
+# (docs/wasm-plugins.md).
+wasm:
+	@mkdir -p $(BIN_DIR)/wasm
+	@for dir in wasm/plugins/*/; do \
+	  slug=$$(basename $$dir); \
+	  echo "GOOS=wasip1 GOARCH=wasm $(GO) build -buildmode=c-shared -o $(BIN_DIR)/wasm/$$slug.wasm ./$$dir"; \
+	  GOOS=wasip1 GOARCH=wasm $(GO) build -trimpath -buildmode=c-shared -o $(BIN_DIR)/wasm/$$slug.wasm ./$$dir || exit 1; \
+	done
 
 # Build the metrics-cli Docker image. The image is multi-stage: the Go
 # builder produces the binaries, a rust stage builds the resvg binary
@@ -197,7 +208,7 @@ hooks-uninstall:
 #                    the correct order.
 # `docs-lint`      — checks generated docs, locale parity and site links.
 docs:
-	$(GO) run ./internal/tools/gen-plugin-docs
+	GO=$(GO) $(GO) run ./internal/tools/gen-plugin-docs
 
 docs-samples:
 	bash scripts/gen-doc-samples.sh
@@ -205,7 +216,7 @@ docs-samples:
 docs-examples: docs-samples docs
 
 docs-lint:
-	$(GO) run ./internal/tools/gen-plugin-docs -check
+	GO=$(GO) $(GO) run ./internal/tools/gen-plugin-docs -check
 	bash site/build.sh --minify --cleanDestinationDir
 	python3 site/check.py
 

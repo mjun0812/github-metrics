@@ -10,11 +10,13 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"slices"
 	"sort"
 	"sync"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
 
 // Template is the contract every renderer implements.
@@ -126,6 +128,34 @@ func CheckAccount(meta *TemplateMetadata, account string) error {
 		}
 	}
 	return xerrors.NewInputError("account", fmt.Errorf("template supports: %v", meta.Supports))
+}
+
+// ExternalRenderer returns the renderer of the plugin slug when it is
+// one Data.ExternalPlugins lists, its plugin_<slug> input is truthy
+// and its result renders itself and was not skipped.
+func ExternalRenderer(pc *PartialContext, slug string) (plugins.SectionRenderer, bool) {
+	if pc == nil || pc.Data == nil || !pluginutil.TruthyInput(pc.Inputs, "plugin_"+slug) {
+		return nil, false
+	}
+	if !slices.Contains(pc.Data.ExternalPlugins(), slug) {
+		return nil, false
+	}
+	raw, present := pc.Data.GetPlugin(slug)
+	if !present {
+		return nil, false
+	}
+	if skipper, ok := raw.(interface{ IsSkipped() bool }); ok && skipper.IsSkipped() {
+		return nil, false
+	}
+	renderer, ok := raw.(plugins.SectionRenderer)
+	return renderer, ok
+}
+
+// IsExternal reports whether slug names a plugin Data.ExternalPlugins
+// lists. A template skips its own partial of that name, as the
+// external plugin's section takes its place.
+func IsExternal(pc *PartialContext, slug string) bool {
+	return pc != nil && pc.Data != nil && slices.Contains(pc.Data.ExternalPlugins(), slug)
 }
 
 // Registry plumbing -----------------------------------------------------

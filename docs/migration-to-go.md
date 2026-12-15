@@ -114,11 +114,11 @@ in `lowlighter/metrics` falls under this list, migration is not recommended.
 
 ### 3.4 Community extension plugins (3)
 
-| slug         | Reason for exclusion                  |
-| ------------ | ------------------------------------- |
-| code         | Via the community extension mechanism |
-| introduction | Via the community extension mechanism |
-| licenses     | Via the community extension mechanism |
+| slug         | Reason for exclusion                             |
+| ------------ | ------------------------------------------------ |
+| code         | Via the community extension mechanism            |
+| introduction | WASM plugin ([wasm-plugins.md](wasm-plugins.md)) |
+| licenses     | Via the community extension mechanism            |
 
 ### 3.5 Social / external API plugins (19)
 

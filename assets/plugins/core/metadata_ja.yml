@@ -59,6 +59,9 @@ inputs:
   setup_community_templates:
     description: |
       セットアップするコミュニティテンプレートを指定します。
+  plugins_wasm:
+    description: |
+      WASMプラグインのモジュールのパスを、作業ディレクトリからの相対パスでカンマ区切りで指定します。
   template:
     description: |
       カードのテンプレートを選択します。

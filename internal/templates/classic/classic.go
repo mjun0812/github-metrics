@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/mjun0812/github-metrics/assets"
@@ -190,6 +191,10 @@ func (t *classicTemplate) Run(ctx context.Context, pc *templates.PartialContext)
 		})
 	}
 
+	// External plugins (WASM plugins) render their own sections, after
+	// the registered plugins.
+	sections = append(sections, chrome.ExternalSections(ctx, pc)...)
+
 	if footer, h := chrome.MetadataFooter(pc, baseSections, chrome.FooterOpts{IncludePrivateNotice: true}); footer != "" {
 		sections = append(sections, chrome.StackedSection{Markup: footer, Height: h})
 	}
@@ -236,9 +241,10 @@ func pluginResultReady(pc *templates.PartialContext, slug string) bool {
 }
 
 // RunMarkdown renders the "markdown" output format (docs/scope.md
-// §2.3): the enabled plugins in [partials.PluginPartialOrder], each
-// through its markdown partial or embedded as its per-plugin SVG. The
-// chrome sections have no markdown form and are not rendered.
+// §2.3): the enabled plugins in [partials.PluginPartialOrder], then
+// the external plugins, each through its markdown partial or renderer
+// or embedded as its per-plugin SVG. The chrome sections have no
+// markdown form and are not rendered.
 func (t *classicTemplate) RunMarkdown(ctx context.Context, pc *templates.PartialContext, opts templates.MarkdownOptions) (string, []string, error) {
 	if pc == nil {
 		return "", nil, fmt.Errorf("classic: nil PartialContext")
@@ -246,7 +252,8 @@ func (t *classicTemplate) RunMarkdown(ctx context.Context, pc *templates.Partial
 	enabled := func(slug string) bool {
 		return chrome.TruthyInput(pc.Inputs, "plugin_"+slug) && pluginResultReady(pc, slug)
 	}
-	sections, omitted, err := markdown.Render(ctx, pc, partials.PluginPartialOrder, enabled, opts.SVGPath)
+	order := slices.Concat(partials.PluginPartialOrder, pc.Data.ExternalPlugins())
+	sections, omitted, err := markdown.Render(ctx, pc, order, enabled, opts.SVGPath)
 	if err != nil {
 		return "", nil, fmt.Errorf("classic: %w", err)
 	}

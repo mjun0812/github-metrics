@@ -113,11 +113,11 @@
 
 ### 3.4 community 拡張 plugin (3)
 
-| slug         | 不採用理由             |
-| ------------ | ---------------------- |
-| code         | community 拡張機構経由 |
-| introduction | community 拡張機構経由 |
-| licenses     | community 拡張機構経由 |
+| slug         | 不採用理由                                              |
+| ------------ | ------------------------------------------------------- |
+| code         | community 拡張機構経由                                  |
+| introduction | WASM プラグイン ([wasm-plugins.md](wasm-plugins.ja.md)) |
+| licenses     | community 拡張機構経由                                  |
 
 ### 3.5 ソーシャル / 外部 API 系 plugin (19)
 

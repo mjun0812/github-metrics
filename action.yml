@@ -848,6 +848,10 @@ inputs:
     default: 'no'
     required: false
 
+  plugins_wasm:
+    description: 'WASM plugins'
+    required: false
+
   query:
     description: 'Query parameters'
     default: '{}'
