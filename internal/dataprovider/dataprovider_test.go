@@ -1206,3 +1206,16 @@ func TestProvider_CommitCalendar_MergesWindows(t *testing.T) {
 		t.Errorf("TotalContributions = %d, want %d (sum of per-day counts)", cal.TotalContributions, 5*calls)
 	}
 }
+
+// TestProvider_SetLoginOnce replaces the login once and fails when
+// called again.
+func TestProvider_SetLoginOnce(t *testing.T) {
+	t.Parallel()
+	p := dataprovider.New("OctoCat", "", nil, nil, nil, dataprovider.Options{})
+	if err := p.SetLogin("octocat"); err != nil || p.Login() != "octocat" {
+		t.Fatalf("SetLogin = %v, login %q; want nil, octocat", err, p.Login())
+	}
+	if err := p.SetLogin("other"); err == nil || p.Login() != "octocat" {
+		t.Errorf("second SetLogin = %v, login %q; want an error, octocat", err, p.Login())
+	}
+}

@@ -198,11 +198,24 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 
 	// Override AccountUser with AccountOrganization when the login is an
 	// organization, so Data.Account (and the JSON `account`) say so.
-	// Profile is memoized, so plugins reuse this lookup, and an error is
-	// left for them to report.
-	if data.Account == plugins.AccountUser {
-		if prof, err := provider.Profile(ctx); err == nil && prof != nil && prof.Kind == plugins.ProfileKindOrganization {
-			data.Account = plugins.AccountOrganization
+	// A user input that does not exactly match the login GitHub stores
+	// is replaced with that login, which queried data such as the logins
+	// of watchers and stargazers uses, before any plugin compares
+	// against it. Profile is memoized, so plugins reuse this lookup, and
+	// an error is left for them to report.
+	if data.Account != plugins.AccountRepository {
+		if prof, err := provider.Profile(ctx); err == nil && prof != nil {
+			if data.Account == plugins.AccountUser && prof.Kind == plugins.ProfileKindOrganization {
+				data.Account = plugins.AccountOrganization
+			}
+			if login := profileLogin(prof); login != provider.Login() && strings.EqualFold(login, provider.Login()) {
+				deps.Logger.Warn("engine: the user input does not exactly match the login GitHub returns; using the GitHub login",
+					"user", provider.Login(), "login", login)
+				inputs["user"] = login
+				if err := provider.SetLogin(login); err != nil {
+					return nil, fmt.Errorf("engine: %w", err)
+				}
+			}
 		}
 	}
 
@@ -237,6 +250,17 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 			return nil, fmt.Errorf("engine: repo: %w", err)
 		}
 		data.SetRepo(repo)
+		// Replace user and repo inputs that do not exactly match the
+		// owner and name GitHub returns, as for an account.
+		if (repo.Owner != provider.Login() || repo.Name != providerRepo) &&
+			strings.EqualFold(repo.Owner, provider.Login()) && strings.EqualFold(repo.Name, providerRepo) {
+			deps.Logger.Warn("engine: the user and repo inputs do not exactly match the repository GitHub returns; using the GitHub names",
+				"repository", provider.Login()+"/"+providerRepo, "github", repo.Owner+"/"+repo.Name)
+			inputs["user"], inputs["repo"] = repo.Owner, repo.Name
+			if err := provider.SetLogin(repo.Owner); err != nil {
+				return nil, fmt.Errorf("engine: %w", err)
+			}
+		}
 	}
 
 	// Stage 1: core plugin pulls the global config into Data.Config /
@@ -278,6 +302,19 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 	res.MIME = mime
 
 	return res, nil
+}
+
+// profileLogin returns the login GitHub gives prof, or "" when it has
+// none.
+func profileLogin(prof *plugins.Profile) string {
+	switch {
+	case prof.Kind == plugins.ProfileKindUser && prof.User != nil:
+		return prof.User.Login
+	case prof.Kind == plugins.ProfileKindOrganization && prof.Organization != nil:
+		return prof.Organization.Login
+	default:
+		return ""
+	}
 }
 
 // mergeLogin injects req.Login into the inputs map so plugins that
