@@ -128,15 +128,9 @@ type WorldmapPoint struct {
 	Count int `json:"count"`
 }
 
-// Run builds the stargazers chart and, when requested, the worldmap
-// variant, as upstream does: it pages through every stargazer of each
-// repository in the account's repository list (the base plugin's list,
-// honouring repositories_forks; the single target repository in
-// repository mode), buckets the star dates into daily counts, and
-// geocodes each stargazer's declared location for the worldmap. A
-// private repository whose name is hidden is read through the REST API
-// by its ID instead, which gives star dates but no locations. The
-// cumulative series ends at the stargazer total of that same list.
+// Run counts daily stars for the chart window. The worldmap needs
+// locations from all dates. Hidden repositories are fetched by ID
+// through REST, which supplies dates but no locations.
 //
 // Two legacy inputs are silently accepted for backward compatibility
 // with upstream configs: `plugin_stargazers_worldmap_token` (a Google
@@ -170,15 +164,25 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 		pc.Data.AppendError(xerrors.NewRetryableError(err))
 		return base, nil
 	}
+	now := currentNow().UTC()
+	days := stargazersDays(ctx, pc)
+	worldmap := isTruthy(pc.Inputs["plugin_stargazers_worldmap"])
+	var since time.Time
+	if !worldmap {
+		since = dayStart(now).AddDate(0, 0, 1-days)
+	}
 	total := 0
 	var stars []Stargazer
 	for _, repo := range repos {
-		total += repo.Stars
+		if repo.Stars == 0 {
+			continue
+		}
+		repoTotal := repo.Stars
 		var repoStars []Stargazer
 		if repo.Hidden != nil {
 			repoStars, err = fetchHiddenStargazers(ctx, pc.REST, repo.Hidden)
 		} else {
-			repoStars, err = fetchStargazers(ctx, pc.GraphQL, repo.NameWithOwner)
+			repoStars, repoTotal, err = fetchStargazers(ctx, pc.GraphQL, repo, since)
 		}
 		if err != nil {
 			base.Skipped = true
@@ -186,10 +190,11 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 			pc.Data.AppendError(xerrors.NewRetryableError(err))
 			return base, nil
 		}
+		total += repoTotal
 		stars = append(stars, repoStars...)
 	}
-	base.Charts.Series = buildSeriesAt(stars, total, currentNow().UTC(), stargazersDays(ctx, pc))
-	if isTruthy(pc.Inputs["plugin_stargazers_worldmap"]) {
+	base.Charts.Series = buildSeriesAt(stars, total, now, days)
+	if worldmap {
 		base.Worldmap = buildWorldmap(stars, pc)
 	}
 	return base, nil
@@ -210,29 +215,35 @@ type stargazersClient interface {
 	RepositoryStargazers(ctx context.Context, owner, name string, after *string) (*githubapi.RepositoryStargazersResponse, error)
 }
 
-// fetchStargazers returns every stargazer of the repository named
-// "owner/name", oldest first, paging 100 at a time until GitHub reports
-// no further page. A name without an owner, or a repository GitHub does
-// not return, yields no stargazers.
-func fetchStargazers(ctx context.Context, client stargazersClient, nameWithOwner string) ([]Stargazer, error) {
-	owner, name, ok := strings.Cut(nameWithOwner, "/")
+// fetchStargazers reads newest first. A zero since includes all dates.
+func fetchStargazers(ctx context.Context, client stargazersClient, repo plugins.Repository, since time.Time) ([]Stargazer, int, error) {
+	owner, name, ok := strings.Cut(repo.NameWithOwner, "/")
 	if !ok || owner == "" || name == "" {
-		return nil, nil
+		return nil, repo.Stars, nil
 	}
+	total := repo.Stars
 	var out []Stargazer
 	var cursor *string
 	for {
 		resp, err := client.RepositoryStargazers(ctx, owner, name, cursor)
 		if err != nil {
-			return nil, err
+			return nil, 0, err
 		}
 		if resp == nil || resp.Repository == nil || resp.Repository.Stargazers == nil {
-			return out, nil
+			return out, total, nil
 		}
 		conn := resp.Repository.Stargazers
+		// Use the total from the same page as the newest stars. Later
+		// additions are outside the history covered by this cursor.
+		if cursor == nil {
+			total = conn.TotalCount
+		}
 		for _, edge := range conn.Edges {
 			if edge == nil {
 				continue
+			}
+			if edge.StarredAt.Before(since) {
+				return out, total, nil
 			}
 			star := Stargazer{StarredAt: edge.StarredAt}
 			if edge.Node != nil {
@@ -245,7 +256,7 @@ func fetchStargazers(ctx context.Context, client stargazersClient, nameWithOwner
 		}
 		page := conn.PageInfo
 		if page == nil || !page.HasNextPage || page.EndCursor == nil || len(conn.Edges) == 0 {
-			return out, nil
+			return out, total, nil
 		}
 		cursor = page.EndCursor
 	}
@@ -457,11 +468,9 @@ func profileCreatedAt(user *plugins.User, org *plugins.Organization) time.Time {
 
 // buildSeriesAt buckets the star dates into a daily window of the given
 // number of days ending on now's day, and accumulates them into a
-// cumulative series that ends at total, the stargazer count of the
-// repository list. The total is read before the stargazers are fetched,
-// so a star given in between can leave it below the stargazers fetched;
-// the series then ends at the fetched count instead, which keeps every
-// earlier day at zero or more.
+// cumulative series. The total can lag the fetched stars, particularly
+// for hidden repositories whose total comes from the repository list.
+// Keep the initial count nonnegative in that case.
 func buildSeriesAt(stars []Stargazer, total int, now time.Time, days int) []ChartPoint {
 	total = max(total, len(stars))
 	end := dayStart(now.UTC())

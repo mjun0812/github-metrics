@@ -806,6 +806,12 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 		GitHubAPIGraphQL: pluginutil.ReadStringDefault(inputs, "github_api_graphql"),
 		OutputDir:        outputDir,
 	}
+	if inv.UseMockedData {
+		// These operations bypass the GitHub API clients.
+		inputs["extras.metrics.run.git"] = false
+		inputs["extras.metrics.run.puppeteer.scrapping"] = false
+		inv.OutputAction = "none"
+	}
 	// Token resolution chain (#647):
 	//
 	//  1. inputs["token"] — populated from INPUT_TOKEN via ParseInputs
@@ -973,6 +979,9 @@ func loadMarkdownTemplate(inputs map[string]any, workingDir string) (string, err
 }
 
 func defaultBuildDeps(_ context.Context, inv *Invocation) (engine.Deps, error) {
+	if inv.UseMockedData {
+		return engine.Deps{GraphQL: githubapi.NewMockGraphQL(), Render: render.NewFakeRenderer()}, nil
+	}
 	// REST keeps the inner retryablehttp loop off: the action-level
 	// RetryPolicy owns retries there, and the committer issues
 	// non-idempotent writes (duplicate commits on a 5xx after a
@@ -999,31 +1008,10 @@ func defaultBuildDeps(_ context.Context, inv *Invocation) (engine.Deps, error) {
 	if err != nil {
 		return engine.Deps{}, fmt.Errorf("new GraphQL: %w", err)
 	}
-	// Render: FakeRenderer in mocked mode, real browser otherwise. The
-	// real browser is now only needed for the SVG -> PNG/JPEG resize
-	// pipeline (engine.dispatch.go); topics and starlists no longer
-	// depend on a browser. We let engine.Compute lazily allocate the
-	// browser when an image format is requested (engine.Deps.Render
-	// nil is the documented "lazy allocate" signal).
-	var renderer render.Renderer
-	if inv.UseMockedData {
-		renderer = render.NewFakeRenderer()
-	}
-
-	// HTTPClient feeds the render pipeline's image-inline stage, which
-	// fetches avatar / icon URLs (public CDN, no auth) and embeds them
-	// as base64 data URIs so the SVG renders on GitHub and offline. Left
-	// nil under mocked data so hermetic test runs never touch the
-	// network; the stage is then skipped.
-	var imgClient *httpx.Client
-	if !inv.UseMockedData {
-		imgClient = httpx.New(httpx.Options{})
-	}
 	return engine.Deps{
 		REST:       rest,
 		GraphQL:    gql,
-		Render:     renderer,
-		HTTPClient: imgClient,
+		HTTPClient: httpx.New(httpx.Options{}),
 	}, nil
 }
 

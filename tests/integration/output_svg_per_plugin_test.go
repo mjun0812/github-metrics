@@ -160,7 +160,8 @@ var perPluginCases = []perPluginCase{
 		name: "stargazers",
 		slug: "stargazers",
 		fixtures: map[string]string{
-			"RepositoryStargazers": `{"data":{"repository":{"stargazers":{"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[]}}}}`,
+			// Both repositories share this response for a combined total of 150.
+			"RepositoryStargazers": `{"data":{"repository":{"stargazers":{"totalCount":75,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[]}}}}`,
 		},
 		goldenPath: "classic/plugin-stargazers.svg",
 	},
