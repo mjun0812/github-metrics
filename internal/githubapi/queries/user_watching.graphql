@@ -1,0 +1,16 @@
+# Query: one page of the repositories a user watches. The repository
+# paging counts those the user owns to leave the owner out of the
+# watcher total when the token belongs to someone else.
+query UserWatching($login: String!, $after: String) {
+  user(login: $login) {
+    watching(first: 100, after: $after) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        nameWithOwner
+      }
+    }
+  }
+}

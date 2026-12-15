@@ -39,22 +39,29 @@ func registerErrorPlugin(t *testing.T, name string, err error) {
 }
 
 // TestEngine_DieTrueShortCircuits is US5 AS5: when Die == true and a
-// plugin returns an error, Compute MUST surface that error and stop.
+// plugin returns an error, Compute MUST surface that error and stop,
+// before the deferred fixups spend any requests.
 func TestEngine_DieTrueShortCircuits(t *testing.T) {
 	want := errors.New("simulated upstream outage")
 	registerErrorPlugin(t, "stub-die", want)
 
-	deps, _ := newEngineDeps(t, map[string]string{
+	deps, fixture := newEngineDeps(t, map[string]string{
 		"User":             userOctocat,
 		"UserRepositories": userRepositories250,
 	})
 	_, err := engine.Compute(context.Background(), engine.Request{
 		Login:    "octocat",
 		Template: "noop",
+		Format:   "json",
 		Die:      true,
 	}, deps)
 	if err == nil {
 		t.Fatalf("Die=true should have surfaced the plugin error")
+	}
+	for _, op := range []string{"UserRepositories", "UserWatching", "UserStarredNames"} {
+		if got := fixture.opCalls(op); got != 0 {
+			t.Errorf("%s requested %d times, want none once die ends the request", op, got)
+		}
 	}
 	if !errors.Is(err, want) {
 		t.Errorf("expected wrapped error to chain to original, got %v", err)

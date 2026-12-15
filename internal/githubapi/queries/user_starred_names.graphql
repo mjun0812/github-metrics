@@ -1,0 +1,16 @@
+# Query: one page of the names of the repositories a user starred. A
+# deferred fixup counts those the user owns to leave the owner out of
+# the stargazer total when the token belongs to someone else.
+query UserStarredNames($login: String!, $after: String) {
+  user(login: $login) {
+    starredRepositories(first: 100, after: $after) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        nameWithOwner
+      }
+    }
+  }
+}

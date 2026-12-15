@@ -247,3 +247,37 @@ func TestComputeJSON_RepositoriesForks(t *testing.T) {
 		}
 	}
 }
+
+// TestComputeJSON_OwnerLeftOut checks the engine runs the deferred
+// fixups before the output: the user's watch and star of their own
+// repository leave the totals.
+func TestComputeJSON_OwnerLeftOut(t *testing.T) {
+	t.Parallel()
+	const repos = `{"data":{"user":{"repositories":{"totalCount":1,"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[
+		{"databaseId":1,"id":"R1","name":"alpha","nameWithOwner":"octocat/alpha","url":"https://github.com/octocat/alpha","isPrivate":false,"isFork":false,"stargazerCount":100,"forkCount":0,"watchers":{"totalCount":10}}
+	]}}}}`
+	const watching = `{"data":{"user":{"watching":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"nameWithOwner":"octocat/alpha"}]}}}}`
+	const starred = `{"data":{"user":{"starredRepositories":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[{"nameWithOwner":"octocat/alpha"},{"nameWithOwner":"hubot/beta"}]}}}}`
+	deps, _ := newEngineDeps(t, map[string]string{
+		"User": userOctocat, "UserRepositories": repos, "UserWatching": watching, "UserStarredNames": starred,
+	})
+	res, err := engine.Compute(context.Background(), engine.Request{
+		Login:   "octocat",
+		Format:  "json",
+		Account: plugins.AccountUser,
+	}, deps)
+	if err != nil {
+		t.Fatalf("Compute: %v", err)
+	}
+	var out struct {
+		Computed struct {
+			Repositories map[string]any `json:"repositories"`
+		} `json:"computed"`
+	}
+	if err := json.Unmarshal(res.Output, &out); err != nil {
+		t.Fatalf("Unmarshal: %v", err)
+	}
+	if r := out.Computed.Repositories; r["watchers"] != float64(9) || r["stargazers"] != float64(99) {
+		t.Errorf("computed.repositories watchers/stargazers = %v/%v, want 9/99", r["watchers"], r["stargazers"])
+	}
+}

@@ -98,7 +98,12 @@ var perPluginCases = []perPluginCase{
 			"chrome_community":    true,
 			"chrome_repositories": true,
 		},
-		fixtures:   map[string]string{},
+		// The deferred fixups that leave the owner out of the
+		// repository totals find nothing to remove.
+		fixtures: map[string]string{
+			"UserWatching":     `{"data":{"user":{"watching":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}`,
+			"UserStarredNames": `{"data":{"user":{"starredRepositories":{"pageInfo":{"hasNextPage":false,"endCursor":null},"nodes":[]}}}}`,
+		},
 		goldenPath: "classic/plugin-base.svg",
 	},
 	{

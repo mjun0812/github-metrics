@@ -9,6 +9,8 @@ package dataprovidertest
 import (
 	"context"
 	"errors"
+	"slices"
+	"sync"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
@@ -36,6 +38,9 @@ type CountingMock struct {
 	RepoFn              func(ctx context.Context) (*plugins.Repo, error)
 	EventsFn            func(ctx context.Context, limit int) ([]plugins.Event, error)
 	CloneHiddenFn       func(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error)
+
+	deferredMu sync.Mutex
+	deferred   []plugins.Fixup
 }
 
 // NewCountingMock returns a CountingMock with all optional overrides unset.
@@ -131,6 +136,10 @@ func (m *CountingMock) AllRepositories(ctx context.Context) ([]plugins.Repositor
 	return m.Repositories(ctx)
 }
 
+// RefineRepositorySummary implements plugins.Provider: it does nothing,
+// as the mock's summary has no fixups.
+func (m *CountingMock) RefineRepositorySummary(context.Context) {}
+
 // RepositorySummary implements plugins.Provider.
 func (m *CountingMock) RepositorySummary(ctx context.Context) (*plugins.ComputedRepositories, error) {
 	if m.RepositorySummaryFn != nil {
@@ -178,6 +187,30 @@ func (m *CountingMock) CloneHidden(ctx context.Context, hidden *plugins.HiddenRe
 		return m.CloneHiddenFn(ctx, hidden, dst, clone)
 	}
 	return "", errors.New("dataprovidertest: CloneHidden not configured")
+}
+
+// Defer implements plugins.Provider: it queues fixup for RunDeferred.
+func (m *CountingMock) Defer(fixup plugins.Fixup) {
+	m.deferredMu.Lock()
+	defer m.deferredMu.Unlock()
+	m.deferred = append(m.deferred, fixup)
+}
+
+// RunDeferred runs the fixups Defer queued for format, also those they
+// queue, by stage then in queue order, as the dataprovider's
+// RunDeferred does.
+func (m *CountingMock) RunDeferred(ctx context.Context, format string) {
+	for {
+		m.deferredMu.Lock()
+		fixup, ok := plugins.NextFixup(&m.deferred)
+		m.deferredMu.Unlock()
+		if !ok {
+			return
+		}
+		if len(fixup.Formats) == 0 || slices.Contains(fixup.Formats, format) {
+			fixup.Run(ctx)
+		}
+	}
 }
 
 // FromData returns a CountingMock that answers from data, read at call

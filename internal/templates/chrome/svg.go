@@ -239,6 +239,19 @@ func (c *SVGColumn) Field(iconPlaceholder, label string) {
 	c.y += h
 }
 
+// FieldWithTitle appends a field row like Field, grouped with a
+// `<title>` holding title, which a browser shows as a tooltip when the
+// SVG is opened directly. An empty title appends a plain Field.
+func (c *SVGColumn) FieldWithTitle(iconPlaceholder, label, title string) {
+	if title == "" {
+		c.Field(iconPlaceholder, label)
+		return
+	}
+	m, h := SVGField(c.X, c.y, c.Width, iconPlaceholder, label)
+	c.b.WriteString("<g><title>" + escapeXML(title) + "</title>" + m + "</g>")
+	c.y += h
+}
+
 // Calendar appends the mini contribution calendar as one row and
 // advances the cursor. A nil / empty day slice is a no-op.
 func (c *SVGColumn) Calendar(days []plugins.ContributionDay) {

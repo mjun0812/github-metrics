@@ -3,6 +3,9 @@ query User($login: String!) {
     databaseId
     id
     login
+    # plugins.User.OwnsToken: whether the token belongs to the rendered
+    # user, which makes the viewer* fields describe them.
+    ownsToken: isViewer
     name
     location
     createdAt

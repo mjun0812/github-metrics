@@ -136,7 +136,12 @@ func (d *Data) SnapshotErrors() []error {
 // failure) so the partial hides the block instead of rendering a row
 // of empty cells.
 type User struct {
-	Login                    string
+	Login string
+	// OwnsToken reports that the token belongs to this user, so fields
+	// GitHub gives about the token's owner (viewerHasStarred,
+	// viewerSubscription, ...) describe the rendered user. Read it with
+	// RendersTokenOwner.
+	OwnsToken                bool
 	Name                     string
 	AvatarURL                string
 	CreatedAt                time.Time
@@ -304,6 +309,10 @@ type ComputedRepositories struct {
 	// owned repositories. Feeds the achievements Deployer badge
 	// (mirrors upstream `computed.repositories.deployments`).
 	Deployments int
+	// OwnerWatches and OwnerStars say whether Watchers and Stargazers
+	// leave out the user's watches and stars of their own repositories.
+	OwnerWatches OwnerCounts
+	OwnerStars   OwnerCounts
 	// Forked counts the owned repositories that are themselves forks
 	// (i.e. node.isFork == true in the GraphQL repositories connection).
 	// Distinct from Forks (which sums per-repo forkCount). Surfaced by
@@ -312,6 +321,26 @@ type ComputedRepositories struct {
 	// `computed.repositories.forked`.
 	Forked int
 }
+
+// OwnerCounts says whether a user's watches or stars of their own
+// repositories were left out of ComputedRepositories.Watchers or
+// Stargazers.
+type OwnerCounts int
+
+const (
+	// OwnerCountsNone means there are none to leave out (an organization, the
+	// repository template, or no counted repositories).
+	OwnerCountsNone OwnerCounts = iota
+	// OwnerCountsRemoved means they are left out.
+	OwnerCountsRemoved
+	// OwnerCountsKept means they are counted, as the token belongs to someone
+	// else and the deferred fixup that removes them did not run.
+	OwnerCountsKept
+	// OwnerCountsIncomplete means the deferred listing of what the user
+	// watches or starred failed or stopped at its page cap, so some may
+	// still be counted.
+	OwnerCountsIncomplete
+)
 
 // LicenseShare is one entry in the License-preference top-N. Name is the
 // upstream display label (nickname, else SPDX id, else name). Percent is

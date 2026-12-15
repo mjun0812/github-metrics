@@ -46,6 +46,17 @@ metrics-cli --user <your-login> \
 
 `base` は共有の `internal/dataprovider` から `Provider.Profile(ctx)`、ユーザーのコントリビューション集計 (`Provider.UserContributions(ctx)`)、`Provider.RepositorySummary(ctx)` を参照します。いずれも標準の GraphQL user/organization、`contributionsCollection`、repositories ページングクエリで遅延的に構築されるため、`public_access` を超える API スコープは不要です。単独のカードは描画せず、2 つのパネル (`assets/plugins/chrome/metadata.yml` の `chrome_activity` / `chrome_community` および `chrome_repositories` で切り替え、#640) が他のプラグインの選択結果に合成され、従来の `base` chrome の見た目を復元します。
 
+## オーナー自身のウォッチとスター
+
+ユーザーアカウントでは、Watchers と Stargazers の行から、集計対象のリポジトリに対するユーザー自身のウォッチとスターを除きます。GitHub は新しいリポジトリでオーナーを既定でウォッチ状態にするため、除かなければウォッチャー数にオーナーがリポジトリの数だけ含まれます。upstream はこれらも合計に含めます。
+
+- トークンが表示するユーザーのものであれば (Action の既定)、リポジトリのページに各リポジトリをウォッチ・スターしているかが含まれるため、追加の負担はありません。
+- そうでなければ、すべてのプラグインがデータを集め終えた後の遅延修正で、ユーザーがウォッチしているリポジトリ、次にスターを付けたリポジトリを一覧し (それぞれ100件ごとに1回の追加リクエスト、最大50ページ)、集計対象のものを除きます。最後に実行するため、これがレート制限に達しても、プラグインが必要とするデータは欠けません。
+
+修正が失敗するかページ上限で止まると、合計は除けなかった分を含んだままになり、警告をログに出し、行の SVG `<title>` に合計がユーザー自身のウォッチやスターを含む可能性があると書きます。ブラウザがこれをツールチップとして表示するのは SVG を直接開いたときだけで、GitHub の README のように画像として埋め込んだ場合は表示されません。
+
+JSON の `computed.repositories.watchers` / `stargazers` も同じ合計になります。組織はウォッチもスターもできないため、合計は変わりません。
+
 ## 参考
 
 - [`action.yml`](../../action.yml) — 入力スキーマのリファレンス
