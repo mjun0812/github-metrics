@@ -61,6 +61,14 @@ README ギャラリーと `docs/plugins/*.md` に対応する 19 プラグイン
 
 §3.2 と §3.3 の upstream プラグインを組み込みにしない理由の一部は WASM プラグインにある: 必要なユーザーは WASM プラグインとして作れるため、その保守をこのプロジェクトの外に置ける。リポジトリには 2 つのデモがある: upstream の同名プラグインを移植し、エンベロープだけを使う `introduction` (`wasm/plugins/introduction`) と、deps.dev API を呼んでアカウントのリポジトリから公開されたパッケージを表示する `depsdev` (`wasm/plugins/depsdev`)。
 
+### 2.5 日付・時刻ロケール
+
+`config_locale_datetime` は upstream にない入力だが採用する。upstream はすべての日付と時刻を固定の英語 (`Intl.DateTimeFormat("en-GB")`, `toDateString()`) で書く。BCP 47 タグを受け取り、`internal/locale` の最も近いロケールに一致させる。パターンと月・曜日名は `github.com/go-playground/locales` の CLDR データ。既定値 `en-001` (国際英語, `6 Oct 2024`, `2:00 pm`) が upstream のカードごとの英語書式を置き換える。
+
+- 変わるのは日付と時刻の書き方であり、カードの言語ではない。ラベルや相対表記 ("3 days ago") は英語のまま。
+- 数値 (小数点, パーセント, 通貨) は対象外。数値用のロケールは別の入力とする。
+- SVG の `<text>` には bidi レイアウトがないため、左から右へ書くロケールのみ提供する。PNG / JPEG 出力が描けるのはラスタライザのフォントが対応する文字のみ。Docker イメージには Liberation (ラテン, ギリシャ, キリル) と Noto CJK が入っているが、タイ語のフォントはない。
+
 ## 3. 採用しなかった機能 (実装禁止)
 
 ### 3.1 Web インスタンス (旧 M5)

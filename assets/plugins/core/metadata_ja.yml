@@ -89,6 +89,9 @@ inputs:
   config_timezone:
     description: |
       日付の表示に使うタイムゾーンです。
+  config_locale_datetime:
+    description: |
+      日付と時刻の表示に使うロケールです。
   config_order:
     description: |
       プラグインの表示順を指定します。

@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/render/fontmetrics"
@@ -132,6 +133,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	}
 
 	location := pc.Data.Config.Timezone.Loc()
+	dateLocale := pc.Data.Config.DateTimeLocale.Locale
 
 	var body strings.Builder
 	header, y := chrome.SVGSectionHeader(pulseOcticon, "Recent activity")
@@ -147,9 +149,12 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 
 	for _, e := range r.Events {
 		octicon, verb := eventOcticonAndVerb(e.Type)
-		dateStr := ""
+		// data-date stays ISO 8601 for scripts; the visible date is in
+		// config_locale_datetime.
+		dateAttr, dateStr := "", ""
 		if !e.Date.IsZero() {
-			dateStr = e.Date.In(location).Format("2006-01-02")
+			dateAttr = e.Date.In(location).Format(time.DateOnly)
+			dateStr = dateLocale.Medium(e.Date.In(location))
 		}
 
 		var g strings.Builder
@@ -174,7 +179,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 		// the details / timestamp. Reassemble in one <g class="activity">.
 		fmt.Fprintf(&body,
 			`<g class="activity" data-type="%s" data-repo="%s" data-date="%s">%s</g>`,
-			partials.EscapeXML(string(e.Type)), partials.EscapeXML(e.Repo), partials.EscapeXML(dateStr),
+			partials.EscapeXML(string(e.Type)), partials.EscapeXML(e.Repo), partials.EscapeXML(dateAttr),
 			g.String())
 		y = gy + actEventGap
 	}

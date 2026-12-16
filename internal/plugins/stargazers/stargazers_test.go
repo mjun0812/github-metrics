@@ -289,9 +289,8 @@ func TestPartial_ClassicTwoColumns(t *testing.T) {
 		`>New stargazers per day</text>`,
 		// Day-of-month ticks sit as bare `<text>` under each bar; the
 		// first bar and any day-1 bar additionally carries a month
-		// caption line (#541), matching
-		// `org_repo/source/templates/classic/partials/stargazers.ejs`.
-		`>Apr.</text>`,
+		// caption line (#541) in config_locale_datetime's abbreviated month.
+		`>Apr</text>`,
 		`>May</text>`,
 	} {
 		if !strings.Contains(got, marker) {
@@ -333,8 +332,8 @@ func TestPartial_GraphChart(t *testing.T) {
 		`aria-label="Total stargazers graph"`,
 		`aria-label="New stargazers per day graph"`,
 		`stroke="#87ceeb"`,
-		`Apr 1`,
-		`May 1`,
+		`>1 Apr<`,
+		`>1 May<`,
 	} {
 		if !strings.Contains(got, marker) {
 			t.Fatalf("graph partial missing %q:\n%s", marker, got)

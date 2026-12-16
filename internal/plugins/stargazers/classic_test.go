@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/stargazers"
 	"github.com/mjun0812/github-metrics/internal/render/fontmetrics"
@@ -61,7 +62,7 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 			rangeY := 0.0
 			if days > 14 {
 				for _, label := range section.Text {
-					if label.Text == "Jun 26, 2025 – "+series[days-1].Date.Format("Jan 2, 2006") {
+					if label.Text == "26 Jun 2025 – "+series[days-1].Date.Format("2 Jan 2006") {
 						rangeY = label.Y
 					}
 				}
@@ -111,16 +112,16 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 					dates = append(dates, label.Text)
 				}
 				if days == 14 {
-					want := []string{"26", "June", "27", "28", "29", "30", "1", "July", "2", "3", "4", "5", "6", "7", "8", "9"}
+					want := []string{"26", "Jun", "27", "28", "29", "30", "1", "Jul", "2", "3", "4", "5", "6", "7", "8", "9"}
 					if !slices.Equal(dates, want) {
 						t.Errorf("column %d: daily labels = %v, want %v", column, dates, want)
 					}
 				} else {
 					end := series[days-1].Date
-					if len(dates) != 8 || !slices.Equal(dates[len(dates)-2:], []string{end.Format("Jan 2"), end.Format("2006")}) {
+					if len(dates) != 8 || !slices.Equal(dates[len(dates)-2:], []string{end.Format("2 Jan"), end.Format("2006")}) {
 						t.Fatalf("column %d: expected the final date on the chart, got %v", column, dates)
 					}
-					firstEnd, err := time.Parse("Jan 2 2006", dates[0]+" "+dates[1])
+					firstEnd, err := time.Parse("2 Jan 2006", dates[0]+" "+dates[1])
 					firstEndIndex := int(firstEnd.Sub(start).Hours() / 24)
 					if err != nil || firstEndIndex != days/len(chart.Bars)-1 {
 						t.Fatalf("column %d: invalid first bar date %q %q", column, dates[0], dates[1])
@@ -158,5 +159,39 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 				t.Errorf("got %d chart columns, want 2", column)
 			}
 		})
+	}
+}
+
+// TestPartial_ClassicDropsCrowdedFirstCaption checks that a chart
+// starting on a month's last day keeps only the next month's caption, as
+// both would not fit side by side.
+func TestPartial_ClassicDropsCrowdedFirstCaption(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string][2]string{
+		"":   {"Aug", "Sep"},
+		"ja": {"8月", "9月"},
+	} {
+		dateLocale, err := locale.ResolveDateTime(name)
+		if err != nil {
+			t.Fatalf("ResolveDateTime(%q): %v", name, err)
+		}
+		start := time.Date(2025, 8, 31, 0, 0, 0, 0, time.UTC)
+		series := make([]stargazers.ChartPoint, 14)
+		for idx := range series {
+			series[idx] = stargazers.ChartPoint{Date: start.AddDate(0, 0, idx), Count: 100 + idx, New: 1}
+		}
+		data := plugins.NewData()
+		data.Config.DateTimeLocale = plugins.DateTimeLocaleConfig{Locale: dateLocale}
+		data.SetPlugin(stargazers.Name, &stargazers.Result{
+			Charts: stargazers.StargazersCharts{Type: "classic", Series: series},
+		})
+		markup, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data})
+		if err != nil {
+			t.Fatal(err)
+		}
+		dropped, kept := ">"+want[0]+"</text>", ">"+want[1]+"</text>"
+		if strings.Contains(markup, dropped) || strings.Count(markup, kept) != 2 {
+			t.Errorf("%q: want only %q captions (one per column), got:\n%s", name, want[1], markup)
+		}
 	}
 }

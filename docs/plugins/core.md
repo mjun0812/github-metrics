@@ -39,6 +39,7 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | <a id="github_api_rest"></a>`github_api_rest` | GitHub REST API endpoint | `https://api.github.com` | no | string |
 | <a id="github_api_graphql"></a>`github_api_graphql` | GitHub GraphQL API endpoint | `https://api.github.com` | no | string |
 | <a id="config_timezone"></a>`config_timezone` | Timezone for dates | `` | no | string |
+| <a id="config_locale_datetime"></a>`config_locale_datetime` | Locale for dates and times | `en-001` | no | string |
 | <a id="config_order"></a>`config_order` | Plugin order (**not implemented**) | `` | no | array |
 | <a id="config_twemoji"></a>`config_twemoji` | Use twemojis (**not implemented**) | `no` | no | boolean |
 | <a id="config_gemoji"></a>`config_gemoji` | Use GitHub custom emojis (**not implemented**) | `yes` | no | boolean |

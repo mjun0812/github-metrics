@@ -14,6 +14,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
+	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/habits"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
@@ -677,5 +678,35 @@ func TestRun_PrivateCommitErrorName(t *testing.T) {
 				t.Errorf("error = %v, want it to say private repository", errs[0])
 			}
 		})
+	}
+}
+
+// TestPartial_Habits_FactsUseConfiguredLocale checks that the dominant
+// hour and weekday facts are written in config_locale_datetime.
+func TestPartial_Habits_FactsUseConfiguredLocale(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string][2]string{
+		"":   {"Mostly pushes code around 2:00 pm", "Mostly active on Sun"},
+		"fr": {"Mostly pushes code around 14:00", "Mostly active on dim."},
+	} {
+		dateLocale, err := locale.ResolveDateTime(name)
+		if err != nil {
+			t.Fatalf("ResolveDateTime(%q): %v", name, err)
+		}
+		r := &habits.Result{FactsEnabled: true}
+		r.Charts.Hours[14] = 3
+		r.Charts.Days[time.Sunday] = 3
+		data := plugins.NewData()
+		data.Config.DateTimeLocale = plugins.DateTimeLocaleConfig{Locale: dateLocale}
+		data.SetPlugin(habits.Name, r)
+		got, _, err := habits.Partial(context.Background(), &templates.PartialContext{Data: data})
+		if err != nil {
+			t.Fatalf("Partial: %v", err)
+		}
+		for _, fact := range want {
+			if !strings.Contains(got, ">"+fact+"</text>") {
+				t.Errorf("%q: missing %q in:\n%s", name, fact, got)
+			}
+		}
 	}
 }

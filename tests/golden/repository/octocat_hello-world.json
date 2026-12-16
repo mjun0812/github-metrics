@@ -22,6 +22,10 @@
   "config": {
     "animations": true,
     "base64": true,
+    "datetimeLocale": {
+      "error": null,
+      "name": "en-001"
+    },
     "debugFlags": null,
     "display": "",
     "timezone": {

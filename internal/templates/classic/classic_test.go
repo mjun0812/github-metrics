@@ -8,6 +8,7 @@ import (
 	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/classic"
@@ -149,9 +150,21 @@ func TestClassic_Run_BaseInputMetadataRendersFooter(t *testing.T) {
 		Inputs: map[string]any{"chrome_metadata": "yes"},
 		Data:   data,
 	}
+	before := time.Now().In(tokyo)
 	out, err := classic.Template.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
+	}
+	after := time.Now().In(tokyo)
+	// The stamp is rendered in the configured zone and the default
+	// locale; the clock may tick over a minute during Run.
+	var dateLocale locale.DateTime
+	stamped := false
+	for _, at := range []time.Time{before, after} {
+		stamped = stamped || strings.Contains(out, "Last updated "+dateLocale.DateTime(at)+" (timezone Asia/Tokyo)")
+	}
+	if !stamped {
+		t.Fatalf("footer stamp not rendered in Asia/Tokyo at %v\noutput:\n%s", before, out)
 	}
 	for _, marker := range []string{
 		// #419 / #409 Phase C: the footer is a native-SVG
@@ -162,8 +175,6 @@ func TestClassic_Run_BaseInputMetadataRendersFooter(t *testing.T) {
 		`These metrics include private contributions`,
 		`Last updated `,
 		`timezone Asia/Tokyo`,
-		// The stamp is rendered in the configured zone.
-		`+09:00 (timezone Asia/Tokyo)`,
 		`mjun0812/github-metrics@`,
 	} {
 		if !strings.Contains(out, marker) {

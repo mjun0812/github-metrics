@@ -42,7 +42,7 @@ func TestMarkdown_Row(t *testing.T) {
 <table>
 <tr>
 <td>
-<a href="https://github.com/acme/rocket"><b>acme/rocket</b></a> <sub>fork · created Mar 04 2020</sub><br>
+<a href="https://github.com/acme/rocket"><b>acme/rocket</b></a> <sub>fork · created 4 Mar 2020</sub><br>
 Fast &#42;rockets&#42; &lt;3<br>
 <sub>Go · MIT · <a href="https://github.com/acme/rocket/stargazers">★ 1.5k</a> · <a href="https://github.com/acme/rocket/forks">1 fork</a> · <a href="https://github.com/acme/rocket/issues">2 issues</a> · <a href="https://github.com/acme/rocket/pulls">0 pull requests</a></sub>
 </td>

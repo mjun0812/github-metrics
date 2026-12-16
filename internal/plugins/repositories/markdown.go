@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/markdown"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -38,11 +39,12 @@ func Markdown(_ context.Context, pc *templates.PartialContext) (string, error) {
 
 	var rows strings.Builder
 	now := time.Now()
+	dateLocale := plugins.DateTimeLocaleOf(pc.Data)
 	for _, repo := range cardRepositories(result) {
 		if repo.NameWithOwner == "" || repo.Hidden != nil {
 			continue
 		}
-		writeMarkdownRow(&rows, repo, now)
+		writeMarkdownRow(&rows, repo, now, dateLocale)
 	}
 	if rows.Len() == 0 {
 		return "", nil
@@ -51,7 +53,7 @@ func Markdown(_ context.Context, pc *templates.PartialContext) (string, error) {
 }
 
 // writeMarkdownRow writes one repository's table row.
-func writeMarkdownRow(b *strings.Builder, repo plugins.Repository, now time.Time) {
+func writeMarkdownRow(b *strings.Builder, repo plugins.Repository, now time.Time, dateLocale locale.DateTime) {
 	repoURL := markdown.GitHubURL(repo.NameWithOwner)
 
 	b.WriteString("<tr>\n<td>\n")
@@ -60,7 +62,7 @@ func writeMarkdownRow(b *strings.Builder, repo plugins.Repository, now time.Time
 	if repo.IsFork {
 		notes = append(notes, "fork")
 	}
-	if created := formatCreated(repo.CreatedAt, now); created != "" {
+	if created := formatCreated(repo.CreatedAt, now, dateLocale); created != "" {
 		notes = append(notes, "created "+created)
 	}
 	if len(notes) > 0 {
