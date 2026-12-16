@@ -22,9 +22,10 @@ const DefaultGraphQLURL = "https://api.github.com/graphql"
 // transport (retryable HTTP + MOCKED_TOKEN panic guard) and exposes
 // the typed query methods that plugins consume.
 type GraphQL struct {
-	client    graphql.Client
-	baseURL   string
-	tokenKind TokenKind
+	client     graphql.Client
+	httpClient *http.Client
+	baseURL    string
+	tokenKind  TokenKind
 }
 
 // NewMockGraphQL serves the offline demo without an HTTP transport.
@@ -68,9 +69,10 @@ func NewGraphQL(token config.Token, customBaseURL string, opts httpx.Options) (*
 	// heuristic) surfaces as ErrEmptyGraphQLResponse instead of being
 	// swallowed as a zero-valued success (#732).
 	return &GraphQL{
-		client:    newEmptyDataGuardClient(graphql.NewClient(base, authedClient)),
-		baseURL:   base,
-		tokenKind: kind,
+		client:     newEmptyDataGuardClient(graphql.NewClient(base, authedClient)),
+		httpClient: authedClient,
+		baseURL:    base,
+		tokenKind:  kind,
 	}, nil
 }
 

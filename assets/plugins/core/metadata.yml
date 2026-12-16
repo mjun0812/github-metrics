@@ -145,9 +145,12 @@ inputs:
     default: TEMPLATE.md
 
   markdown_cache:
-    warning: not implemented
     description: |
       Markdown file cache
+
+      Used with [`config_output: markdown`](core.md#config_output) in combined mode. A plugin without a markdown form is embedded through `<img>` as its SVG, written to `<markdown_cache>/<plugin>.svg`. The path is relative to the directory of [`filename`](core.md#filename), or to the output directory when `filename` is `-`, and must stay inside it, outside any `.git` directory. With a [`markdown`](core.md#markdown) template, only the sections it has markers for are embedded.
+
+      When [`output_action`](core.md#output_action) commits, the SVGs are committed with the markdown file in one commit; with `output_action: none` they are only written to the workspace. In per-plugin mode the SVGs go to [`output_dir`](core.md#output_dir) instead.
     type: string
     default: .cache
 
@@ -444,7 +447,7 @@ inputs:
       - `jpeg`: JPEG image (animations and transparency not supported)
       - `json`: JSON data dump
       - `yaml`: the JSON data dump as YAML
-      - `markdown`: Markdown with links, for a README (classic template). Plugins with a markdown form (`activity`, `notable`, `repositories`) render as markdown; in per-plugin mode the others are embedded as their SVGs from [`output_dir`](core.md#output_dir)
+      - `markdown`: Markdown with links, for a README (classic template). Plugins with a markdown form (`activity`, `notable`, `repositories`) render as markdown; the others are embedded as their SVGs, from [`output_dir`](core.md#output_dir) in per-plugin mode and from [`markdown_cache`](core.md#markdown_cache) in combined mode
     type: string
     default: auto
     values:

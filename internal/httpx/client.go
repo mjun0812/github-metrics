@@ -24,14 +24,14 @@ import (
 	retryablehttp "github.com/hashicorp/go-retryablehttp"
 )
 
-// rateLimitBackoffCap is the maximum wait we will honor from a Retry-After
+// RateLimitBackoffCap is the maximum wait we will honor from a Retry-After
 // or x-ratelimit-reset header. When the indicated wait exceeds this cap,
 // checkRetry returns false (no more retries) and the ErrorHandler wraps the
 // final response as a *RateLimitedError so callers can use errors.As.
-const rateLimitBackoffCap = 2 * time.Minute
+const RateLimitBackoffCap = 2 * time.Minute
 
 // errRateLimitBeyondCap is the sentinel error returned by checkRetry when a
-// rate-limit response indicates a wait beyond rateLimitBackoffCap. It causes
+// rate-limit response indicates a wait beyond RateLimitBackoffCap. It causes
 // retryablehttp to skip the "success" short-circuit and invoke ErrorHandler
 // with the final response, so rateLimitErrorHandler can wrap it as
 // *RateLimitedError. It is not surfaced to callers.
@@ -100,7 +100,7 @@ func retryDisabledOn(ctx context.Context, status int) bool {
 
 // RateLimitedError is returned (or wrapped) when all retry attempts are
 // exhausted due to a GitHub rate-limit response, or when the requested
-// wait exceeds rateLimitBackoffCap.
+// wait exceeds RateLimitBackoffCap.
 //
 // Callers that want to distinguish "rate limited" from "forbidden (no
 // access)" can use errors.As:
@@ -538,7 +538,7 @@ func checkRetry(ctx context.Context, resp *http.Response, err error) (bool, erro
 			// Beyond the cap → stop retrying. Return a sentinel error so
 			// retryablehttp hands the final response to ErrorHandler, which
 			// will wrap it as *RateLimitedError for errors.As callers.
-			if wait > rateLimitBackoffCap {
+			if wait > RateLimitBackoffCap {
 				return false, errRateLimitBeyondCap
 			}
 			// Within the cap (or unknown/past wait): retry.
@@ -566,14 +566,14 @@ func checkRetry(ctx context.Context, resp *http.Response, err error) (bool, erro
 //
 // It uses the same rateLimitWait helper as checkRetry, so the sleep duration
 // is always consistent with the retry decision: if checkRetry allowed a retry
-// (wait ≤ rateLimitBackoffCap), this function returns that wait clamped to
+// (wait ≤ RateLimitBackoffCap), this function returns that wait clamped to
 // max. For all other responses (5xx, network errors, 429 without headers)
 // it delegates to retryablehttp.DefaultBackoff, which also handles
 // Retry-After on 429/503 responses.
 func rateLimitAwareBackoff(min, max time.Duration, attemptNum int, resp *http.Response) time.Duration {
 	if resp != nil && (resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusTooManyRequests) {
 		if wait, ok := rateLimitWait(resp); ok {
-			// checkRetry already ensured wait ≤ rateLimitBackoffCap (it returns
+			// checkRetry already ensured wait ≤ RateLimitBackoffCap (it returns
 			// false otherwise), so we just clamp to [0, max].
 			if wait > max {
 				return max

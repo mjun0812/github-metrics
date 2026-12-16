@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/mjun0812/github-metrics/internal/markdown"
 	"github.com/mjun0812/github-metrics/internal/render"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
@@ -41,6 +42,10 @@ func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPlugin
 type MarkdownBundle struct {
 	SVGs     []*PerPluginResult
 	Markdown []byte
+	// Embedded lists, in plugin order, the plugins the markdown embeds
+	// through `<img>` as their SVG. A section the markdown template has
+	// no marker for is not embedded.
+	Embedded []string
 }
 
 // ComputeMarkdownBundle renders the per-plugin SVGs as
@@ -67,10 +72,12 @@ func ComputeMarkdownBundle(ctx context.Context, req Request, deps Deps, svgDir s
 	for _, pr := range run.results {
 		written[pr.Plugin] = pr.Error == nil && len(pr.Output) > 0
 	}
+	var rendered []string
 	svgPath := func(slug string) (string, bool) {
 		if !written[slug] {
 			return "", false
 		}
+		rendered = append(rendered, slug)
 		return svgDir + slug + ".svg", true
 	}
 	pcPartial := &templates.PartialContext{
@@ -84,7 +91,13 @@ func ComputeMarkdownBundle(ctx context.Context, req Request, deps Deps, svgDir s
 	if err != nil {
 		return nil, nil, err
 	}
-	return &MarkdownBundle{SVGs: run.results, Markdown: []byte(doc)}, run.res.Errors, nil
+	var embedded []string
+	for _, slug := range rendered {
+		if strings.Contains(doc, markdown.SVGEmbed(slug, svgDir+slug+".svg")) {
+			embedded = append(embedded, slug)
+		}
+	}
+	return &MarkdownBundle{SVGs: run.results, Markdown: []byte(doc), Embedded: embedded}, run.res.Errors, nil
 }
 
 // perPluginRun is what computePerPlugin produced: the collected data,
