@@ -293,6 +293,35 @@ func DateTimeLocaleOf(data *Data) locale.DateTime {
 	return data.Config.DateTimeLocale.Locale
 }
 
+// TimezoneBound is a plugin result that groups dates by the configured
+// timezone. A deferred fixup can set that timezone after every plugin
+// has run, so Data.ApplyTimezone regroups such a result's dates once
+// the fixups are done.
+type TimezoneBound interface {
+	ApplyTimezone(location *time.Location)
+}
+
+// SetTimezone sets the configured timezone. Goroutine-safe.
+func (d *Data) SetTimezone(timezone TimezoneConfig) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.Config.Timezone = timezone
+}
+
+// ApplyTimezone calls ApplyTimezone on every plugin result that is
+// TimezoneBound with the configured location. Goroutine-safe: it holds
+// the write lock, as ApplyTimezone changes the results.
+func (d *Data) ApplyTimezone() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	location := d.Config.Timezone.Loc()
+	for _, result := range d.Plugins {
+		if bound, ok := result.(TimezoneBound); ok {
+			bound.ApplyTimezone(location)
+		}
+	}
+}
+
 // Computed aggregates derived counters. Filled gradually by the base
 // plugin (repositories) and individual plugins.
 //

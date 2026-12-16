@@ -38,7 +38,7 @@
 | <a id="extras_js"></a>`extras_js` | レンダリング時に実行する追加のJavaScriptです。(**未実装**) | — | no | string |
 | <a id="github_api_rest"></a>`github_api_rest` | GitHub REST APIの接続先です。 | `https://api.github.com` | no | string |
 | <a id="github_api_graphql"></a>`github_api_graphql` | GitHub GraphQL APIの接続先です。 | `https://api.github.com` | no | string |
-| <a id="config_timezone"></a>`config_timezone` | 日付の表示に使うタイムゾーンです。 | — | no | string |
+| <a id="config_timezone"></a>`config_timezone` | 日付の表示に使うタイムゾーンです。<br><br>未設定の場合、ユーザーのメトリクスは GitHub プロフィールのローカル時刻の横に表示される UTC オフセットを使います (夏時間の切り替えはありません)。プロフィールページは全プラグインのデータ取得後に読み取ります。Organization、リポジトリ、タイムゾーンを表示していないプロフィールでは UTC を使います。ページの取得に失敗した場合も UTC になり、日付や habits のチャートが変わるため、プロフィールのオフセットを使った実行では `config_timezone` の設定を勧める警告をログに出します。この検出と警告を無効にするには `UTC` を設定します。<br><br>[タイムゾーン名の一覧](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)の名前か、`UTC+05:30` のような固定オフセット (`UTC-12:00` から `UTC+14:00` まで) を指定します。1 時間単位でないプロフィールのオフセットには、警告がこの形式を提案します。 | — | no | string |
 | <a id="config_locale_datetime"></a>`config_locale_datetime` | 日付と時刻の表示に使うロケールです。 | `en-001` | no | string |
 | <a id="config_order"></a>`config_order` | プラグインの表示順を指定します。(**未実装**) | — | no | array |
 | <a id="config_twemoji"></a>`config_twemoji` | 絵文字にTwemojiを使います。(**未実装**) | `no` | no | boolean |

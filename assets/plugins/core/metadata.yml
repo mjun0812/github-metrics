@@ -292,7 +292,9 @@ inputs:
 
       Applies to the footer timestamp, habits hour/weekday charts, activity dates and the sponsorships start date. Unknown names, and `Local`, fall back to UTC.
 
-      See [list of supported timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)
+      When unset, a user's metrics use the UTC offset their GitHub profile shows beside their local time, all year with no daylight-saving changes. It is read from the profile page after every plugin has its data. Organizations, repositories, and profiles that show no timezone use UTC. A failed fetch of the page also uses UTC, which changes the dates and the habits charts, so a run that uses the profile offset logs a warning advising to set `config_timezone`. Set it to `UTC` to turn off this detection and the warning.
+
+      Takes a name from the [list of supported timezones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), or a fixed offset such as `UTC+05:30`, from `UTC-12:00` to `UTC+14:00`, as the warning suggests for a profile offset that is not a whole hour.
     type: string
     default: null
     global: yes

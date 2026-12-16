@@ -48,6 +48,8 @@ type Result struct {
 	Linguist      HabitLinguist `json:"linguist"`
 	From          int           `json:"from"`
 	Trim          bool          `json:"trim"`
+	// pushTimes holds when each push Charts counts was made.
+	pushTimes []time.Time
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
@@ -139,23 +141,14 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	cutoff := time.Now().UTC().AddDate(0, 0, -days)
-	location := plugins.TimezoneOf(pc.Data)
-	var charts HabitCharts
+	pushTimes := make([]time.Time, 0, len(events))
 	commitsInWindow := 0
 	windowEvents := make([]plugins.Event, 0, len(events))
 	for _, e := range events {
 		if e.CreatedAt.IsZero() {
 			continue
 		}
-		// Buckets use the configured timezone, as upstream shifts
-		// created_at by data.config.timezone.offset.
-		local := e.CreatedAt.In(location)
-		hour := local.Hour()
-		// time.Weekday: Sunday=0 ... Saturday=6, matching upstream's
-		// getDay() indexing.
-		wd := int(local.Weekday())
-		charts.Hours[hour]++
-		charts.Days[wd]++
+		pushTimes = append(pushTimes, e.CreatedAt)
 		if e.CreatedAt.After(cutoff) {
 			commitsInWindow++
 			windowEvents = append(windowEvents, e)
@@ -179,16 +172,33 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		linguist = computeLinguist(ctx, pc, windowEvents, langLimit, langThreshold)
 	}
 
-	return &Result{
+	result := &Result{
 		Days:          days,
 		FactsEnabled:  factsEnabled,
 		ChartsEnabled: chartsEnabled,
 		Facts:         facts,
-		Charts:        charts,
 		Linguist:      linguist,
 		From:          from,
 		Trim:          trim,
-	}, nil
+		pushTimes:     pushTimes,
+	}
+	result.ApplyTimezone(plugins.TimezoneOf(pc.Data))
+	return result, nil
+}
+
+// ApplyTimezone implements plugins.TimezoneBound: it fills Charts with
+// the pushes counted by their hour and weekday in location, as upstream
+// shifts created_at by data.config.timezone.offset.
+func (r *Result) ApplyTimezone(location *time.Location) {
+	var charts HabitCharts
+	for _, pushed := range r.pushTimes {
+		local := pushed.In(location)
+		charts.Hours[local.Hour()]++
+		// time.Weekday: Sunday=0 ... Saturday=6, matching upstream's
+		// getDay() indexing.
+		charts.Days[int(local.Weekday())]++
+	}
+	r.Charts = charts
 }
 
 // computeLinguist walks the files changed by the supplied in-window
