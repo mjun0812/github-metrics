@@ -25,6 +25,7 @@ inputs:
     default: 200
     min: 0
     max: 1000
+    zero: none
 
   plugin_reactions_limit_issues:
     warning: capped at 100, the most a GitHub GraphQL connection returns, so a larger value acts as 100
@@ -34,6 +35,7 @@ inputs:
     default: 100
     min: 0
     max: 1000
+    zero: none
 
   plugin_reactions_limit_discussions:
     warning: not implemented
@@ -43,6 +45,7 @@ inputs:
     default: 100
     min: 0
     max: 1000
+    zero: none
 
   plugin_reactions_limit_discussions_comments:
     warning: not implemented
@@ -52,6 +55,7 @@ inputs:
     default: 100
     min: 0
     max: 1000
+    zero: none
 
   plugin_reactions_days:
     warning: not implemented
@@ -79,11 +83,14 @@ inputs:
       Additional details
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: count, percentage
     values:
       - count
       - percentage
+    deprecated_values:
+      - "true"
+      - "false"
 
   plugin_reactions_ignored:
     description: |
@@ -92,5 +99,5 @@ inputs:
       Can be used to ignore bots activity
     type: array
     format: comma-separated
-    default: ""
+    default: null
     inherits: users_ignored

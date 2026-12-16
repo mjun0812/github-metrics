@@ -37,12 +37,12 @@ func (p *corePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 	}
 
 	cfg := plugins.ComputedConfig{
-		Display:    pickString(pc.Inputs, "config_display", ""),
+		Display:    pluginutil.ReadStringDefault(pc.Inputs, "config_display"),
 		Animations: pluginutil.ReadBoolDefault(pc.Inputs, "config_animations"),
 		Base64:     pluginutil.ReadBoolDefault(pc.Inputs, "config_base64"),
-		DebugFlags: pickStringList(pc.Inputs, "debug_flags"),
+		DebugFlags: pluginutil.ReadCSV(pc.Inputs, "debug_flags"),
 	}
-	cfg.Timezone = resolveTimezone(pickString(pc.Inputs, "config_timezone", ""))
+	cfg.Timezone = resolveTimezone(pluginutil.ReadStringDefault(pc.Inputs, "config_timezone"))
 	dateLocale, err := locale.ResolveDateTime(pluginutil.ReadStringDefault(pc.Inputs, "config_locale_datetime"))
 	cfg.DateTimeLocale = plugins.DateTimeLocaleConfig{Locale: dateLocale, Error: err}
 
@@ -75,51 +75,4 @@ func resolveTimezone(name string) plugins.TimezoneConfig {
 		return plugins.TimezoneConfig{Name: "UTC", Error: err, Location: time.UTC}
 	}
 	return plugins.TimezoneConfig{Name: name, Location: location}
-}
-
-// --- map readers ------------------------------------------------------
-
-func pickString(m map[string]any, key, fallback string) string {
-	if m == nil {
-		return fallback
-	}
-	v, ok := m[key]
-	if !ok {
-		return fallback
-	}
-	switch s := v.(type) {
-	case string:
-		if s == "" {
-			return fallback
-		}
-		return s
-	default:
-		return fallback
-	}
-}
-
-func pickStringList(m map[string]any, key string) []string {
-	if m == nil {
-		return nil
-	}
-	v, ok := m[key]
-	if !ok {
-		return nil
-	}
-	switch list := v.(type) {
-	case []string:
-		out := make([]string, 0, len(list))
-		out = append(out, list...)
-		return out
-	case []any:
-		out := make([]string, 0, len(list))
-		for _, x := range list {
-			if s, ok := x.(string); ok {
-				out = append(out, s)
-			}
-		}
-		return out
-	default:
-		return nil
-	}
 }

@@ -17,23 +17,17 @@ type ConfigError struct {
 
 func (e *ConfigError) Error() string { return e.Msg }
 
-// OutputActionRegistry holds the supported output_action values + the
-// migration message map for unsupported values. The registry is
-// returned by DefaultRegistry(); callers do not need to allocate
-// their own.
+// OutputActionRegistry holds the supported output_action values. The
+// registry is returned by DefaultRegistry(); callers do not need to
+// allocate their own.
 type OutputActionRegistry struct {
-	Supported            []string
-	UnsupportedMigration map[string]string
-	supportedList        string // pre-computed " / "-joined for Validate's error message
+	Supported     []string
+	supportedList string // pre-computed " / "-joined for Validate's error message
 }
 
-// DefaultRegistry returns the canonical registry for this M6 release.
-//
-// Supported (6 values): none, commit, pull-request,
-// pull-request-merge, pull-request-squash, pull-request-rebase.
-//
-// Unsupported migration: gist + markdown-* + mixed forms get an
-// explicit error message pointing at the adopted alternative.
+// DefaultRegistry returns the canonical registry: none, commit,
+// pull-request, pull-request-merge, pull-request-squash and
+// pull-request-rebase.
 func DefaultRegistry() *OutputActionRegistry {
 	supported := []string{
 		"none",
@@ -43,40 +37,19 @@ func DefaultRegistry() *OutputActionRegistry {
 		"pull-request-squash",
 		"pull-request-rebase",
 	}
-	supportedList := strings.Join(supported, " / ")
-
 	return &OutputActionRegistry{
-		Supported: supported,
-		UnsupportedMigration: map[string]string{
-			"gist": "output_action='gist' is not supported in this distribution. " +
-				"Use 'commit' to commit the rendered file directly to the repository, " +
-				"or open an issue if Gist support is critical to your workflow.",
-			"markdown commit": "output_action='markdown commit' is not supported. " +
-				"Use 'commit' with config_output=markdown instead.",
-			"markdown pull-request": "output_action='markdown pull-request' is not supported. " +
-				"Use 'pull-request' with config_output=markdown instead.",
-			"markdown gist": "output_action='markdown gist' is not supported " +
-				"(Gist is out of MVP scope). " +
-				"Use 'commit' or 'pull-request' with config_output=markdown instead.",
-			"gist pull-request": "output_action='gist pull-request' is not supported " +
-				"(Gist is out of MVP scope). Use 'pull-request' to open a PR with the rendered file.",
-		},
-		// supportedList is captured below in Validate's error message.
-		supportedList: supportedList,
+		Supported:     supported,
+		supportedList: strings.Join(supported, " / "),
 	}
 }
 
 // Validate returns nil iff value is one of the Supported entries.
-// Otherwise it returns a *ConfigError suitable for fail-fast exit 1
-// with a migration-friendly message.
+// Otherwise it returns a *ConfigError suitable for fail-fast exit 1.
 func (r *OutputActionRegistry) Validate(value string) error {
 	for _, s := range r.Supported {
 		if value == s {
 			return nil
 		}
-	}
-	if msg, ok := r.UnsupportedMigration[value]; ok {
-		return &ConfigError{Key: "output_action", Value: value, Msg: msg}
 	}
 	return &ConfigError{
 		Key:   "output_action",

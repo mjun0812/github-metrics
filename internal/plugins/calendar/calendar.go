@@ -68,8 +68,9 @@ type ContributionCell struct {
 }
 
 // Run aggregates ContributionCalendar.Weeks into per-year × per-month
-// totals. Limit caps the number of most-recent years returned (0 =
-// unlimited).
+// totals. A positive limit caps the number of most-recent years
+// returned; 0 returns every year since the account was created, and a
+// negative limit also the years before it that fetchYearlyWeeks added.
 func (p *calendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{

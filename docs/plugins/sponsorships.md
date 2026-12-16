@@ -16,7 +16,7 @@ This plugin displays sponsorships funded through [GitHub sponsors](https://githu
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_sponsorships"></a>`plugin_sponsorships` | Enable sponsorships plugin | `no` | no | boolean |
-| <a id="plugin_sponsorships_sections"></a>`plugin_sponsorships_sections` | Displayed sections | `amount, sponsorships` | no | array |
+| <a id="plugin_sponsorships_sections"></a>`plugin_sponsorships_sections` | Displayed sections<br><br>- `amount`: display total amount sponsored<br>- `sponsorships`: display GitHub sponsorships | `amount, sponsorships` | no | array (values: `amount`, `sponsorships`) |
 | <a id="plugin_sponsorships_size"></a>`plugin_sponsorships_size` | Profile picture display size (**not implemented**) | `24` | no | number (8–64) |
 <!-- AUTOGEN_END: config-table -->
 

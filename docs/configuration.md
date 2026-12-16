@@ -75,6 +75,16 @@ committer:
 
 Top-level keys are passed through as-is.
 
+Each value must match the type its input declares in the plugin docs, or the run fails with an error naming the input. The same applies to the `INPUTS` JSON:
+
+- a `string` or `token` input takes text, so quote a value YAML would read as a number or boolean, such as `user: "12345"`;
+- a `boolean` takes `yes`/`no` or `true`/`false`, and a `number` a number;
+- an `array` takes text with its items separated by commas, such as `css, xml`, or a list with one item per entry, such as `[css, xml]` rather than `["css, xml"]`; text that breaks lines, such as a YAML `|` block with one item per line, fails the run, except for the inputs the plugin docs declare space-separated, whose items any whitespace separates;
+- a `json` input takes a mapping or list, or text holding valid JSON;
+- a key with no value is an error; leave the key out to use its default.
+
+A `string` input that lists values in the plugin docs takes only one of them, ignoring case; any other value fails the run. An `array` input with listed values drops any other item with a warning.
+
 In a workflow, the `config` input names the same kind of file. It is read from the workspace, so check out the repository first. The path, and any symlink it follows, must stay inside the workspace:
 
 ```yaml

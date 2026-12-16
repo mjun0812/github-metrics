@@ -1,5 +1,7 @@
 package main
 
+import "github.com/mjun0812/github-metrics/internal/metadata"
+
 // localeStrings collects every locale-varying literal the generator
 // emits into a page: section headings, table column headers, the
 // sample caption, and the References-list labels. The AUTOGEN marker
@@ -52,7 +54,10 @@ type localeStrings struct {
 	// through ZeroBehaviours when listed there. Upstream's `disable`
 	// turns the limit or filter off, so it reads as no limit.
 	ZeroNote       string
-	ZeroBehaviours map[string]string
+	ZeroBehaviours map[metadata.Zero]string
+	// ValuesNote is shown in a string or array input's type when
+	// metadata declares `values`; %s lists them.
+	ValuesNote string
 
 	// Small labels inside the table body.
 	YesLabel                 string
@@ -91,7 +96,12 @@ var enStrings = localeStrings{
 	InheritsNote:             " (inherits %s)",
 	WarningNote:              " (**%s**)",
 	ZeroNote:                 "0: %s",
-	ZeroBehaviours:           map[string]string{"disable": "no limit"},
+	ValuesNote:               "values: %s",
+	ZeroBehaviours: map[metadata.Zero]string{
+		"disable":     "no limit",
+		"max":         "up to the maximum",
+		"account age": "since account creation, up to the maximum",
+	},
 	YesLabel:                 "yes",
 	NoLabel:                  "no",
 	NoDescriptionPlaceholder: "(no description)",
@@ -127,12 +137,21 @@ var jaStrings = localeStrings{
 	WarningNote:              "(**%s**)",
 	Warnings: map[string]string{
 		"not implemented": "未実装",
+		"random sorts by stars, as this project does not shuffle topics":                                                                        "randomを指定するとスター数順に並びます。このプロジェクトはトピックをランダムに並べ替えません",
+		"upstream shows every contribution, while this project shows 5 unless set; 0 shows up to the maximum":                                   "アップストリームはすべての貢献を表示しますが、このプロジェクトは未指定時に5件を表示します。0を指定すると最大値まで表示します",
 		"capped at 100, the most a GitHub GraphQL connection returns, so a larger value acts as 100":                                            "GitHub GraphQLで一度に取得できる上限は100件です。100を超える値を指定しても100件まで取得します",
 		"private repositories are cloned anonymously, unlike upstream, so their clone fails and they are reported as errors instead of counted": "アップストリームと異なり、プライベートリポジトリは認証なしでクローンするため、クローンに失敗し、集計されずにエラーとして報告されます",
 		"private repositories are cloned anonymously, so their clone fails and they are left out of the estimates and reported as errors":       "プライベートリポジトリは認証なしでクローンするため、クローンに失敗し、見積もりから除外されてエラーとして報告されます",
 	},
-	ZeroNote:                 "0: %s",
-	ZeroBehaviours:           map[string]string{"disable": "制限なし", "no limit": "制限なし", "see description": "説明を参照"},
+	ZeroNote:   "0: %s",
+	ValuesNote: "値: %s",
+	ZeroBehaviours: map[metadata.Zero]string{
+		"disable":     "制限なし",
+		"no limit":    "制限なし",
+		"none":        "なし",
+		"max":         "最大値まで",
+		"account age": "アカウント作成日から（最大値まで）",
+	},
 	YesLabel:                 "yes",
 	NoLabel:                  "no",
 	NoDescriptionPlaceholder: "(説明なし)",

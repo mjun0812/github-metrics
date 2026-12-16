@@ -16,7 +16,7 @@ GitHub Sponsorsで自分を支援する人と、スポンサー募集ページ�
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_sponsors"></a>`plugin_sponsors` | スポンサーの情報を表示します。 | `no` | no | boolean |
-| <a id="plugin_sponsors_sections"></a>`plugin_sponsors_sections` | 表示するセクションを選びます。 | `goal, list, about` | no | array |
+| <a id="plugin_sponsors_sections"></a>`plugin_sponsors_sections` | 表示するセクションを選びます。 | `goal, list, about` | no | array (値: `goal`, `about`, `list`) |
 | <a id="plugin_sponsors_past"></a>`plugin_sponsors_past` | 過去のスポンサーを含めます。 | `no` | no | boolean |
 | <a id="plugin_sponsors_size"></a>`plugin_sponsors_size` | スポンサーのプロフィール画像の表示サイズです。 | `24` | no | number (8–64) |
 | <a id="plugin_sponsors_title"></a>`plugin_sponsors_title` | 見出しに表示するテキストです。 | `Sponsor Me!` | no | string |

@@ -65,7 +65,7 @@ Some repositories may not be able to reported advanced stats and in the case the
   <tr>
     <td nowrap="nowrap">⏩ Inherits <code>repositories_skipped</code><br>
 <b>type:</b> <code>array</code>
-<i>(newline-separated)</i>
+<i>(comma-separated)</i>
 <br></td>
   </tr>
   <tr>

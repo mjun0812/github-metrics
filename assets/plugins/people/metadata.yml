@@ -22,13 +22,14 @@ inputs:
 
   plugin_people_limit:
     description: |
-      Display limit
+      Display limit for each type
 
-      If set to `0`, up to 1,000 people (10 pages of 100) are fetched per type. The header still shows the real total.
+      The header still shows the real total.
     type: number
     default: 24
     min: 0
-    zero: see description
+    max: 1000
+    zero: max
 
   plugin_people_identicons:
     warning: not implemented
@@ -74,8 +75,6 @@ inputs:
       - `stargazers`
       - `watchers`
 
-      `sponsors`, `sponsoring`/`sponsored` and `thanks` are not supported yet and are ignored.
-
       Specified order is honored.
     type: array
     format: comma-separated
@@ -85,13 +84,14 @@ inputs:
       - followers
       - following
       - followed
-      - sponsoring
       - members
-      - sponsored
-      - sponsors
       - contributors
       - stargazers
       - watchers
+    unsupported_values:
+      - sponsoring
+      - sponsored
+      - sponsors
       - thanks
 
   plugin_people_thanks:
@@ -102,7 +102,7 @@ inputs:
       Can be used to thank specific users
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: octocat, hubot
     preset: no
 
@@ -115,7 +115,7 @@ inputs:
       The option [`plugin_people_types`](people.md#plugin_people_types) must contain the `sponsors` section in order for this setting to be effective
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: octocat, hubot
     preset: no
 
@@ -123,7 +123,6 @@ inputs:
     description: |
       Shuffle data
 
-      Can be used to create varied outputs
-      This will fetch additional data (10 times [`plugin_people_limit`](people.md#plugin_people_limit)) to ensure output is always different
+      Can be used to create varied outputs. Only the order changes: each list holds the same people, up to [`plugin_people_limit`](people.md#plugin_people_limit).
     type: boolean
     default: no

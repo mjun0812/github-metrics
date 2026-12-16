@@ -413,8 +413,8 @@ func parseRecentInputs(in map[string]any) recentInputs {
 	for _, c := range cats {
 		out.categories[strings.ToLower(c)] = struct{}{}
 	}
-	if v, ok := in["plugin_languages_sections"]; ok {
-		out.sections = pluginutil.ReadCSVValue(v)
+	if _, ok := in["plugin_languages_sections"]; ok {
+		out.sections = pluginutil.ReadCSV(in, "plugin_languages_sections")
 		if len(out.sections) == 0 {
 			out.sections = pluginutil.DefaultCSV("plugin_languages_sections")
 		}

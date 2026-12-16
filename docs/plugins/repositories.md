@@ -16,15 +16,15 @@ This plugin displays a list of chosen featured repositories.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_repositories"></a>`plugin_repositories` | Enable repositories plugin | `no` | no | boolean |
-| <a id="plugin_repositories_featured"></a>`plugin_repositories_featured` | Featured repositories | `` | no | array |
-| <a id="plugin_repositories_pinned"></a>`plugin_repositories_pinned` | Pinned repositories | `0` | no | number (0–6) |
-| <a id="plugin_repositories_starred"></a>`plugin_repositories_starred` | Featured most starred repositories | `0` | no | number (0–100) |
-| <a id="plugin_repositories_random"></a>`plugin_repositories_random` | Featured random repositories | `0` | no | number (0–100) |
-| <a id="plugin_repositories_order"></a>`plugin_repositories_order` | Featured repositories display order | `featured, pinned, starred, random` | no | array |
+| <a id="plugin_repositories_featured"></a>`plugin_repositories_featured` | Featured repositories<br><br>Current [`user`](core.md#user) will be used when no owner is specified | — | no | array |
+| <a id="plugin_repositories_pinned"></a>`plugin_repositories_pinned` | Pinned repositories | `0` | no | number (0–6; 0: none) |
+| <a id="plugin_repositories_starred"></a>`plugin_repositories_starred` | Featured most starred repositories | `0` | no | number (0–100; 0: none) |
+| <a id="plugin_repositories_random"></a>`plugin_repositories_random` | Featured random repositories | `0` | no | number (0–100; 0: none) |
+| <a id="plugin_repositories_order"></a>`plugin_repositories_order` | Featured repositories display order | `featured, pinned, starred, random` | no | array (values: `featured`, `pinned`, `starred`, `random`) |
 | <a id="plugin_repositories_forks"></a>`plugin_repositories_forks` | Include repositories forks | `no` | no | boolean |
 | <a id="plugin_repositories_batch"></a>`plugin_repositories_batch` | Maximum number of featured repositories, not counting those listed in [`plugin_repositories_featured`](repositories.md#plugin_repositories_featured), which are not limited by this input | `6` | no | number (≥ 0; 0: no limit) |
-| <a id="plugin_repositories_skipped"></a>`plugin_repositories_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped)) | `` | no | array |
-| <a id="plugin_repositories_affiliations"></a>`plugin_repositories_affiliations` | Repositories affiliations | `owner` | no | array |
+| <a id="plugin_repositories_skipped"></a>`plugin_repositories_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped))<br><br>Applies to the featured and random repositories, not to the live pinned and starred fetches. | — | no | array |
+| <a id="plugin_repositories_affiliations"></a>`plugin_repositories_affiliations` | Repositories affiliations (**not implemented**) | `owner` | no | array (values: `owner`, `collaborator`, `organization_member`) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

@@ -16,7 +16,7 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_isocalendar"></a>`plugin_isocalendar` | 立体カレンダーを表示します。 | `no` | no | boolean |
-| <a id="plugin_isocalendar_duration"></a>`plugin_isocalendar_duration` | 表示期間を半年（`half-year`）または1年（`full-year`）から選びます。 | `half-year` | no | string |
+| <a id="plugin_isocalendar_duration"></a>`plugin_isocalendar_duration` | 表示期間を半年（`half-year`）または1年（`full-year`）から選びます。 | `half-year` | no | string (値: `half-year`, `full-year`) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

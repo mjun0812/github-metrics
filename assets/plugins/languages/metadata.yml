@@ -27,17 +27,15 @@ inputs:
       Ignored languages
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: html, css, ...
 
   plugin_languages_skipped:
     description: |
       Skipped repositories
     type: array
-    format:
-      - newline-separated
-      - comma-separated
-    default: ""
+    format: comma-separated
+    default: null
     example: my-repo-1, my-repo-2, owner/repo-3, ...
     inherits: repositories_skipped
 
@@ -76,15 +74,14 @@ inputs:
   plugin_languages_aliases:
     description: |
       Custom languages names
-    type: string
-    default: ""
+    type: array
+    format: comma-separated
+    default: null
     example: javascript:JS, typescript:TS
 
   plugin_languages_sections:
     description: |
       Displayed sections
-
-      Note that `recently-used` is only available when [`plugin_languages_indepth`](languages.md#plugin_languages_indepth) is enabled
     type: array
     format: comma-separated
     default: most-used
@@ -104,7 +101,7 @@ inputs:
       - bytes-size
       - percentage
       - lines
-    default: ""
+    default: null
     example: bytes-size, percentage
 
   plugin_languages_indepth:
@@ -140,10 +137,12 @@ inputs:
       It is possible to specify repositories that are not hosted on [github.com](https://github.com) by passing a full url instead.
       In this case the repository must be accessible directly.
 
+      A repository the analysis already covers, as the account's own or one it contributed to, is analyzed once, without the entry's `commits`: add it to [`plugin_languages_skipped`](languages.md#plugin_languages_skipped) too for its entry to apply.
+
       > ℹ️ This option bypass [`plugin_languages_skipped`](languages.md#plugin_languages_skipped)
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: lowlighter/metrics, lowlighter/metrics@master:v3.33..v3.34, https://gitlab.com/owner/repo
 
   plugin_languages_analysis_timeout:
@@ -158,7 +157,7 @@ inputs:
     description: |
       Indepth mode - Analysis timeout (repositories)
 
-      Minutes each repository may take, from the start of its clone: when reached, the commits not yet analyzed are left out and the repository is listed as partial.
+      Minutes each repository may take, from the start of its clone. Reached while its commits are analyzed, the commits not yet analyzed are left out and the repository is listed as partial; reached before, during the clone or the selection of the commits, the repository is left out and reported as an error.
       Upstream starts it with the analysis, after the clone.
     type: number
     default: 7.5

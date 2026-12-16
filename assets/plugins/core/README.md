@@ -75,7 +75,7 @@ Skip repositories by:
 repositories_skipped: my-repo, user/my-repo
 ```
 
-> 💡 Either comma or newlines can be used to separate basic patterns
+> 💡 Separate basic patterns with commas, or give them as a YAML list
 
 ### Advanced pattern matching
 
