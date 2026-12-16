@@ -186,6 +186,27 @@ make gen-octicons
 `make verify-octicons` re-runs the generator and diffs the result —
 useful as a CI gate when the upstream version pin advances.
 
+### GeoNames city table
+
+The stargazers worldmap geocodes locations offline against
+`internal/geo/cities15000.tsv`, a trimmed copy of the GeoNames
+`cities15000` dump, with its CC BY 4.0 attribution in
+`internal/geo/NOTICE.txt`. Both are committed and written together by
+`scripts/build-geonames.sh`. To refresh them:
+
+```sh
+make gen-geonames
+```
+
+GeoNames publishes a new dump every day and keeps no old ones, so the
+script records the export date and the zip's SHA-256 in `NOTICE.txt`,
+and keeps the zip in `.cache/geonames/` under that checksum.
+`make verify-geonames` rebuilds both files from that zip and fails if
+they differ; it needs the zip, so it runs only where the refresh was
+made (or with `GEONAMES_ZIP` pointing at a copy). Review the diff
+before committing: `TestCityAliases_TargetsExist` in `internal/geo`
+fails if a city that `cityAliases` points at was renamed or dropped.
+
 ### `action.yml`
 
 `action.yml` is auto-generated from `assets/plugins/<slug>/metadata.yml`

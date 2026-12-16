@@ -23,7 +23,7 @@
 
 `INPUT_<KEY>` は入力名を大文字化し `.` を `_` に置換したもの (例: `config_timezone` → `INPUT_CONFIG_TIMEZONE`)。`--no-env` を渡すと env レイヤをスキップし、CLI フラグのみで解決する。
 
-> `lowlighter/metrics` にあった `config_presets` (`--preset`) と一括 `--plugins` フラグは現在の実装には存在しない。プラグインは `plugin_<slug>` で個別に有効化する。
+> `lowlighter/metrics` にあった `config_presets` (`--preset`) と一括 `--plugins` フラグは現在の実装には存在しない。プラグインは `plugin_<slug>` で個別に有効化する。`plugin_stargazers_worldmap_token` と `plugin_stargazers_worldmap_sample` もない。世界地図はオフラインでジオコーディングするため Google Maps のトークンは不要で、取得したスターゲイザーのうち所在地を特定できた人を抽出せずに地図に載せる。これらの削除済み入力に上流のデフォルト (空、sample は `0`) 以外の値を設定すると警告をログに出して無視する。
 
 ## 2. 入力の命名体系
 
@@ -87,7 +87,7 @@ committer:
 
 ランナーは宣言済みのデフォルト値もワークフローで設定した値と同じように渡すため、このファイルの値は `--config` と同じ順位で、他のすべての `with:` 入力より優先される。同じ入力をファイルと `with:` の両方で設定しないこと。`with:` でデフォルト以外の値を設定した入力をファイルが別の値で設定すると、その入力名を示す警告がログに出る。`with:` の値がデフォルトと同じ場合はランナーが渡した値と区別できないため警告は出ない。`--config` を渡すと `config` 入力は使われない。
 
-`config` 入力が指すファイルではトークン入力 (`token`、`committer_token`、`plugin_stargazers_worldmap_token`)、`github_api_rest`、`github_api_graphql`、`dryrun`、`filename`、`output_dir` を設定できない。ワークフローが `output_action: none` を設定している場合はファイルからその値を変更することもできない (ワークフローが `output_action` を設定していないか `none` 以外を設定していれば、ファイルで任意の出力アクションを選べる)。これらはワークフロー側に残るため、チェックアウトしたファイルがトークンを別のホストへ送らせたり、ワークフローが選んだ場所以外に出力を書かせたり、ワークフローが止めた push や書き込みを有効にしたりすることはできない。ファイルがこれらを設定すると入力ごとに警告をログに出して無視する。`--config` にはこれらの制限はない。
+`config` 入力が指すファイルではトークン入力 (`token`、`committer_token`)、`github_api_rest`、`github_api_graphql`、`dryrun`、`filename`、`output_dir` を設定できない。ワークフローが `output_action: none` を設定している場合はファイルからその値を変更することもできない (ワークフローが `output_action` を設定していないか `none` 以外を設定していれば、ファイルで任意の出力アクションを選べる)。これらはワークフロー側に残るため、チェックアウトしたファイルがトークンを別のホストへ送らせたり、ワークフローが選んだ場所以外に出力を書かせたり、ワークフローが止めた push や書き込みを有効にしたりすることはできない。ファイルがこれらを設定すると入力ごとに警告をログに出して無視する。`--config` にはこれらの制限はない。
 
 ## 5. metadata.yml と action.yml
 

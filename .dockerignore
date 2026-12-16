@@ -21,5 +21,8 @@ node_modules/
 .vscode/
 .idea/
 
+# Download caches of the build scripts (scripts/build-geonames.sh)
+.cache/
+
 # Git metadata
 .git/

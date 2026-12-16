@@ -13,7 +13,7 @@ LDFLAGS   := -s -w -X main.version=$(shell git describe --tags --dirty --always 
 BINARIES := metrics-cli
 
 .PHONY: all build build-cli test test-resvg test-heavy test-race update-golden golden-png lint vet gen \
-        gen-octicons verify-octicons gen-action-yml docker docker-build docker-run-cli \
+        gen-octicons verify-octicons gen-geonames verify-geonames gen-action-yml docker docker-build docker-run-cli \
         docker-smoke release-dry-run \
         hooks-install hooks-run hooks-uninstall \
         check-compat sync-assets clean help \
@@ -42,6 +42,8 @@ help:
 	@echo "  gen                 Run code generation (go generate ./...)"
 	@echo "  gen-octicons        Regenerate assets/octicons/data.json from @primer/octicons"
 	@echo "  verify-octicons     Ensure committed assets/octicons/data.json matches gen-octicons output"
+	@echo "  gen-geonames        Download the current GeoNames cities15000 dump and rebuild internal/geo's city table"
+	@echo "  verify-geonames     Rebuild internal/geo's city table from the cached dump NOTICE.txt names and compare"
 	@echo "  docker              Build the production Docker image (placeholder; T-126 owns the impl)"
 	@echo "  e2e                 Run end-to-end integration tests (placeholder; T122 owns the impl)"
 	@echo "  hooks-install       Wire the lefthook git hooks (run once per checkout after \`mise install\`)"
@@ -159,6 +161,17 @@ gen-octicons:
 # stale artifacts when @primer/octicons gets bumped.
 verify-octicons: gen-octicons
 	git diff --exit-code assets/octicons/data.json
+
+# Rebuild internal/geo/cities15000.tsv and NOTICE.txt from today's
+# GeoNames cities15000 dump (scripts/build-geonames.sh). GeoNames keeps
+# no old dumps, so verify-geonames needs the zip a previous gen-geonames
+# left in .cache/geonames/ (or GEONAMES_ZIP) and cannot run on a fresh
+# checkout.
+gen-geonames:
+	./scripts/build-geonames.sh
+
+verify-geonames:
+	./scripts/build-geonames.sh --verify
 
 # M10 production build alias.
 docker: docker-build

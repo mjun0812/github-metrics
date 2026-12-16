@@ -14,6 +14,9 @@ coverage.out
 # M6 cross-compile output
 /dist/
 
+# Download caches of the build scripts (scripts/build-geonames.sh).
+/.cache/
+
 # Asset generation toolchain (M3: @primer/octicons drives gen-octicons,
 # but the resolved tree must not enter git history — only the generated
 # assets/octicons/data.json is committed).

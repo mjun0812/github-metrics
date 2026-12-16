@@ -335,6 +335,12 @@ jobs:
               -o "${out}" ./cmd/metrics-cli
           done
 
+      # The GeoNames attribution (CC BY 4.0) for the city table the
+      # binaries embed ships next to them. It stays out of SHA256SUMS,
+      # whose filenames scripts/release-verify.sh restricts to binaries.
+      - name: Add third-party notices
+        run: cp internal/geo/NOTICE.txt dist/THIRD_PARTY_NOTICES_geonames.txt
+
       - name: Generate SHA256SUMS
         working-directory: dist
         run: |
@@ -387,8 +393,9 @@ jobs:
           #     re-runs after a CI flake; preserves any manual release-notes
           #     edits the maintainer may have made)
           #   - missing release   → `gh release create … --generate-notes` with
-          #     all 20 artifacts attached in one shot (4 binaries + SHA256SUMS +
-          #     per-artifact .sig / .cert / .cosign.bundle)
+          #     all 21 artifacts attached in one shot (4 binaries + SHA256SUMS +
+          #     per-artifact .sig / .cert / .cosign.bundle + the GeoNames
+          #     notice)
           if gh release view "${TAG}" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists — uploading via --clobber"
             gh release upload "${TAG}" * --clobber

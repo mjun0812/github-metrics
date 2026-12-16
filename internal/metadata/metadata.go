@@ -57,8 +57,36 @@ func Load(fsys fs.FS, dir string) (map[string]Input, error) {
 	return out, nil
 }
 
+// DroppedInput is an upstream input this project no longer declares,
+// with the upstream type and default and the reason it was dropped.
+type DroppedInput struct {
+	Type    string
+	Default string
+	Reason  string
+}
+
+// DroppedInputs lists the upstream inputs this project drops on
+// purpose, keyed by name. WarnInputs warns when a run sets one, and
+// internal/tools/check-compat accepts their absence from assets/.
+var DroppedInputs = map[string]DroppedInput{
+	"config_presets": {
+		Type:   "array",
+		Reason: "presets are not implemented; use the config input instead",
+	},
+	"plugin_stargazers_worldmap_token": {
+		Type:   "token",
+		Reason: "the worldmap geocodes offline and needs no token",
+	},
+	"plugin_stargazers_worldmap_sample": {
+		Type:    "number",
+		Default: "0",
+		Reason:  "the worldmap geocodes offline, so it places every stargazer whose location it resolves without sampling",
+	},
+}
+
 // WarnInputs logs a warning for each input in inputs whose declaration
-// carries one, such as an input that is not implemented. An input
+// carries one, such as an input that is not implemented, and for each
+// of DroppedInputs set to a value other than its upstream default. An input
 // holding its declared default is skipped, since the Actions runner
 // sends every default whether or not the workflow sets it; a boolean
 // is compared by meaning, so false holds a default of no. An input
@@ -71,6 +99,12 @@ func WarnInputs(inputs map[string]any, decl map[string]Input, logger *slog.Logge
 	}
 	slices.Sort(keys)
 	for _, key := range keys {
+		if dropped, ok := DroppedInputs[key]; ok {
+			if !holdsDefault(Input{Type: dropped.Type, Default: Scalar(dropped.Default)}, inputs[key]) {
+				logger.Warn("input "+key+" was removed: "+dropped.Reason, "input", key)
+			}
+			continue
+		}
 		in := decl[key]
 		if in.Warning == "" || in.Default == "${{ github.token }}" || holdsDefault(in, inputs[key]) {
 			continue

@@ -195,6 +195,52 @@ func TestWarnInputs(t *testing.T) {
 	}
 }
 
+// WarnInputs warns about a dropped input set to a value, and stays
+// quiet for one holding its upstream default.
+func TestWarnInputs_Dropped(t *testing.T) {
+	t.Parallel()
+	cases := []struct {
+		key   string
+		value any
+		warn  bool
+	}{
+		{key: "plugin_stargazers_worldmap_token", value: "AIza-example", warn: true},
+		{key: "plugin_stargazers_worldmap_token", value: "", warn: false},
+		{key: "plugin_stargazers_worldmap_sample", value: "200", warn: true},
+		{key: "plugin_stargazers_worldmap_sample", value: 200, warn: true},
+		{key: "plugin_stargazers_worldmap_sample", value: "0", warn: false},
+		{key: "plugin_stargazers_worldmap_sample", value: 0, warn: false},
+		{key: "config_presets", value: "@lunar-red", warn: true},
+		{key: "config_presets", value: []any{}, warn: false},
+	}
+	for _, tc := range cases {
+		var buf bytes.Buffer
+		metadata.WarnInputs(map[string]any{tc.key: tc.value}, metadata.Inputs(), slog.New(slog.NewTextHandler(&buf, nil)))
+		got := buf.String()
+		if !tc.warn {
+			if got != "" {
+				t.Errorf("%s=%#v warned: %q", tc.key, tc.value, got)
+			}
+			continue
+		}
+		if strings.Count(got, "level=WARN") != 1 || !strings.Contains(got, "input "+tc.key+" was removed: ") {
+			t.Errorf("%s=%#v: log = %q, want one removal warning", tc.key, tc.value, got)
+		}
+	}
+}
+
+// Every dropped input is absent from the embedded metadata, so the
+// removal warning is the only one it can get.
+func TestDroppedInputs_NotDeclared(t *testing.T) {
+	t.Parallel()
+	inputs := metadata.Inputs()
+	for key := range metadata.DroppedInputs {
+		if _, ok := inputs[key]; ok {
+			t.Errorf("dropped input %s is still declared in metadata.yml", key)
+		}
+	}
+}
+
 // A boolean input is compared with its default by meaning.
 func TestWarnInputs_Boolean(t *testing.T) {
 	t.Parallel()

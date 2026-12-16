@@ -2,6 +2,8 @@ package geo
 
 import (
 	"math"
+	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -16,6 +18,7 @@ func TestGeocoder_KnownCities(t *testing.T) {
 	}{
 		{"Tokyo", 35.68, 139.75},
 		{"NYC", 40.71, -74.0},
+		{"Bangalore", 12.97, 77.59},
 		{"São Paulo", -23.55, -46.63},
 	}
 	for _, tc := range cases {
@@ -105,5 +108,44 @@ func TestGeocoder_EmptyAndNoMatch(t *testing.T) {
 	}
 	if _, ok := geocoder.Lookup("qqqqzzzz-not-a-place"); ok {
 		t.Errorf("nonsense input should not resolve")
+	}
+}
+
+// Every alias target names a city in the embedded table, so a refresh
+// that renames or drops one fails here instead of silently unmapping
+// the alias.
+func TestCityAliases_TargetsExist(t *testing.T) {
+	t.Parallel()
+	geocoder := New()
+	for alias, target := range cityAliases {
+		if _, ok := geocoder.cities[normalizeKey(target)]; !ok {
+			t.Errorf("alias %q targets %q, which is not in cities15000.tsv", alias, target)
+		}
+	}
+}
+
+// The embedded notice carries the attribution CC BY 4.0 requires and
+// names the export the table was built from. Whether that export is the
+// one the table matches is checked by `make verify-geonames`, which
+// rebuilds both from the zip.
+func TestNotice(t *testing.T) {
+	t.Parallel()
+	notice := Notice()
+	for _, want := range []string{
+		"data from GeoNames (https://www.geonames.org/)",
+		"https://creativecommons.org/licenses/by/4.0/",
+		"rounded to 4 decimal places",
+	} {
+		if !strings.Contains(notice, want) {
+			t.Errorf("NOTICE.txt does not contain %q", want)
+		}
+	}
+	for _, pattern := range []string{
+		`(?m)^Export date: \d{4}-\d{2}-\d{2}$`,
+		`(?m)^SHA-256: [0-9a-f]{64}$`,
+	} {
+		if !regexp.MustCompile(pattern).MatchString(notice) {
+			t.Errorf("NOTICE.txt has no line matching %s", pattern)
+		}
 	}
 }

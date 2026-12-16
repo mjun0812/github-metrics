@@ -23,7 +23,7 @@ Because a single binary serves both the Action and the CLI (#646), both go throu
 
 `INPUT_<KEY>` is the input name uppercased with `.` replaced by `_` (e.g. `config_timezone` -> `INPUT_CONFIG_TIMEZONE`). Passing `--no-env` skips the env layer, resolving inputs from CLI flags only.
 
-> The `lowlighter/metrics` `config_presets` (`--preset`) and the bulk `--plugins` flag do not exist in the current implementation. Plugins are enabled individually via `plugin_<slug>`.
+> The `lowlighter/metrics` `config_presets` (`--preset`) and the bulk `--plugins` flag do not exist in the current implementation. Plugins are enabled individually via `plugin_<slug>`. Nor do `plugin_stargazers_worldmap_token` and `plugin_stargazers_worldmap_sample`: the worldmap geocodes offline, so it needs no Google Maps token, and it places every fetched stargazer whose location it can resolve, with no sampling. A run that sets one of these removed inputs to a value other than its upstream default (empty, or `0` for the sample) logs a warning and ignores it.
 
 ## 2. Input naming scheme
 
@@ -87,7 +87,7 @@ In a workflow, the `config` input names the same kind of file. It is read from t
 
 Its values rank with `--config`, above every other `with:` input, because the runner passes each declared default the same way as a value the workflow sets. Set an input either in the file or in `with:`, not both: when `with:` sets an input to something other than its default and the file sets it to a different value, the run logs a warning naming the input. A `with:` value equal to the default can't be told apart from the runner's and gives no warning. `--config` replaces the `config` input.
 
-The file the `config` input names cannot set a token input (`token`, `committer_token`, `plugin_stargazers_worldmap_token`), `github_api_rest`, `github_api_graphql`, `dryrun`, `filename` or `output_dir`. When the workflow sets `output_action: none`, the file cannot change it either, although it can choose any output action when the workflow leaves `output_action` unset or sets another value. These stay with the workflow, so a file in the checkout cannot send the token to another host, write output outside the paths the workflow chose, or turn on a push or a write the workflow turned off. The run logs a warning for each one the file sets and ignores it. `--config` has none of these restrictions.
+The file the `config` input names cannot set a token input (`token`, `committer_token`), `github_api_rest`, `github_api_graphql`, `dryrun`, `filename` or `output_dir`. When the workflow sets `output_action: none`, the file cannot change it either, although it can choose any output action when the workflow leaves `output_action` unset or sets another value. These stay with the workflow, so a file in the checkout cannot send the token to another host, write output outside the paths the workflow chose, or turn on a push or a write the workflow turned off. The run logs a warning for each one the file sets and ignores it. `--config` has none of these restrictions.
 
 ## 5. metadata.yml and action.yml
 
