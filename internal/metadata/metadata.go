@@ -5,11 +5,14 @@
 package metadata
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"math"
 	"path"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"unicode"
@@ -29,7 +32,8 @@ var Inputs = sync.OnceValue(func() map[string]Input {
 })
 
 // Load reads every dir/*/metadata.yml in fsys and returns their inputs
-// keyed by name. An input declared by two plugins is an error.
+// keyed by name. An input declared by two plugins, or one that breaks a
+// rule Input.validate checks, is an error.
 func Load(fsys fs.FS, dir string) (map[string]Input, error) {
 	files, err := fs.Glob(fsys, path.Join(dir, "*", "metadata.yml"))
 	if err != nil {
@@ -45,10 +49,19 @@ func Load(fsys fs.FS, dir string) (map[string]Input, error) {
 		if err != nil {
 			return nil, fmt.Errorf("parse %s: %w", metadataPath, err)
 		}
+		if parsed.Anchored {
+			return nil, fmt.Errorf("%s: uses a YAML anchor, alias or merge key; write each input out in full", metadataPath)
+		}
+		if len(parsed.EmptyDefaults) > 0 {
+			return nil, fmt.Errorf(`%s: input %s: default "", write null for no default`, metadataPath, parsed.EmptyDefaults[0])
+		}
 		plugin := path.Base(path.Dir(metadataPath))
 		for key, in := range parsed.Inputs {
 			if prev, ok := out[key]; ok {
 				return nil, fmt.Errorf("%s: input %s already declared by %s", metadataPath, key, prev.Plugin)
+			}
+			if err := in.validate(); err != nil {
+				return nil, fmt.Errorf("%s: input %s: %w", metadataPath, key, err)
 			}
 			in.Plugin = plugin
 			out[key] = in
@@ -127,8 +140,8 @@ func holdsDefault(in Input, value any) bool {
 // a YAML sequence is one item. Other values compare by their text.
 func SameValue(in Input, left, right any) bool {
 	if in.Type == "boolean" {
-		leftBool, leftOK := parseBool(fmt.Sprint(left))
-		rightBool, rightOK := parseBool(fmt.Sprint(right))
+		leftBool, leftOK := ParseBool(fmt.Sprint(left))
+		rightBool, rightOK := ParseBool(fmt.Sprint(right))
 		if leftOK && rightOK {
 			return leftBool == rightBool
 		}
@@ -138,17 +151,25 @@ func SameValue(in Input, left, right any) bool {
 	if in.Type != "array" && !leftList && !rightList {
 		return fmt.Sprint(left) == fmt.Sprint(right)
 	}
-	return slices.Equal(arrayItems(in, left), arrayItems(in, right))
+	return slices.Equal(in.Items(left), in.Items(right))
 }
 
-// arrayItems gives the trimmed, non-empty items of an array value.
-func arrayItems(in Input, value any) []string {
+// Items gives the trimmed, non-empty items of an array input's value:
+// text splits on the separators its format declares (commas when it
+// declares none), and each element of a list is one item. nil has no
+// items.
+func (in Input) Items(value any) []string {
 	var raw []string
-	if list, ok := value.([]any); ok {
+	switch list := value.(type) {
+	case nil:
+		return nil
+	case []string:
+		raw = list
+	case []any:
 		for _, item := range list {
 			raw = append(raw, fmt.Sprint(item))
 		}
-	} else {
+	default:
 		raw = strings.FieldsFunc(fmt.Sprint(value), in.separator())
 	}
 	items := make([]string, 0, len(raw))
@@ -180,8 +201,55 @@ func (in Input) separator() func(rune) bool {
 	}
 }
 
-// parseBool reads text as upstream's metadata.mjs reads a boolean.
-func parseBool(text string) (value, ok bool) {
+// Allows reports whether value is one of in's Values or
+// DeprecatedValues, ignoring case, and gives the declared spelling. An
+// input that declares no Values allows any value as written.
+func (in Input) Allows(value string) (string, bool) {
+	if !in.Restricted() {
+		return value, true
+	}
+	for _, allowed := range append(slices.Clip(in.Values), in.DeprecatedValues...) {
+		if strings.EqualFold(string(allowed), value) {
+			return string(allowed), true
+		}
+	}
+	return value, false
+}
+
+// Restricted reports whether in declares any values, supported or
+// not, so that only those are allowed.
+func (in Input) Restricted() bool {
+	return len(in.Values)+len(in.DeprecatedValues)+len(in.UnsupportedValues) > 0
+}
+
+// Unsupported reports whether value is one of in's UnsupportedValues,
+// ignoring case.
+func (in Input) Unsupported(value string) bool {
+	for _, unsupported := range in.UnsupportedValues {
+		if strings.EqualFold(string(unsupported), value) {
+			return true
+		}
+	}
+	return false
+}
+
+// Separator is the text that joins an array input's items in its
+// first declared format: ", ", "\n" or " ".
+func (in Input) Separator() string {
+	if len(in.Format) > 0 {
+		switch in.Format[0] {
+		case "newline-separated":
+			return "\n"
+		case "space-separated":
+			return " "
+		}
+	}
+	return ", "
+}
+
+// ParseBool reads text as upstream's metadata.mjs reads a boolean, and
+// reports whether it is one.
+func ParseBool(text string) (value, ok bool) {
 	switch strings.ToLower(strings.TrimSpace(text)) {
 	case "true", "yes", "on", "1":
 		return true, true
@@ -189,4 +257,105 @@ func parseBool(text string) (value, ok bool) {
 		return false, true
 	}
 	return false, false
+}
+
+// arrayFormats are the formats an array input can declare.
+var arrayFormats = []string{"comma-separated", "newline-separated", "space-separated"}
+
+// validate checks the rules every declared input follows: an array
+// declares how its text separates its items, which is by commas unless
+// the input is not implemented; values appear only on a
+// string or array, and hold its default or each item of it, which is
+// never an unsupported value; deprecated_values appear only beside
+// them, and unsupported_values never repeat them; a
+// boolean's default reads
+// as a boolean; and a number declares a default that is a number
+// within its min and max, and what 0 does unless its min is above 0,
+// which keeps 0 out: an input with such a min declares no zero. A zero
+// of max needs a max, and see description, which only upstream uses,
+// is refused.
+func (in Input) validate() error {
+	if in.Restricted() && in.Type != "array" && in.Type != "string" {
+		return fmt.Errorf("values on a %s input, which only a string or array declares", in.Type)
+	}
+	if len(in.DeprecatedValues) > 0 && len(in.Values) == 0 {
+		return errors.New("deprecated_values without values")
+	}
+	for _, value := range in.UnsupportedValues {
+		if slices.ContainsFunc(append(slices.Clip(in.Values), in.DeprecatedValues...), func(other Scalar) bool {
+			return strings.EqualFold(string(other), string(value))
+		}) {
+			return fmt.Errorf("unsupported value %q also listed as allowed", value)
+		}
+	}
+	switch in.Type {
+	case "array":
+		if len(in.Format) == 0 {
+			return errors.New("array declares no format")
+		}
+		for _, format := range in.Format {
+			if !slices.Contains(arrayFormats, format) {
+				return fmt.Errorf("unknown format %q, want one of %v", format, arrayFormats)
+			}
+		}
+		if !slices.Equal(in.Format, Formats{"comma-separated"}) && in.Warning != "not implemented" {
+			return fmt.Errorf("format %q, want comma-separated, which every implemented array uses", in.Format)
+		}
+		for _, item := range in.Items(string(in.Default)) {
+			if _, ok := in.Allows(item); !ok {
+				return fmt.Errorf("default item %q not in values %q", item, in.Values)
+			}
+		}
+	case "string":
+		if _, ok := in.Allows(string(in.Default)); in.Default != "" && !ok {
+			return fmt.Errorf("default %q not in values %q", in.Default, in.Values)
+		}
+	case "boolean":
+		if _, ok := ParseBool(string(in.Default)); !ok {
+			return fmt.Errorf("boolean default %q, want yes or no", in.Default)
+		}
+	case "number":
+		if in.Default == "" {
+			return errors.New("number declares no default")
+		}
+		value, err := strconv.ParseFloat(string(in.Default), 64)
+		if err != nil || math.IsNaN(value) || math.IsInf(value, 0) {
+			return fmt.Errorf("number default %q is not a finite number", in.Default)
+		}
+		for _, limit := range []*float64{in.Min, in.Max} {
+			if limit != nil && (math.IsNaN(*limit) || math.IsInf(*limit, 0)) {
+				return fmt.Errorf("number min %s and max %s, want finite limits", bound(in.Min), bound(in.Max))
+			}
+		}
+		if (in.Min != nil && value < *in.Min) || (in.Max != nil && value > *in.Max) {
+			return fmt.Errorf("number default %v outside min %s and max %s", value, bound(in.Min), bound(in.Max))
+		}
+		if in.Min != nil && *in.Min > 0 {
+			if in.Zero != "" {
+				return fmt.Errorf("zero %q with min %v: an input whose min is above 0 declares no zero", in.Zero, bound(in.Min))
+			}
+			break
+		}
+		if in.Zero == ZeroUnset {
+			return errors.New("number declares no zero")
+		}
+		if in.Zero == ZeroMax && in.Max == nil {
+			return errors.New("zero max with no max")
+		}
+		if in.Zero == ZeroSeeDescription {
+			return errors.New("zero see description, name what 0 does instead")
+		}
+	case "json", "token":
+	default:
+		return fmt.Errorf("unknown type %q", in.Type)
+	}
+	return nil
+}
+
+// bound shows a number limit, or "unset".
+func bound(limit *float64) string {
+	if limit == nil {
+		return "unset"
+	}
+	return strconv.FormatFloat(*limit, 'g', -1, 64)
 }

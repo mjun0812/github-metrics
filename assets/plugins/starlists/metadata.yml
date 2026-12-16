@@ -34,6 +34,7 @@ inputs:
     default: 2
     min: 0
     max: 100
+    zero: none
 
   plugin_starlists_languages:
     description: |
@@ -56,15 +57,16 @@ inputs:
       Ignored languages in star lists
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: html, css, ...
 
   plugin_starlists_languages_aliases:
     warning: not implemented
     description: |
       Custom languages names in star lists
-    type: string
-    default: ""
+    type: array
+    format: comma-separated
+    default: null
     example: javascript:JS, typescript:TS
 
   plugin_starlists_shuffle_repositories:
@@ -83,7 +85,7 @@ inputs:
       Case and emojis insensitive
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: 😎 list1, 🥳 list2, ...
 
   plugin_starlists_only:
@@ -96,5 +98,5 @@ inputs:
       Equivalent to [`plugin_starlists_ignored`](starlists.md#plugin_starlists_ignored) with all star lists except the ones listed in this option
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: 😎 list1, 🥳 list2, ...

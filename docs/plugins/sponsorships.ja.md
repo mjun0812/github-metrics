@@ -16,7 +16,7 @@ GitHub Sponsorsで自分が支援しているアカウントを表示します�
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_sponsorships"></a>`plugin_sponsorships` | 支援先を表示します。 | `no` | no | boolean |
-| <a id="plugin_sponsorships_sections"></a>`plugin_sponsorships_sections` | 表示するセクションを選びます。 | `amount, sponsorships` | no | array |
+| <a id="plugin_sponsorships_sections"></a>`plugin_sponsorships_sections` | 表示するセクションを選びます。 | `amount, sponsorships` | no | array (値: `amount`, `sponsorships`) |
 | <a id="plugin_sponsorships_size"></a>`plugin_sponsorships_size` | 支援先のプロフィール画像の表示サイズです。(**未実装**) | `24` | no | number (8–64) |
 <!-- AUTOGEN_END: config-table -->
 

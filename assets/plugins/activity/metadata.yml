@@ -72,10 +72,8 @@ inputs:
     description: |
       Skipped repositories
     type: array
-    format:
-      - newline-separated
-      - comma-separated
-    default: ""
+    format: comma-separated
+    default: null
     example: my-repo-1, my-repo-2, owner/repo-3, ...
     inherits: repositories_skipped
 
@@ -83,10 +81,10 @@ inputs:
     description: |
       Ignored users
 
-      Can be used to ignore bots activity
+      Drops commit comments by an ignored user, issue and issue comment events on an issue an ignored user opened, pull request, review and review comment events on a pull request an ignored user opened, member events adding an ignored user, and pushes whose commits all have an ignored email. Other events are kept.
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: user1, user2, ...
     inherits: users_ignored
 

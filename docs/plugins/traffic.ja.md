@@ -16,7 +16,7 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_traffic"></a>`plugin_traffic` | 閲覧数を表示します。 | `no` | no | boolean |
-| <a id="plugin_traffic_skipped"></a>`plugin_traffic_skipped` | 集計から除外するリポジトリを指定します。([`repositories_skipped`](core.ja.md#repositories_skipped) を継承) | `` | no | array |
+| <a id="plugin_traffic_skipped"></a>`plugin_traffic_skipped` | 集計から除外するリポジトリを指定します。([`repositories_skipped`](core.ja.md#repositories_skipped) を継承) | — | no | array |
 | <a id="plugin_traffic_hide_empty"></a>`plugin_traffic_hide_empty` | 閲覧数が0のリポジトリを内訳から省きます。 | `yes` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 

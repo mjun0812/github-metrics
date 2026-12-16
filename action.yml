@@ -49,7 +49,7 @@ inputs:
     required: false
 
   combined:
-    description: 'Render a single combined SVG instead of per-plugin files'
+    description: 'Render a single combined output instead of per-plugin files'
     default: 'no'
     required: false
 
@@ -654,7 +654,7 @@ inputs:
     required: false
 
   plugin_people_limit:
-    description: 'Display limit'
+    description: 'Display limit for each type'
     default: '24'
     required: false
 

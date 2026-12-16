@@ -23,22 +23,17 @@ inputs:
       Query filter
 
       Based on [GitHub search syntax](https://docs.github.com/en/search-github/getting-started-with-searching-on-github/understanding-the-search-syntax).
-      Supported fields are `stars`, `forks` and `watchers`
-
-      If [`plugin_notable_indepth`](notable.md#plugin_notable_indepth) is enabled, `commits`, `commits.user`, `commits.user%` and `maintainer` fields are also supported.
-      Some repositories may not be able to reported advanced stats and in the case the default behaviour will be to bypass filtering
+      Supported fields are `name`, `user`, `stars`, `forks` and `watchers`. Any other field, including upstream's indepth fields `commits`, `commits.user`, `commits.user%` and `maintainer`, matches every repository.
     type: string
-    default: ""
+    default: null
     example: stars:>500 forks:>100 maintainer:true commits.user%:>5
 
   plugin_notable_skipped:
     description: |
       Skipped repositories
     type: array
-    format:
-      - newline-separated
-      - comma-separated
-    default: ""
+    format: comma-separated
+    default: null
     example: my-repo-1, my-repo-2, owner/repo-3, ...
     inherits: repositories_skipped
 
@@ -73,12 +68,14 @@ inputs:
       - metrics.api.github.overuse
 
   plugin_notable_limit:
+    warning: upstream shows every contribution, while this project shows 5 unless set; 0 shows up to the maximum
     description: |
       Maximum number of contributions
-
-      0 or less uses the default
     type: number
     default: 5
+    min: 0
+    max: 1000
+    zero: max
 
   plugin_notable_types:
     description: |

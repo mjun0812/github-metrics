@@ -33,10 +33,8 @@ inputs:
     description: |
       Skipped repositories
     type: array
-    format:
-      - newline-separated
-      - comma-separated
-    default: ""
+    format: comma-separated
+    default: null
     example: my-repo-1, my-repo-2, owner/repo-3, ...
     inherits: repositories_skipped
 
@@ -60,8 +58,7 @@ inputs:
     description: |
       Charts
 
-      It includes commit activity per hour of day and commit activity per day of week
-      Recent language activity may also displayed (it requires extras features to be enabled for web instances) for historical reasons
+      It includes commit activity per hour of day and commit activity per day of week, and recent language activity
     type: boolean
     default: no
     extras:

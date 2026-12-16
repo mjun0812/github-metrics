@@ -27,17 +27,15 @@ inputs:
       Ignored languages
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: html, css, ...
 
   plugin_languages_skipped:
     description: |
       Skipped repositories
     type: array
-    format:
-      - newline-separated
-      - comma-separated
-    default: ""
+    format: comma-separated
+    default: null
     example: my-repo-1, my-repo-2, owner/repo-3, ...
     inherits: repositories_skipped
 
@@ -76,15 +74,14 @@ inputs:
   plugin_languages_aliases:
     description: |
       Custom languages names
-    type: string
-    default: ""
+    type: array
+    format: comma-separated
+    default: null
     example: javascript:JS, typescript:TS
 
   plugin_languages_sections:
     description: |
       Displayed sections
-
-      Note that `recently-used` is only available when [`plugin_languages_indepth`](languages.md#plugin_languages_indepth) is enabled
     type: array
     format: comma-separated
     default: most-used
@@ -104,7 +101,7 @@ inputs:
       - bytes-size
       - percentage
       - lines
-    default: ""
+    default: null
     example: bytes-size, percentage
 
   plugin_languages_indepth:
@@ -143,7 +140,7 @@ inputs:
       > ℹ️ This option bypass [`plugin_languages_skipped`](languages.md#plugin_languages_skipped)
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: lowlighter/metrics, lowlighter/metrics@master:v3.33..v3.34, https://gitlab.com/owner/repo
 
   plugin_languages_analysis_timeout:

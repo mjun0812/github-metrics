@@ -30,7 +30,7 @@ inputs:
       Current [`user`](core.md#user) will be used when no owner is specified
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: metrics, lowlighter/metrics
     preset: no
 
@@ -41,6 +41,7 @@ inputs:
     default: 0
     min: 0
     max: 6
+    zero: none
 
   plugin_repositories_starred:
     description: |
@@ -49,6 +50,7 @@ inputs:
     default: 0
     min: 0
     max: 100
+    zero: none
 
   plugin_repositories_random:
     description: |
@@ -57,11 +59,13 @@ inputs:
     default: 0
     min: 0
     max: 100
+    zero: none
 
   plugin_repositories_order:
     description: |
       Featured repositories display order
     type: array
+    format: comma-separated
     values:
       - featured
       - pinned
@@ -89,14 +93,13 @@ inputs:
 
       Applies to the featured and random repositories, not to the live pinned and starred fetches.
     type: array
-    format:
-      - newline-separated
-      - comma-separated
-    default: ""
+    format: comma-separated
+    default: null
     example: my-repo-1, my-repo-2, owner/repo-3, ...
     inherits: repositories_skipped
 
   plugin_repositories_affiliations:
+    warning: not implemented
     description: |
       Repositories affiliations
 

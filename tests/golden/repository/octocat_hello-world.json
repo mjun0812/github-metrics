@@ -27,7 +27,7 @@
       "name": "en-001"
     },
     "debugFlags": null,
-    "display": "",
+    "display": "regular",
     "timezone": {
       "error": null,
       "name": "UTC"

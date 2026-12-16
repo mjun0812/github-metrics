@@ -55,6 +55,9 @@ inputs:
   ordered:
     type: array
     default: [a, b]
+  unset:
+    type: string
+    default: ""
 `)
 	writeMeta(t, local, "demo", `
 inputs:
@@ -83,6 +86,9 @@ inputs:
     default:
       - a
       - b
+  unset:
+    type: string
+    default: null
 `)
 	removed := map[string]metadata.DroppedInput{"dropped": {Reason: "test"}}
 	allowed := map[string]map[string]string{"allowed": {"default": "test"}}

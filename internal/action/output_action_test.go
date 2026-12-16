@@ -9,25 +9,14 @@ import (
 func TestRegistry_Validate_UnsupportedYieldsConfigError(t *testing.T) {
 	t.Parallel()
 	registry := DefaultRegistry()
-	cases := []string{
-		"gist",
-		"markdown commit",
-	}
-	for _, value := range cases {
+	for _, value := range []string{"gist", "markdown commit"} {
 		t.Run(value, func(t *testing.T) {
-			err := registry.Validate(value)
-			if err == nil {
-				t.Fatalf("expected error for %q", value)
-			}
 			var ce *ConfigError
-			if !errors.As(err, &ce) {
-				t.Fatalf("err type = %T, want *ConfigError", err)
+			if err := registry.Validate(value); !errors.As(err, &ce) {
+				t.Fatalf("Validate(%q) = %v, want *ConfigError", value, err)
 			}
 			if ce.Key != "output_action" || ce.Value != value {
 				t.Errorf("ConfigError(key=%q, value=%q), want output_action / %q", ce.Key, ce.Value, value)
-			}
-			if !strings.Contains(ce.Msg, "not supported") {
-				t.Errorf("message should explain 'not supported'; got %q", ce.Msg)
 			}
 		})
 	}

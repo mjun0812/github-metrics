@@ -7,7 +7,7 @@ inputs:
       スター数の推移を表示します。
   plugin_stargazers_days:
     description: |
-      グラフに表示する日数です。`0`を指定するとアカウント登録日からの日数を使います（最大3,650日）。
+      グラフに表示する日数です。
   plugin_stargazers_charts:
     description: |
       累計数と新規スター数のグラフを表示します。

@@ -14,6 +14,7 @@ import (
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/metadata"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
@@ -137,8 +138,11 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	types := contributionTypes(pc.Inputs) // default [COMMIT]
 	useHandle := pluginutil.Truthy(pc.Inputs["plugin_notable_repositories"])
 	skipped := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_notable_skipped")
-	filter := stringInput(pc.Inputs, "plugin_notable_filter")
-	limit := notableLimit(pc.Inputs)
+	filter := pluginutil.ReadStringDefault(pc.Inputs, "plugin_notable_filter")
+	// 0 renders every contribution fetched, up to the page cap the
+	// input's max sets, as upstream, which has no limit, renders them
+	// all; collectNotable reads any limit below 1 that way.
+	limit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_notable_limit")
 	// repositoriesContributedTo is fetched here (not via the provider
 	// repo list) and only lists contributions, so hide and exclude both
 	// drop private nodes as they are fetched.
@@ -162,9 +166,10 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 
 // notableMaxPages caps how many repositoriesContributedTo pages the
 // plugin walks so a user with thousands of contributions cannot spin an
-// unbounded fetch loop. 10 pages * notablePageSize (100) = 1000 repos,
-// far beyond any realistic notable render (default limit 5).
-const notableMaxPages = 10
+// unbounded fetch loop: it is the pages of notablePageSize that
+// plugin_notable_limit's metadata.yml max allows, which a
+// plugin_notable_limit of 0 renders.
+var notableMaxPages = int(*metadata.Inputs()["plugin_notable_limit"].Max) / notablePageSize
 
 // fetchNotableRepos walks repositoriesContributedTo (ordered by
 // STARGAZERS DESC) following pageInfo.hasNextPage / endCursor, mirroring
@@ -320,7 +325,7 @@ func sortIndepth(list []NotableContrib) {
 
 // ownerTypeFilter reads plugin_notable_from (default "organization").
 func ownerTypeFilter(in map[string]any) string {
-	v := strings.ToLower(strings.TrimSpace(stringInput(in, "plugin_notable_from")))
+	v := strings.ToLower(strings.TrimSpace(pluginutil.ReadStringDefault(in, "plugin_notable_from")))
 	switch v {
 	case "all", "organization", "user":
 		return v
@@ -352,13 +357,13 @@ func includeSelf(in map[string]any) bool {
 func contributionTypes(in map[string]any) []githubapi.RepositoryContributionType {
 	// ReadCSV normalizes every input shape — comma string (INPUT_* env),
 	// []string (YAML config), and []any (INPUTS JSON, #664).
-	raw := strings.Join(pluginutil.ReadCSV(in, "plugin_notable_types"), ",")
-	if raw == "" {
-		raw = strings.Join(pluginutil.DefaultCSV("plugin_notable_types"), ",")
+	raw := pluginutil.ReadCSV(in, "plugin_notable_types")
+	if len(raw) == 0 {
+		raw = pluginutil.DefaultCSV("plugin_notable_types")
 	}
 	out := make([]githubapi.RepositoryContributionType, 0, 3)
 	seen := make(map[githubapi.RepositoryContributionType]struct{}, 3)
-	for _, tok := range strings.Split(raw, ",") {
+	for _, tok := range raw {
 		var contribType githubapi.RepositoryContributionType
 		switch strings.ToLower(strings.TrimSpace(tok)) {
 		case "commit":
@@ -380,28 +385,6 @@ func contributionTypes(in map[string]any) []githubapi.RepositoryContributionType
 		out = append(out, githubapi.RepositoryContributionTypeCommit)
 	}
 	return out
-}
-
-// notableLimit reads plugin_notable_limit, using its metadata.yml
-// default when it is unset or not positive. ReadInt handles
-// the string / float64 shapes that INPUT_* env and INPUTS JSON deliver
-// (#661) — a bare v.(int) only ever matched YAML-config values.
-func notableLimit(in map[string]any) int {
-	if n, ok := pluginutil.ReadInt(in, "plugin_notable_limit"); ok && n > 0 {
-		return n
-	}
-	return pluginutil.DefaultInt("plugin_notable_limit")
-}
-
-// stringInput returns the string value for key, or "".
-func stringInput(in map[string]any, key string) string {
-	if in == nil {
-		return ""
-	}
-	if v, ok := in[key].(string); ok {
-		return v
-	}
-	return ""
 }
 
 func notableOwnerLogin(n *notableRepoNode) string {
