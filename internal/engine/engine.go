@@ -296,24 +296,13 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		return nil, fmt.Errorf("engine: run-plugins: %w", err)
 	}
 
-	// Stage 2b: the WASM plugins, which read the registered plugins'
-	// results from the envelope, so they run once those are all stored.
-	network := wasmplugin.NewNetwork(deps.Logger, wasmplugin.NetworkOptions{
-		Transport: deps.WASMTransport,
-		Disabled:  wasmNetworkDisabled(inputs, deps),
-	})
-	runWASMPlugins(ctx, pc, network)
-	if err := ctx.Err(); err != nil {
-		return nil, fmt.Errorf("engine: wasm plugins: %w", err)
-	}
-
 	res := &Result{Data: data, Provider: provider}
 	res.Errors = collectPluginErrors(data)
 	if req.Die && len(res.Errors) > 0 {
 		return nil, res.Errors[0]
 	}
 
-	// Stage 2b: the costly, optional fetches, once every plugin has its
+	// Stage 2c: the costly, optional fetches, once every plugin has its
 	// data, so a rate limit they hit leaves nothing a plugin needs out.
 	// They are skipped when a plugin error under die already ends the
 	// request.
@@ -332,6 +321,21 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		format = req.fixupFormat
 	}
 	provider.RunDeferred(ctx, format)
+	// A fixup can set the timezone, so results group dates by it only
+	// now.
+	data.ApplyTimezone()
+
+	// Stage 2d: the WASM plugins, which read the registered plugins'
+	// results from the envelope, so they run once those are all stored,
+	// the fixups included, such as the timezone the profile gives.
+	network := wasmplugin.NewNetwork(deps.Logger, wasmplugin.NetworkOptions{
+		Transport: deps.WASMTransport,
+		Disabled:  wasmNetworkDisabled(inputs, deps),
+	})
+	runWASMPlugins(ctx, pc, network)
+	if err := ctx.Err(); err != nil {
+		return nil, fmt.Errorf("engine: wasm plugins: %w", err)
+	}
 
 	res.Errors = collectPluginErrors(data)
 	if req.Die && len(res.Errors) > 0 {

@@ -83,11 +83,25 @@ GraphQL is used because no equivalent REST endpoint exists.
 
 HTML is parsed directly because the GitHub API does not support this data.
 
-| URL                                      | Data Retrieved                                     | Plugin Using It |
-| ---------------------------------------- | -------------------------------------------------- | --------------- |
-| `https://github.com/stars/{user}/topics` | Starred topics (topic name, description, icon URL) | topics          |
+| URL                                      | Data Retrieved                                     | Plugin Using It                     |
+| ---------------------------------------- | -------------------------------------------------- | ----------------------------------- |
+| `https://github.com/stars/{user}/topics` | Starred topics (topic name, description, icon URL) | topics                              |
+| `https://github.com/{user}`              | UTC offset shown beside the profile's local time   | core (default of `config_timezone`) |
 
-Implementation: uses `goquery` to collect anchors matching the `a[href^="/topics/"]` selector.
+Implementation: uses `goquery` to collect anchors matching the `a[href^="/topics/"]` selector, and to read `data-hours-ahead-of-utc` from the `profile-timezone` element of the profile's `itemprop="localTime"` entry.
+
+The profile page is fetched by a deferred fixup, after every plugin has collected its data, only for a user account whose `config_timezone` is empty, and not when `github_api_rest` or `github_api_graphql` names a GitHub Enterprise Server, where the github.com profile of the same login is another account's.
+
+#### The `metrics.run.puppeteer.scrapping` extra
+
+No browser runs: the extra keeps its upstream name, and it does not gate every github.com fetch. Turning it off (`extras.metrics.run.puppeteer.scrapping: false`) skips exactly these plugins:
+
+| Plugin    | What the extra gates                                                      |
+| --------- | ------------------------------------------------------------------------- |
+| topics    | The `https://github.com/stars/{user}/topics` page                         |
+| starlists | The star lists, which it reads with GraphQL (`user.lists`), not from HTML |
+
+It does not gate the profile page fetched for the `config_timezone` default, or any other fetch. Mocked-data runs (`use_mocked_data`) turn it off.
 
 ### 2.4 Local Computation (No API Calls)
 
