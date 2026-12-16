@@ -54,7 +54,7 @@ func (h headMissingRoundTripper) RoundTrip(req *http.Request) (*http.Response, e
 type branchPostStatusRoundTripper struct{}
 
 func (branchPostStatusRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
-	if req.Method == http.MethodGet && strings.Contains(req.URL.Path, "/git/refs/heads/") {
+	if req.Method == http.MethodGet && strings.Contains(req.URL.Path, "/git/ref/heads/") {
 		return &http.Response{
 			StatusCode: http.StatusOK,
 			Status:     http.StatusText(http.StatusOK),

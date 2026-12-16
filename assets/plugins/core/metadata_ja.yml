@@ -47,6 +47,10 @@ inputs:
   markdown_cache:
     description: |
       Markdownのキャッシュを保存するパスです。
+
+      combined モードの [`config_output: markdown`](core.md#config_output) で使います。markdown 形式を持たないプラグインは SVG を `<markdown_cache>/<plugin>.svg` に書き出し、`<img>` で埋め込みます。パスは [`filename`](core.md#filename) のディレクトリ (`filename` が `-` のときは出力ディレクトリ) からの相対パスで、その外や `.git` ディレクトリの中は指定できません。[`markdown`](core.md#markdown) テンプレートを使うと、マーカーのあるセクションだけを埋め込みます。
+
+      [`output_action`](core.md#output_action) がコミットするとき、SVG は markdown ファイルと同じ1つのコミットでコミットされます。`output_action: none` ではワークスペースに書き出すだけです。per-plugin モードでは SVG は [`output_dir`](core.md#output_dir) に書き出します。
   output_action:
     description: |
       生成後の処理を指定します。`none`はファイルへの書き出しだけを行います。

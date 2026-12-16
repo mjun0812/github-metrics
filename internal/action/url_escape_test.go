@@ -64,7 +64,7 @@ func TestCommitter_EscapesBranchAndFilename(t *testing.T) {
 	}
 	const file = "/repos/o/r/contents/out/100%25%20%231%3F.svg"
 	want := []string{
-		"GET /repos/o/r/git/refs/heads/team/a&b%23c%25d+e",
+		"GET /repos/o/r/git/ref/heads/team/a&b%23c%25d+e",
 		"GET " + file + "?ref=team%2Fa%26b%23c%25d%2Be",
 		"GET " + file + "?ref=team%2Fa%26b%23c%25d%2Be",
 		"PUT " + file,

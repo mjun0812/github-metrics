@@ -11,6 +11,7 @@ import (
 	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/httpx"
 )
 
 func TestRetry_FirstSuccess(t *testing.T) {
@@ -138,5 +139,29 @@ func TestRetry_Exhausted(t *testing.T) {
 	}
 	if strings.Contains(got, "call 3") {
 		t.Errorf("last attempt logged as retried:\n%s", got)
+	}
+}
+
+// TestRetryDelay verifies that a rate limit's known reset lengthens the
+// wait, and one beyond httpx.RateLimitBackoffCap ends the retries.
+func TestRetryDelay(t *testing.T) {
+	t.Parallel()
+	limited := func(retryAt time.Time) error {
+		return xerrors.NewRetryableError(fmt.Errorf("update: %w", &httpx.RateLimitedError{RetryAt: retryAt}))
+	}
+	if delay, ok := retryDelay(errors.New("plain"), time.Second); !ok || delay != time.Second {
+		t.Errorf("plain error: %v, %v; want 1s, true", delay, ok)
+	}
+	if delay, ok := retryDelay(limited(time.Time{}), time.Second); !ok || delay != time.Second {
+		t.Errorf("no reset: %v, %v; want 1s, true", delay, ok)
+	}
+	if delay, ok := retryDelay(limited(time.Now().Add(time.Minute)), time.Second); !ok || delay < 50*time.Second {
+		t.Errorf("reset in 1m: %v, %v; want about 1m, true", delay, ok)
+	}
+	if delay, ok := retryDelay(limited(time.Now().Add(time.Millisecond)), time.Second); !ok || delay != time.Second {
+		t.Errorf("reset sooner than delay: %v, %v; want 1s, true", delay, ok)
+	}
+	if _, ok := retryDelay(limited(time.Now().Add(time.Hour)), time.Second); ok {
+		t.Error("reset in 1h: ok = true, want the retries ended")
 	}
 }

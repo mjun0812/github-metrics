@@ -61,7 +61,7 @@ The repository has these WASM plugins as demonstrators of the interface. They ar
 4. Output:
    - **JSON**: `plugins.<slug>` is the value `build` returned.
    - **SVG / PNG / JPEG**: `render_svg` renders a section after the built-in plugins' sections. A section that fails to render is left out with a warning, so one plugin cannot break the card. In the repository template, a WASM plugin replaces the built-in partial of the same slug.
-   - **Markdown**: `render_markdown` renders the section. A module without it, or that asks for the fallback, is handled like a built-in plugin without a markdown form: embedded as its per-plugin SVG in per-plugin mode, and left out with a warning in combined mode.
+   - **Markdown**: `render_markdown` renders the section. A module without it, or that asks for the fallback, is handled like a built-in plugin without a markdown form: embedded through `<img>` as its SVG: in per-plugin mode the SVG written to [`output_dir`](plugins/core.md#output_dir), in combined mode one written to [`markdown_cache`](plugins/core.md#markdown_cache). A module whose SVG fails to render is left out with a warning.
 
 A failure in `build` is recorded like a built-in plugin's error and fails the run under `plugins_errors_fatal`.
 

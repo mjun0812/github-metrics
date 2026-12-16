@@ -27,7 +27,7 @@
 | <a id="output_dir"></a>`output_dir` | プラグイン別に生成するSVGの保存先ディレクトリです。 | `./metrics-renders/` | no | string |
 | <a id="combined"></a>`combined` | 複数のプラグインの出力を1ファイルにまとめます。 | `no` | no | boolean |
 | <a id="markdown"></a>`markdown` | Markdown出力に使うローカルのテンプレートファイルです。 | `TEMPLATE.md` | no | string |
-| <a id="markdown_cache"></a>`markdown_cache` | Markdownのキャッシュを保存するパスです。(**未実装**) | `.cache` | no | string |
+| <a id="markdown_cache"></a>`markdown_cache` | Markdownのキャッシュを保存するパスです。 | `.cache` | no | string |
 | <a id="output_action"></a>`output_action` | 生成後の処理を指定します。`none`はファイルへの書き出しだけを行います。 | `commit` | no | string |
 | <a id="output_condition"></a>`output_condition` | 生成結果を反映する条件を指定します。 | `always` | no | string |
 | <a id="optimize"></a>`optimize` | 出力に適用する最適化処理を選びます。 | `css, xml` | no | array |

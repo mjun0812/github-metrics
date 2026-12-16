@@ -19,6 +19,7 @@ import (
 type graphqlMockTransport struct {
 	body       string
 	statusCode int
+	header     http.Header // answer headers besides Content-Type
 	captured   *http.Request
 }
 
@@ -32,7 +33,10 @@ func (g *graphqlMockTransport) RoundTrip(req *http.Request) (*http.Response, err
 	if status == 0 {
 		status = http.StatusOK
 	}
-	h := http.Header{}
+	h := g.header.Clone()
+	if h == nil {
+		h = http.Header{}
+	}
 	h.Set("Content-Type", "application/json")
 	return &http.Response{
 		StatusCode:    status,

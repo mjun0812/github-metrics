@@ -85,6 +85,10 @@ var allowedFiles = map[string]struct{}{
 	// uniqueness; the "crypto" substring is a standard-library import,
 	// not the unadopted "crypto" plugin slug.
 	"internal/action/outputs.go": {},
+	// committer_tree.go imports crypto/sha1 for git blob ids; the
+	// "crypto" substring is a standard-library import, not the
+	// unadopted "crypto" plugin slug.
+	"internal/action/committer_tree.go": {},
 	// 011 v2 languages partial emits "N lines" as part of the upstream
 	// `details: lines` column (EJS line 63). The word "lines" overlaps
 	// the unadopted upstream "lines" plugin name; this allow-list entry
