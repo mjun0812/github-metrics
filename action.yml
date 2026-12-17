@@ -363,6 +363,89 @@ inputs:
     default: 'contributors'
     required: false
 
+  plugin_effort:
+    description: 'Enable effort plugin'
+    default: 'no'
+    required: false
+
+  plugin_effort_analysis_timeout:
+    description: 'Analysis timeout'
+    default: '15'
+    required: false
+
+  plugin_effort_analysis_timeout_repositories:
+    description: 'Analysis timeout per repository'
+    default: '5'
+    required: false
+
+  plugin_effort_annual_salary:
+    description: 'Annual salary'
+    default: '56286'
+    required: false
+
+  plugin_effort_basic_project_type:
+    description: 'Basic COCOMO 81 project type'
+    default: 'organic'
+    required: false
+
+  plugin_effort_cocomo_effort_adjustment:
+    description: 'COCOMO II effort adjustment'
+    default: '1'
+    required: false
+
+  plugin_effort_cocomo_scale_factors:
+    description: 'COCOMO II scale factors'
+    required: false
+
+  plugin_effort_contributed_repositories:
+    description: 'Include contributed repositories'
+    default: 'no'
+    required: false
+
+  plugin_effort_counted_code:
+    description: 'Counted code'
+    default: 'logic, markup, build'
+    required: false
+
+  plugin_effort_currency_symbol:
+    description: 'Currency symbol'
+    default: '$'
+    required: false
+
+  plugin_effort_display_limit:
+    description: 'Display limit'
+    default: '6'
+    required: false
+
+  plugin_effort_models:
+    description: 'Estimation models'
+    default: 'cocomo, seer, basic'
+    required: false
+
+  plugin_effort_salary_overhead:
+    description: 'Salary overhead'
+    default: '2.4'
+    required: false
+
+  plugin_effort_sections:
+    description: 'Displayed sections'
+    default: 'totals, owners, repositories'
+    required: false
+
+  plugin_effort_seer_staffing_complexity:
+    description: 'SEER-SEM staffing complexity'
+    default: '15'
+    required: false
+
+  plugin_effort_seer_technology_constant:
+    description: 'SEER-SEM technology constant'
+    default: '10000'
+    required: false
+
+  plugin_effort_skipped:
+    description: 'Skipped repositories'
+    required: false
+
   plugin_habits:
     description: 'Enable habits plugin'
     default: 'no'

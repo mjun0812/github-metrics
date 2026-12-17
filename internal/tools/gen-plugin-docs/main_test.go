@@ -524,3 +524,26 @@ func TestFormatInputRow_Bounds(t *testing.T) {
 		})
 	}
 }
+
+// TestSampleNotRendered asserts a plugin whose sample is not in
+// docs/examples/ yet gets the pending notice instead of a broken image
+// link, and no gallery tile. It swaps the package-level sampleRendered,
+// so it does not run in parallel.
+func TestSampleNotRendered(t *testing.T) { //nolint:paralleltest // swaps sampleRendered
+	saved := sampleRendered
+	t.Cleanup(func() { sampleRendered = saved })
+	sampleRendered = func(base string) bool { return base != "plugin-languages" }
+
+	meta := metadata.Plugin{Name: "languages", Description: "Display language usage."}
+	page := renderPluginPageLocale("languages", meta, nil, nil, enStrings)
+	if strings.Contains(page, "plugin-languages.svg") || !strings.Contains(page, enStrings.SamplePendingNotice) {
+		t.Errorf("page should carry the pending notice and no image:\n%s", page)
+	}
+	gallery := renderGallery("")
+	if strings.Contains(gallery, "docs/plugins/languages.md") {
+		t.Errorf("gallery should leave languages out until its sample exists:\n%s", gallery)
+	}
+	if !strings.Contains(gallery, "plugin-activity.svg") {
+		t.Errorf("gallery should keep the plugins whose samples exist:\n%s", gallery)
+	}
+}

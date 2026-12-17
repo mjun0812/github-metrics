@@ -45,6 +45,7 @@ var adoptedSlugs = []string{
 	"base",
 	"calendar",
 	"contributors",
+	"effort",
 	"habits",
 	"header",
 	"isocalendar",

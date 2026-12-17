@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"slices"
 	"strings"
 
 	"github.com/mjun0812/github-metrics/assets"
@@ -73,12 +74,22 @@ func newRepositoryTemplate() (*repositoryTemplate, error) {
 	if uErr := json.Unmarshal(rawPartials, &partialNames); uErr != nil {
 		return nil, fmt.Errorf("repository: parse partials/_.json: %w", uErr)
 	}
+	for _, name := range projectPartials {
+		if !slices.Contains(partialNames, name) {
+			partialNames = append(partialNames, name)
+		}
+	}
 	return &repositoryTemplate{
 		fsys:     sub,
 		meta:     &meta,
 		partials: partialNames,
 	}, nil
 }
+
+// projectPartials are the plugin partials of this project's own
+// plugins, which upstream's partials/_.json, copied as is by
+// scripts/sync-assets.sh, cannot list. They render after its entries.
+var projectPartials = []string{"effort"}
 
 func (t *repositoryTemplate) Name() string                          { return Name }
 func (t *repositoryTemplate) Metadata() *templates.TemplateMetadata { return t.meta }

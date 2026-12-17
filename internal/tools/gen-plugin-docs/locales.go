@@ -29,6 +29,8 @@ type localeStrings struct {
 	// Prose emitted in the auto-generated Sample block.
 	SampleCaption            string
 	NoStandaloneSampleNotice string
+	// SamplePendingNotice stands in for a sample not rendered yet.
+	SamplePendingNotice string
 
 	// Input-table column headers.
 	InputColName     string
@@ -80,6 +82,7 @@ var enStrings = localeStrings{
 	ReferencesHeading:        "References",
 	SampleCaption:            "Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `make docs-examples`.",
 	NoStandaloneSampleNotice: "This plugin emits no standalone SVG; its inputs are documented below.",
+	SamplePendingNotice:      "No sample has been rendered yet: the regen-doc-samples workflow adds it.",
 	InputColName:             "Input",
 	InputColDesc:             "Description",
 	InputColDefault:          "Default",
@@ -114,6 +117,7 @@ var jaStrings = localeStrings{
 	ReferencesHeading:        "参考",
 	SampleCaption:            "`--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`make docs-examples` で再生成できます。",
 	NoStandaloneSampleNotice: "このプラグインは単独の SVG を出力しません。以下の入力設定を参照してください。",
+	SamplePendingNotice:      "サンプルはまだレンダリングされていません。regen-doc-samples ワークフローが追加します。",
 	InputColName:             "入力",
 	InputColDesc:             "説明",
 	InputColDefault:          "既定値",
@@ -125,6 +129,7 @@ var jaStrings = localeStrings{
 		"not implemented": "未実装",
 		"capped at 100, the most a GitHub GraphQL connection returns, so a larger value acts as 100":                                            "GitHub GraphQLで一度に取得できる上限は100件です。100を超える値を指定しても100件まで取得します",
 		"private repositories are cloned anonymously, unlike upstream, so their clone fails and they are reported as errors instead of counted": "アップストリームと異なり、プライベートリポジトリは認証なしでクローンするため、クローンに失敗し、集計されずにエラーとして報告されます",
+		"private repositories are cloned anonymously, so their clone fails and they are left out of the estimates and reported as errors":       "プライベートリポジトリは認証なしでクローンするため、クローンに失敗し、見積もりから除外されてエラーとして報告されます",
 	},
 	ZeroNote:                 "0: %s",
 	ZeroBehaviours:           map[string]string{"disable": "制限なし", "no limit": "制限なし", "see description": "説明を参照"},

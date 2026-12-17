@@ -18,6 +18,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/action"
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/metadata"
+	"github.com/mjun0812/github-metrics/internal/plugins/effort"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 	"github.com/mjun0812/github-metrics/internal/testutil/viewport"
 )
@@ -166,6 +167,10 @@ func forEachOutOfRangeInput(t *testing.T, check func(t *testing.T, svg []byte)) 
 // numeric input but have no per-plugin SVG golden, so perPluginCases
 // does not list them.
 var numericOnlyCases = []perPluginCase{
+	{
+		slug:        "effort",
+		extraInputs: map[string]any{effort.ClonerKey: effortCloner},
+	},
 	{
 		slug:     "calendar",
 		fixtures: map[string]string{"UserIsocalendar": p1UserIsocalendar},

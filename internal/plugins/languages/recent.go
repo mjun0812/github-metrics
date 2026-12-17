@@ -24,11 +24,11 @@ import (
 	"time"
 
 	enry "github.com/go-enry/go-enry/v2"
-	enrydata "github.com/go-enry/go-enry/v2/data"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/sourcecode"
 )
 
 // RecentName is the canonical plugin slug for the recent sub-mode.
@@ -453,28 +453,12 @@ func categoryAllowed(lang string, allowed map[string]struct{}) bool {
 	if len(allowed) == 0 {
 		return true
 	}
-	info, err := enry.GetLanguageInfo(lang)
-	if err != nil {
+	category := sourcecode.Category(lang)
+	if category == "unknown" {
 		return false
 	}
-	cat := strings.ToLower(typeToString(info.Type))
-	_, ok := allowed[cat]
+	_, ok := allowed[category]
 	return ok
-}
-
-func typeToString(t enrydata.Type) string {
-	switch t {
-	case enrydata.TypeProgramming:
-		return "programming"
-	case enrydata.TypeMarkup:
-		return "markup"
-	case enrydata.TypeProse:
-		return "prose"
-	case enrydata.TypeData:
-		return "data"
-	default:
-		return "unknown"
-	}
 }
 
 func colorFor(lang string, overrides map[string]string) string {

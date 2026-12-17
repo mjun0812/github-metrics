@@ -96,7 +96,7 @@ trap 'rm -rf "$WORKDIR"' EXIT
 # contributors sample is the repo-mode `plugin-contributors-repo-contributions`
 # render below.
 PLUGINS=(
-	achievements activity calendar habits isocalendar
+	achievements activity calendar effort habits isocalendar
 	notable people repositories sponsors
 	sponsorships stargazers starlists stars topics traffic
 )
@@ -265,7 +265,7 @@ render_one_repo() {
 	echo "    OK svg ($(wc -c <"${OUTDIR}/${outfile}" | tr -d ' ') bytes)"
 }
 
-echo "== 16 per-plugin single-panel renders (languages handled separately) =="
+echo "== 17 per-plugin single-panel renders (languages handled separately) =="
 # v3.0 (#649): chrome defaults off — pass NOTHING for chrome on most
 # per-plugin renders. The traffic branch is special: `chrome_repositories=yes`
 # fires plugin_base.RepositoriesPartial (which auto-enables base.Run
@@ -280,6 +280,14 @@ for slug in "${PLUGINS[@]}"; do
 		render_one "plugin-${slug}" \
 			--template classic \
 			--plugin "chrome_repositories=yes" \
+			--plugin "plugin_${slug}=yes" \
+			--plugin "repositories_private=exclude"
+	elif [[ "${slug}" == "effort" ]]; then
+		# repositories_private=exclude: the per-repository rows would
+		# otherwise publish private repository names in the committed
+		# sample, and exclude keeps their lines out of the totals too.
+		render_one "plugin-${slug}" \
+			--template classic \
 			--plugin "plugin_${slug}=yes" \
 			--plugin "repositories_private=exclude"
 	elif [[ "${slug}" == "habits" ]]; then
