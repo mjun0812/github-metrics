@@ -154,7 +154,7 @@ Compose your profile README by embedding the per-plugin SVGs.
 ### Linked README (`config_output: markdown`)
 
 GitHub shows an SVG through `<img>`, so nothing inside a card can be clicked.
-`config_output: markdown` writes a README section whose links work: `notable` renders as a table in which each repository links to your commits, pull requests and issues in it, and `repositories` lists the featured repositories with links to each one's stargazers, forks, issues and pull requests.
+`config_output: markdown` writes a README section whose links work: `notable` renders as a table in which each repository links to your commits, pull requests and issues in it, and `repositories` lists the featured repositories with links to each one's stargazers, forks, issues and pull requests, and `activity` lists your recent events with links to the pull requests, issues, branches and repositories they concern; events in private repositories stay unlinked.
 Plugins without a markdown form are embedded as their per-plugin SVGs, written to `output_dir` as usual.
 
 Put markers in your README where sections go, and point both `markdown` (the template) and `filename` (the output) at it.

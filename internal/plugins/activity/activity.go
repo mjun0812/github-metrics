@@ -97,6 +97,16 @@ type ActivityEvent struct {
 	prNumber int
 }
 
+// diffStats returns the pull request diff stats of the event: the files
+// changed and the lines added and deleted. ok is false when the event
+// carries none.
+func (e ActivityEvent) diffStats() (changed, added, deleted int, ok bool) {
+	if e.Files == nil || e.Lines == nil {
+		return 0, 0, 0, false
+	}
+	return e.Files.Changed, e.Lines.Added, e.Lines.Deleted, true
+}
+
 // EventRef mirrors upstream event.ref (a created or deleted ref).
 type EventRef struct {
 	Name string `json:"name"`
@@ -259,8 +269,8 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	// review comment event gives its title, author and, on pull request
 	// events, diff stats. Fetching them is deferred until every plugin
 	// has collected its data: the diff stats, which the card shows, for
-	// every output, then the titles and authors, which only the JSON
-	// output carries.
+	// every output, then the titles and authors, which only the JSON and
+	// markdown outputs show.
 	res := &Result{
 		Mode:   plugins.AggregationMode(pc.Data),
 		Events: events,
@@ -279,7 +289,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	pc.Provider.Defer(plugins.Fixup{
 		Name:    "activity pull request titles",
 		Stage:   plugins.FixupMissingData,
-		Formats: []string{"json"},
+		Formats: []string{"json", "markdown"},
 		Run: func(ctx context.Context) {
 			details.fill(ctx, "titles", func(event *ActivityEvent) bool { return event.Title == "" })
 		},

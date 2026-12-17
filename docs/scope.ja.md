@@ -43,7 +43,7 @@ README ギャラリーと `docs/plugins/*.md` に対応する 19 プラグイン
 `config_output: markdown` を `classic` テンプレートの出力形式として採用する。目的はリンクである。GitHub は SVG を `<img>` で表示するためカード内のリンクはクリックできないが、README の markdown 中のリンクはクリックできる。
 
 - 出力は GitHub-flavored markdown で、インライン HTML は GitHub のサニタイザが残すもの (`<a>`, `<img>`, `<table>`, `<sub>` など) に限る。`<map>`、`data:` URI、スタイルは使わない。
-- markdown partial (`internal/markdown`) を登録したプラグインはリンク付きの markdown で描画される。`notable` は各リポジトリから描画対象ユーザーのそのリポジトリでのコミット・プルリクエスト・Issue へリンクし、`repositories` はカードに表示するリポジトリを一覧して、各リポジトリのスター・フォーク・Issue・プルリクエストへリンクする。
+- markdown partial (`internal/markdown`) を登録したプラグインはリンク付きの markdown で描画される。`notable` は各リポジトリから描画対象ユーザーのそのリポジトリでのコミット・プルリクエスト・Issue へリンクし、`repositories` はカードに表示するリポジトリを一覧して、各リポジトリのスター・フォーク・Issue・プルリクエストへリンクする。`activity` はイベントを一覧し、リポジトリ、Issue・プルリクエスト、作成した ref、フォーク先へリンクする。非公開リポジトリのイベントは動詞とリポジトリ名だけをリンクなしで出す。
 - per-plugin モードでは、それ以外の有効なプラグインは per-plugin SVG を `<img>` で埋め込み、SVG は markdown ファイルと同じ場所に書き出す。combined モード (committer に渡す単一ファイル) ではそれらのプラグインは警告を出して省略する。
 - `markdown` 入力はローカルのテンプレートファイルを任意で指定する。その中の `<!-- github-metrics:<slug> -->` マーカー、または `:start` / `:end` の組がそのセクションに置き換わる。生成したセクションは組のマーカーを残すため、出力を次回のテンプレートとして使える。
 - upstream の EJS markdown テンプレート、`embed()`、リモートのテンプレート URL、`markdown-pdf` は引き続き不採用 ([§3.3](#33-その他の不採用))。

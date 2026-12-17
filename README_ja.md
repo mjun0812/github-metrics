@@ -154,7 +154,7 @@ SVG 出力は **DOM 構造が同等** です。要素 / 属性 / class の構造
 ### リンク付き README (`config_output: markdown`)
 
 GitHub は SVG を `<img>` で表示するため、カード内はクリックできません。
-`config_output: markdown` はリンクが機能する README のセクションを書き出します。`notable` は表として描画され、各リポジトリからそのリポジトリでのあなたのコミット・プルリクエスト・Issue へリンクします。`repositories` は注目リポジトリを一覧し、各リポジトリのスター・フォーク・Issue・プルリクエストへリンクします。
+`config_output: markdown` はリンクが機能する README のセクションを書き出します。`notable` は表として描画され、各リポジトリからそのリポジトリでのあなたのコミット・プルリクエスト・Issue へリンクします。`repositories` は注目リポジトリを一覧し、各リポジトリのスター・フォーク・Issue・プルリクエストへリンクします。`activity` は最近のイベントを一覧し、関係するプルリクエスト・Issue・ブランチ・リポジトリへリンクします。非公開リポジトリのイベントにはリンクを付けません。
 markdown 形式を持たないプラグインは、通常どおり `output_dir` に書き出した per-plugin SVG として埋め込まれます。
 
 README のセクションを置きたい位置にマーカーを書き、`markdown` (テンプレート) と `filename` (出力) の両方にそのファイルを指定します。

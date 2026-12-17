@@ -59,7 +59,7 @@ type Request struct {
 	Die bool
 	// fixupFormat, when set, is the format the deferred fixups serve in
 	// place of the output format: the per-plugin runs collect their data
-	// as json but output svg.
+	// as json but output svg, or markdown that embeds it.
 	fixupFormat string
 }
 

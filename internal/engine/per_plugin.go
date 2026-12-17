@@ -29,7 +29,7 @@ type PerPluginResult struct {
 // Design decision: single Compute pass + partial-render per plugin (efficient).
 // Running Compute N times would re-fetch GitHub API data N times.
 func ComputePerPlugin(ctx context.Context, req Request, deps Deps) ([]*PerPluginResult, []error, error) {
-	run, err := computePerPlugin(ctx, req, deps)
+	run, err := computePerPlugin(ctx, req, deps, "svg")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -59,7 +59,7 @@ func ComputeMarkdownBundle(ctx context.Context, req Request, deps Deps, svgDir s
 			return nil, nil, fmt.Errorf("engine: ComputeMarkdownBundle: %w", err)
 		}
 	}
-	run, err := computePerPlugin(ctx, req, deps)
+	run, err := computePerPlugin(ctx, req, deps, "markdown")
 	if err != nil {
 		return nil, nil, err
 	}
@@ -95,8 +95,10 @@ type perPluginRun struct {
 }
 
 // computePerPlugin collects the data once and renders each enabled
-// plugin into a standalone SVG.
-func computePerPlugin(ctx context.Context, req Request, deps Deps) (*perPluginRun, error) {
+// plugin into a standalone SVG. The deferred fixups run for
+// fixupFormat, the format of the document the SVGs end up in: svg, or
+// markdown when a markdown document embeds them.
+func computePerPlugin(ctx context.Context, req Request, deps Deps, fixupFormat string) (*perPluginRun, error) {
 	if deps.Logger == nil {
 		deps.Logger = slog.Default()
 	}
@@ -106,8 +108,7 @@ func computePerPlugin(ctx context.Context, req Request, deps Deps) (*perPluginRu
 	dataReq := req
 	dataReq.Template = "noop"
 	dataReq.Format = "json"
-	// The plugins render as svg, which markdown also embeds.
-	dataReq.fixupFormat = "svg"
+	dataReq.fixupFormat = fixupFormat
 	res, err := Compute(ctx, dataReq, deps)
 	if err != nil {
 		return nil, fmt.Errorf("engine: ComputePerPlugin: data collection: %w", err)

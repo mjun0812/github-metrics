@@ -440,7 +440,7 @@ inputs:
       - `png`: PNG image (animations not supported)
       - `jpeg`: JPEG image (animations and transparency not supported)
       - `json`: JSON data dump
-      - `markdown`: Markdown with links, for a README (classic template). Plugins with a markdown form (`notable`, `repositories`) render as markdown; in per-plugin mode the others are embedded as their SVGs from [`output_dir`](core.md#output_dir)
+      - `markdown`: Markdown with links, for a README (classic template). Plugins with a markdown form (`activity`, `notable`, `repositories`) render as markdown; in per-plugin mode the others are embedded as their SVGs from [`output_dir`](core.md#output_dir)
       - `markdown-pdf`: PDF from markdown rendered file
       - `insights`: Metrics Insights self-contained HTML file (not configurable)
     type: string
