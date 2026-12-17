@@ -136,6 +136,15 @@ requires docker on PATH.
 make docker-smoke
 ```
 
+In CI, the [docker-build workflow](.github/workflows/docker-build.yml)
+builds the image and runs similar checks, plus rasterizing a golden
+card inside the image with `svg2png`. It runs on pull requests targeting
+`main` that change the `Dockerfile`, `.dockerignore`, `go.mod` /
+`go.sum`, `internal/tools/svg2png`, the docker-build or release
+workflows, or this smoke test. Changes to other Go source alone do not
+trigger it; run it by hand from the Actions tab
+(`gh workflow run docker-build.yml --ref <branch>`) when you need it.
+
 ## Releasing
 
 The maintainer release procedure is split into three steps — dry-run
