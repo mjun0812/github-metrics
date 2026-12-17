@@ -176,9 +176,6 @@ type indepthInputs struct {
 }
 
 func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	// Gate: like languages.recent, the indepth sub-mode is enabled only
 	// when the parent languages plugin AND the dedicated indepth input
 	// are both truthy. This keeps the plugin silent (no Data.Errors
@@ -226,9 +223,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	if err != nil {
 		logger.Warn("languages.indepth: contributed repositories not listed", "err", err)
 		errs = append(errs, err.Error())
-		if pc.Data != nil {
-			pc.Data.AppendError(fmt.Errorf("languages.indepth: %w", err))
-		}
+		pc.Data.AppendError(fmt.Errorf("languages.indepth: %w", err))
 	}
 	if len(targets) == 0 {
 		return &IndepthResult{

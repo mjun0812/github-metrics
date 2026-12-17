@@ -112,17 +112,3 @@ func TestInlineImages_PartialFailureKeepsSuccessesThroughApply(t *testing.T) {
 		t.Errorf("failed URL should be preserved; got %q", got)
 	}
 }
-
-// TestInlineImages_NilFetcher asserts the stage is a no-op when no
-// fetcher is wired (mocked-data path).
-func TestInlineImages_NilFetcher(t *testing.T) {
-	t.Parallel()
-	in := `<img src="https://example/x.png"/>`
-	got, err := InlineImagesStage(context.Background(), nil).Run(in)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if got != in {
-		t.Errorf("nil fetcher should pass through; got %q", got)
-	}
-}

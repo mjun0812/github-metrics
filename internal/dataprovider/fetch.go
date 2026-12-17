@@ -60,9 +60,6 @@ type repoResult struct {
 // (organization branch only ran when AccountKind == Organization) while
 // removing the engine-supplied hint dependency.
 func (p *Provider) fetchProfile(ctx context.Context) (*plugins.Profile, error) {
-	if p.gql == nil {
-		return nil, fmt.Errorf("dataprovider: nil GraphQL client")
-	}
 	if p.login == "" {
 		return nil, fmt.Errorf("dataprovider: empty login")
 	}

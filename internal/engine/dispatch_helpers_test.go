@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/render"
 )
@@ -104,7 +105,7 @@ func TestBuildPipelineStages_WithFetcher(t *testing.T) {
 }
 
 // ---------------------------------------------------------------------------
-// repoToMap (tested via Marshal with a populated Repo field)
+// repoToMap (tested via MarshalWithProvider with a populated Repo field)
 // ---------------------------------------------------------------------------
 
 func TestMarshal_WithRepo_WithPrimaryLanguage(t *testing.T) {
@@ -118,7 +119,7 @@ func TestMarshal_WithRepo_WithPrimaryLanguage(t *testing.T) {
 		PrimaryLanguageColor: "#00ADD8",
 	})
 
-	body, err := Marshal(data)
+	body, err := MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -151,7 +152,7 @@ func TestMarshal_WithRepo_NoPrimaryLanguage(t *testing.T) {
 		// PrimaryLanguage intentionally empty
 	})
 
-	body, err := Marshal(data)
+	body, err := MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}

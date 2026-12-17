@@ -233,16 +233,40 @@ func (m *CountingMock) RunDeferred(ctx context.Context, format string) {
 }
 
 // FromData returns a CountingMock that answers from data, read at call
-// time: a user profile and User from data.User, and CommitCalendar from
-// data.Computed.ContributionCalendar. It suits plugin tests that build
-// their inputs on a plugins.Data.
+// time: an organization profile and Organization from
+// data.Organization when it is set, else a user profile from
+// data.User; User from data.User; Repositories from
+// data.Computed.RepositoryList; AllRepositories from
+// data.Computed.AllRepositoryList when it is set, else from
+// Repositories; RepositorySummary from data.Computed.Repositories; and
+// CommitCalendar from data.Computed.ContributionCalendar. It suits
+// tests that build their inputs on a plugins.Data.
 func FromData(data *plugins.Data) *CountingMock {
 	mock := NewCountingMock()
 	mock.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		if data.Organization != nil {
+			return &plugins.Profile{Kind: plugins.ProfileKindOrganization, Organization: data.Organization}, nil
+		}
 		return &plugins.Profile{Kind: plugins.ProfileKindUser, User: data.User}, nil
 	}
 	mock.UserFn = func(context.Context) (*plugins.User, error) {
 		return data.User, nil
+	}
+	mock.OrganizationFn = func(context.Context) (*plugins.Organization, error) {
+		return data.Organization, nil
+	}
+	mock.RepositoriesFn = func(context.Context) ([]plugins.Repository, error) {
+		return data.Computed.RepositoryList, nil
+	}
+	mock.AllRepositoriesFn = func(context.Context) ([]plugins.Repository, error) {
+		if data.Computed.AllRepositoryList != nil {
+			return data.Computed.AllRepositoryList, nil
+		}
+		return data.Computed.RepositoryList, nil
+	}
+	mock.RepositorySummaryFn = func(context.Context) (*plugins.ComputedRepositories, error) {
+		summary := data.Computed.Repositories
+		return &summary, nil
 	}
 	mock.CommitCalendarFn = func(context.Context) (*plugins.ContributionCalendar, error) {
 		return data.Computed.ContributionCalendar, nil

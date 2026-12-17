@@ -24,9 +24,6 @@ const markdownAvatarSize = 32
 // A repository's name links to the rendered user's commits in it,
 // followed by links to their pull requests and issues there.
 func Markdown(_ context.Context, pc *templates.PartialContext) (string, error) {
-	if pc == nil || pc.Data == nil {
-		return "", nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", nil

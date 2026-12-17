@@ -68,13 +68,8 @@ func TestCheckLatestRelease(t *testing.T) {
 	}
 }
 
-func TestCheckLatestRelease_NilOrEmpty(t *testing.T) {
+func TestCheckLatestRelease_EmptyRepo(t *testing.T) {
 	t.Parallel()
-	// nil rest
-	if CheckLatestRelease(context.Background(), nil, "x/y", "v1.0.0") != "" {
-		t.Errorf("nil REST should return empty")
-	}
-	// empty repo
 	mock := &releaseMock{body: `{"tag_name":"v2.0.0"}`}
 	rest := newRESTNotice(t, mock)
 	if CheckLatestRelease(context.Background(), rest, "", "v1.0.0") != "" {

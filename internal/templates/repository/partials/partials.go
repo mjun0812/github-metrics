@@ -62,7 +62,7 @@ const (
 // is nil so the dispatch path stays nil-safe. Mirrors the classic user
 // header's native-SVG layout (#409 Phase C prerequisite; #464).
 func BaseHeader(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil || pc.Data.Repo == nil {
+	if pc.Data.Repo == nil {
 		return "", 0, nil
 	}
 	r := pc.Data.Repo
@@ -145,7 +145,7 @@ const (
 // branch badges as a native-SVG row (#409 Phase C). Returns "" / 0 when
 // data.Repo is nil or no badge field is set.
 func Introduction(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil || pc.Data.Repo == nil {
+	if pc.Data.Repo == nil {
 		return "", 0, nil
 	}
 	r := pc.Data.Repo

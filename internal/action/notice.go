@@ -20,7 +20,7 @@ import (
 //
 // repo argument format: "owner/name" (e.g. "mjun0812/github-metrics").
 func CheckLatestRelease(ctx context.Context, rest *githubapi.REST, repo, currentVersion string) string {
-	if rest == nil || repo == "" || currentVersion == "" {
+	if repo == "" || currentVersion == "" {
 		return ""
 	}
 	body, resp, err := rest.Get(ctx, "/repos/"+repo+"/releases/latest", nil)

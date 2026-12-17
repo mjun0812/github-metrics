@@ -74,7 +74,7 @@ func pcWith(t *testing.T, body string, inputs map[string]any) *plugins.PluginCon
 		pc.Inputs[k] = v
 	}
 	login, _ := pc.Inputs["user"].(string)
-	pc.Provider = dataprovider.New(login, "", nil, pc.REST, nil, dataprovider.Options{})
+	pc.Provider = dataprovider.New(login, "", mocks.NewUserGraphQL(t, login), pc.REST, nil, dataprovider.Options{})
 	return pc
 }
 
@@ -241,19 +241,6 @@ func TestRun_SectionToggles(t *testing.T) {
 	}
 }
 
-func TestRun_NilREST_Skipped(t *testing.T) {
-	t.Parallel()
-	pc := &plugins.PluginContext{
-		Data:   plugins.NewData(),
-		Inputs: map[string]any{"user": "octocat", "plugin_habits": true},
-	}
-	out, _ := habits.Plugin.Run(context.Background(), pc)
-	r := out.(*habits.Result)
-	if !r.Skipped {
-		t.Errorf("nil REST should yield Skipped")
-	}
-}
-
 func fixedPartialResult() *habits.Result {
 	return &habits.Result{
 		Days:          14,
@@ -314,7 +301,7 @@ func pcWithRoutes(t *testing.T, routes map[string]string, inputs map[string]any)
 		pc.Inputs[k] = v
 	}
 	login, _ := pc.Inputs["user"].(string)
-	pc.Provider = dataprovider.New(login, "", nil, pc.REST, nil, dataprovider.Options{})
+	pc.Provider = dataprovider.New(login, "", mocks.NewUserGraphQL(t, login), pc.REST, nil, dataprovider.Options{})
 	return pc
 }
 
@@ -618,7 +605,7 @@ func TestRun_PrivateFetchErrorCommits(t *testing.T) {
 				if err != nil {
 					t.Fatalf("NewREST: %v", err)
 				}
-				pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, nil, dataprovider.Options{
+				pc.Provider = dataprovider.New("octocat", "", mocks.NewUserGraphQL(t, "octocat"), pc.REST, nil, dataprovider.Options{
 					HidePrivate: pluginutil.HidePrivate(pc.Inputs),
 				})
 				if _, err = habits.Plugin.Run(context.Background(), pc); err != nil {
@@ -661,7 +648,7 @@ func TestRun_PrivateCommitErrorName(t *testing.T) {
 				inputs["repositories_private"] = tc.mode
 			}
 			pc := pcWithRoutes(t, map[string]string{"/users/octocat/events*": events}, inputs)
-			pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, nil, dataprovider.Options{
+			pc.Provider = dataprovider.New("octocat", "", mocks.NewUserGraphQL(t, "octocat"), pc.REST, nil, dataprovider.Options{
 				HidePrivate: pluginutil.HidePrivate(pc.Inputs),
 			})
 			if _, err := habits.Plugin.Run(context.Background(), pc); err != nil {

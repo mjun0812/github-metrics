@@ -13,7 +13,6 @@ package topics
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -81,9 +80,6 @@ type topicsInputs struct {
 }
 
 func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	in := parseInputs(pc.Inputs)
 
 	// Gate: the user must enable the plugin via `plugin_topics`. Without
@@ -136,10 +132,6 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	nav := pickNavigator(pc)
-	// pickNavigator always returns a non-nil Navigator: tests can inject
-	// one via NavigatorKey, otherwise we fall back to a stdlib-backed
-	// httpNavigator. (No external dependency on a browser any
-	// more — the GitHub stars-topics page is fully SSR.)
 
 	login := pluginutil.LoginFromInputs(pc.Inputs)
 	if login == "" {
@@ -188,27 +180,15 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 }
 
 // pickNavigator returns the test-injected Navigator if present.
-// Otherwise it returns a stdlib-backed httpNavigator. Result is never
+// Otherwise it returns an httpNavigator on pc.HTTPClient, which threads
+// the project's retryable transport and standard UA. Result is never
 // nil — the topics page does not depend on chromium / a logged-in
-// session, so the plugin no longer has a "navigator unavailable" path.
+// session.
 func pickNavigator(pc *plugins.PluginContext) Navigator {
-	if pc != nil && pc.Inputs != nil {
-		if v, ok := pc.Inputs[NavigatorKey]; ok {
-			if n, ok := v.(Navigator); ok {
-				return n
-			}
-		}
+	if n, ok := pc.Inputs[NavigatorKey].(Navigator); ok {
+		return n
 	}
-	// Prefer pc.HTTPClient (it threads the project's retryable transport
-	// + standard UA) when present. Otherwise fall back to the bare
-	// http.DefaultClient.
-	var client httpDoer
-	if pc != nil && pc.HTTPClient != nil {
-		client = pc.HTTPClient.HTTPClient()
-	} else {
-		client = http.DefaultClient
-	}
-	return NewHTTPNavigator(client, "")
+	return NewHTTPNavigator(pc.HTTPClient.HTTPClient(), "")
 }
 
 // pageSortParam maps the declared plugin_topics_sort values

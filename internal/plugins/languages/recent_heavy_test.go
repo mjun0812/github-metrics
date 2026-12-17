@@ -23,6 +23,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/languages"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 // restMux is a tiny HTTP transport that returns canned responses keyed
@@ -125,7 +126,7 @@ func newPC(t *testing.T, mux http.RoundTripper, inputs map[string]any) *plugins.
 		pc.Inputs[k] = v
 	}
 	login, _ := pc.Inputs["user"].(string)
-	pc.Provider = dataprovider.New(login, "", nil, pc.REST, nil, dataprovider.Options{})
+	pc.Provider = dataprovider.New(login, "", mocks.NewUserGraphQL(t, login), pc.REST, nil, dataprovider.Options{})
 	return pc
 }
 
@@ -628,7 +629,7 @@ func TestRecentRun_PrivateRepositoryNames(t *testing.T) {
 				inputs["repositories_private"] = tc.mode
 			}
 			pc := newPC(t, mux, inputs)
-			pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, nil, dataprovider.Options{
+			pc.Provider = dataprovider.New("octocat", "", mocks.NewUserGraphQL(t, "octocat"), pc.REST, nil, dataprovider.Options{
 				HidePrivate: pluginutil.HidePrivate(pc.Inputs),
 			})
 			out, err := languages.RecentPlugin.Run(context.Background(), pc)
@@ -745,7 +746,7 @@ func TestRecentRun_PrivateFetchErrorCommits(t *testing.T) {
 					inputs["repositories_private"] = tc.mode
 				}
 				pc := newPC(t, mux, inputs)
-				pc.Provider = dataprovider.New("octocat", "", nil, pc.REST, nil, dataprovider.Options{
+				pc.Provider = dataprovider.New("octocat", "", mocks.NewUserGraphQL(t, "octocat"), pc.REST, nil, dataprovider.Options{
 					HidePrivate: pluginutil.HidePrivate(pc.Inputs),
 				})
 				if _, err := languages.RecentPlugin.Run(context.Background(), pc); err != nil {

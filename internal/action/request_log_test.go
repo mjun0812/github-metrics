@@ -85,7 +85,7 @@ func TestRun_GitHubAPIRequestLog_Zero(t *testing.T) {
 		Env:       []string{"INPUT_USER=octocat", "INPUT_USE_MOCKED_DATA=yes", "INPUT_COMBINED=yes", "INPUT_DRYRUN=yes"},
 		Stdout:    io.Discard,
 		OutputDir: t.TempDir(),
-		BuildDeps: func(context.Context, *Invocation) (engine.Deps, error) { return engine.Deps{}, nil },
+		BuildDeps: func(context.Context, *Invocation) (engine.Deps, error) { return engine.MockedDeps(), nil },
 	})
 	if err != nil {
 		t.Fatalf("runWith: %v", err)

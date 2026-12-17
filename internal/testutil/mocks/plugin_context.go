@@ -2,8 +2,10 @@ package mocks
 
 import (
 	"context"
+	"fmt"
 	"io"
 	"log/slog"
+	"net/http"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/config"
@@ -23,7 +25,6 @@ type pluginContextConfig struct {
 	inputs     map[string]any
 	data       *plugins.Data
 	logger     *slog.Logger
-	token      config.Token
 }
 
 // WithGraphQL installs the given mux as the PluginContext's GraphQL
@@ -51,48 +52,59 @@ func WithData(d *plugins.Data) PluginContextOption {
 // NewPluginContext bundles a *GraphQLMux + *RESTMux into a
 // *plugins.PluginContext ready for `Plugin.Run`. Defaults:
 //
-//   - Inputs:   map[string]any{"user": "octocat"}
-//   - Data:     plugins.NewData()
-//   - Logger:   slog.New(slog.NewTextHandler(io.Discard, nil))
-//   - Token:    config.NewToken("MOCKED_TOKEN")
-//
-// Either WithGraphQL or WithREST (or both) MUST be supplied; without
-// them the returned PluginContext has nil clients and most plugins
-// will Skipped-out at their early-return guard.
+//   - Inputs:     map[string]any{"user": "octocat"}
+//   - Data:       plugins.NewData()
+//   - Logger:     slog.New(slog.NewTextHandler(io.Discard, nil))
+//   - GraphQL:    an empty mux, so any GraphQL call fails the test
+//   - REST:       an empty mux, so every REST call answers 404
+//   - HTTPClient: httpx.NewOffline, so every request fails
 func NewPluginContext(t *testing.T, opts ...PluginContextOption) *plugins.PluginContext {
 	t.Helper()
 	cfg := pluginContextConfig{
 		inputs: map[string]any{"user": "octocat"},
 		data:   plugins.NewData(),
 		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
-		token:  config.NewToken("MOCKED_TOKEN"),
 	}
 	for _, opt := range opts {
 		opt(&cfg)
 	}
+	if cfg.graphQLMux == nil {
+		cfg.graphQLMux = NewGraphQLMux(t)
+	}
+	if cfg.restMux == nil {
+		cfg.restMux = NewRESTMux(t)
+	}
 
-	pc := &plugins.PluginContext{
-		Inputs: cfg.inputs,
-		Logger: cfg.logger,
-		Data:   cfg.data,
+	return &plugins.PluginContext{
+		Inputs:     cfg.inputs,
+		Logger:     cfg.logger,
+		Data:       cfg.data,
+		HTTPClient: httpx.NewOffline(),
+		REST:       NewREST(t, cfg.restMux),
+		GraphQL:    NewGraphQL(t, cfg.graphQLMux),
 	}
-	if cfg.graphQLMux != nil {
-		gql, err := githubapi.NewGraphQL(cfg.token, "http://mock.localhost/graphql",
-			httpx.Options{Transport: cfg.graphQLMux, DisableRetries: true})
-		if err != nil {
-			t.Fatalf("NewPluginContext: NewGraphQL: %v", err)
-		}
-		pc.GraphQL = gql
+}
+
+// NewGraphQL returns a GraphQL client answered by mux.
+func NewGraphQL(t *testing.T, mux *GraphQLMux) *githubapi.GraphQL {
+	t.Helper()
+	gql, err := githubapi.NewGraphQL(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost/graphql",
+		httpx.Options{Transport: mux, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("mocks.NewGraphQL: %v", err)
 	}
-	if cfg.restMux != nil {
-		rest, err := githubapi.NewREST(cfg.token, "http://mock.localhost",
-			httpx.Options{Transport: cfg.restMux, DisableRetries: true})
-		if err != nil {
-			t.Fatalf("NewPluginContext: NewREST: %v", err)
-		}
-		pc.REST = rest
+	return gql
+}
+
+// NewREST returns a REST client answered by mux.
+func NewREST(t *testing.T, mux *RESTMux) *githubapi.REST {
+	t.Helper()
+	rest, err := githubapi.NewREST(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost",
+		httpx.Options{Transport: mux, DisableRetries: true})
+	if err != nil {
+		t.Fatalf("mocks.NewREST: %v", err)
 	}
-	return pc
+	return rest
 }
 
 // RunDisabledPlugin supplies working clients and a provider so only the
@@ -110,4 +122,19 @@ func RunDisabledPlugin(t *testing.T, plugin plugins.Plugin) any {
 		t.Errorf("disabled plugin made %d REST calls", calls)
 	}
 	return out
+}
+
+// NewUserGraphQL returns a GraphQL client that answers the User query
+// with the given login and fails the test on any other operation.
+func NewUserGraphQL(t *testing.T, login string) *githubapi.GraphQL {
+	t.Helper()
+	mux := NewGraphQLMux(t)
+	mux.OnBody("User", http.StatusOK, fmt.Sprintf(`{"data":{"user":{"login":%q}}}`, login))
+	return NewGraphQL(t, mux)
+}
+
+// NewEmptyREST returns a REST client that answers every request 404.
+func NewEmptyREST(t *testing.T) *githubapi.REST {
+	t.Helper()
+	return NewREST(t, NewRESTMux(t))
 }

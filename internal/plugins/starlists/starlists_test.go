@@ -68,35 +68,6 @@ func newPC(_ *testing.T, nav starlists.Navigator, inputs map[string]any) *plugin
 	return pc
 }
 
-// TestRun_Skipped_GraphQLUnavailable — when neither a fake Navigator
-// nor a real GraphQL client are wired in, the plugin records a
-// *RetryableError on Data.Errors and returns Skipped=true. This is
-// the test harness's "no API dep" path; production always has GraphQL
-// available because base/core plugins fail loudly without it.
-func TestRun_Skipped_GraphQLUnavailable(t *testing.T) {
-	t.Parallel()
-	pc := newPC(t, nil, nil)
-	out, err := starlists.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	r := out.(*starlists.Result)
-	if !r.Skipped {
-		t.Fatalf("Skipped = false, want true")
-	}
-	if r.SkippedReason != "graphql client not available" {
-		t.Errorf("SkippedReason = %q", r.SkippedReason)
-	}
-	snapshot := pc.Data.SnapshotErrors()
-	if len(snapshot) == 0 {
-		t.Fatalf("expected *RetryableError on Data.Errors")
-	}
-	var re *xerrors.RetryableError
-	if !errors.As(snapshot[0], &re) {
-		t.Errorf("Data.Errors[0] type = %T, want *xerrors.RetryableError; err=%v", snapshot[0], snapshot[0])
-	}
-}
-
 // TestRun_Skipped_PuppeteerDisabled skips even with a Navigator present.
 func TestRun_Skipped_PuppeteerDisabled(t *testing.T) {
 	t.Parallel()

@@ -83,9 +83,3 @@ func TestRunPlugins_AggregatesSuccessErrorPanic(t *testing.T) {
 		}
 	}
 }
-
-func TestRunPlugins_NilContextErrors(t *testing.T) {
-	if err := core.RunPlugins(context.Background(), nil, 1); err == nil {
-		t.Fatalf("expected error for nil PluginContext")
-	}
-}

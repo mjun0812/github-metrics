@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/config"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -40,10 +41,12 @@ func scopeMux(scopes string) *githubapi.MockTransport {
 func TestRun_NoRepoScope_Skipped(t *testing.T) {
 	t.Parallel()
 	mux := scopeMux("read:user")
+	data := plugins.NewData()
 	pc := &plugins.PluginContext{
-		Data:   plugins.NewData(),
-		Inputs: map[string]any{"plugin_traffic": true},
-		REST:   newREST(t, mux),
+		Data:     data,
+		Provider: dataprovidertest.FromData(data),
+		Inputs:   map[string]any{"plugin_traffic": true},
+		REST:     newREST(t, mux),
 	}
 	out, _ := traffic.Plugin.Run(context.Background(), pc)
 	r := out.(*traffic.Result)
@@ -62,10 +65,12 @@ func TestRun_HideEmpty_ExplicitFalse(t *testing.T) {
 	t.Parallel()
 	for _, v := range []any{"no", false} {
 		mux := scopeMux("repo")
+		data := plugins.NewData()
 		pc := &plugins.PluginContext{
-			Data:   plugins.NewData(),
-			Inputs: map[string]any{"plugin_traffic": true, "plugin_traffic_hide_empty": v},
-			REST:   newREST(t, mux),
+			Data:     data,
+			Provider: dataprovidertest.FromData(data),
+			Inputs:   map[string]any{"plugin_traffic": true, "plugin_traffic_hide_empty": v},
+			REST:     newREST(t, mux),
 		}
 		out, _ := traffic.Plugin.Run(context.Background(), pc)
 		r := out.(*traffic.Result)
@@ -86,7 +91,7 @@ func TestRun_WithRepoScope_AggregatesViews(t *testing.T) {
 		{NameWithOwner: "octocat/alpha"},
 		{NameWithOwner: "octocat/beta"},
 	}
-	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{"plugin_traffic": true}, REST: newREST(t, mux)}
+	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: map[string]any{"plugin_traffic": true}, REST: newREST(t, mux)}
 	out, _ := traffic.Plugin.Run(context.Background(), pc)
 	r := out.(*traffic.Result)
 	if r.Skipped {
@@ -119,7 +124,7 @@ func TestRun_SkippedRepositories(t *testing.T) {
 		{NameWithOwner: "octocat/Beta"},
 		{NameWithOwner: "octocat/gamma"},
 	}
-	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{
+	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: map[string]any{
 		"plugin_traffic":         true,
 		"plugin_traffic_skipped": "beta",
 		"repositories_skipped":   "octocat/gamma",
@@ -145,8 +150,9 @@ func TestRun_SkippedRepositories(t *testing.T) {
 func TestRun_NoRepositories_EmptyButNotSkipped(t *testing.T) {
 	t.Parallel()
 	mux := scopeMux("repo")
+	data := plugins.NewData()
 	pc := &plugins.PluginContext{
-		Data: plugins.NewData(), Inputs: map[string]any{"plugin_traffic": true}, REST: newREST(t, mux),
+		Data: data, Provider: dataprovidertest.FromData(data), Inputs: map[string]any{"plugin_traffic": true}, REST: newREST(t, mux),
 	}
 	out, _ := traffic.Plugin.Run(context.Background(), pc)
 	r := out.(*traffic.Result)
@@ -155,16 +161,6 @@ func TestRun_NoRepositories_EmptyButNotSkipped(t *testing.T) {
 	}
 	if r.Total.Count != 0 {
 		t.Errorf("Total.Count = %d, want 0", r.Total.Count)
-	}
-}
-
-func TestRun_NilREST_Skipped(t *testing.T) {
-	t.Parallel()
-	pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{"plugin_traffic": true}}
-	out, _ := traffic.Plugin.Run(context.Background(), pc)
-	r := out.(*traffic.Result)
-	if !r.Skipped {
-		t.Errorf("nil REST should yield Skipped")
 	}
 }
 
@@ -218,7 +214,7 @@ func TestRun_DropClassification(t *testing.T) {
 				{NameWithOwner: "octocat/alpha"},
 				{NameWithOwner: "octocat/beta"},
 			}
-			pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{"plugin_traffic": true}, REST: newRESTNoRetry(t, mux)}
+			pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: map[string]any{"plugin_traffic": true}, REST: newRESTNoRetry(t, mux)}
 			out, err := traffic.Plugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatalf("Run returned error: %v", err)
@@ -282,7 +278,7 @@ func TestRun_PrivateRepositoryViews(t *testing.T) {
 			if tc.mode != "" {
 				inputs["repositories_private"] = tc.mode
 			}
-			out, _ := traffic.Plugin.Run(context.Background(), &plugins.PluginContext{Data: data, Inputs: inputs, REST: newREST(t, mux)})
+			out, _ := traffic.Plugin.Run(context.Background(), &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: inputs, REST: newREST(t, mux)})
 			r := out.(*traffic.Result)
 			if _, ok := r.Views["octocat/secret"]; ok != tc.wantRow {
 				t.Errorf("Views has octocat/secret = %v, want %v (Views = %v)", ok, tc.wantRow, r.Views)

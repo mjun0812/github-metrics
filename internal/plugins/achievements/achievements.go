@@ -568,9 +568,6 @@ type inputs struct {
 }
 
 func (p *achievementsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	in := parseInputs(pc.Inputs)
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
@@ -758,28 +755,15 @@ func normalizeDisplay(display string) string {
 // login is an organization, which selects orgRankTable. It pulls the
 // User or Organization payload, repository totals
 // summary, and per-node repository list from the shared dataprovider
-// (#603/#605), falling back to the legacy pc.Data fields for unit tests
-// that build PluginContext by hand without wiring a Provider.
+// (#603/#605).
 //
 // The rank tables' func(*plugins.Data) signatures are preserved so the
 // per-achievement specs stay readable; the helper only changes WHERE
 // the fields come from.
 func effectiveData(ctx context.Context, pc *plugins.PluginContext) *plugins.Data {
 	eff := plugins.NewData()
-	if pc == nil {
-		return eff
-	}
-	if pc.Data != nil {
-		eff.Account = pc.Data.Account
-		// Seed with the legacy fields so test contexts that pre-populate
-		// pc.Data still work; Provider-sourced values overwrite below.
-		eff.User = pc.Data.User
-		eff.Organization = pc.Data.Organization
-		eff.Computed = pc.Data.Computed
-	}
-	if pc.Provider == nil {
-		return eff
-	}
+	eff.Account = pc.Data.Account
+	eff.Computed = pc.Data.Computed
 	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
 		eff.Account = plugins.AccountOrganization
 		if org, err := pc.Provider.Organization(ctx); err == nil && org != nil {

@@ -83,22 +83,11 @@ type rawTraffic struct {
 // per contract §12; failures are classified into rate-limited /
 // forbidden / failed buckets and surfaced via AppendError.
 func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	hideEmpty := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_traffic_hide_empty")
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,
 			SkippedReason: plugins.SkipReasonDisabled,
-			Views:         map[string]TrafficView{},
-			HideEmpty:     hideEmpty,
-		}, nil
-	}
-	if pc.REST == nil {
-		return &Result{
-			Skipped:       true,
-			SkippedReason: "REST client unavailable",
 			Views:         map[string]TrafficView{},
 			HideEmpty:     hideEmpty,
 		}, nil
@@ -236,25 +225,16 @@ func urlPath(nameWithOwner string) string {
 }
 
 // resolveRepositories reads the per-node accumulator via the shared
-// dataprovider (#603), falling back to pc.Data.Computed.RepositoryList
-// for unit tests that build PluginContext by hand without wiring a
-// Provider. Returns nil when neither source carries any entries.
+// dataprovider (#603); nil when the fetch fails.
 //
 // In repository-template mode (Account == AccountRepository) the
 // Provider returns the synthesized single-element list wrapping the
 // target repo (see dataprovider.synthesizeRepoResult), so callers can
 // dispatch through Provider in both modes without a special case.
 func resolveRepositories(ctx context.Context, pc *plugins.PluginContext) []plugins.Repository {
-	if pc == nil {
+	repos, err := pc.Provider.Repositories(ctx)
+	if err != nil {
 		return nil
 	}
-	if pc.Provider != nil {
-		if repos, err := pc.Provider.Repositories(ctx); err == nil && repos != nil {
-			return repos
-		}
-	}
-	if pc.Data != nil {
-		return pc.Data.Computed.RepositoryList
-	}
-	return nil
+	return repos
 }

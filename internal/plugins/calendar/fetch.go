@@ -34,9 +34,6 @@ func currentNow() time.Time {
 }
 
 func fetchYearlyWeeks(ctx context.Context, pc *plugins.PluginContext, limit int) ([]plugins.ContributionWeek, error) {
-	if pc == nil || pc.Data == nil || pc.GraphQL == nil {
-		return nil, nil
-	}
 	user, ok := resolveUser(ctx, pc)
 	if !ok || user.CreatedAt.IsZero() {
 		return nil, nil
@@ -148,41 +145,23 @@ func previousSundayUTC(t time.Time) time.Time {
 }
 
 // resolveContributionCalendar returns the shared contribution-calendar
-// payload via Provider.CommitCalendar, falling back to
-// pc.Data.Computed.ContributionCalendar for unit tests that build
-// PluginContext by hand without wiring a Provider. Returns nil when
-// neither source carries data so the plugin can branch on absence.
+// payload via Provider.CommitCalendar. Returns nil when the fetch fails
+// so the plugin can branch on absence.
 func resolveContributionCalendar(ctx context.Context, pc *plugins.PluginContext) *plugins.ContributionCalendar {
-	if pc == nil {
+	c, err := pc.Provider.CommitCalendar(ctx)
+	if err != nil {
 		return nil
 	}
-	if pc.Provider != nil {
-		if c, err := pc.Provider.CommitCalendar(ctx); err == nil && c != nil {
-			return c
-		}
-	}
-	if pc.Data != nil {
-		return pc.Data.Computed.ContributionCalendar
-	}
-	return nil
+	return c
 }
 
-// resolveUser fetches the User payload via the shared dataprovider,
-// falling back to the legacy pc.Data.User for unit tests that build
-// PluginContext by hand without wiring a Provider. Returns
-// (nil, false) when both sources are empty — calendar treats that as
+// resolveUser fetches the User payload via the shared dataprovider.
+// Returns (nil, false) when it has none — calendar treats that as
 // "no payload to render" and skips its fetch.
 func resolveUser(ctx context.Context, pc *plugins.PluginContext) (*plugins.User, bool) {
-	if pc == nil {
+	u, err := pc.Provider.User(ctx)
+	if err != nil || u == nil {
 		return nil, false
 	}
-	if pc.Provider != nil {
-		if u, err := pc.Provider.User(ctx); err == nil && u != nil {
-			return u, true
-		}
-	}
-	if pc.Data != nil && pc.Data.User != nil {
-		return pc.Data.User, true
-	}
-	return nil, false
+	return u, true
 }

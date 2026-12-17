@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
-	"github.com/mjun0812/github-metrics/internal/render"
 
 	_ "github.com/mjun0812/github-metrics/internal/plugins/core"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/header"
@@ -14,12 +13,10 @@ import (
 	_ "github.com/mjun0812/github-metrics/internal/templates/classic"
 )
 
-// newPerPluginTestDeps returns test-friendly engine.Deps (fake renderer,
-// no REST/GraphQL — per-plugin tests use use_mocked_data).
+// newPerPluginTestDeps returns the mocked-data engine.Deps the
+// per-plugin tests run on (they set use_mocked_data).
 func newPerPluginTestDeps() engine.Deps {
-	return engine.Deps{
-		Render: render.NewFakeRenderer(),
-	}
+	return engine.MockedDeps()
 }
 
 // TestComputePerPlugin_HonorsTruthyGates verifies that only truthy

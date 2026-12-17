@@ -175,9 +175,10 @@ func TestComputeSVG_P3HeavyAllPlugins(t *testing.T) {
 	}
 
 	deps := engine.Deps{
-		GraphQL: gql,
-		REST:    rest,
-		Render:  &render.FakeRenderer{},
+		GraphQL:    gql,
+		REST:       rest,
+		HTTPClient: newPixelHTTPClient(),
+		Render:     &render.FakeRenderer{},
 	}
 
 	inputs := map[string]any{

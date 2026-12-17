@@ -62,9 +62,6 @@ func init() {
 // It reads the Result published by Run under data.Plugins["header"]
 // and produces a native-SVG identity card (avatar / name / counters).
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil
@@ -82,9 +79,6 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 // no chrome_* input is declared, so workflows that have not migrated
 // still get the identity card.
 func basePartialEnabled(pc *templates.PartialContext) bool {
-	if pc == nil {
-		return false
-	}
 	return runEnabledForInputs(pc.Inputs)
 }
 
@@ -119,26 +113,18 @@ func runEnabledForInputs(in map[string]any) bool {
 // the legacy `plugin_base=yes` v2 compat path still pull in the
 // identity card without forcing callers to also set chrome_header.
 func BasePartial(ctx context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil {
-		return "", 0, nil
-	}
 	if !basePartialEnabled(pc) {
 		return "", 0, nil
 	}
 	// Prefer a Result already published by the header plugin's Run.
-	if pc.Data != nil {
-		if raw, ok := pc.Data.GetPlugin(Name); ok && raw != nil {
-			if r, ok := raw.(*Result); ok && r != nil && r.Profile != nil {
-				return renderResult(r)
-			}
+	if raw, ok := pc.Data.GetPlugin(Name); ok && raw != nil {
+		if r, ok := raw.(*Result); ok && r != nil && r.Profile != nil {
+			return renderResult(r)
 		}
 	}
 	// Lazy path: no plugin result available. Fetch the two profile
 	// pieces directly from the Provider. Any Provider failure degrades
 	// silently so the rest of the classic SVG still renders.
-	if pc.Provider == nil {
-		return "", 0, nil
-	}
 	prof, err := profileWithContributedTo(ctx, pc.Provider)
 	if err != nil || prof == nil {
 		return "", 0, nil //nolint:nilerr // partial-local degradation: a Profile fetch failure must not break the static dispatcher; classic continues rendering the rest of the SVG.

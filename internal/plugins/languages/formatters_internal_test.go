@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
@@ -37,7 +38,7 @@ func TestHasRecentSection(t *testing.T) {
 		if populate != nil {
 			populate(d)
 		}
-		return &templates.PartialContext{Data: d}
+		return &templates.PartialContext{Data: d, Provider: dataprovidertest.FromData(d)}
 	}
 
 	cases := []struct {
@@ -45,8 +46,6 @@ func TestHasRecentSection(t *testing.T) {
 		pc   *templates.PartialContext
 		want bool
 	}{
-		{"nil pc", nil, false},
-		{"nil Data", &templates.PartialContext{}, false},
 		{"no plugin payload", mk(nil), false},
 		{
 			"recent skipped",
@@ -105,7 +104,8 @@ func TestWriteDetailsRows(t *testing.T) {
 	t.Run("two columns when details has <= 2 entries", func(t *testing.T) {
 		t.Parallel()
 		var b strings.Builder
-		pc := &templates.PartialContext{Data: plugins.NewData()}
+		data := plugins.NewData()
+		pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
 		writeDetailsRows(&b, bars, []string{"bytes-size", "percentage"}, pc, 0)
 		out := b.String()
 		// #409 Phase B7: two-column layout places the second language
@@ -131,7 +131,8 @@ func TestWriteDetailsRows(t *testing.T) {
 	t.Run("single column when details has > 2 entries", func(t *testing.T) {
 		t.Parallel()
 		var b strings.Builder
-		pc := &templates.PartialContext{Data: plugins.NewData()}
+		data := plugins.NewData()
+		pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
 		writeDetailsRows(&b, bars, []string{"lines", "bytes-size", "percentage"}, pc, 0)
 		out := b.String()
 		// Single-column layout keeps every language in column 0, so no
@@ -144,7 +145,8 @@ func TestWriteDetailsRows(t *testing.T) {
 	t.Run("indepth supplies the lines column", func(t *testing.T) {
 		t.Parallel()
 		var b strings.Builder
-		pc := &templates.PartialContext{Data: plugins.NewData()}
+		data := plugins.NewData()
+		pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
 		// The size column always comes from bars (Partial feeds it the
 		// indepth ranking); only the lines column reads the indepth result.
 		pc.Data.SetPlugin(IndepthName, &IndepthResult{

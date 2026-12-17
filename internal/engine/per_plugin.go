@@ -126,7 +126,7 @@ func computePerPlugin(ctx context.Context, req Request, deps Deps, fixupFormat s
 	// #409 Phase C: per-plugin partials emit native SVG with a
 	// Go-computed height, so there is no measurement pass — the
 	// per-plugin path emits SVG directly and never rasterizes.
-	stages := buildPipelineStages(ctx, req.Inputs, imageFetcher(deps))
+	stages := buildPipelineStages(ctx, req.Inputs, deps.HTTPClient)
 
 	results := make([]*PerPluginResult, 0, len(targets))
 	for _, slug := range targets {

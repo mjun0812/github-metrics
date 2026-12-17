@@ -39,17 +39,20 @@ func newREST(t *testing.T, mux http.RoundTripper) *githubapi.REST {
 func newPC(t *testing.T, mux http.RoundTripper, inputs map[string]any) *plugins.PluginContext {
 	t.Helper()
 	data := plugins.NewData()
+	gql := mocks.NewGraphQLMux(t)
+	gql.OnBody("User", http.StatusOK, `{"data":{"user":{"login":"octocat"}}}`)
 	pc := &plugins.PluginContext{
-		Inputs: map[string]any{"user": "octocat", "plugin_activity": true},
-		Data:   data,
-		REST:   newREST(t, mux),
+		Inputs:  map[string]any{"user": "octocat", "plugin_activity": true},
+		Data:    data,
+		REST:    newREST(t, mux),
+		GraphQL: mocks.NewGraphQL(t, gql),
 	}
 	for k, v := range inputs {
 		pc.Inputs[k] = v
 	}
 	login, _ := pc.Inputs["user"].(string)
 	logger := slog.New(slog.DiscardHandler)
-	pc.Provider = dataprovider.New(login, "", nil, pc.REST, logger, dataprovider.Options{})
+	pc.Provider = dataprovider.New(login, "", pc.GraphQL, pc.REST, logger, dataprovider.Options{})
 	return pc
 }
 

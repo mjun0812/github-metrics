@@ -1,9 +1,11 @@
 package engine_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
@@ -25,7 +27,7 @@ func TestMarshal_SelfReference(t *testing.T) {
 	data := plugins.NewData()
 	data.SetPlugin("self-ref", n)
 
-	body, err := engine.Marshal(data)
+	body, err := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if err != nil {
 		t.Fatalf("Marshal panicked or errored on a self-referencing payload: %v", err)
 	}
@@ -49,7 +51,7 @@ func TestMarshal_CycleInSlice(t *testing.T) {
 	data := plugins.NewData()
 	data.SetPlugin("bag", b)
 
-	body, err := engine.Marshal(data)
+	body, err := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}

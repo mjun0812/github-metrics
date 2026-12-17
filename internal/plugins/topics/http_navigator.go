@@ -33,14 +33,10 @@ type httpNavigator struct {
 	timeout   time.Duration
 }
 
-// NewHTTPNavigator returns the production Navigator. When client is
-// nil, http.DefaultClient is used. userAgent is sent on every request
+// NewHTTPNavigator returns the production Navigator. userAgent is sent on every request
 // — GitHub serves a degraded HTML page to requests with an empty UA,
 // so we always send a real-looking one.
 func NewHTTPNavigator(client httpDoer, userAgent string) Navigator {
-	if client == nil {
-		client = http.DefaultClient
-	}
 	if userAgent == "" {
 		userAgent = defaultUserAgent
 	}

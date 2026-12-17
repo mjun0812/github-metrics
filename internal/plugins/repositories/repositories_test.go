@@ -40,7 +40,7 @@ func run(t *testing.T, repos []plugins.Repository, in map[string]any) *repositor
 	for k, v := range in {
 		inputs[k] = v
 	}
-	pc := &plugins.PluginContext{Inputs: inputs, Data: data}
+	pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data)}
 	out, err := repositories.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -98,7 +98,7 @@ func TestRun_Random(t *testing.T) {
 		data.Computed.RepositoryList = octocatRepos()
 		inputs := map[string]any{"plugin_repositories": true}
 		maps.Copy(inputs, tc.in)
-		pc := &plugins.PluginContext{Inputs: inputs, Data: data}
+		pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data)}
 		out, err := repositories.NewPluginWithShuffle(reverseShuffle).Run(context.Background(), pc)
 		if err != nil {
 			t.Fatalf("%s: Run: %v", tc.name, err)
@@ -131,7 +131,8 @@ func TestRun_FeaturedExplicitList(t *testing.T) {
 				"plugin_repositories":          true,
 				"plugin_repositories_featured": "octocat/gamma, ghost/missing, alpha",
 			},
-			Data: data,
+			Data:     data,
+			Provider: dataprovidertest.FromData(data),
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -374,6 +375,7 @@ func TestRun_PrivatePinned(t *testing.T) {
 				inputs["repositories_private"] = tc.mode
 			}
 			pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(inputs), mocks.WithData(data))
+			pc.Provider = dataprovidertest.FromData(data)
 			out, err := repositories.Plugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatalf("Run: %v", err)
@@ -413,6 +415,7 @@ func runWithPinnedItems(t *testing.T, pinnedBody string, in map[string]any) (*re
 	inputs := map[string]any{"user": "octocat", "plugin_repositories": true}
 	maps.Copy(inputs, in)
 	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(inputs), mocks.WithData(data))
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := repositories.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -447,42 +450,6 @@ func TestRun_PinnedCount(t *testing.T) {
 			}
 			if wantCalls := min(len(tc.want), 1); calls != wantCalls {
 				t.Errorf("pinned items fetched %d times, want %d", calls, wantCalls)
-			}
-		})
-	}
-}
-
-// TestRun_PinnedCountWithoutGraphQL checks the pinned section follows
-// plugin_repositories_pinned in the same way when no GraphQL client is
-// available: it lists the first N featured repositories that are not
-// explicitly featured, so an explicit featured list leaves it empty.
-func TestRun_PinnedCountWithoutGraphQL(t *testing.T) {
-	t.Parallel()
-	for _, tc := range []struct {
-		name string
-		in   map[string]any
-		want []string
-	}{
-		{"unset", map[string]any{}, nil},
-		{"zero", map[string]any{"plugin_repositories_pinned": 0}, nil},
-		{"one", map[string]any{"plugin_repositories_pinned": 1}, []string{"octocat/gamma"}},
-		{"string", map[string]any{"plugin_repositories_pinned": "3"}, []string{"octocat/gamma", "octocat/alpha", "octocat/beta"}},
-		{"more than featured", map[string]any{"plugin_repositories_pinned": 6}, []string{"octocat/gamma", "octocat/alpha", "octocat/beta", "octocat/epsilon"}},
-		{"explicit featured", map[string]any{"plugin_repositories_pinned": 2, "plugin_repositories_featured": "gamma, octocat/alpha"}, nil},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			data := plugins.NewData()
-			data.User = &plugins.User{Login: "octocat"}
-			data.Computed.RepositoryList = octocatRepos()
-			inputs := map[string]any{"plugin_repositories": true}
-			maps.Copy(inputs, tc.in)
-			out, err := repositories.Plugin.Run(context.Background(), &plugins.PluginContext{Inputs: inputs, Data: data})
-			if err != nil {
-				t.Fatalf("Run: %v", err)
-			}
-			if got := nameList(out.(*repositories.Result).Pinned); !slices.Equal(got, tc.want) {
-				t.Errorf("Pinned = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -533,6 +500,7 @@ func TestRun_PinnedReadsRenderedUser(t *testing.T) {
 	data.Computed.RepositoryList = []plugins.Repository{{NameWithOwner: "hubot/own", Stars: 1}}
 	inputs := map[string]any{"user": "hubot", "plugin_repositories": true, "plugin_repositories_pinned": 6}
 	pc := mocks.NewPluginContext(t, mocks.WithGraphQL(gql), mocks.WithInputs(inputs), mocks.WithData(data))
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := repositories.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)

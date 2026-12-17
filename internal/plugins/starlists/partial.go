@@ -56,9 +56,6 @@ const starlistIndent = 28.0
 // because the user.lists GraphQL items are not enriched with those
 // per-repo details (see Starlist.Repositories / issue #675).
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

@@ -71,9 +71,6 @@ type ContributionCell struct {
 // totals. Limit caps the number of most-recent years returned (0 =
 // unlimited).
 func (p *calendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,

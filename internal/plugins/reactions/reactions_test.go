@@ -301,16 +301,6 @@ func TestRun_EmptyGraphQLResponsePropagatesError(t *testing.T) {
 	}
 }
 
-func TestRun_NilGraphQL_Skipped(t *testing.T) {
-	t.Parallel()
-	pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{"user": "octocat", "plugin_reactions": true}}
-	out, _ := reactions.Plugin.Run(context.Background(), pc)
-	r := out.(*reactions.Result)
-	if !r.Skipped {
-		t.Errorf("nil GraphQL should yield Skipped")
-	}
-}
-
 // TestRun_PluginDisabled_Skipped covers the gate-off path: when
 // `plugin_reactions` is not truthy in the input map, Run must Skip
 // before issuing any GraphQL call. The previous incarnation of this

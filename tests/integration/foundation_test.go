@@ -291,8 +291,20 @@ func newEngineDeps(t testing.TB, gqlBody map[string]string) (engine.Deps, *graph
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
+	// Every REST path answers 404 until newEngineDepsWithREST
+	// replaces the client.
+	rest, err := githubapi.NewREST(
+		config.NewToken("MOCKED_TOKEN"),
+		"http://mock.localhost",
+		httpx.Options{Transport: githubapi.NewMockTransport(), DisableRetries: true},
+	)
+	if err != nil {
+		t.Fatalf("NewREST: %v", err)
+	}
 	return engine.Deps{
-		GraphQL: gql,
+		GraphQL:    gql,
+		REST:       rest,
+		HTTPClient: newPixelHTTPClient(),
 		// Inject a FakeRenderer so the M3 dispatch path can be
 		// exercised without starting a real browser.
 		Render: &render.FakeRenderer{},
@@ -452,4 +464,33 @@ func TestEngine_ComputeOrganization(t *testing.T) {
 	if summary.Count != 12 {
 		t.Errorf("Repositories.Count = %d, want 12", summary.Count)
 	}
+}
+
+// pixelPNG is a 1x1 transparent PNG.
+var pixelPNG = []byte{
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+	0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+	0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4, 0x89, 0x00, 0x00, 0x00,
+	0x0d, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+	0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49,
+	0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+}
+
+// pixelTransport answers every request with pixelPNG, so images inline
+// without a network.
+type pixelTransport struct{}
+
+func (pixelTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	return &http.Response{
+		StatusCode: http.StatusOK,
+		Header:     http.Header{"Content-Type": []string{"image/png"}},
+		Body:       io.NopCloser(bytes.NewReader(pixelPNG)),
+		Request:    req,
+	}, nil
+}
+
+// newPixelHTTPClient returns an HTTP client that inlines every image
+// as pixelPNG.
+func newPixelHTTPClient() *httpx.Client {
+	return httpx.New(httpx.Options{Transport: pixelTransport{}, DisableRetries: true})
 }

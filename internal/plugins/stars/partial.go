@@ -95,9 +95,6 @@ func langDotOcticon(color string) string {
 // `class="repository"` / `data-stars` / `data-forks` DOM hooks and the
 // partial reports its consumed pixel height (#409 Phase B2).
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

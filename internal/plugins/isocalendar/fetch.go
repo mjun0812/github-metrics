@@ -51,14 +51,10 @@ func chunkRanges(start, now time.Time) [][2]time.Time {
 
 // fetchWindowedWeeks queries the contribution calendar for the
 // upstream-parity duration window in 4-week chunks and concatenates
-// the returned weeks. It returns nil with no error when the
-// PluginContext has no GraphQL client or no resolvable login (test
-// harnesses / degraded runs); callers then fall back to slicing the
-// shared indepth calendar.
+// the returned weeks. It returns nil with no error when no login
+// resolves; callers then fall back to slicing the shared indepth
+// calendar.
 func fetchWindowedWeeks(ctx context.Context, pc *plugins.PluginContext, duration string) ([]plugins.ContributionWeek, error) {
-	if pc.GraphQL == nil {
-		return nil, nil
-	}
 	login := resolveLogin(ctx, pc)
 	if login == "" {
 		return nil, nil
@@ -98,16 +94,9 @@ func fetchWindowedWeeks(ctx context.Context, pc *plugins.PluginContext, duration
 
 // resolveLogin returns the page user's login, preferring the shared
 // dataprovider's resolved User payload (#603) over the raw inputs.
-// Falls back to pc.Data.User for unit tests that build PluginContext
-// by hand without wiring a Provider.
 func resolveLogin(ctx context.Context, pc *plugins.PluginContext) string {
-	if pc.Provider != nil {
-		if u, err := pc.Provider.User(ctx); err == nil && u != nil && u.Login != "" {
-			return u.Login
-		}
-	}
-	if pc.Data != nil && pc.Data.User != nil && pc.Data.User.Login != "" {
-		return pc.Data.User.Login
+	if u, err := pc.Provider.User(ctx); err == nil && u != nil && u.Login != "" {
+		return u.Login
 	}
 	if v, ok := pc.Inputs["user"].(string); ok {
 		return v
@@ -116,21 +105,12 @@ func resolveLogin(ctx context.Context, pc *plugins.PluginContext) string {
 }
 
 // resolveContributionCalendar returns the shared contribution-calendar
-// payload via Provider.CommitCalendar, falling back to
-// pc.Data.Computed.ContributionCalendar for unit tests that build
-// PluginContext by hand without wiring a Provider. Returns nil when
-// neither source carries data so the plugin can branch on absence.
+// payload via Provider.CommitCalendar. Returns nil when the fetch
+// fails so the plugin can branch on absence.
 func resolveContributionCalendar(ctx context.Context, pc *plugins.PluginContext) *plugins.ContributionCalendar {
-	if pc == nil {
+	c, err := pc.Provider.CommitCalendar(ctx)
+	if err != nil {
 		return nil
 	}
-	if pc.Provider != nil {
-		if c, err := pc.Provider.CommitCalendar(ctx); err == nil && c != nil {
-			return c
-		}
-	}
-	if pc.Data != nil {
-		return pc.Data.Computed.ContributionCalendar
-	}
-	return nil
+	return c
 }

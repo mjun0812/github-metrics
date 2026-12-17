@@ -173,9 +173,10 @@ func buildTestDeps(t *testing.T, rest *fakeREST) func(context.Context, *Invocati
 			return engine.Deps{}, err
 		}
 		return engine.Deps{
-			REST:    restClient,
-			GraphQL: gqlClient,
-			Render:  render.NewFakeRenderer(),
+			REST:       restClient,
+			GraphQL:    gqlClient,
+			HTTPClient: httpx.NewOffline(),
+			Render:     render.NewFakeRenderer(),
 		}, nil
 	}
 }

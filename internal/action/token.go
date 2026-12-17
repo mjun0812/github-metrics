@@ -145,9 +145,6 @@ func (v *TokenValidator) Validate(ctx context.Context) (ValidationResult, error)
 // fetchScopes wraps REST.Scopes (M1) so the validator stays mockable
 // at this seam. Returns an empty slice for unauthenticated tokens.
 func (v *TokenValidator) fetchScopes(ctx context.Context) ([]string, error) {
-	if v.REST == nil {
-		return nil, fmt.Errorf("nil REST client")
-	}
 	return v.REST.Scopes(ctx)
 }
 
@@ -155,9 +152,6 @@ func (v *TokenValidator) fetchScopes(ctx context.Context) ([]string, error) {
 // shape into RateState. The REST helper returns the raw body + http
 // response so we parse the small JSON locally.
 func (v *TokenValidator) fetchRateLimit(ctx context.Context) (*RateState, error) {
-	if v.REST == nil {
-		return nil, fmt.Errorf("nil REST client")
-	}
 	body, resp, err := v.REST.Get(ctx, "/rate_limit", nil)
 	if err != nil {
 		return nil, err

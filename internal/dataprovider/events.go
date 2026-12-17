@@ -111,9 +111,6 @@ func (p *Provider) eventsPath(ctx context.Context) string {
 // the 422 GitHub answers past its 300-event ceiling, ends the feed; any
 // other non-2xx is an *plugins.EventsStatusError.
 func (p *Provider) fetchEventsPage(ctx context.Context, feed *eventsFeed) error {
-	if p.rest == nil {
-		return errors.New("dataprovider: nil REST client")
-	}
 	if p.login == "" {
 		return errors.New("dataprovider: empty login")
 	}

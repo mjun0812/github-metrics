@@ -18,6 +18,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 // loginsReposBody holds alpha (3 watchers over two pages, 1 stargazer),
@@ -129,7 +130,7 @@ func newLoginsProvider(t *testing.T, transport http.RoundTripper, logger *slog.L
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", "", gql, nil, logger, opts)
+	return dataprovider.New("octocat", "", gql, mocks.NewEmptyREST(t), logger, opts)
 }
 
 // TestProvider_UniqueLogins lists the watchers and stargazers of every

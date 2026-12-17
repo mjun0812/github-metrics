@@ -60,9 +60,6 @@ func init() {
 // the plugin did not register a Result, or the Result is the wrong
 // type / empty.
 func resolveResult(pc *templates.PartialContext) (*Result, bool) {
-	if pc == nil || pc.Data == nil {
-		return nil, false
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return nil, false
@@ -103,9 +100,6 @@ func runEnabledForInputs(in map[string]any) bool {
 // the panel hidden (matching the classic-octocat golden), so users on
 // the legacy master switch see the same render they had under v2.
 func activityEnabled(pc *templates.PartialContext) bool {
-	if pc == nil {
-		return false
-	}
 	if chrome.TruthyInput(pc.Inputs, "chrome_activity") ||
 		chrome.TruthyInput(pc.Inputs, "chrome_community") {
 		return true
@@ -122,7 +116,7 @@ func activityEnabled(pc *templates.PartialContext) bool {
 // `plugin_base=yes` alone (no chrome_* declared) is the legacy compat
 // fallback.
 func repositoriesEnabled(pc *templates.PartialContext) bool {
-	return pc != nil && repositoriesEnabledForInputs(pc.Inputs)
+	return repositoriesEnabledForInputs(pc.Inputs)
 }
 
 // repositoriesEnabledForInputs is repositoriesEnabled for the inputs in.

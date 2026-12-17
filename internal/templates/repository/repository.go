@@ -115,9 +115,6 @@ func (t *repositoryTemplate) Check(inputs map[string]any, account, format string
 // template inherits them automatically once their packages are imported
 // via `cmd/metrics-action/plugins.go`.
 func (t *repositoryTemplate) Run(ctx context.Context, pc *templates.PartialContext) (string, error) {
-	if pc == nil {
-		return "", fmt.Errorf("repository: nil PartialContext")
-	}
 	classicFS, err := fs.Sub(assets.FS(), "templates/classic")
 	if err != nil {
 		return "", fmt.Errorf("repository: locate classic fs: %w", err)
@@ -223,10 +220,7 @@ func pluginPartialName(name string) bool {
 // result (when present) must not be Skipped. Mirrors the classic
 // dispatcher's gate so a plain `base` run renders only the chrome.
 func pluginEnabled(pc *templates.PartialContext, slug string) bool {
-	if pc == nil || pc.Inputs == nil {
-		return false
-	}
-	if slug == "languages" && pc.Data != nil && pc.Data.RepoRef() != nil {
+	if slug == "languages" && pc.Data.RepoRef() != nil {
 		raw, present := pc.Data.GetPlugin(slug)
 		if !present || raw == nil {
 			return false
@@ -237,9 +231,6 @@ func pluginEnabled(pc *templates.PartialContext, slug string) bool {
 		return true
 	}
 	if !chrome.TruthyInput(pc.Inputs, "plugin_"+slug) {
-		return false
-	}
-	if pc.Data == nil {
 		return false
 	}
 	raw, present := pc.Data.GetPlugin(slug)

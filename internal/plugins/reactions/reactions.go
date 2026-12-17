@@ -70,9 +70,6 @@ func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
 // across the user's issues and issue comments, then aggregates them into
 // the upstream per-content list with value / percentage / score.
 func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{Skipped: true, SkippedReason: plugins.SkipReasonDisabled}, nil
 	}
@@ -82,9 +79,6 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	// The reactions query reads user(login:), which organizations lack.
 	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
 		return &Result{Skipped: true, SkippedReason: reason}, nil
-	}
-	if pc.GraphQL == nil {
-		return &Result{Skipped: true, SkippedReason: "GraphQL client unavailable"}, nil
 	}
 	login := pluginutil.LoginFromInputs(pc.Inputs)
 	if login == "" {

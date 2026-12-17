@@ -107,9 +107,6 @@ type notableRepoNode = githubapi.UserNotableUserRepositoriesContributedToReposit
 // the notable plugin. It honors the upstream owner-type / self /
 // contribution-type / repository-label inputs (issue #447).
 func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	indepth := pluginutil.Truthy(pc.Inputs["plugin_notable_indepth"])
 	base := &Result{List: []NotableContrib{}}
 	if !pluginutil.Truthy(pc.Inputs["plugin_notable"]) {
@@ -126,11 +123,6 @@ func (p *notablePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	if reason, skip := plugins.RequireUserAccount(ctx, pc, Name); skip {
 		base.Skipped = true
 		base.SkippedReason = reason
-		return base, nil
-	}
-	if pc.GraphQL == nil {
-		base.Skipped = true
-		base.SkippedReason = "GraphQL client unavailable"
 		return base, nil
 	}
 	login := pluginutil.LoginFromInputs(pc.Inputs)

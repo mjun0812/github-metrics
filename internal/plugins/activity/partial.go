@@ -120,9 +120,6 @@ func itoa(v float64) string { return strconv.Itoa(int(math.Round(v))) }
 // from eventOcticonAndVerb, by the event's plugin_activity_filter
 // category. Returns the markup and the pixel height it consumes.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

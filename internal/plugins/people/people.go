@@ -106,9 +106,6 @@ var typeAliases = map[string]string{
 // to the rendered context are dropped, and unknown types are logged and
 // skipped.
 func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{Skipped: true, SkippedReason: plugins.SkipReasonDisabled, Types: map[string][]Person{}}, nil
 	}
@@ -167,9 +164,6 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 
 	login := ""
 	if needFollowers || needFollowing || needMembers {
-		if pc.GraphQL == nil {
-			return &Result{Skipped: true, SkippedReason: "GraphQL client unavailable", Types: map[string][]Person{}}, nil
-		}
 		login = pluginutil.LoginFromInputs(pc.Inputs)
 		if login == "" {
 			return &Result{Skipped: true, SkippedReason: "no login", Types: map[string][]Person{}}, nil
@@ -197,9 +191,6 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	if len(repoTypes) > 0 {
-		if pc.REST == nil {
-			return &Result{Skipped: true, SkippedReason: "REST client unavailable", Types: map[string][]Person{}}, nil
-		}
 		counts["contributors"] = repo.Contributors
 		counts["stargazers"] = repo.Stargazers
 		counts["watchers"] = repo.Watchers

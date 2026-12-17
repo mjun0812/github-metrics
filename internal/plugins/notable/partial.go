@@ -225,9 +225,6 @@ func truncateName(name string, limit int) string {
 // stray "★ N" badge from #422 was a regression). The chip width is
 // content-driven, matching upstream's natural flex sizing (#557).
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

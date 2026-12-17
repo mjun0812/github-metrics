@@ -40,9 +40,6 @@ func sponsorsAreFundingVerb(n int) string {
 // Settings: mjun0812 uses plugin_sponsors_sections: goal, about, list +
 // plugin_sponsors_past: yes.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

@@ -22,36 +22,10 @@ func enabledInputs() map[string]any {
 	}
 }
 
-// TestRun_WithoutDependenciesReturnsEmptyResult — a nil PluginContext or a
-// PluginContext with no Provider must return a non-nil zero-value Result
-// and no error so the runner records it without crashing. The empty
-// Result is not skipped; IsSkipped reports true only for a nil receiver.
-func TestRun_WithoutDependenciesReturnsEmptyResult(t *testing.T) {
+// TestResult_NilReceiverIsSkipped — IsSkipped reports true only for a
+// nil receiver.
+func TestResult_NilReceiverIsSkipped(t *testing.T) {
 	t.Parallel()
-	noProvider := mocks.NewPluginContext(t)
-	noProvider.Provider = nil
-	for name, pc := range map[string]*plugins.PluginContext{
-		"nil pc":       nil,
-		"nil Provider": noProvider,
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-			got, err := base.Plugin.Run(context.Background(), pc)
-			if err != nil {
-				t.Fatalf("Run: err=%v", err)
-			}
-			r, ok := got.(*base.Result)
-			if !ok || r == nil {
-				t.Fatalf("want non-nil *Result, got %T %v", got, got)
-			}
-			if r.Profile != nil || r.RepositorySummary != nil || r.Error != nil {
-				t.Errorf("want zero-value Result, got %+v", r)
-			}
-			if r.IsSkipped() {
-				t.Errorf("IsSkipped on empty Result: got true, want false")
-			}
-		})
-	}
 	var nilResult *base.Result
 	if !nilResult.IsSkipped() {
 		t.Errorf("IsSkipped on nil receiver: got false, want true")

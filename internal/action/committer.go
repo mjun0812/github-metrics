@@ -86,9 +86,6 @@ func NewCommitter(rest *githubapi.REST, inv *Invocation, body []byte) (*Committe
 		if c.RepoOwner == "" || c.RepoName == "" {
 			return nil, errors.New("NewCommitter: repo owner/name missing (set GITHUB_REPOSITORY in Action mode)")
 		}
-		if rest == nil {
-			return nil, errors.New("NewCommitter: nil REST client")
-		}
 	}
 	return c, nil
 }
