@@ -48,6 +48,19 @@ For each plugin's inputs, outputs, and required scopes, see the auto-generated p
 - The `markdown` input names an optional local template file. Its `<!-- github-metrics:<slug> -->` markers, or `:start` / `:end` pairs, are replaced by that section; generated sections keep their pairs so the output can be used as the template of the next run.
 - Upstream's EJS markdown templates, `embed()`, remote template URLs and `markdown-pdf` stay unadopted ([§3.3](#33-other-non-adopted-items)).
 
+### 2.4 WASM plugins
+
+Sections outside the adopted plugins come from WASM plugins: WebAssembly modules the workflow lists in `plugins_wasm`, run in a sandbox with no file access ([wasm-plugins.md](wasm-plugins.md)). The feature is experimental: its interface may change, break or be removed in any release without notice. WASM plugins answer the safety concern of §3.3's community plugins: a module reads only the data the JSON output carries and the inputs scoped to it, returns markup the host checks, and is a local file, never fetched.
+
+- A module receives the envelope the JSON output writes, plus the bio, repository list and fetched events, and an `inputs` object of its own inputs. It fetches no GitHub data; the built-in plugins fetch it.
+- A module reaches the network only if its manifest declares hosts, and then only those hosts: HTTPS GET without a token, during its build only. The workflow allows that access with `plugins_wasm_network`, off by default, and the docs, `metrics-cli --wasm-info` and the run's log list the hosts. Such a module gets no private repository names, non-public events, built-in plugin results or errors in its envelope, and only its own inputs.
+- A module gets private repository data, and the inputs a `metadata.yml` declares less every token and `plugins_wasm`, only when the workflow sets `plugins_wasm_private` (off by default) and the module declares no hosts. Otherwise it gets the public-only envelope and only its own inputs (`plugin_<slug>` and `plugin_<slug>_*`). It never sees the GitHub tokens or another WASM plugin's inputs, such as that plugin's API token.
+- `plugins_wasm`, `plugins_wasm_network` and `plugins_wasm_private` are workflow-only: the file the `config` input names cannot set them, so a file in the checkout cannot choose which modules run, let them reach the network or give them private data.
+- Plugins that need an external service (§3.2) stay unadopted as built-in plugins; a WASM plugin that declares the service's host can call it.
+- The WASM plugins under `wasm/plugins` are demonstrators of the interface, not supported plugins: no release ships their modules. A user who wants one copies its source into their own repository and builds it there; attribution to this repository is appreciated.
+
+WASM plugins are part of the reason the upstream plugins in §3.2 and §3.3 stay out of the built-in set: a user who wants one can build it as a WASM plugin, keeping its maintenance outside this project. The repository has two demonstrators: `introduction` (`wasm/plugins/introduction`), a port of upstream's plugin of that name that uses only the envelope, and `depsdev` (`wasm/plugins/depsdev`), which calls the deps.dev API to show the packages published from the account's repositories.
+
 ## 3. Features not adopted (implementation prohibited)
 
 ### 3.1 Web instance (formerly M5)
@@ -65,17 +78,19 @@ The group of plugins that require the user to prepare tokens / keys for external
 `wakatime`, `pagespeed`, `posts`, `rss`, `stackoverflow`, `leetcode`, `anilist`, `music`, `steam`, `tweets`,
 `crypto`, `nightscout`, `stock`, `chess`, `splatoon`, `fortune`, `poopmap`, `screenshot`, `16personalities`
 
-**Reason for non-adoption**: increases external service dependencies, which is not worth the maintenance cost, and strays from the project's original purpose of handling GitHub data.
+**Reason for non-adoption**: increases external service dependencies, which is not worth the maintenance cost, and strays from the project's original purpose of handling GitHub data. A user who wants one can build it as a WASM plugin ([§2.4](#24-wasm-plugins)).
 
 ### 3.3 Other non-adopted items
 
-| Feature                                                                        | Reason for non-adoption                                                       |
-| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `lines` / `gists` / `followup` / `discussions` / `skyline` / `support` plugins | Low necessity, heavy API rate consumption, or deprecated `lowlighter/metrics` |
-| `code` plugin                                                                  | Risk of private code leakage                                                  |
-| EJS markdown templates / Markdown-PDF output                                   | Code execution in templates; PDF generation would reintroduce a browser       |
-| Community plugin / dynamic template fetching                                   | Safety / maintenance cost                                                     |
-| SVGO-equivalent SVG optimization                                               | CSS purge + XML formatting is sufficient                                      |
+A user who wants one of the upstream plugins below can build it as a WASM plugin ([§2.4](#24-wasm-plugins)), as the repository's `introduction` demonstrator is, as far as the data it needs is in the envelope or available from a declared host without GitHub credentials. A plugin that reads private GitHub data the envelope lacks, such as `code` on private source, cannot be rebuilt this way.
+
+| Feature                                                                               | Reason for non-adoption                                                       |
+| ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `lines` / `gists` / `followup` / `discussions` / `skyline` / `support` plugins        | Low necessity, heavy API rate consumption, or deprecated `lowlighter/metrics` |
+| `code` plugin                                                                         | Risk of private code leakage                                                  |
+| EJS markdown templates / Markdown-PDF output                                          | Code execution in templates; PDF generation would reintroduce a browser       |
+| Community plugin / dynamic template fetching (WASM plugins: [§2.4](#24-wasm-plugins)) | Safety / maintenance cost                                                     |
+| SVGO-equivalent SVG optimization                                                      | CSS purge + XML formatting is sufficient                                      |
 
 The only adopted output formats are **SVG / PNG / JPEG / JSON / Markdown** (Markdown: [§2.3](#23-markdown-output)). See [`rendering.md`](rendering.md) for details.
 

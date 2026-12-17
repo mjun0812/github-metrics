@@ -44,6 +44,10 @@ type Data struct {
 	Computed     Computed
 	Plugins      map[string]any
 	Errors       []error
+
+	// external lists, in run order, the plugins that are not in the
+	// registry, such as WASM plugins, whose results are in Plugins.
+	external []string
 }
 
 // RepoRef returns a goroutine-safe snapshot of d.Repo. nil when the
@@ -87,6 +91,27 @@ func (d *Data) GetPlugin(name string) (any, bool) {
 	defer d.mu.RUnlock()
 	v, ok := d.Plugins[name]
 	return v, ok
+}
+
+// AddExternalPlugin records name as a plugin outside the registry,
+// such as a WASM plugin, whose result SetPlugin stores. Templates
+// render external plugins after the registered ones, in the order they
+// were added. Goroutine-safe.
+func (d *Data) AddExternalPlugin(name string) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.external = append(d.external, name)
+}
+
+// ExternalPlugins returns a copy of the names AddExternalPlugin
+// recorded, in the order they were added. Goroutine-safe.
+func (d *Data) ExternalPlugins() []string {
+	if d == nil {
+		return nil
+	}
+	d.mu.RLock()
+	defer d.mu.RUnlock()
+	return slices.Clone(d.external)
 }
 
 // AppendError records a non-fatal error. Goroutine-safe.
@@ -143,6 +168,7 @@ type User struct {
 	// RendersTokenOwner.
 	OwnsToken                bool
 	Name                     string
+	Bio                      string
 	AvatarURL                string
 	CreatedAt                time.Time
 	DatabaseID               int

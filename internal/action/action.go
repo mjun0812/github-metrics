@@ -24,6 +24,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/render"
+	"github.com/mjun0812/github-metrics/internal/wasmplugin"
 )
 
 // Invocation is the resolved per-run state Run hands off to the engine
@@ -453,12 +454,15 @@ func assembleInputs(cf *CLIFlags, env map[string]string) (map[string]any, map[st
 
 // workflowOnlyInputs are the inputs, besides every token, that the
 // file the `config` input names cannot set: where the token is sent,
-// where output is written, and the switch that keeps a run from
-// writing anything.
-var workflowOnlyInputs = []string{"github_api_rest", "github_api_graphql", "dryrun", "filename", "output_dir"}
+// where output is written, the switch that keeps a run from writing
+// anything, the WASM plugin modules that run, and whether they may
+// reach the network or read private repository data.
+var workflowOnlyInputs = []string{"github_api_rest", "github_api_graphql", "dryrun", "filename", "output_dir", wasmplugin.InputKey, wasmplugin.NetworkInputKey, wasmplugin.PrivateInputKey}
 
 // dropWorkflowOnlyInputs removes from fileInputs, with a warning, each
-// token input and each of workflowOnlyInputs, so a file in the checkout
+// token input (declared, or an undeclared input such as a WASM plugin's
+// plugin_<slug>_token whose name ends in _token) and each of
+// workflowOnlyInputs, so a file in the checkout
 // cannot redirect a token, choose where output is written or lift the
 // workflow's dryrun. It also removes an output_action other than none
 // when the workflow sets output_action: none, which is not its default,
@@ -466,7 +470,9 @@ var workflowOnlyInputs = []string{"github_api_rest", "github_api_graphql", "dryr
 func dropWorkflowOnlyInputs(fileInputs, inputs map[string]any, logger *slog.Logger) {
 	decl := metadata.Inputs()
 	for _, key := range slices.Sorted(maps.Keys(fileInputs)) {
-		if decl[key].Type == "token" || slices.Contains(workflowOnlyInputs, key) {
+		declared, known := decl[key]
+		token := declared.Type == "token" || (!known && strings.HasSuffix(key, "_token"))
+		if token || slices.Contains(workflowOnlyInputs, key) {
 			delete(fileInputs, key)
 			logger.Warn("input cannot be set in the config file; set it in the workflow instead", "input", key)
 		}

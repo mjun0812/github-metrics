@@ -461,9 +461,11 @@ func TestAssembleInputs_ConfigInputConfinedToWorkspace(t *testing.T) {
 	}
 }
 
-// The `config` input's file cannot set a token, the API endpoints,
-// dryrun, filename or output_dir; the workflow's values stay, and each
-// dropped key warns.
+// The `config` input's file cannot set a token (a WASM plugin's
+// undeclared *_token input among them), the API endpoints, dryrun,
+// filename, output_dir, plugins_wasm, plugins_wasm_network or
+// plugins_wasm_private; the workflow's values stay, and each dropped key
+// warns.
 func TestDropWorkflowOnlyInputs(t *testing.T) {
 	t.Parallel()
 	fileInputs := map[string]any{
@@ -475,16 +477,21 @@ func TestDropWorkflowOnlyInputs(t *testing.T) {
 		"dryrun":                           false,
 		"filename":                         "/github/file_commands/x",
 		"output_dir":                       "../elsewhere",
+		"plugins_wasm":                     "evil.wasm",
+		"plugins_wasm_network":             "yes",
+		"plugins_wasm_private":             "yes",
+		"plugin_depsdev_token":             "x",
+		"plugin_depsdev_repositories":      "5",
 		"output_action":                    "pull-request",
 		"config_timezone":                  "Asia/Tokyo",
 	}
 	var buf bytes.Buffer
 	dropWorkflowOnlyInputs(fileInputs, map[string]any{"output_action": "commit"}, slog.New(slog.NewTextHandler(&buf, nil)))
-	if got := slices.Sorted(maps.Keys(fileInputs)); !slices.Equal(got, []string{"config_timezone", "output_action"}) {
-		t.Errorf("kept %v, want config_timezone and output_action", got)
+	if got := slices.Sorted(maps.Keys(fileInputs)); !slices.Equal(got, []string{"config_timezone", "output_action", "plugin_depsdev_repositories"}) {
+		t.Errorf("kept %v, want config_timezone, output_action and plugin_depsdev_repositories", got)
 	}
-	if got := strings.Count(buf.String(), "level=WARN"); got != 8 {
-		t.Errorf("logged %d warnings, want 8:\n%s", got, buf.String())
+	if got := strings.Count(buf.String(), "level=WARN"); got != 12 {
+		t.Errorf("logged %d warnings, want 12:\n%s", got, buf.String())
 	}
 }
 

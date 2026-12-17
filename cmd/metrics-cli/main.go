@@ -16,6 +16,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -30,6 +31,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/action"
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/logger"
+	"github.com/mjun0812/github-metrics/internal/wasmplugin"
 )
 
 // version is populated at build time via -ldflags "-X main.version=...".
@@ -80,6 +82,9 @@ Common flags:
       --version     Print the version string and exit.
       --debug       Enable debug-level logging.
       --log-format  Logging format: "json" (default) or "text".
+      --wasm-info   Print, as JSON, what the WASM plugin module at the
+                    given path declares (its hosts among it) and its
+                    SHA-256 digest, then exit.
 
 See https://github.com/mjun0812/github-metrics for full documentation.`
 
@@ -107,6 +112,8 @@ func run(args []string, stdout, stderr io.Writer, _ []string) error {
 	fs.BoolVar(&showVersion, "version", false, "print version and exit")
 	fs.BoolVar(&debug, "debug", false, "enable debug-level logging")
 	fs.StringVar(&logFormat, "log-format", "json", `log format: "json" or "text"`)
+	var wasmInfo string
+	fs.StringVar(&wasmInfo, "wasm-info", "", "print what the WASM plugin module at this path declares and exit")
 	fs.Usage = func() { _, _ = fmt.Fprintln(stdout, usageText) }
 
 	if err := fs.Parse(bootArgs); err != nil {
@@ -118,6 +125,14 @@ func run(args []string, stdout, stderr io.Writer, _ []string) error {
 	if showVersion {
 		_, _ = fmt.Fprintln(stdout, version)
 		return nil
+	}
+	wasmInfoSet := false
+	fs.Visit(func(set *flag.Flag) { wasmInfoSet = wasmInfoSet || set.Name == "wasm-info" })
+	if wasmInfoSet {
+		if wasmInfo == "" {
+			return errors.New("--wasm-info needs the path of a module")
+		}
+		return printWASMInfo(context.Background(), stdout, wasmInfo)
 	}
 
 	// Configure foundational logger before handing off to the action
@@ -162,12 +177,12 @@ func splitBootstrapArgs(args []string) (cliArgs, bootArgs []string) {
 	for i := 0; i < len(args); i++ {
 		a := args[i]
 		// --log-format=text  ←single arg
-		if strings.HasPrefix(a, "--log-format=") {
+		if strings.HasPrefix(a, "--log-format=") || strings.HasPrefix(a, "--wasm-info=") {
 			bootArgs = append(bootArgs, a)
 			continue
 		}
 		// --log-format text  ←two-arg form
-		if a == "--log-format" && i+1 < len(args) {
+		if (a == "--log-format" || a == "--wasm-info") && i+1 < len(args) {
 			bootArgs = append(bootArgs, a, args[i+1])
 			i++
 			continue
@@ -213,4 +228,22 @@ func hasActionInputs(env []string) bool {
 func banner(w io.Writer) {
 	_, _ = fmt.Fprintf(w, "%s %s (go %s, %s/%s)\n",
 		binaryName, version, runtime.Version(), runtime.GOOS, runtime.GOARCH)
+}
+
+// printWASMInfo writes, as indented JSON, what the WASM plugin module at
+// path declares: its slug, description, the hosts its build may reach,
+// whether it renders markdown, and its SHA-256 digest for a pin.
+// Loading a module runs only its manifest export, which has no network
+// access.
+func printWASMInfo(ctx context.Context, stdout io.Writer, path string) error {
+	module, err := wasmplugin.Load(ctx, path, slog.New(slog.DiscardHandler))
+	if err != nil {
+		return err
+	}
+	encoded, err := json.MarshalIndent(module.Info(), "", "  ")
+	if err != nil {
+		return fmt.Errorf("wasm-info: %w", err)
+	}
+	_, err = fmt.Fprintln(stdout, string(encoded))
+	return err
 }

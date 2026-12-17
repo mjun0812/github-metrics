@@ -1067,6 +1067,7 @@ type RepositoryRepository struct {
 	StargazerCount   int                                                    `json:"stargazerCount"`
 	ForkCount        int                                                    `json:"forkCount"`
 	IsArchived       bool                                                   `json:"isArchived"`
+	IsPrivate        bool                                                   `json:"isPrivate"`
 	Watchers         *RepositoryRepositoryWatchersWatcherConnection         `json:"watchers"`
 	Languages        *RepositoryRepositoryLanguagesLanguageConnection       `json:"languages"`
 	Deployments      *RepositoryRepositoryDeploymentsDeploymentConnection   `json:"deployments"`
@@ -1105,6 +1106,9 @@ func (v *RepositoryRepository) GetForkCount() int { return v.ForkCount }
 
 // GetIsArchived returns RepositoryRepository.IsArchived, and is useful for accessing the field via an interface.
 func (v *RepositoryRepository) GetIsArchived() bool { return v.IsArchived }
+
+// GetIsPrivate returns RepositoryRepository.IsPrivate, and is useful for accessing the field via an interface.
+func (v *RepositoryRepository) GetIsPrivate() bool { return v.IsPrivate }
 
 // GetWatchers returns RepositoryRepository.Watchers, and is useful for accessing the field via an interface.
 func (v *RepositoryRepository) GetWatchers() *RepositoryRepositoryWatchersWatcherConnection {
@@ -1206,6 +1210,8 @@ type __premarshalRepositoryRepository struct {
 
 	IsArchived bool `json:"isArchived"`
 
+	IsPrivate bool `json:"isPrivate"`
+
 	Watchers *RepositoryRepositoryWatchersWatcherConnection `json:"watchers"`
 
 	Languages *RepositoryRepositoryLanguagesLanguageConnection `json:"languages"`
@@ -1247,6 +1253,7 @@ func (v *RepositoryRepository) __premarshalJSON() (*__premarshalRepositoryReposi
 	retval.StargazerCount = v.StargazerCount
 	retval.ForkCount = v.ForkCount
 	retval.IsArchived = v.IsArchived
+	retval.IsPrivate = v.IsPrivate
 	retval.Watchers = v.Watchers
 	retval.Languages = v.Languages
 	retval.Deployments = v.Deployments
@@ -6203,6 +6210,7 @@ query Repository ($login: String!, $repo: String!) {
 		stargazerCount
 		forkCount
 		isArchived
+		isPrivate
 		watchers {
 			totalCount
 		}

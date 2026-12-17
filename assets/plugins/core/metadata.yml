@@ -46,7 +46,7 @@ inputs:
 
       The same file the CLI reads with `--config`: nested `plugins:` / `config:` / `committer:` maps flatten into `plugin_*` / `config_*` / `committer_*` inputs, `output:` sets [`config_output`](core.md#config_output), and other top-level keys are inputs as written.
       The path is relative to the workspace, which needs a checkout first, and it must stay inside the workspace, symlinks included.
-      The file cannot set a token, `github_api_rest`, `github_api_graphql`, `dryrun`, `filename` or `output_dir`, nor change `output_action` when the workflow sets it to `none`; each one it sets is ignored with a warning.
+      The file cannot set a token, `github_api_rest`, `github_api_graphql`, `dryrun`, `filename`, `output_dir`, `plugins_wasm`, `plugins_wasm_network` or `plugins_wasm_private`, nor change `output_action` when the workflow sets it to `none`; each one it sets is ignored with a warning.
 
       Values from the file take precedence over every other `with:` input, as the runner passes declared defaults the same way as values set in the workflow.
       An input that `with:` sets to something other than its default and the file sets to a different value logs a warning.
@@ -624,6 +624,45 @@ inputs:
     type: boolean
     default: yes
     testing: yes
+    preset: no
+
+  plugins_wasm:
+    description: |
+      WASM plugins
+
+      Paths of WebAssembly plugin modules, relative to the working directory (the workspace in an Action run).
+      An entry may end in `#sha256=<digest>` to refuse a module file with any other SHA-256 digest; `metrics-cli --wasm-info <path>` prints it.
+      A module's file name without `.wasm` is its slug, which must be lowercase letters only; `plugin_<slug>: yes` enables it, and its other inputs are `plugin_<slug>_*`.
+      Modules run after the built-in plugins in a sandbox with no file access and no network access unless [`plugins_wasm_network`](core.md#plugins_wasm_network) allows it, and get no private repository data unless [`plugins_wasm_private`](core.md#plugins_wasm_private) allows it.
+      Only the workflow can set this input: the file the [`config`](core.md#config) input names cannot.
+      Experimental: the interface may change, break or be removed in any release without notice. See [WASM plugins](../wasm-plugins.md) for the interface a module implements.
+    type: array
+    format: comma-separated
+    default: ""
+    preset: no
+
+  plugins_wasm_network:
+    description: |
+      WASM plugins network access
+
+      Lets each enabled module send HTTPS GET requests to the hosts its manifest declares, which the run's log lists; it reaches no other host. A run on mocked data refuses every request even when this is enabled.
+      When disabled, a module that declares hosts still runs, with every request refused and a warning logged.
+      A module that declares hosts receives only its own `plugin_<slug>*` inputs and an envelope without private repository names, whatever [`plugins_wasm_private`](core.md#plugins_wasm_private) says.
+      Only the workflow can set this input: the file the [`config`](core.md#config) input names cannot.
+    type: boolean
+    default: no
+    preset: no
+
+  plugins_wasm_private:
+    description: |
+      WASM plugins private repository access
+
+      Gives modules that declare no hosts the full envelope: private repositories, non-public events, built-in plugin results and errors, and the inputs the built-in plugins declare, except tokens and `plugins_wasm`.
+      When disabled, every module gets the envelope without private repository names, non-public events, built-in plugin results or errors, and only its own `plugin_<slug>*` inputs.
+      A module that declares hosts never gets private repository data, as it could send it to them.
+      Only the workflow can set this input: the file the [`config`](core.md#config) input names cannot.
+    type: boolean
+    default: no
     preset: no
 
   plugins_errors_fatal:

@@ -70,6 +70,18 @@ func (p *Provider) Events(ctx context.Context, limit int) ([]plugins.Event, erro
 	return out, nil
 }
 
+// CachedEvents returns the events fetched so far, in feed order,
+// without fetching. It reports false when no page was fetched.
+func (p *Provider) CachedEvents() ([]plugins.Event, bool) {
+	feed := &p.events
+	feed.mu.Lock()
+	defer feed.mu.Unlock()
+	if feed.pages == 0 {
+		return nil, false
+	}
+	return slices.Clip(feed.list), true
+}
+
 // eventsFeed is the part of the events feed fetched so far.
 type eventsFeed struct {
 	mu   sync.Mutex

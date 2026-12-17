@@ -46,6 +46,17 @@ func TestRun_Version(t *testing.T) {
 	}
 }
 
+func TestRun_WASMInfoNeedsPath(t *testing.T) {
+	t.Parallel()
+	for _, args := range [][]string{{"--wasm-info="}, {"--wasm-info", ""}} {
+		var out, errOut bytes.Buffer
+		err := run(args, &out, &errOut, nil)
+		if err == nil || !strings.Contains(err.Error(), "needs the path") {
+			t.Errorf("run %q: error %v, want a missing path", args, err)
+		}
+	}
+}
+
 // TestRun_CLIFlagDispatch confirms that any non-bootstrap CLI arg
 // routes into the unified action.Run pipeline. After #646 there is no
 // separate Action-mode / CLI-mode dispatch — every invocation reads

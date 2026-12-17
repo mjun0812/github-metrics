@@ -45,6 +45,8 @@ func (p *providerStub) CachedUserContributions() (*plugins.User, bool) { return 
 
 func (p *providerStub) CachedContributedTo() (int, bool) { return 0, false }
 
+func (p *providerStub) CachedEvents() ([]plugins.Event, bool) { return nil, false }
+
 func (p *providerStub) CachedCommitCalendar() (*plugins.ContributionCalendar, bool) {
 	return nil, false
 }

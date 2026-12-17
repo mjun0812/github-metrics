@@ -112,6 +112,7 @@ func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 		Login:                    u.Login,
 		OwnsToken:                u.OwnsToken,
 		Name:                     derefString(u.Name),
+		Bio:                      derefString(u.Bio),
 		AvatarURL:                u.AvatarUrl,
 		CreatedAt:                u.CreatedAt,
 		DatabaseID:               derefInt(u.DatabaseId),

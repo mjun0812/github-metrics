@@ -65,6 +65,7 @@ func (p *Provider) fetchRepo(ctx context.Context) (*plugins.Repo, error) {
 		Stargazers:    r.StargazerCount,
 		Forks:         r.ForkCount,
 		IsArchived:    r.IsArchived,
+		IsPrivate:     r.IsPrivate,
 		DefaultBranch: refName(r.DefaultBranchRef),
 	}
 	if r.Watchers != nil {
