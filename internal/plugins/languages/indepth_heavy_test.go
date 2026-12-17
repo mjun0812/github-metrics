@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -25,6 +26,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -34,7 +36,8 @@ import (
 )
 
 // makeRepo creates a minimal local git repository in dir containing the
-// supplied (path, content) pairs. Returns the directory path so the
+// supplied (path, content) pairs, in one commit by the user newIndepthPC
+// sets. Returns the directory path so the
 // caller can hand it to the fakeCloner.
 func makeRepo(t *testing.T, dir string, files map[string]string) string {
 	t.Helper()
@@ -65,8 +68,8 @@ func makeRepo(t *testing.T, dir string, files map[string]string) string {
 	}
 	_, err = wt.Commit("seed", &gogit.CommitOptions{
 		Author: &object.Signature{
-			Name:  "Test",
-			Email: "test@example.com",
+			Name:  "The Octocat",
+			Email: "octocat@example.com",
 			When:  time.Now(),
 		},
 	})
@@ -84,11 +87,24 @@ type fakeCloner struct {
 	failURLs      map[string]error
 	delay         time.Duration
 	cloneCallback func(ctx context.Context, url string)
+
+	mu sync.Mutex
+	// refs records the URLs cloned with their branches and tags.
+	refs []string
 }
 
-func (f *fakeCloner) Clone(ctx context.Context, dst, url string) (string, error) {
+func (f *fakeCloner) Clone(ctx context.Context, dst, url string, refs bool) (string, error) {
+	if refs {
+		f.mu.Lock()
+		f.refs = append(f.refs, url)
+		f.mu.Unlock()
+	}
 	if f.cloneCallback != nil {
 		f.cloneCallback(ctx, url)
+	}
+	// A real clone fails once its context is done.
+	if err := ctx.Err(); err != nil {
+		return "", err
 	}
 	if f.delay > 0 {
 		select {
@@ -182,6 +198,187 @@ func TestIndepth_Normal(t *testing.T) {
 	}
 	if r.Total.Bytes["JavaScript"] == 0 {
 		t.Errorf("JavaScript bytes = 0, want > 0 (total=%v)", r.Total.Bytes)
+	}
+}
+
+// TestIndepth_CommitsAuthoring asserts commits_authoring picks the
+// commits counted: absent, it is the user's login, which matches the
+// fixture's author; set to someone else, nothing is counted.
+func TestIndepth_CommitsAuthoring(t *testing.T) {
+	t.Parallel()
+	src := makeRepo(t, filepath.Join(t.TempDir(), "src"), map[string]string{"main.go": "package main\n"})
+	cln := &fakeCloner{sources: map[string]string{"https://github.com/octocat/alpha.git": src}}
+	repos := []plugins.Repository{{NameWithOwner: "octocat/alpha"}}
+	for _, tc := range []struct {
+		name   string
+		inputs map[string]any
+		want   int64
+	}{
+		{name: "default login", want: 12},
+		{name: "matching email", inputs: map[string]any{"commits_authoring": "OctoCat@Example.com"}, want: 12},
+		{name: "someone else", inputs: map[string]any{"commits_authoring": "mona"}, want: 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			out, err := languages.IndepthPlugin.Run(context.Background(), newIndepthPC(t, cln, repos, tc.inputs))
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			if got := out.(*languages.IndepthResult).Total.Bytes["Go"]; got != tc.want {
+				t.Errorf("Go bytes = %d, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// TestIndepth_RepositoryListAndOther asserts Run analyzes the owned
+// repositories less the skipped ones and the custom ones, a custom URL
+// cloned as given, and that with plugin_languages_other the missed
+// bytes total into "Other".
+func TestIndepth_RepositoryListAndOther(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	alpha := makeRepo(t, filepath.Join(base, "alpha"), map[string]string{"main.go": "package main\n", "notes.unknownext": "notes\n"})
+	elsewhere := makeRepo(t, filepath.Join(base, "elsewhere"), map[string]string{"lib.rs": "fn main() {}\n"})
+	cln := &fakeCloner{sources: map[string]string{
+		"https://github.com/octocat/alpha.git":  alpha,
+		"https://github.com/octocat/hidden.git": alpha,
+		"https://git.example/x/y":               elsewhere,
+	}}
+	repos := []plugins.Repository{{NameWithOwner: "octocat/alpha"}, {NameWithOwner: "octocat/hidden"}}
+	pc := newIndepthPC(t, cln, repos, map[string]any{
+		"plugin_languages_skipped":        "hidden",
+		"plugin_languages_indepth_custom": "https://git.example/x/y",
+		"plugin_languages_other":          true,
+	})
+	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*languages.IndepthResult)
+	if want := []string{"https://git.example/x/y", "octocat/alpha"}; !slices.Equal(r.Analyzed, want) {
+		t.Errorf("Analyzed = %v, want %v (errors %v)", r.Analyzed, want, r.Errors)
+	}
+	if r.Total.Missed != (languages.Missed{Bytes: 5, Lines: 1}) {
+		t.Errorf("Total.Missed = %+v, want 5 bytes in 1 line", r.Total.Missed)
+	}
+	if r.Other.Name != "Other" || r.Other.Size != 5 {
+		t.Errorf("Other = %+v, want the 5 missed bytes", r.Other)
+	}
+}
+
+// TestIndepth_ContributedFailureReported asserts a failure to list the
+// contributed repositories is reported in Errors and to the engine,
+// which honours plugins_errors_fatal, while the owned repositories are
+// still analyzed.
+func TestIndepth_ContributedFailureReported(t *testing.T) {
+	t.Parallel()
+	src := makeRepo(t, filepath.Join(t.TempDir(), "src"), map[string]string{"main.go": "package main\n"})
+	cln := &fakeCloner{sources: map[string]string{"https://github.com/octocat/alpha.git": src}}
+	pc := newIndepthPC(t, cln, nil, nil)
+	provider := dataprovidertest.NewCountingMock()
+	provider.ProfileFn = func(context.Context) (*plugins.Profile, error) {
+		return &plugins.Profile{Kind: plugins.ProfileKindUser, User: &plugins.User{Login: "octocat"}}, nil
+	}
+	provider.RepositoriesFn = func(context.Context) ([]plugins.Repository, error) {
+		return []plugins.Repository{{NameWithOwner: "octocat/alpha"}}, nil
+	}
+	provider.ContributedRepositoriesFn = func(context.Context, int) ([]plugins.Repository, error) {
+		return nil, errors.New("boom")
+	}
+	pc.Provider = provider
+	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	r := out.(*languages.IndepthResult)
+	if !anyContains(r.Errors, "contributed repositories") {
+		t.Errorf("Errors = %v, want the contributed listing failure", r.Errors)
+	}
+	if errs := pc.Data.SnapshotErrors(); len(errs) != 1 || !strings.Contains(errs[0].Error(), "boom") {
+		t.Errorf("engine errors = %v, want the contributed listing failure", errs)
+	}
+	if !slices.Equal(r.Analyzed, []string{"octocat/alpha"}) {
+		t.Errorf("Analyzed = %v, want octocat/alpha", r.Analyzed)
+	}
+}
+
+// TestIndepth_CommitsRangeAndPartial asserts Run limits a custom
+// repository to its :commits range, cloning it with its branches and tags, and that a
+// repository whose timeout is reached keeps the commits done and is
+// named in Partial.
+func TestIndepth_CommitsRangeAndPartial(t *testing.T) {
+	t.Parallel()
+	base := t.TempDir()
+	src := filepath.Join(base, "src")
+	makeRepo(t, src, map[string]string{"a.go": "package a\n"})
+	repo, err := gogit.PlainOpen(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worktree, err := repo.Worktree()
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, err := repo.Head()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = repo.CreateTag("v1", head.Hash(), nil); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []struct{ name, content string }{{"b.go", "package bb\n"}, {"c.go", "package ccc\n"}} {
+		if err = os.WriteFile(filepath.Join(src, file.name), []byte(file.content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = worktree.Add(file.name); err != nil {
+			t.Fatal(err)
+		}
+		sig := &object.Signature{Name: "The Octocat", Email: "octocat@example.com", When: time.Now().Add(time.Minute)}
+		if _, err = worktree.Commit(file.name, &gogit.CommitOptions{Author: sig}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cln := &fakeCloner{sources: map[string]string{
+		"https://github.com/octocat/alpha.git":  src,
+		"https://github.com/octocat/ranged.git": src,
+	}}
+	// Each run analyzes one repository, so its clock is read by one
+	// analysis only.
+	run := func(t *testing.T, repos []plugins.Repository, inputs map[string]any) *languages.IndepthResult {
+		t.Helper()
+		out, err := languages.IndepthPlugin.Run(context.Background(), newIndepthPC(t, cln, repos, inputs))
+		if err != nil {
+			t.Fatalf("Run: %v", err)
+		}
+		return out.(*languages.IndepthResult)
+	}
+
+	// v1..HEAD~1 lists b.go's commit and, as its boundary, v1's.
+	ranged := run(t, nil, map[string]any{"plugin_languages_indepth_custom": "octocat/ranged@master:v1..HEAD~1"})
+	if got := ranged.Repositories["octocat/ranged"].Bytes["Go"]; got != 19 {
+		t.Errorf("ranged Go bytes = %d, want 19 (errors %v)", got, ranged.Errors)
+	}
+	if want := []string{"https://github.com/octocat/ranged.git"}; !slices.Equal(cln.refs, want) {
+		t.Errorf("cloned with branches and tags = %v, want %v", cln.refs, want)
+	}
+
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	timed := run(t, []plugins.Repository{{NameWithOwner: "octocat/alpha"}}, map[string]any{
+		"plugin_languages_analysis_timeout_repositories": "90s",
+		// Each reading moves the clock a minute, so the timeout is
+		// reached before the second commit.
+		languages.IndepthClockKey: func() time.Time {
+			now = now.Add(time.Minute)
+			return now
+		},
+	})
+	// Only the newest commit, "package ccc".
+	if got := timed.Repositories["octocat/alpha"].Bytes["Go"]; got != 11 {
+		t.Errorf("alpha Go bytes = %d, want 11 (errors %v)", got, timed.Errors)
+	}
+	if want := []string{"octocat/alpha"}; !slices.Equal(timed.Partial, want) {
+		t.Errorf("Partial = %v, want %v", timed.Partial, want)
 	}
 }
 
@@ -565,8 +762,9 @@ func TestIndepth_PartialSizeAndPercentageShareAggregation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
-	// Go 750 B (62.5%), JavaScript 450 B (37.5%) of 1200 B; Go ranks first.
-	for _, want := range []string{"750 B  62.5%", "450 B  37.5%", "estimation from 1.2 kB of code"} {
+	// Each line counts without its newline: Go 700 B (62.5%), JavaScript
+	// 420 B (37.5%) of 1120 B; Go ranks first.
+	for _, want := range []string{"700 B  62.5%", "420 B  37.5%", "estimation from 1.1 kB of code"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("output missing %q\n%s", want, got)
 		}
@@ -636,7 +834,7 @@ type lockingCloner struct {
 	locked []string
 }
 
-func (cloner *lockingCloner) Clone(_ context.Context, dst, _ string) (string, error) {
+func (cloner *lockingCloner) Clone(_ context.Context, dst, _ string, _ bool) (string, error) {
 	locked := filepath.Join(dst, "locked")
 	if err := os.MkdirAll(locked, 0o755); err != nil {
 		return "", err
@@ -695,8 +893,9 @@ func providerFor(t *testing.T, inputs map[string]any) plugins.Provider {
 	t.Helper()
 	gql, err := githubapi.NewGraphQL(config.NewToken("MOCKED_TOKEN"), "http://mock.localhost/graphql", httpx.Options{
 		Transport: graphQLOps{
-			"User":             `{"data":{"user":{"login":"octocat"}}}`,
-			"UserRepositories": indepthRepositoriesFixture,
+			"User":                        `{"data":{"user":{"login":"octocat"}}}`,
+			"UserRepositories":            indepthRepositoriesFixture,
+			"UserContributedRepositories": `{"data":{"user":{"repositoriesContributedTo":{"nodes":[]}}}}`,
 		},
 		DisableRetries: true,
 	})
@@ -726,6 +925,59 @@ func (ops graphQLOps) RoundTrip(req *http.Request) (*http.Response, error) {
 		Body:       io.NopCloser(strings.NewReader(body)),
 		Request:    req,
 	}, nil
+}
+
+// TestIndepth_PrivatePartialHidden asserts a private repository cut
+// short by its timeout is named in Partial only when
+// repositories_private is show; hidden, it is still cloned and counted.
+func TestIndepth_PrivatePartialHidden(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		mode string
+		want []string
+	}{
+		{"", []string{"octocat/alpha"}},
+		{"show", []string{"octocat/alpha", "octocat/secret"}},
+	} {
+		t.Run("mode="+tc.mode, func(t *testing.T) {
+			t.Parallel()
+			base := t.TempDir()
+			cln := &fakeCloner{sources: map[string]string{
+				"https://github.com/octocat/alpha.git":  makeRepo(t, filepath.Join(base, "alpha"), map[string]string{"main.go": "package main\n"}),
+				"https://github.com/octocat/secret.git": makeRepo(t, filepath.Join(base, "secret"), map[string]string{"app.js": "console.log(1)\n"}),
+			}}
+			var clockMu sync.Mutex
+			now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+			inputs := map[string]any{
+				"plugin_languages_analysis_timeout_repositories": "30s",
+				// Each reading moves the clock a minute, so every
+				// repository reaches its timeout before its first commit.
+				languages.IndepthClockKey: func() time.Time {
+					clockMu.Lock()
+					defer clockMu.Unlock()
+					now = now.Add(time.Minute)
+					return now
+				},
+			}
+			if tc.mode != "" {
+				inputs["repositories_private"] = tc.mode
+			}
+			pc := newIndepthPC(t, cln, nil, inputs)
+			pc.Provider = providerFor(t, pc.Inputs)
+			out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+			if err != nil {
+				t.Fatalf("Run: %v", err)
+			}
+			r := out.(*languages.IndepthResult)
+			if !slices.Equal(r.Partial, tc.want) {
+				t.Errorf("Partial = %v, want %v", r.Partial, tc.want)
+			}
+			// octocat/broken has no source, so only the other two count.
+			if r.AnalyzedCount != 2 {
+				t.Errorf("AnalyzedCount = %d, want 2 (errors %v)", r.AnalyzedCount, r.Errors)
+			}
+		})
+	}
 }
 
 // TestIndepth_PrivateRepositoryNames asserts private repositories stay
@@ -800,5 +1052,72 @@ func TestIndepth_PrivateRepositoryNames(t *testing.T) {
 				t.Errorf("card does not count both analyzed repositories\n%s", card)
 			}
 		})
+	}
+}
+
+// lateCloner clones as its fakeCloner does, then returns only once the
+// clone's context is done, as a clone finishing at the repository
+// timeout does.
+type lateCloner struct{ inner *fakeCloner }
+
+func (cloner lateCloner) Clone(ctx context.Context, dst, url string, refs bool) (string, error) {
+	dir, err := cloner.inner.Clone(context.Background(), dst, url, refs)
+	<-ctx.Done()
+	return dir, err
+}
+
+// TestIndepth_RepositoryTimeoutBoundsSelection asserts the repository
+// timeout, which starts with the clone, bounds the selection of the
+// commits too: a clone that used it all leaves no time to select them,
+// so the repository fails instead of being analyzed past its timeout.
+func TestIndepth_RepositoryTimeoutBoundsSelection(t *testing.T) {
+	t.Parallel()
+	src := makeRepo(t, filepath.Join(t.TempDir(), "src"), map[string]string{"a.go": "package a\n"})
+	cln := lateCloner{inner: &fakeCloner{sources: map[string]string{"https://github.com/octocat/alpha.git": src}}}
+	out, err := languages.IndepthPlugin.Run(context.Background(), newIndepthPC(t, cln,
+		[]plugins.Repository{{NameWithOwner: "octocat/alpha"}},
+		map[string]any{"plugin_languages_analysis_timeout_repositories": "200ms"}))
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*languages.IndepthResult)
+	if len(result.Total.Bytes) != 0 || len(result.Errors) != 1 {
+		t.Errorf("bytes = %v, errors = %v; want none counted and the repository failed", result.Total.Bytes, result.Errors)
+	}
+}
+
+// TestIndepth_RepositoryTimeoutFromClone asserts the repository timeout
+// is one budget from the clone's start: a clone that used it leaves the
+// commits unanalyzed and the repository partial, instead of the analysis
+// getting a budget of its own.
+func TestIndepth_RepositoryTimeoutFromClone(t *testing.T) {
+	t.Parallel()
+	src := makeRepo(t, filepath.Join(t.TempDir(), "src"), map[string]string{"a.go": "package a\n"})
+	var mu sync.Mutex
+	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	// Each reading moves the clock a minute.
+	clock := func() time.Time {
+		mu.Lock()
+		defer mu.Unlock()
+		now = now.Add(time.Minute)
+		return now
+	}
+	cln := &fakeCloner{
+		sources: map[string]string{"https://github.com/octocat/alpha.git": src},
+		// The clone takes two minutes, past the 90s timeout.
+		cloneCallback: func(context.Context, string) { clock(); clock() },
+	}
+	out, err := languages.IndepthPlugin.Run(context.Background(), newIndepthPC(t, cln,
+		[]plugins.Repository{{NameWithOwner: "octocat/alpha"}},
+		map[string]any{
+			"plugin_languages_analysis_timeout_repositories": "90s",
+			languages.IndepthClockKey:                        clock,
+		}))
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result := out.(*languages.IndepthResult)
+	if len(result.Total.Bytes) != 0 || !slices.Equal(result.Partial, []string{"octocat/alpha"}) {
+		t.Errorf("bytes = %v, partial = %v; want none counted and octocat/alpha partial", result.Total.Bytes, result.Partial)
 	}
 }

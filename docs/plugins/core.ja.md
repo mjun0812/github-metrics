@@ -63,6 +63,7 @@
 | <a id="repositories_private"></a>`repositories_private` | 非公開リポジトリを表示する（`show`）、名前を伏せて集計する（`hide`）、集計から除外する（`exclude`）のいずれかを選びます。 | `hide` | no | string |
 | <a id="repositories_skipped"></a>`repositories_skipped` | 各プラグインで共通して除外するリポジトリを指定します。 | `` | no | array |
 | <a id="users_ignored"></a>`users_ignored` | 各プラグインで共通して除外するユーザーを指定します。 | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
+| <a id="commits_authoring"></a>`commits_authoring` | コミットの作成に使った識別子です。過去に使った名前、姓、ユーザー名、メールアドレスを指定すると、一部のプラグインでコミットの所有者を判定できます。 | `.user.login` | no | array |
 | <a id="use_prebuilt_image"></a>`use_prebuilt_image` | ビルド済みのDockerイメージを使います。(**未実装**) | `yes` | no | boolean |
 | <a id="plugins_wasm"></a>`plugins_wasm` | WASMプラグインのモジュールのパスを、作業ディレクトリからの相対パスでカンマ区切りで指定します。 | `` | no | array |
 | <a id="plugins_wasm_network"></a>`plugins_wasm_network` | 有効にすると、各モジュールはマニフェストで宣言したホストにだけ HTTPS GET リクエストを送れます。モックデータの実行では、有効でもすべてのリクエストが拒否されます。無効のとき、ホストを宣言したモジュールは実行されますが、リクエストはすべて拒否され、警告が記録されます。ワークフローでのみ設定でき、`config` 入力のファイルでは設定できません。 | `no` | no | boolean |

@@ -1219,3 +1219,71 @@ func TestProvider_SetLoginOnce(t *testing.T) {
 		t.Errorf("second SetLogin = %v, login %q; want an error, octocat", err, p.Login())
 	}
 }
+
+// contributedRepositoriesFixture answers UserContributedRepositories
+// with a public and a private repository.
+const contributedRepositoriesFixture = `{"data":{"user":{"repositoriesContributedTo":{"nodes":[
+  {"fullDatabaseId":"11","nameWithOwner":"other/lib","url":"https://example.invalid/lib","isPrivate":false,
+   "languages":{"edges":[{"size":10,"node":{"name":"Rust","color":"#dea584"}}]}},
+  {"fullDatabaseId":"12","nameWithOwner":"corp/secret","url":"https://example.invalid/secret","isPrivate":true,"languages":null}
+]}}}}`
+
+// TestProvider_ContributedRepositories asserts the contributed
+// repositories are given as Repositories gives the account's own:
+// named when private ones are shown, a private one hidden by its ID
+// and cloned through CloneHidden under HidePrivate, and left out under
+// SkipPrivate.
+func TestProvider_ContributedRepositories(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		opts dataprovider.Options
+		want []string
+	}{
+		{"shown", dataprovider.Options{}, []string{"other/lib", "corp/secret"}},
+		{"hidden", dataprovider.Options{HidePrivate: true}, []string{"other/lib", ""}},
+		{"excluded", dataprovider.Options{HidePrivate: true, SkipPrivate: true}, []string{"other/lib"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			tr := newCountingTransport()
+			tr.setResponse("UserContributedRepositories", contributedRepositoriesFixture)
+			p := newProviderWithOpts(t, tr, tc.opts)
+			repos, err := p.ContributedRepositories(context.Background(), 100)
+			if err != nil {
+				t.Fatalf("ContributedRepositories: %v", err)
+			}
+			names := make([]string, 0, len(repos))
+			for _, repo := range repos {
+				names = append(names, repo.NameWithOwner)
+			}
+			if !slices.Equal(names, tc.want) {
+				t.Fatalf("names = %v, want %v", names, tc.want)
+			}
+			if langs := repos[0].Languages; len(langs) != 1 || langs[0].Color != "#dea584" {
+				t.Errorf("languages = %+v, want Rust with its color", langs)
+			}
+			if len(repos) < 2 {
+				return
+			}
+			private := repos[1]
+			if !private.IsPrivate() {
+				t.Errorf("private repository = %+v, want it private", private)
+			}
+			if !tc.opts.HidePrivate {
+				return
+			}
+			if private.Hidden == nil || private.Hidden.ID != "12" || private.URL != "" {
+				t.Fatalf("private repository = %+v, want hidden by ID 12 without URL", private)
+			}
+			var cloned string
+			_, err = p.CloneHidden(context.Background(), private.Hidden, "/tmp/dst", func(_ context.Context, dst, url string) (string, error) {
+				cloned = url
+				return dst, nil
+			})
+			if err != nil || cloned != "https://example.invalid/secret.git" {
+				t.Errorf("CloneHidden = %v from %q, want https://example.invalid/secret.git", err, cloned)
+			}
+		})
+	}
+}

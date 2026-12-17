@@ -83,6 +83,9 @@ inputs:
     description: |
       Indepth モード — 解析のタイムアウト (リポジトリ単位)。
 
+      各リポジトリに許す時間 (分) で、クローンの開始から数えます。達すると、まだ解析していないコミットは除かれ、そのリポジトリは partial として記録されます。
+      アップストリームではクローンの後、解析の開始から数えます。
+
   plugin_languages_categories:
     description: |
       Indepth モード — `most-used` セクションで表示するカテゴリ。

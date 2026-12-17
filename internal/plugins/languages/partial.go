@@ -91,8 +91,12 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	if !ok || r == nil || r.Skipped {
 		return "", 0, nil
 	}
+	// A completed indepth analysis replaces the repositories'
+	// languages, as upstream replaces languages.stats, even when it
+	// counted nothing or none of its languages is shown, so the bars
+	// never come from commits the analysis did not select.
 	favorites, other := r.Favorites, r.Other
-	if ind, ok := indepthResult(pc); ok && len(ind.Favorites) > 0 {
+	if ind, ok := indepthResult(pc); ok {
 		favorites, other = ind.Favorites, ind.Other
 	}
 	bars := append([]plugins.LanguageStat(nil), favorites...)
@@ -363,7 +367,7 @@ func hasIndepth(pc *templates.PartialContext) bool {
 		return false
 	}
 	r, ok := raw.(*IndepthResult)
-	return ok && r != nil && !r.Skipped && len(r.Total.Bytes) > 0
+	return ok && r != nil && !r.Skipped && r.counted()
 }
 
 // buildIndepthSummary returns the "estimation from N kb of code in M
@@ -381,7 +385,8 @@ func buildIndepthSummary(pc *templates.PartialContext) (string, bool) {
 	if !ok || r == nil || r.Skipped {
 		return "", false
 	}
-	var totalBytes int64
+	// Upstream's estimate counts every added byte, the missed ones too.
+	totalBytes := r.Total.Missed.Bytes
 	for _, n := range r.Total.Bytes {
 		totalBytes += n
 	}
@@ -427,7 +432,7 @@ func hasRecentSection(pc *templates.PartialContext) bool {
 		}
 	}
 	if raw, ok := pc.Data.GetPlugin(IndepthName); ok {
-		if r, ok := raw.(*IndepthResult); ok && r != nil && !r.Skipped && len(r.Total.Bytes) > 0 {
+		if r, ok := raw.(*IndepthResult); ok && r != nil && !r.Skipped && r.counted() {
 			return true
 		}
 	}
@@ -542,6 +547,13 @@ func writeDetailsRows(b *strings.Builder, bars []plugins.LanguageStat, details [
 	showPct := detailIncludes(details, "percentage")
 
 	indepthLines := indepthLinesByLanguage(pc)
+	// The indepth "Other" row, last of the bars, holds the missed lines,
+	// as upstream's does, whatever its name: a language aliased to
+	// "Other" keeps its own row and lines.
+	missedRow := -1
+	if ind, ok := indepthResult(pc); ok && ind.Other.Size > 0 {
+		missedRow = len(bars) - 1
+	}
 
 	maxY := top
 	for col := 0; col < numCols; col++ {
@@ -562,7 +574,11 @@ func writeDetailsRows(b *strings.Builder, bars []plugins.LanguageStat, details [
 
 			parts := make([]string, 0, 3)
 			if showLines {
-				parts = append(parts, fmt.Sprintf("%s lines", partials.FormatCount(indepthLines[lang.Name])))
+				lines := indepthLines[lang.Name]
+				if i == missedRow {
+					lines = indepthMissedLines(pc)
+				}
+				parts = append(parts, fmt.Sprintf("%s lines", partials.FormatCount(lines)))
 			}
 			if showBytes {
 				parts = append(parts, formatBytes(int64(lang.Size)))
@@ -614,6 +630,15 @@ func indepthLinesByLanguage(pc *templates.PartialContext) map[string]int64 {
 		out[name] = n
 	}
 	return out
+}
+
+// indepthMissedLines returns the lines of the indepth "Other" row: the
+// missed lines, without those of a language it takes over at the limit.
+func indepthMissedLines(pc *templates.PartialContext) int64 {
+	if r, ok := indepthResult(pc); ok {
+		return r.Total.Missed.Lines
+	}
+	return 0
 }
 
 // pluginSizeStat exists to silence go-vet if we ever need to coerce a

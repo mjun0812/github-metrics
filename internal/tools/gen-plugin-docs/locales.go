@@ -123,8 +123,8 @@ var jaStrings = localeStrings{
 	WarningNote:              "(**%s**)",
 	Warnings: map[string]string{
 		"not implemented": "未実装",
-		"capped at 100, the most a GitHub GraphQL connection returns, so a larger value acts as 100":                                                                                                                               "GitHub GraphQLで一度に取得できる上限は100件です。100を超える値を指定しても100件まで取得します",
-		"counts every file with a recognized language in each repository's default branch, not only the lines added by your own commits, so totals can differ widely from upstream; a file over 1 MiB adds its bytes but no lines": "自分のコミットで追加した行だけでなく、各リポジトリのデフォルトブランチで言語を判別できた全ファイルを数えるため、集計値がアップストリームと大きく異なることがあります。1 MiB を超えるファイルはバイト数のみ加算され、行数には含まれません",
+		"capped at 100, the most a GitHub GraphQL connection returns, so a larger value acts as 100":                                            "GitHub GraphQLで一度に取得できる上限は100件です。100を超える値を指定しても100件まで取得します",
+		"private repositories are cloned anonymously, unlike upstream, so their clone fails and they are reported as errors instead of counted": "アップストリームと異なり、プライベートリポジトリは認証なしでクローンするため、クローンに失敗し、集計されずにエラーとして報告されます",
 	},
 	ZeroNote:                 "0: %s",
 	ZeroBehaviours:           map[string]string{"disable": "制限なし", "no limit": "制限なし", "see description": "説明を参照"},

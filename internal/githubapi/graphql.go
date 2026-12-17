@@ -264,6 +264,13 @@ func (g *GraphQL) UserNotable(ctx context.Context, login string, first int, afte
 	return UserNotable(ctx, g.client, login, first, after, types, self)
 }
 
+// UserContributedRepositories fetches the first repositories on other
+// accounts that login committed to, most recently updated first. The
+// languages plugin's indepth analysis clones them.
+func (g *GraphQL) UserContributedRepositories(ctx context.Context, login string, first int) (*UserContributedRepositoriesResponse, error) {
+	return UserContributedRepositories(ctx, g.client, login, first)
+}
+
 // RepositoryStargazers fetches one page of up to 100 stargazers of
 // owner/name, newest first, starting after the given cursor (nil for the
 // first page). Consumed by the "stargazers" plugin.

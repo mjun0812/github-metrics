@@ -296,6 +296,41 @@ func (p *Provider) ContributedTo(ctx context.Context) (int, error) {
 	return v.(contributedTo).n, nil
 }
 
+// ContributedRepositories implements plugins.Provider. As in
+// Repositories, repositories_private exclude leaves private ones out and
+// hide removes their names.
+func (p *Provider) ContributedRepositories(ctx context.Context, limit int) ([]plugins.Repository, error) {
+	resp, err := p.gql.UserContributedRepositories(ctx, p.login, limit)
+	if err != nil {
+		return nil, err
+	}
+	if resp == nil || resp.User == nil || resp.User.RepositoriesContributedTo == nil {
+		return nil, nil
+	}
+	nodes := resp.User.RepositoriesContributedTo.Nodes
+	repos := make([]plugins.Repository, 0, len(nodes))
+	for _, node := range nodes {
+		if node == nil || (p.skipPrivate && node.IsPrivate) {
+			continue
+		}
+		repo := plugins.Repository{NameWithOwner: node.NameWithOwner, URL: node.Url, Visibility: "public"}
+		if node.IsPrivate {
+			repo.Visibility = "private"
+		}
+		if node.Languages != nil {
+			for _, edge := range node.Languages.Edges {
+				if edge != nil && edge.Node != nil {
+					repo.Languages = append(repo.Languages, plugins.LanguageStat{
+						Name: edge.Node.Name, Color: derefString(edge.Node.Color), Size: edge.Size,
+					})
+				}
+			}
+		}
+		repos = append(repos, p.hideRepository(repo, node.FullDatabaseId))
+	}
+	return repos, nil
+}
+
 // CachedContributedTo returns the ContributedTo total when a call
 // already fetched it, without fetching.
 func (p *Provider) CachedContributedTo() (int, bool) {

@@ -63,6 +63,7 @@ This plugin emits no standalone SVG; its inputs are documented below.
 | <a id="repositories_private"></a>`repositories_private` | How plugins treat private repositories: `show`, `hide` (count but do not name) or `exclude` (neither count nor name) | `hide` | no | string |
 | <a id="repositories_skipped"></a>`repositories_skipped` | Default skipped repositories | `` | no | array |
 | <a id="users_ignored"></a>`users_ignored` | Default ignored users | `github-actions[bot], dependabot[bot], dependabot-preview[bot], actions-user, action@github.com` | no | array |
+| <a id="commits_authoring"></a>`commits_authoring` | Identifiers that has been used for authoring commits | `.user.login` | no | array |
 | <a id="use_prebuilt_image"></a>`use_prebuilt_image` | Use pre-built docker image from [GitHub container registry](https://github.com/lowlighter/metrics/pkgs/container/metrics) (**not implemented**) | `yes` | no | boolean |
 | <a id="plugins_wasm"></a>`plugins_wasm` | WASM plugins | `` | no | array |
 | <a id="plugins_wasm_network"></a>`plugins_wasm_network` | WASM plugins network access | `no` | no | boolean |

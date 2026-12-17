@@ -479,3 +479,33 @@ func TestReadDuration(t *testing.T) {
 		t.Error("ReadDuration of an unset input: ok = true, want false")
 	}
 }
+
+func TestReadCommitsAuthoring(t *testing.T) {
+	cases := []struct {
+		name string
+		in   map[string]any
+		want []string
+	}{
+		{"absent is the login", map[string]any{"user": "Octocat"}, []string{"octocat"}},
+		{"absent without login", map[string]any{}, []string{}},
+		{"placeholder is the login", map[string]any{"user": "octocat", "commits_authoring": ".user.login"}, []string{"octocat"}},
+		{
+			"explicit list replaces the login",
+			map[string]any{"user": "octocat", "commits_authoring": "Mona Lisa, mona@example.com"},
+			[]string{"mona lisa", "mona@example.com"},
+		},
+		{
+			"placeholder among others, duplicates dropped",
+			map[string]any{"user": "octocat", "commits_authoring": "octocat, .user.login, Octo Cat"},
+			[]string{"octocat", "octo cat"},
+		},
+		{"explicit empty matches nothing", map[string]any{"user": "octocat", "commits_authoring": ""}, []string{}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := pluginutil.ReadCommitsAuthoring(tc.in); !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("ReadCommitsAuthoring = %#v, want %#v", got, tc.want)
+			}
+		})
+	}
+}

@@ -206,3 +206,138 @@ func TestPartial_Languages_IndepthDrivesRows(t *testing.T) {
 		t.Errorf("Go must be listed before JavaScript")
 	}
 }
+
+// TestPartial_Languages_IndepthOtherIsMissed asserts the indepth "Other"
+// row shows the missed lines, the estimate counts the missed bytes, and
+// an indepth result whose bytes are all missed still drives the rows.
+func TestPartial_Languages_IndepthOtherIsMissed(t *testing.T) {
+	t.Parallel()
+	standard := &languages.Result{
+		Favorites: []plugins.LanguageStat{{Name: "JavaScript", Color: "#f1e05a", Size: 90000, Value: 1}},
+		Sections:  []string{"most-used"},
+		Details:   []string{"lines", "bytes-size", "percentage"},
+	}
+	for _, tc := range []struct {
+		name      string
+		indepth   *languages.IndepthResult
+		want      []string
+		estimated string
+	}{
+		{
+			name: "with languages",
+			indepth: &languages.IndepthResult{
+				Total: languages.LanguageBytes{
+					Bytes:  map[string]int64{"Go": 600},
+					Lines:  map[string]int64{"Go": 30},
+					Missed: languages.Missed{Bytes: 400, Lines: 7},
+				},
+				Favorites: []plugins.LanguageStat{{Name: "Go", Color: "#00ADD8", Size: 600, Value: 0.6}},
+				Other:     plugins.LanguageStat{Name: "Other", Color: "#cccccc", Size: 400, Value: 0.4},
+				Analyzed:  []string{"octocat/alpha"},
+			},
+			want:      []string{"30 lines  600 B  60.0%", "7 lines  400 B  40.0%"},
+			estimated: "estimation from 1000 B of code",
+		},
+		{
+			name: "all missed",
+			indepth: &languages.IndepthResult{
+				Total:    languages.LanguageBytes{Bytes: map[string]int64{}, Missed: languages.Missed{Bytes: 400, Lines: 7}},
+				Other:    plugins.LanguageStat{Name: "Other", Color: "#cccccc", Size: 400, Value: 1},
+				Analyzed: []string{"octocat/alpha"},
+			},
+			want:      []string{"7 lines  400 B  100.0%"},
+			estimated: "estimation from 400 B of code",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			data := plugins.NewData()
+			data.SetPlugin(languages.Name, standard)
+			data.SetPlugin(languages.IndepthName, tc.indepth)
+			got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data})
+			if err != nil {
+				t.Fatalf("Partial: %v", err)
+			}
+			for _, want := range append(tc.want, tc.estimated) {
+				if !strings.Contains(got, want) {
+					t.Errorf("output missing %q\n%s", want, got)
+				}
+			}
+			if strings.Contains(got, `data-language="JavaScript"`) {
+				t.Errorf("standard aggregation leaked into indepth rows")
+			}
+		})
+	}
+}
+
+// TestPartial_Languages_IndepthNothingShown asserts a completed indepth
+// result replaces the repositories' languages even when no row shows
+// its bytes, as upstream replaces languages.stats: when its bytes are
+// all missed with plugin_languages_other off, and when no commit
+// matched commits_authoring, the standard bars are not drawn.
+func TestPartial_Languages_IndepthNothingShown(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name    string
+		indepth *languages.IndepthResult
+	}{
+		{name: "all missed", indepth: &languages.IndepthResult{
+			Total:         languages.LanguageBytes{Bytes: map[string]int64{}, Missed: languages.Missed{Bytes: 400, Lines: 7}},
+			Analyzed:      []string{"octocat/alpha"},
+			AnalyzedCount: 1,
+		}},
+		{name: "no commit matched", indepth: &languages.IndepthResult{
+			Total:         languages.LanguageBytes{Bytes: map[string]int64{}},
+			Analyzed:      []string{"octocat/alpha"},
+			AnalyzedCount: 1,
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			data := plugins.NewData()
+			data.SetPlugin(languages.Name, &languages.Result{
+				Favorites: []plugins.LanguageStat{{Name: "Go", Color: "#00ADD8", Size: 90000, Value: 1}},
+				Sections:  []string{"most-used"},
+			})
+			data.SetPlugin(languages.IndepthName, tc.indepth)
+			got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data})
+			if err != nil {
+				t.Fatalf("Partial: %v", err)
+			}
+			if strings.Contains(got, `data-language="Go"`) {
+				t.Errorf("standard aggregation drawn for an indepth result:\n%s", got)
+			}
+		})
+	}
+}
+
+// TestPartial_Languages_IndepthOtherAlias asserts the indepth "Other"
+// row shows the missed lines while a language aliased to "Other" keeps
+// its own lines.
+func TestPartial_Languages_IndepthOtherAlias(t *testing.T) {
+	t.Parallel()
+	data := plugins.NewData()
+	data.SetPlugin(languages.Name, &languages.Result{
+		Sections: []string{"most-used"},
+		Details:  []string{"lines", "bytes-size", "percentage"},
+	})
+	data.SetPlugin(languages.IndepthName, &languages.IndepthResult{
+		Total: languages.LanguageBytes{
+			Bytes:  map[string]int64{"Other": 600},
+			Lines:  map[string]int64{"Other": 30},
+			Missed: languages.Missed{Bytes: 400, Lines: 7},
+		},
+		Favorites: []plugins.LanguageStat{{Name: "Other", Color: "#00ADD8", Size: 600, Value: 0.6}},
+		Other:     plugins.LanguageStat{Name: "Other", Color: "#cccccc", Size: 400, Value: 0.4},
+		Analyzed:  []string{"octocat/alpha"},
+	})
+	got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data})
+	if err != nil {
+		t.Fatalf("Partial: %v", err)
+	}
+	for _, want := range []string{"30 lines  600 B  60.0%", "7 lines  400 B  40.0%"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("output missing %q\n%s", want, got)
+		}
+	}
+}

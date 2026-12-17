@@ -75,6 +75,10 @@ func (p *providerStub) Repo(context.Context) (*plugins.Repo, error) { return nil
 
 func (p *providerStub) Events(context.Context, int) ([]plugins.Event, error) { return nil, nil }
 
+func (p *providerStub) ContributedRepositories(context.Context, int) ([]plugins.Repository, error) {
+	return nil, nil
+}
+
 func (p *providerStub) CloneHidden(context.Context, *plugins.HiddenRepository, string, plugins.CloneFunc) (string, error) {
 	return "", nil
 }

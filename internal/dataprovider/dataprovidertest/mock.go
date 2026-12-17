@@ -31,14 +31,15 @@ type CountingMock struct {
 	OrganizationFn      func(ctx context.Context) (*plugins.Organization, error)
 	RepositoriesFn      func(ctx context.Context) ([]plugins.Repository, error)
 	// AllRepositoriesFn defaults to Repositories.
-	AllRepositoriesFn   func(ctx context.Context) ([]plugins.Repository, error)
-	RepositorySummaryFn func(ctx context.Context) (*plugins.ComputedRepositories, error)
-	CommitCalendarFn    func(ctx context.Context) (*plugins.ContributionCalendar, error)
-	CachedCalendarFn    func() (*plugins.ContributionCalendar, bool)
-	RepoFn              func(ctx context.Context) (*plugins.Repo, error)
-	EventsFn            func(ctx context.Context, limit int) ([]plugins.Event, error)
-	CachedEventsFn      func() ([]plugins.Event, bool)
-	CloneHiddenFn       func(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error)
+	AllRepositoriesFn         func(ctx context.Context) ([]plugins.Repository, error)
+	RepositorySummaryFn       func(ctx context.Context) (*plugins.ComputedRepositories, error)
+	CommitCalendarFn          func(ctx context.Context) (*plugins.ContributionCalendar, error)
+	CachedCalendarFn          func() (*plugins.ContributionCalendar, bool)
+	RepoFn                    func(ctx context.Context) (*plugins.Repo, error)
+	EventsFn                  func(ctx context.Context, limit int) ([]plugins.Event, error)
+	CachedEventsFn            func() ([]plugins.Event, bool)
+	ContributedRepositoriesFn func(ctx context.Context, limit int) ([]plugins.Repository, error)
+	CloneHiddenFn             func(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error)
 
 	deferredMu sync.Mutex
 	deferred   []plugins.Fixup
@@ -189,6 +190,14 @@ func (m *CountingMock) Events(ctx context.Context, limit int) ([]plugins.Event, 
 		return m.EventsFn(ctx, limit)
 	}
 	return []plugins.Event{}, nil
+}
+
+// ContributedRepositories implements plugins.Provider.
+func (m *CountingMock) ContributedRepositories(ctx context.Context, limit int) ([]plugins.Repository, error) {
+	if m.ContributedRepositoriesFn != nil {
+		return m.ContributedRepositoriesFn(ctx, limit)
+	}
+	return nil, nil
 }
 
 // CloneHidden implements plugins.Provider.

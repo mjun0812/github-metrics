@@ -75,6 +75,10 @@ type Provider interface {
 	CachedContributedTo() (int, bool)
 	Organization(ctx context.Context) (*Organization, error)
 	Repositories(ctx context.Context) ([]Repository, error)
+	// ContributedRepositories returns the first limit repositories on
+	// other accounts that the user committed to, most recently updated
+	// first, private ones treated as Repositories treats them.
+	ContributedRepositories(ctx context.Context, limit int) ([]Repository, error)
 	// AllRepositories is Repositories with the forks that
 	// repositories_forks leaves out.
 	AllRepositories(ctx context.Context) ([]Repository, error)
@@ -104,7 +108,7 @@ type Provider interface {
 	// template, or (nil, nil) when the Provider is not in repository mode.
 	Repo(ctx context.Context) (*Repo, error)
 	// CloneHidden clones the hidden repository of one that Repositories
-	// returned by passing its URL, which the plugin data does not carry,
+	// or ContributedRepositories returned by passing its URL, which the plugin data does not carry,
 	// to clone. clone sees the URL; the error CloneHidden returns names
 	// the repository PrivateRepoLabel.
 	CloneHidden(ctx context.Context, hidden *HiddenRepository, dst string, clone CloneFunc) (string, error)
