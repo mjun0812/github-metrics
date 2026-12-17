@@ -702,6 +702,12 @@ func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 	return b.String(), height
 }
 
+// VBarTextWidth returns the width SVGVBars allows for a tick label or
+// caption, including the fallback-font headroom.
+func VBarTextWidth(text string) float64 {
+	return fontmetrics.Width(text, svgBarLabelFont) * svgBarTextSafety
+}
+
 // barTextCenter returns the anchor for middle-anchored bar text, moved
 // inward from the bar center just enough that the text stays on the
 // card. Text may spill into the block's side padding, as upstream's

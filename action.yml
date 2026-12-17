@@ -105,6 +105,11 @@ inputs:
     default: 'yes'
     required: false
 
+  config_locale_datetime:
+    description: 'Locale for dates and times'
+    default: 'en-001'
+    required: false
+
   config_octicon:
     description: 'Use GitHub octicons'
     default: 'no'

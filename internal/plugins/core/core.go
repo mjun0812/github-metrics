@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
@@ -42,6 +43,8 @@ func (p *corePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 		DebugFlags: pickStringList(pc.Inputs, "debug_flags"),
 	}
 	cfg.Timezone = resolveTimezone(pickString(pc.Inputs, "config_timezone", ""))
+	dateLocale, err := locale.ResolveDateTime(pluginutil.ReadStringDefault(pc.Inputs, "config_locale_datetime"))
+	cfg.DateTimeLocale = plugins.DateTimeLocaleConfig{Locale: dateLocale, Error: err}
 
 	d.Config = cfg
 

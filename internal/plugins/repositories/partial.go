@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
@@ -91,8 +92,9 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	header, y := chrome.SVGSectionHeader(reposHeaderOcticon, "Featured repositories")
 	body.WriteString(header)
 
+	dateLocale := plugins.DateTimeLocaleOf(pc.Data)
 	for _, repo := range cardRepositories(r) {
-		y += writeRepoCard(&body, repo, y)
+		y += writeRepoCard(&body, repo, dateLocale, y)
 	}
 
 	height := int(y)
@@ -128,7 +130,7 @@ func cardRepositories(r *Result) []plugins.Repository {
 // single repo starting at y=top, returning the height it consumes
 // (including the 6px top/bottom card margins). Reused for the Featured +
 // Pinned sections.
-func writeRepoCard(body *strings.Builder, repo plugins.Repository, top float64) float64 {
+func writeRepoCard(body *strings.Builder, repo plugins.Repository, dateLocale locale.DateTime, top float64) float64 {
 	const (
 		cardMargin = 6.0
 		nameWidth  = 440.0
@@ -144,7 +146,7 @@ func writeRepoCard(body *strings.Builder, repo plugins.Repository, top float64) 
 		icon = repoForkOcticon
 	}
 	date := ""
-	if created := formatCreated(repo.CreatedAt, time.Now()); created != "" {
+	if created := formatCreated(repo.CreatedAt, time.Now(), dateLocale); created != "" {
 		date = "created " + created
 	}
 	nameRow, h := chrome.SVGRepoName(0, y, nameWidth, 14, icon, repo.NameWithOwner, repo.URL, date)
@@ -190,8 +192,8 @@ func writeRepoCard(body *strings.Builder, repo plugins.Repository, top float64) 
 // Branches (upstream parity):
 //   - < 1 day  → "N hour(s) ago"   (hours rounded up)
 //   - < 30 day → "N day(s) ago"    (days rounded down)
-//   - else     → "<Mon> <D> <YYYY>" (JS Date.toDateString().substring(4))
-func formatCreated(t, now time.Time) string {
+//   - else     → the date in config_locale_datetime's medium format
+func formatCreated(t, now time.Time, dateLocale locale.DateTime) string {
 	if t.IsZero() {
 		return ""
 	}
@@ -207,10 +209,8 @@ func formatCreated(t, now time.Time) string {
 		n := int(math.Floor(days))
 		return fmt.Sprintf("%d day%s ago", n, plural(days >= 2))
 	default:
-		// Matches JS `new Date(...).toDateString().substring(4)`,
-		// e.g. "Oct 26 2024" (day zero-padded to two digits). GitHub
-		// timestamps are UTC.
-		return t.UTC().Format("Jan 02 2006")
+		// GitHub timestamps are UTC.
+		return dateLocale.Medium(t.UTC())
 	}
 }
 

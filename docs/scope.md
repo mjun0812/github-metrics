@@ -61,6 +61,14 @@ Sections outside the adopted plugins come from WASM plugins: WebAssembly modules
 
 WASM plugins are part of the reason the upstream plugins in §3.2 and §3.3 stay out of the built-in set: a user who wants one can build it as a WASM plugin, keeping its maintenance outside this project. The repository has two demonstrators: `introduction` (`wasm/plugins/introduction`), a port of upstream's plugin of that name that uses only the envelope, and `depsdev` (`wasm/plugins/depsdev`), which calls the deps.dev API to show the packages published from the account's repositories.
 
+### 2.5 Date and time locale
+
+`config_locale_datetime` is adopted although upstream has no such input: upstream formats every date and time in fixed English (`Intl.DateTimeFormat("en-GB")`, `toDateString()`). It takes a BCP 47 tag matched to the closest locale in `internal/locale`, whose patterns and month / weekday names are CLDR data from `github.com/go-playground/locales`. The default, `en-001` (International English, `6 Oct 2024`, `2:00 pm`), replaces upstream's per-card English layouts.
+
+- It changes how dates and times of day are written, not the language of the card: labels and relative ages ("3 days ago") stay English.
+- Numbers (decimal separators, percentages, currency) are not covered; a locale for them would be a separate input.
+- Only left-to-right locales are offered, as SVG `<text>` gets no bidi layout. PNG / JPEG output draws a date only in scripts the rasterizer's fonts cover: the Docker image ships Liberation (Latin, Greek, Cyrillic) and Noto CJK, but no Thai font.
+
 ## 3. Features not adopted (implementation prohibited)
 
 ### 3.1 Web instance (formerly M5)

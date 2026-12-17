@@ -108,7 +108,7 @@ func TestPartial_StartedUsesConfiguredTimezone(t *testing.T) {
 		t.Fatalf("Partial: %v", err)
 	}
 	// The flow layout emits each word of the date as its own bold tspan.
-	if !strings.Contains(out, ">January</tspan> <tspan font-weight=\"bold\">1,</tspan> <tspan font-weight=\"bold\">2027.") ||
+	if !strings.Contains(out, ">1</tspan> <tspan font-weight=\"bold\">January</tspan> <tspan font-weight=\"bold\">2027.") ||
 		strings.Contains(out, ">December</tspan>") {
 		t.Errorf("started date not rendered in Asia/Tokyo:\n%s", out)
 	}

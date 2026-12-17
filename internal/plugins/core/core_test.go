@@ -60,6 +60,34 @@ func TestCore_Run_TimezoneFallsBackToUTC(t *testing.T) {
 	}
 }
 
+func TestCore_Run_ResolvesLocale(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		inputs   map[string]any
+		wantName string
+		wantErr  bool
+	}{
+		"missing":     {inputs: map[string]any{}, wantName: "en-001"},
+		"french":      {inputs: map[string]any{"config_locale_datetime": "fr-FR"}, wantName: "fr"},
+		"unsupported": {inputs: map[string]any{"config_locale_datetime": "ar"}, wantName: "en-001", wantErr: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			pc := &plugins.PluginContext{Inputs: tc.inputs, Data: plugins.NewData()}
+			if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
+				t.Fatalf("core.Run: %v", err)
+			}
+			if got := pc.Data.Config.DateTimeLocale.Locale.Name(); got != tc.wantName {
+				t.Fatalf("Locale.Name() = %q, want %q", got, tc.wantName)
+			}
+			if (pc.Data.Config.DateTimeLocale.Error != nil) != tc.wantErr {
+				t.Fatalf("Locale.Error = %v, wantErr %v", pc.Data.Config.DateTimeLocale.Error, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestCore_Run_InitializesComputedRepositoriesLanguages(t *testing.T) {
 	t.Parallel()
 

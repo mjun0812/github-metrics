@@ -27,12 +27,12 @@
 
 ## 2. 入力の命名体系
 
-| 接頭辞                   | 意味                                 | 例                                                                                                                                             |
-| ------------------------ | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugin_<slug>`          | プラグインの有効化                   | `plugin_languages`, `plugin_achievements`                                                                                                      |
-| `plugin_<slug>_<option>` | プラグインのオプション               | `plugin_achievements_threshold`, `plugin_activity_limit`, `plugin_calendar_limit`                                                              |
-| `chrome_<section>`       | カード枠のセクションゲート (boolean) | `chrome_header`, `chrome_activity`, `chrome_community`, `chrome_repositories`, `chrome_metadata`, `chrome_introduction`                        |
-| `config_<name>`          | 全体設定                             | `config_display`, `config_animations`, `config_timezone`, `config_base64`, `config_order`, `config_octicon`, `config_output`, `config_padding` |
+| 接頭辞                   | 意味                                 | 例                                                                                                                                                                       |
+| ------------------------ | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `plugin_<slug>`          | プラグインの有効化                   | `plugin_languages`, `plugin_achievements`                                                                                                                                |
+| `plugin_<slug>_<option>` | プラグインのオプション               | `plugin_achievements_threshold`, `plugin_activity_limit`, `plugin_calendar_limit`                                                                                        |
+| `chrome_<section>`       | カード枠のセクションゲート (boolean) | `chrome_header`, `chrome_activity`, `chrome_community`, `chrome_repositories`, `chrome_metadata`, `chrome_introduction`                                                  |
+| `config_<name>`          | 全体設定                             | `config_display`, `config_animations`, `config_timezone`, `config_locale_datetime`, `config_base64`, `config_order`, `config_octicon`, `config_output`, `config_padding` |
 
 > `chrome_*` の「chrome」は **カードの枠 (UI 用語)** で、ブラウザとは無関係。`lowlighter/metrics` の `base=<csv>` / `plugin_base_<section>` 形式は v3.0 (#649 / #652) で廃止され、受理されない。
 

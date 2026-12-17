@@ -8,6 +8,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/locale"
+	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
 	"github.com/mjun0812/github-metrics/internal/templates/classic/partials"
@@ -117,13 +119,14 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	header, y := chrome.SVGSectionHeader(starOcticon, "Recently starred repositories")
 	body.WriteString(header)
 
+	dateLocale := plugins.DateTimeLocaleOf(pc.Data)
 	for _, s := range r.List {
 		y += cardMargin
 		var card strings.Builder
 
 		date := ""
 		if !s.StarredAt.IsZero() {
-			date = "starred " + formatStarredAt(s.StarredAt, currentNow())
+			date = "starred " + formatStarredAt(s.StarredAt, currentNow(), dateLocale)
 		}
 		icon := repoOcticon
 		if s.IsFork {
@@ -166,7 +169,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	return chrome.WrapSection("stars", height, body.String()), height, nil
 }
 
-func formatStarredAt(t, now time.Time) string {
+func formatStarredAt(t, now time.Time, dateLocale locale.DateTime) string {
 	if t.IsZero() {
 		return ""
 	}
@@ -184,7 +187,7 @@ func formatStarredAt(t, now time.Time) string {
 		n := int(math.Floor(days))
 		return fmt.Sprintf("%d day%s ago", n, pluralSuffix(days >= 2))
 	default:
-		return t.UTC().Format("Jan 02 2006")
+		return dateLocale.Medium(t.UTC())
 	}
 }
 

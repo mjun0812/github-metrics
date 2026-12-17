@@ -301,6 +301,18 @@ inputs:
     default: ""
     global: yes
 
+  config_locale_datetime:
+    description: |
+      Locale for dates and times
+
+      A [BCP 47 language tag](https://en.wikipedia.org/wiki/IETF_language_tag) such as `fr`, `pt-BR` or `zh-TW`, matched to the closest supported locale. Applies to the footer timestamp, habits weekday names and the hour in "Mostly pushes code around", activity dates, stars and repositories dates, the sponsorships start date and stargazers chart labels. Numbers are not affected.
+
+      The default `en-001` is International English (`6 Oct 2024`); use `en-US` for `Oct 6, 2024`. Unsupported tags fall back to the default and are reported in the JSON output's `errors` array.
+    type: string
+    default: en-001
+    example: fr
+    global: yes
+
   config_order:
     warning: not implemented
     description: |

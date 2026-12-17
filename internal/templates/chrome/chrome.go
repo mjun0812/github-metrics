@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
+	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
@@ -184,16 +185,18 @@ func MetadataFooter(pc *templates.PartialContext, sections map[string]struct{}, 
 	}
 	tz := ""
 	location := time.UTC
+	var dateLocale locale.DateTime
 	if pc != nil && pc.Data != nil {
 		tz = pc.Data.Config.Timezone.Name
 		location = pc.Data.Config.Timezone.Loc()
+		dateLocale = pc.Data.Config.DateTimeLocale.Locale
 	}
 
 	var rows []string
 	if opts.IncludePrivateNotice && pc != nil && pc.Data != nil && pc.Data.Account == plugins.AccountUser {
 		rows = append(rows, "These metrics include private contributions")
 	}
-	stamp := time.Now().In(location).Format(time.RFC3339)
+	stamp := dateLocale.DateTime(time.Now().In(location))
 	if tz != "" && tz != "UTC" {
 		rows = append(rows, fmt.Sprintf("Last updated %s (timezone %s) with mjun0812/github-metrics@%s",
 			stamp, tz, engine.Version()))

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/activity"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -159,7 +160,35 @@ func TestPartial_DateUsesConfiguredTimezone(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
-	if !strings.Contains(got, "2027-01-01") || strings.Contains(got, "2026-12-31") {
+	if !strings.Contains(got, "1 Jan 2027") || strings.Contains(got, "31 Dec 2026") {
 		t.Errorf("event date not rendered in Asia/Tokyo:\n%s", got)
+	}
+}
+
+// TestPartial_DateUsesConfiguredLocale checks that event dates render in
+// config_locale_datetime's medium date format.
+func TestPartial_DateUsesConfiguredLocale(t *testing.T) {
+	t.Parallel()
+	japanese, err := locale.ResolveDateTime("ja")
+	if err != nil {
+		t.Fatalf("Resolve: %v", err)
+	}
+	data := plugins.NewData()
+	data.Config.DateTimeLocale = plugins.DateTimeLocaleConfig{Locale: japanese}
+	data.SetPlugin(activity.Name, &activity.Result{
+		Events: []activity.ActivityEvent{{
+			Type:       plugins.EventTypePush,
+			Repo:       "octocat/alpha",
+			Date:       time.Date(2026, 12, 31, 20, 0, 0, 0, time.UTC),
+			Visibility: "public",
+		}},
+		Days: 14,
+	})
+	got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data})
+	if err != nil {
+		t.Fatalf("Partial: %v", err)
+	}
+	if !strings.Contains(got, ">2026/12/31</text>") {
+		t.Errorf("event date not rendered in ja:\n%s", got)
 	}
 }

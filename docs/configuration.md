@@ -27,12 +27,12 @@ Because a single binary serves both the Action and the CLI (#646), both go throu
 
 ## 2. Input naming scheme
 
-| Prefix                   | Meaning                            | Examples                                                                                                                                       |
-| ------------------------ | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `plugin_<slug>`          | Enables a plugin                   | `plugin_languages`, `plugin_achievements`                                                                                                      |
-| `plugin_<slug>_<option>` | Plugin option                      | `plugin_achievements_threshold`, `plugin_activity_limit`, `plugin_calendar_limit`                                                              |
-| `chrome_<section>`       | Card chrome section gate (boolean) | `chrome_header`, `chrome_activity`, `chrome_community`, `chrome_repositories`, `chrome_metadata`, `chrome_introduction`                        |
-| `config_<name>`          | Global settings                    | `config_display`, `config_animations`, `config_timezone`, `config_base64`, `config_order`, `config_octicon`, `config_output`, `config_padding` |
+| Prefix                   | Meaning                            | Examples                                                                                                                                                                 |
+| ------------------------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `plugin_<slug>`          | Enables a plugin                   | `plugin_languages`, `plugin_achievements`                                                                                                                                |
+| `plugin_<slug>_<option>` | Plugin option                      | `plugin_achievements_threshold`, `plugin_activity_limit`, `plugin_calendar_limit`                                                                                        |
+| `chrome_<section>`       | Card chrome section gate (boolean) | `chrome_header`, `chrome_activity`, `chrome_community`, `chrome_repositories`, `chrome_metadata`, `chrome_introduction`                                                  |
+| `config_<name>`          | Global settings                    | `config_display`, `config_animations`, `config_timezone`, `config_locale_datetime`, `config_base64`, `config_order`, `config_octicon`, `config_output`, `config_padding` |
 
 > The "chrome" in `chrome_*` is **a UI term for the card's frame**, unrelated to browsers. The `lowlighter/metrics` `base=<csv>` / `plugin_base_<section>` forms were removed in v3.0 (#649 / #652) and are no longer accepted.
 

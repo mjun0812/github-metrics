@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/mjun0812/github-metrics/internal/locale"
 )
 
 // AccountKind is the high-level shape of the account the engine is
@@ -248,11 +250,12 @@ type OrgMember struct {
 
 // ComputedConfig captures the core plugin's resolved settings.
 type ComputedConfig struct {
-	Timezone   TimezoneConfig
-	Animations bool
-	Display    string
-	Base64     bool
-	DebugFlags []string
+	Timezone       TimezoneConfig
+	DateTimeLocale DateTimeLocaleConfig
+	Animations     bool
+	Display        string
+	Base64         bool
+	DebugFlags     []string
 }
 
 // TimezoneConfig records the resolved timezone or the error encountered
@@ -281,6 +284,24 @@ func TimezoneOf(data *Data) *time.Location {
 		return time.UTC
 	}
 	return data.Config.Timezone.Loc()
+}
+
+// DateTimeLocaleConfig records the locale dates and times are formatted
+// in and the error encountered while resolving an unsupported
+// config_locale_datetime, so the engine can surface a warning while
+// still rendering in the default.
+type DateTimeLocaleConfig struct {
+	Locale locale.DateTime
+	Error  error
+}
+
+// DateTimeLocaleOf returns the configured date and time locale of data,
+// or the default locale when data is nil.
+func DateTimeLocaleOf(data *Data) locale.DateTime {
+	if data == nil {
+		return locale.DateTime{}
+	}
+	return data.Config.DateTimeLocale.Locale
 }
 
 // Computed aggregates derived counters. Filled gradually by the base

@@ -6,7 +6,10 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
+	"github.com/mjun0812/github-metrics/internal/locale"
+	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/render/fontmetrics"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -21,9 +24,6 @@ func init() {
 // brainOcticon is the upstream `<%- octicon "light-bulb" %>`-style 16x16
 // path used in the habits section header (EJS line 4).
 const brainOcticon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill-rule="evenodd" d="M8 1.5c-2.363 0-4 1.69-4 3.75 0 .984.424 1.625.984 2.304l.214.253c.223.264.47.556.673.848.284.411.537.896.621 1.49a.75.75 0 01-1.484.211c-.04-.282-.163-.547-.37-.847a8.695 8.695 0 00-.542-.68c-.084-.1-.173-.205-.268-.32C3.201 7.75 2.5 6.766 2.5 5.25 2.5 2.31 4.863 0 8 0s5.5 2.31 5.5 5.25c0 1.516-.701 2.5-1.328 3.259-.095.115-.184.22-.268.319-.207.245-.383.453-.541.681-.208.3-.33.565-.37.847a.75.75 0 01-1.485-.212c.084-.593.337-1.078.621-1.489.203-.292.45-.584.673-.848.075-.088.147-.173.213-.253.561-.679.985-1.32.985-2.304 0-2.06-1.637-3.75-4-3.75zM6 15.25a.75.75 0 01.75-.75h2.5a.75.75 0 010 1.5h-2.5a.75.75 0 01-.75-.75zM5.75 12a.75.75 0 000 1.5h4.5a.75.75 0 000-1.5h-4.5z"></path></svg>`
-
-// dayNames mirrors upstream's `["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]`.
-var dayNames = [7]string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
 
 // Native-SVG layout metrics. The facts header mirrors the CSS
 // `.field`/`h2` box (section-inset 5px, 8px icon margins, 16px octicon,
@@ -100,9 +100,10 @@ func dominantHourIdx(hours [24]int) int {
 	return bestIdx
 }
 
-// dominantDayName returns the weekday name with the largest commit
-// count, or "" when all entries are zero.
-func dominantDayName(days [7]int) string {
+// dominantDayName returns the abbreviated name, in dateLocale, of the
+// weekday with the largest commit count, or "" when all entries are zero.
+// Upstream's names are the English abbreviations ("Sun" ... "Sat").
+func dominantDayName(days [7]int, dateLocale locale.DateTime) string {
 	best, bestIdx := 0, -1
 	for i, n := range days {
 		if n > best {
@@ -112,7 +113,7 @@ func dominantDayName(days [7]int) string {
 	if bestIdx < 0 {
 		return ""
 	}
-	return dayNames[bestIdx]
+	return dateLocale.WeekdayAbbreviated(time.Weekday(bestIdx))
 }
 
 // bgLevel maps a 0..1 share to the contribution-graph L{1..4} ramp via
@@ -164,7 +165,8 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	}
 
 	hourIdx := dominantHourIdx(r.Charts.Hours)
-	dayName := dominantDayName(r.Charts.Days)
+	dateLocale := plugins.DateTimeLocaleOf(pc.Data)
+	dayName := dominantDayName(r.Charts.Days, dateLocale)
 	langAvailable := r.Linguist.Available && len(r.Linguist.Ordered) > 0
 	factsHasContent := r.Facts.IndentStyle != "" ||
 		r.Facts.CharsPerLine > 0 ||
@@ -179,7 +181,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	y := 0.0
 
 	if r.FactsEnabled && factsHasContent {
-		y = writeFactsBlock(&body, r, hourIdx, dayName, y)
+		y = writeFactsBlock(&body, r, hourIdx, dayName, dateLocale, y)
 	}
 	factsEnd := y
 
@@ -202,7 +204,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 			rowH := 0.0
 			col := 0.0
 			if dayName != "" {
-				h := writeDayChart(&body, r.Charts.Days, col*colW, rowTop, colW)
+				h := writeDayChart(&body, r.Charts.Days, dateLocale, col*colW, rowTop, colW)
 				rowH = math.Max(rowH, h-rowTop)
 				col++
 			}
@@ -224,7 +226,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 // writeFactsBlock emits the light-bulb section header (with the optional
 // "(computed from last N commits)" detail) and the facts list, starting
 // at y=top. Returns the y cursor after the block.
-func writeFactsBlock(b *strings.Builder, r *Result, hourIdx int, dayName string, top float64) float64 {
+func writeFactsBlock(b *strings.Builder, r *Result, hourIdx int, dayName string, dateLocale locale.DateTime, top float64) float64 {
 	iconX := hdrInset + hdrIconGap
 	iconY := top + hdrTop + (hdrBand-hdrIconSize)/2
 	textX := iconX + hdrIconSize + hdrIconGap
@@ -250,7 +252,10 @@ func writeFactsBlock(b *strings.Builder, r *Result, hourIdx int, dayName string,
 		writeFact(fmt.Sprintf("Has approximately %.1f characters per line of code written", r.Facts.CharsPerLine))
 	}
 	if hourIdx >= 0 {
-		writeFact(fmt.Sprintf("Mostly pushes code around %d:00", hourIdx))
+		// hourIdx is already a local hour, so the wall-clock time is built
+		// in UTC to format it without another zone shift.
+		hour := time.Date(2000, time.January, 1, hourIdx, 0, 0, 0, time.UTC)
+		writeFact("Mostly pushes code around " + dateLocale.ShortTime(hour))
 	}
 	if dayName != "" {
 		writeFact(fmt.Sprintf("Mostly active on %s", dayName))
@@ -300,16 +305,16 @@ func buildHourBars(hours [24]int, trim bool) []chrome.VBar {
 
 // writeDayChart emits the day-of-week chart-bars column at x=colX (width
 // colW), starting at y=top. Returns the y cursor after the block.
-func writeDayChart(b *strings.Builder, days [7]int, colX, top, colW float64) float64 {
+func writeDayChart(b *strings.Builder, days [7]int, dateLocale locale.DateTime, colX, top, colW float64) float64 {
 	innerW := colW - 2*chartPad
 	m, hh := chrome.SVGSubHeader(colX+colW/2, top, innerW, "Commit activity per day of week")
 	b.WriteString(m)
-	bars, bh := chrome.SVGVBars(colX+chartPad, top+hh, innerW, buildDayBars(days))
+	bars, bh := chrome.SVGVBars(colX+chartPad, top+hh, innerW, buildDayBars(days, dateLocale))
 	b.WriteString(bars)
 	return top + hh + bh + chartLabelDescent
 }
 
-func buildDayBars(days [7]int) []chrome.VBar {
+func buildDayBars(days [7]int, dateLocale locale.DateTime) []chrome.VBar {
 	maxN := maxIntSlice(days[:])
 	if maxN == 0 {
 		maxN = 1
@@ -319,7 +324,7 @@ func buildDayBars(days [7]int) []chrome.VBar {
 		share := float64(days[d]) / float64(maxN)
 		bars = append(bars, chrome.VBar{
 			Value: strconv.Itoa(days[d]),
-			Label: dayNames[d],
+			Label: dateLocale.WeekdayAbbreviated(time.Weekday(d)),
 			Share: share,
 			Level: bgLevel(share),
 		})

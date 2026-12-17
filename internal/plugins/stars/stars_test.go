@@ -283,7 +283,7 @@ func TestPartial_RelativeStarredDateBoundaries(t *testing.T) {
 		"starred 2 hours ago",
 		"starred 3 days ago",
 		"starred 1 day ago",
-		"starred Apr 10 2026",
+		"starred 10 Apr 2026",
 		"starred 0 hours ago",
 	} {
 		if !strings.Contains(got, want) {

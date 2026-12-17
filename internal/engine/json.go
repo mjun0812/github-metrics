@@ -240,6 +240,9 @@ func buildEnvelope(
 	if data.Config.Timezone.Error != nil {
 		errs = append(errs, map[string]string{"error": data.Config.Timezone.Error.Error()})
 	}
+	if data.Config.DateTimeLocale.Error != nil {
+		errs = append(errs, map[string]string{"error": data.Config.DateTimeLocale.Error.Error()})
+	}
 	envelope["errors"] = errs
 	return envelope
 }
@@ -429,12 +432,17 @@ func configToMap(c plugins.ComputedConfig) map[string]any {
 		"name":  c.Timezone.Name,
 		"error": errString(c.Timezone.Error),
 	}
+	dateLocale := map[string]any{
+		"name":  c.DateTimeLocale.Locale.Name(),
+		"error": errString(c.DateTimeLocale.Error),
+	}
 	return map[string]any{
-		"timezone":   tz,
-		"animations": c.Animations,
-		"display":    c.Display,
-		"base64":     c.Base64,
-		"debugFlags": c.DebugFlags,
+		"timezone":       tz,
+		"datetimeLocale": dateLocale,
+		"animations":     c.Animations,
+		"display":        c.Display,
+		"base64":         c.Base64,
+		"debugFlags":     c.DebugFlags,
 	}
 }
 

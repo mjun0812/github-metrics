@@ -39,6 +39,7 @@
 | <a id="github_api_rest"></a>`github_api_rest` | GitHub REST APIの接続先です。 | `https://api.github.com` | no | string |
 | <a id="github_api_graphql"></a>`github_api_graphql` | GitHub GraphQL APIの接続先です。 | `https://api.github.com` | no | string |
 | <a id="config_timezone"></a>`config_timezone` | 日付の表示に使うタイムゾーンです。 | `` | no | string |
+| <a id="config_locale_datetime"></a>`config_locale_datetime` | 日付と時刻の表示に使うロケールです。 | `en-001` | no | string |
 | <a id="config_order"></a>`config_order` | プラグインの表示順を指定します。(**未実装**) | `` | no | array |
 | <a id="config_twemoji"></a>`config_twemoji` | 絵文字にTwemojiを使います。(**未実装**) | `no` | no | boolean |
 | <a id="config_gemoji"></a>`config_gemoji` | GitHub独自の絵文字を使います。(**未実装**) | `yes` | no | boolean |
