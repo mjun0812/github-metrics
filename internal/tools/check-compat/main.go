@@ -52,12 +52,6 @@ var adoptedPlugins = []string{
 	"sponsors", "sponsorships", "stargazers", "traffic",
 }
 
-// droppedInputs lists the upstream plugin inputs that assets/ drops on
-// purpose, with the reason.
-var droppedInputs = map[string]string{
-	"config_presets": "presets are not implemented (docs/configuration.md)",
-}
-
 // allowedDiffs lists the plugin input fields that intentionally differ
 // from upstream, keyed by input then field, with the reason.
 var allowedDiffs = map[string]map[string]string{
@@ -114,7 +108,7 @@ func main() {
 		return
 	}
 
-	diff = append(diff, compareSet("plugin", upstreamPlugins, localPlugins, adoptedPlugins, droppedInputs, allowedDiffs)...)
+	diff = append(diff, compareSet("plugin", upstreamPlugins, localPlugins, adoptedPlugins, metadata.DroppedInputs, allowedDiffs)...)
 	diff = append(diff, compareSet("template", upstreamTemplates, localTemplates, adoptedTemplates, nil, nil)...)
 
 	report(diff, fmt.Sprint("0 diff across ", len(adoptedPlugins), " plugins and ", len(adoptedTemplates), " templates, and 0 broken metadata or README links"))
@@ -277,7 +271,7 @@ func hasAnchor(content, anchor string) bool {
 // and returns one human-readable diff line per missing input not in
 // dropped and, when allowed is not nil, per input field that differs
 // and is not in it.
-func compareSet(kind, upstreamRoot, localRoot string, adopted []string, dropped map[string]string, allowed map[string]map[string]string) []string {
+func compareSet(kind, upstreamRoot, localRoot string, adopted []string, dropped map[string]metadata.DroppedInput, allowed map[string]map[string]string) []string {
 	var diff []string
 	for _, name := range adopted {
 		up, upDefaults, err := load(filepath.Join(upstreamRoot, name, "metadata.yml"))

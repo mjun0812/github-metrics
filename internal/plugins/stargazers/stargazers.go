@@ -131,13 +131,6 @@ type WorldmapPoint struct {
 // Run counts daily stars for the chart window. The worldmap needs
 // locations from all dates. Hidden repositories are fetched by ID
 // through REST, which supplies dates but no locations.
-//
-// Two legacy inputs are silently accepted for backward compatibility
-// with upstream configs: `plugin_stargazers_worldmap_token` (a Google
-// Maps API key upstream — irrelevant here since the geocoder is
-// offline) and `plugin_stargazers_worldmap_sample` (a subsampling knob
-// upstream that only mattered for API cost — no-op here because
-// geocoding is free and deterministic).
 func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
 	if pc == nil || pc.Data == nil {
 		return nil, nil

@@ -102,13 +102,15 @@ The `resvg` SVG rasterizer is installed at Docker image build time (`cargo insta
 
 Upstream: <https://download.geonames.org/export/dump/> · License: <https://creativecommons.org/licenses/by/4.0/>
 
-The stargazers-worldmap variant embeds a trimmed derivative of the GeoNames `cities15000.txt` dataset (populated cities of 15 000+ inhabitants). The file lives at [`internal/geo/cities15000.tsv`](internal/geo/cities15000.tsv) and is loaded via `//go:embed`. The trim keeps only the primary UTF-8 name, ASCII fold, latitude, longitude, ISO 3166-1 alpha-2 country code, and population columns — dropping the multi-language alternate names to reduce the binary footprint.
+The stargazers-worldmap variant embeds a trimmed derivative of the GeoNames `cities15000.txt` dataset (populated cities of 15 000+ inhabitants). The file lives at [`internal/geo/cities15000.tsv`](internal/geo/cities15000.tsv) and is loaded via `//go:embed`. [`scripts/build-geonames.sh`](scripts/build-geonames.sh) builds it from the GeoNames dump (`make gen-geonames`; see [CONTRIBUTING.md](CONTRIBUTING.md#geonames-city-table)).
+
+Changes made to the data: only the primary UTF-8 name, ASCII name, latitude, longitude, ISO 3166-1 alpha-2 country code and population columns are kept, dropping the multi-language alternate names to reduce the binary footprint, and latitude and longitude are rounded to 4 decimal places (about 11 m).
 
 Attribution (required by CC BY 4.0):
 
 > This work is based on data from GeoNames — <https://www.geonames.org/> — licensed under CC BY 4.0.
 
-No modifications are made to the coordinates or country codes; the trim is a lossless column selection.
+The same script writes [`internal/geo/NOTICE.txt`](internal/geo/NOTICE.txt), which carries this attribution, the changes, the GeoNames export date and the SHA-256 of the dump the table was built from. It is embedded in the binaries with the table and ships as `THIRD_PARTY_NOTICES_geonames.txt`, attached to each GitHub Release and at `/usr/share/doc/github-metrics/` in the Docker image.
 
 ---
 

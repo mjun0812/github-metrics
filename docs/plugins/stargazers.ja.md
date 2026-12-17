@@ -20,8 +20,6 @@
 | <a id="plugin_stargazers_charts"></a>`plugin_stargazers_charts` | 累計数と新規スター数のグラフを表示します。(**未実装**) | `yes` | no | boolean |
 | <a id="plugin_stargazers_charts_type"></a>`plugin_stargazers_charts_type` | グラフの形式を指定します。 | `classic` | no | string |
 | <a id="plugin_stargazers_worldmap"></a>`plugin_stargazers_worldmap` | スターを付けた人の所在地を世界地図に表示します。 | `no` | no | boolean |
-| <a id="plugin_stargazers_worldmap_token"></a>`plugin_stargazers_worldmap_token` | 世界地図の生成に使うトークンです。(**未実装**) | `` | no | token |
-| <a id="plugin_stargazers_worldmap_sample"></a>`plugin_stargazers_worldmap_sample` | 世界地図で無作為に抽出するユーザー数です。(**未実装**) | `0` | no | number (≥ 0; 0: 制限なし) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

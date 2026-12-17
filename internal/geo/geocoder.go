@@ -1,7 +1,7 @@
 package geo
 
 import (
-	_ "embed"
+	"embed"
 	"strconv"
 	"strings"
 	"sync"
@@ -20,8 +20,27 @@ type Location struct {
 	CountryCode string
 }
 
-//go:embed cities15000.tsv
-var citiesTSV string
+// dataFS holds the city table and its GeoNames attribution (CC BY 4.0),
+// both written by scripts/build-geonames.sh. They share one embed.FS so
+// the notice stays in every binary that carries the table.
+//
+//go:embed cities15000.tsv NOTICE.txt
+var dataFS embed.FS
+
+// Notice returns the GeoNames attribution for the embedded city table,
+// naming the export it was built from.
+func Notice() string {
+	return mustRead("NOTICE.txt")
+}
+
+// mustRead reads an embedded file; one that is missing is a build defect.
+func mustRead(name string) string {
+	raw, err := dataFS.ReadFile(name)
+	if err != nil {
+		panic("geo: embedded " + name + ": " + err.Error())
+	}
+	return string(raw)
+}
 
 // Geocoder resolves free-form location strings to (lat, lng) pairs from
 // the embedded GeoNames cities15000 dataset with a country-centroid
@@ -76,7 +95,7 @@ var cityAliases = map[string]string{
 	"Washington DC":  "Washington",
 	"Washington, DC": "Washington",
 	"HK":             "Hong Kong",
-	"Bengaluru":      "Bangalore",
+	"Bangalore":      "Bengaluru",
 	"Bombay":         "Mumbai",
 	"Peking":         "Beijing",
 }
@@ -106,7 +125,7 @@ func (g *Geocoder) loadCities() {
 	// Track the winning population per key so subsequent lower-population
 	// rows do not clobber a match.
 	pop := make(map[string]int64, len(g.cities))
-	for _, line := range strings.Split(citiesTSV, "\n") {
+	for _, line := range strings.Split(mustRead("cities15000.tsv"), "\n") {
 		if line == "" {
 			continue
 		}

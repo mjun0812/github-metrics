@@ -101,6 +101,9 @@ ENV METRICS_RESVG_PATH=/usr/local/bin/resvg
 # Binaries land at /usr/local/bin/, owned by root and mode 0755.
 COPY --from=build /out/metrics-cli /usr/local/bin/metrics-cli
 
+# Attribution (CC BY 4.0) for the GeoNames city table metrics-cli embeds.
+COPY internal/geo/NOTICE.txt /usr/share/doc/github-metrics/THIRD_PARTY_NOTICES_geonames.txt
+
 # svg2png is a developer/CI aid (regen-doc-samples render job, #527), not
 # part of the action / CLI contract. It rasterizes via the same resvg
 # binary through METRICS_RESVG_PATH.

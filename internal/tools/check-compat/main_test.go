@@ -6,6 +6,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/mjun0812/github-metrics/internal/metadata"
 )
 
 func writeMeta(t *testing.T, root, name, body string) {
@@ -82,7 +84,7 @@ inputs:
       - a
       - b
 `)
-	removed := map[string]string{"dropped": "test"}
+	removed := map[string]metadata.DroppedInput{"dropped": {Reason: "test"}}
 	allowed := map[string]map[string]string{"allowed": {"default": "test"}}
 
 	got := compareSet("plugin", up, local, []string{"demo"}, removed, allowed)

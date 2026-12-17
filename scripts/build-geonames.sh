@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# scripts/build-geonames.sh — rebuild the GeoNames city table that the
+# offline geocoder embeds (internal/geo).
+#
+# GeoNames regenerates cities15000.zip every day and keeps no dated
+# copies, so the download cannot be pinned the way a release can.
+# Instead the script records what it built from: NOTICE.txt names the
+# export date (the timestamp of cities15000.txt inside the zip) and the
+# zip's SHA-256, and the zip stays in the work directory under that
+# checksum so --verify can rebuild the committed table from it.
+#
+# From the zip it writes, both committed:
+#   internal/geo/cities15000.tsv  name, ASCII name, latitude, longitude,
+#                                 ISO 3166-1 alpha-2 country code and
+#                                 population, one city per line, in the
+#                                 dump's order (grouped by country), with
+#                                 coordinates rounded to 4 decimals
+#   internal/geo/NOTICE.txt       the CC BY 4.0 attribution, the changes
+#                                 made to the data, and the source
+#
+# Usage:
+#   scripts/build-geonames.sh            download the current dump and rebuild
+#   scripts/build-geonames.sh --verify   rebuild from the zip NOTICE.txt names
+#                                        and fail if the committed files differ
+#
+# Needs curl, unzip and zipinfo.
+#
+# Environment:
+#   GEONAMES_ZIP       use this cities15000.zip instead of downloading one;
+#                      a copy is kept in the work directory for --verify
+#   GEONAMES_WORKDIR   download cache (default: .cache/geonames)
+set -euo pipefail
+
+url=https://download.geonames.org/export/dump/cities15000.zip
+repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+out_dir=$repo_root/internal/geo
+work=${GEONAMES_WORKDIR:-$repo_root/.cache/geonames}
+
+die() {
+	echo "build-geonames: $*" >&2
+	exit 1
+}
+
+sha256_of() {
+	if command -v sha256sum >/dev/null 2>&1; then
+		sha256sum "$1" | awk '{print $1}'
+	else
+		shasum -a 256 "$1" | awk '{print $1}'
+	fi
+}
+
+verify=false
+case "${1:-}" in
+"") ;;
+--verify) verify=true ;;
+*) die "unknown argument $1 (want --verify or nothing)" ;;
+esac
+
+for tool in curl unzip zipinfo; do
+	command -v "$tool" >/dev/null 2>&1 || die "$tool not found"
+done
+
+mkdir -p "$work"
+
+if $verify; then
+	want=$(sed -n 's/^SHA-256: //p' "$out_dir/NOTICE.txt")
+	[[ -n "$want" ]] || die "no SHA-256 line in $out_dir/NOTICE.txt"
+	zip=${GEONAMES_ZIP:-$work/cities15000-$want.zip}
+	[[ -f "$zip" ]] ||
+		die "$zip not found: --verify needs the zip the committed table was built from (GeoNames keeps no old dumps)"
+	got=$(sha256_of "$zip")
+	[[ "$got" == "$want" ]] || die "$zip checksum mismatch: got $got, want $want (from NOTICE.txt)"
+elif [[ -n "${GEONAMES_ZIP:-}" ]]; then
+	[[ -f "$GEONAMES_ZIP" ]] || die "GEONAMES_ZIP=$GEONAMES_ZIP not found"
+	# Keep a copy under its checksum, as for a download, so a later
+	# --verify finds it without GEONAMES_ZIP.
+	sum=$(sha256_of "$GEONAMES_ZIP")
+	zip=$work/cities15000-$sum.zip
+	[[ -f "$zip" ]] || cp "$GEONAMES_ZIP" "$zip"
+else
+	echo "build-geonames: downloading $url"
+	curl -fsSL --retry 3 -o "$work/cities15000.zip.tmp" "$url"
+	sum=$(sha256_of "$work/cities15000.zip.tmp")
+	zip=$work/cities15000-$sum.zip
+	mv "$work/cities15000.zip.tmp" "$zip"
+fi
+sum=$(sha256_of "$zip")
+
+# The export date is the timestamp zipinfo -T prints as yyyymmdd.hhmmss.
+stamp=$(zipinfo -T "$zip" cities15000.txt | awk '{print $(NF-1)}')
+[[ "$stamp" =~ ^[0-9]{8}\.[0-9]{6}$ ]] || die "cannot read the date of cities15000.txt in $zip"
+date="${stamp:0:4}-${stamp:4:2}-${stamp:6:2}"
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# GeoNames columns: 2 name, 3 asciiname, 5 latitude, 6 longitude,
+# 9 country code, 15 population. The dump is grouped by country code;
+# the stable sort keeps its order within a country, and groups the rows
+# should a future dump stop doing so.
+unzip -p "$zip" cities15000.txt |
+	LC_ALL=C awk -F'\t' '
+		NF < 15 { printf "build-geonames: line %d has %d columns\n", NR, NF > "/dev/stderr"; exit 1 }
+		{ printf "%s\t%s\t%.4f\t%.4f\t%s\t%s\n", $2, $3, $5, $6, $9, $15 }
+	' |
+	LC_ALL=C sort -s -t$'\t' -k5,5 >"$tmp/cities15000.tsv"
+rows=$(wc -l <"$tmp/cities15000.tsv")
+((rows > 20000)) || die "only $rows cities parsed from $zip"
+
+cat >"$tmp/NOTICE.txt" <<EOF
+GeoNames cities15000
+
+github-metrics embeds a table of cities derived from the GeoNames
+cities15000 dataset to place stargazers on the worldmap without a
+geocoding service.
+
+This work is based on data from GeoNames (https://www.geonames.org/),
+licensed under the Creative Commons Attribution 4.0 International
+License (CC BY 4.0): https://creativecommons.org/licenses/by/4.0/
+
+Changes: only the name, ASCII name, latitude, longitude, country code
+and population columns are kept, and latitude and longitude are
+rounded to 4 decimal places.
+
+Source: $url
+Export date: $date
+SHA-256: $sum
+
+Generated by scripts/build-geonames.sh.
+EOF
+
+if $verify; then
+	cmp -s "$tmp/cities15000.tsv" "$out_dir/cities15000.tsv" ||
+		die "internal/geo/cities15000.tsv differs from a rebuild of $zip"
+	cmp -s "$tmp/NOTICE.txt" "$out_dir/NOTICE.txt" ||
+		die "internal/geo/NOTICE.txt differs from a rebuild of $zip"
+	echo "build-geonames: committed table matches the GeoNames export of $date"
+	exit 0
+fi
+
+mv "$tmp/cities15000.tsv" "$out_dir/cities15000.tsv"
+mv "$tmp/NOTICE.txt" "$out_dir/NOTICE.txt"
+echo "build-geonames: wrote $rows cities from the GeoNames export of $date"

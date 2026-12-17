@@ -17,9 +17,3 @@ inputs:
   plugin_stargazers_worldmap:
     description: |
       スターを付けた人の所在地を世界地図に表示します。
-  plugin_stargazers_worldmap_token:
-    description: |
-      世界地図の生成に使うトークンです。
-  plugin_stargazers_worldmap_sample:
-    description: |
-      世界地図で無作為に抽出するユーザー数です。

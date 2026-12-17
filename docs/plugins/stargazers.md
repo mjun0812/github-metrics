@@ -20,8 +20,6 @@ This plugin displays stargazers evolution across affiliated repositories.
 | <a id="plugin_stargazers_charts"></a>`plugin_stargazers_charts` | Charts (**not implemented**) | `yes` | no | boolean |
 | <a id="plugin_stargazers_charts_type"></a>`plugin_stargazers_charts_type` | Charts display type | `classic` | no | string |
 | <a id="plugin_stargazers_worldmap"></a>`plugin_stargazers_worldmap` | Stargazers worldmap | `no` | no | boolean |
-| <a id="plugin_stargazers_worldmap_token"></a>`plugin_stargazers_worldmap_token` | Stargazers worldmap token (**not implemented**) | `` | no | token |
-| <a id="plugin_stargazers_worldmap_sample"></a>`plugin_stargazers_worldmap_sample` | Stargazers worldmap sample (**not implemented**) | `0` | no | number (≥ 0; 0: no limit) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->
