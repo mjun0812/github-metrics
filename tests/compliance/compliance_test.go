@@ -114,7 +114,13 @@ var allowedFiles = map[string]struct{}{
 	// this allow-list entry preserves the upstream-equivalent badge
 	// shape without standing up those plugins.
 	"internal/plugins/achievements/achievements.go": {},
-	"internal/plugins/data.go":                      {},
+	// effort counts source lines: "lines of code" labels and the
+	// sourcecode.Lines totals overlap the unadopted upstream "lines"
+	// plugin name without implementing it.
+	"internal/plugins/effort/effort.go":   {},
+	"internal/plugins/effort/markdown.go": {},
+	"internal/plugins/effort/partial.go":  {},
+	"internal/plugins/data.go":            {},
 }
 
 // TestNoUnadoptedPluginReference walks scanRoots and asserts that no
@@ -258,6 +264,9 @@ var adoptedM4Plugins = []string{
 	// (no standalone card) so it stays out of the docs/plugins gallery
 	// gate above (see TestCompliance_DocsPluginPagesMatchAdoptedSet).
 	"base",
+	// effort: this project's COCOMO II / SEER-SEM estimates of the
+	// account's repositories, with no upstream counterpart.
+	"effort",
 }
 
 // nonPluginInternalDirs are internal/plugins/ children that are

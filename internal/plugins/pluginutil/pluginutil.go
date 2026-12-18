@@ -94,6 +94,41 @@ func ReadIntDefault(in map[string]any, key string) int {
 	return DefaultInt(key)
 }
 
+// ReadFloat parses in[key] into a finite float64, accepting Go ints,
+// int64, float64 and decimal strings.
+func ReadFloat(in map[string]any, key string) (float64, bool) {
+	var number float64
+	switch x := in[key].(type) {
+	case int:
+		number = float64(x)
+	case int64:
+		number = float64(x)
+	case float64:
+		number = x
+	case string:
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(x), 64)
+		if err != nil {
+			return 0, false
+		}
+		number = parsed
+	default:
+		return 0, false
+	}
+	if math.IsNaN(number) || math.IsInf(number, 0) {
+		return 0, false
+	}
+	return number, true
+}
+
+// ReadFloatDefault returns ReadFloat's value, or key's metadata.yml
+// default (DefaultFloat) when the key is missing or unparsable.
+func ReadFloatDefault(in map[string]any, key string) float64 {
+	if number, ok := ReadFloat(in, key); ok {
+		return number
+	}
+	return DefaultFloat(key)
+}
+
 // ReadStringDefault returns in[key] as a string, or key's metadata.yml
 // default (DefaultString) when the key is missing, nil or an empty
 // string. A value of another type is formatted with fmt.Sprint.
@@ -489,6 +524,8 @@ func toString(v any) string {
 var DurationUnits = map[string]time.Duration{
 	"plugin_languages_analysis_timeout":              time.Minute,
 	"plugin_languages_analysis_timeout_repositories": time.Minute,
+	"plugin_effort_analysis_timeout":                 time.Minute,
+	"plugin_effort_analysis_timeout_repositories":    time.Minute,
 	"retries_delay":               time.Second,
 	"retries_delay_output_action": time.Second,
 }

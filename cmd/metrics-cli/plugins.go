@@ -1,6 +1,6 @@
 package main
 
-// Side-effect imports register the 21 adopted plugins + the classic
+// Side-effect imports register the adopted plugins + the classic
 // template into their respective global registries. Without these
 // imports, engine.Compute returns "template not found". Keep this list
 // in sync with internal/plugins/* + spec docs/scope.md.
@@ -12,6 +12,7 @@ import (
 	_ "github.com/mjun0812/github-metrics/internal/plugins/calendar"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/contributors"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/core"
+	_ "github.com/mjun0812/github-metrics/internal/plugins/effort"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/habits"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/header"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/isocalendar"

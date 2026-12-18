@@ -40,6 +40,7 @@ var adoptedSlugs = []string{
 	"activity",
 	"calendar",
 	"contributors",
+	"effort",
 	"habits",
 	"header",
 	"isocalendar",
@@ -113,6 +114,15 @@ var galleryVariants = []variantTile{
 	{parentSlug: "stargazers", variantName: "worldmap", sampleBase: "plugin-stargazers-worldmap"},
 }
 
+// sampleRendered reports whether docs/examples/<base>.svg exists. A
+// plugin page links its sample, and the README gallery shows the
+// plugin's tile, only once it does: the
+// regen-doc-samples workflow renders the samples scripts/samples.json
+// lists on main, so a new plugin's first sample lands after the plugin
+// does, and the workflow regenerates these docs with it. run points it
+// at the repository; tests keep the default, which finds every sample.
+var sampleRendered = func(string) bool { return true }
+
 // sampleImageBase returns the example SVG basename (without `.svg`) used
 // for the given plugin slug in docs pages and the README gallery.
 func sampleImageBase(slug string) string {
@@ -141,6 +151,10 @@ func fail(format string, args ...any) {
 }
 
 func run(root string) error {
+	sampleRendered = func(base string) bool {
+		_, err := os.Stat(filepath.Join(root, "docs", "examples", base+".svg"))
+		return err == nil
+	}
 	allSlugs := append(append([]string(nil), adoptedSlugs...), foundationalSlugs...)
 	for _, slug := range allSlugs {
 		if err := generatePluginPage(root, slug, enStrings); err != nil {
@@ -274,6 +288,9 @@ func renderPluginPageLocale(slug string, meta metadata.Plugin, inputKeys []strin
 	fmt.Fprintf(&b, "## %s\n\n", ls.SampleHeading)
 	if _, skip := slugsWithoutSample[slug]; skip {
 		b.WriteString(ls.NoStandaloneSampleNotice)
+		b.WriteString("\n\n")
+	} else if !sampleRendered(sampleImageBase(slug)) {
+		b.WriteString(ls.SamplePendingNotice)
 		b.WriteString("\n\n")
 	} else {
 		fmt.Fprintf(&b, "![%s sample](../examples/%s.svg)\n\n", slug, sampleImageBase(slug))
@@ -684,6 +701,9 @@ func renderGallery(suffix string) string {
 
 	tiles := make([]galleryTile, 0, len(slugs)+len(galleryVariants))
 	for _, s := range slugs {
+		if !sampleRendered(sampleImageBase(s)) {
+			continue
+		}
 		tiles = append(tiles, galleryTile{
 			altText:    s,
 			sampleBase: sampleImageBase(s),

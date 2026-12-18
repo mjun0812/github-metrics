@@ -63,6 +63,8 @@ var PluginPartialOrder = []string{
 	// P3 heavy — US3
 	"topics",
 	"starlists",
+	// Project-specific plugins without an upstream counterpart.
+	"effort",
 	// Note: languages.recent / languages.indepth are sub-modes of the
 	// `languages` slug, not separate dispatch entries.
 }

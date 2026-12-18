@@ -77,23 +77,3 @@ func TestAddedLines(t *testing.T) {
 		t.Errorf("addedLines = %q, want %q", got, want)
 	}
 }
-
-// TestIsBinary asserts a NUL byte within git's sniff window marks a
-// file as binary, and one past it does not.
-func TestIsBinary(t *testing.T) {
-	t.Parallel()
-	if !isBinary("abc\x00def") {
-		t.Error("NUL in the first bytes: want binary")
-	}
-	if isBinary("plain text\n") {
-		t.Error("plain text: want not binary")
-	}
-	late := make([]byte, binarySniffSize+1)
-	for index := range late {
-		late[index] = 'a'
-	}
-	late[binarySniffSize] = 0
-	if isBinary(string(late)) {
-		t.Error("NUL past the sniff window: want not binary")
-	}
-}

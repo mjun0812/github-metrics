@@ -16,6 +16,13 @@ func DefaultInt(key string) int {
 	return n
 }
 
+// DefaultFloat returns key's declared default read as ReadFloat does,
+// or 0.
+func DefaultFloat(key string) float64 {
+	number, _ := ReadFloat(map[string]any{key: DefaultString(key)}, key)
+	return number
+}
+
 // DefaultBool returns key's declared default read as Truthy does.
 func DefaultBool(key string) bool { return Truthy(DefaultString(key)) }
 

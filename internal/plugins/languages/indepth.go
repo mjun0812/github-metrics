@@ -20,7 +20,6 @@ import (
 	"maps"
 	"net/url"
 	"os"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -36,10 +35,9 @@ import (
 	"github.com/sergi/go-diff/diffmatchpatch"
 	"golang.org/x/sync/errgroup"
 
-	enry "github.com/go-enry/go-enry/v2"
-
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/sourcecode"
 )
 
 // IndepthName is the canonical plugin slug for the indepth sub-mode.
@@ -507,14 +505,6 @@ func rankIndepth(totals map[string]int64, missed Missed, repos []plugins.Reposit
 	return favorites, other
 }
 
-// largeFileSize is the size above which a file's language is taken
-// from its extension, without content detection.
-const largeFileSize = 1 << 20
-
-// binarySniffSize is how much of a file git reads to decide it is
-// binary: one holding a NUL byte there has no line diff.
-const binarySniffSize = 8000
-
 // diffTimeout bounds the line diff of one modified file. Past it the
 // rest of the file is counted as replaced, which overcounts that one
 // file instead of stalling the repository.
@@ -809,12 +799,12 @@ func analyzeChange(change *object.Change, pathLanguages map[string]string, langs
 			return
 		}
 	}
-	if isBinary(added) || isBinary(previous) {
+	if sourcecode.IsBinary(added) || sourcecode.IsBinary(previous) {
 		return
 	}
 	lang, cached := pathLanguages[path]
 	if !cached {
-		lang = detectLanguage(path, added)
+		lang = sourcecode.DetectLanguage(path, added)
 		pathLanguages[path] = lang
 	}
 	if previous != "" {
@@ -828,33 +818,6 @@ func analyzeChange(change *object.Change, pathLanguages map[string]string, langs
 	}
 	langs.Bytes[lang] += addedBytes
 	langs.Lines[lang] += addedCount
-}
-
-// isBinary reports whether git would treat content as binary.
-func isBinary(content string) bool {
-	return strings.IndexByte(content[:min(len(content), binarySniffSize)], 0) >= 0
-}
-
-// detectLanguage returns the language of the file at path holding
-// content, or "" for a vendored, documentation, generated or
-// unrecognized file, which upstream's linguist-js does not place either. A file
-// over largeFileSize takes its extension's language, and whether it is
-// generated is judged by its path.
-func detectLanguage(path, content string) string {
-	if enry.IsVendor(path) || enry.IsDocumentation(path) {
-		return ""
-	}
-	if len(content) > largeFileSize {
-		if enry.IsGenerated(path, nil) {
-			return ""
-		}
-		lang, _ := enry.GetLanguageByExtension(path)
-		return lang
-	}
-	if enry.IsGenerated(path, []byte(content)) {
-		return ""
-	}
-	return enry.GetLanguage(filepath.Base(path), []byte(content))
 }
 
 // addedLines returns the lines of current that a line diff from

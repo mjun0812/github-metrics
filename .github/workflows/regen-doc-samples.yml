@@ -402,6 +402,16 @@ jobs:
           pattern: sample-*
           merge-multiple: true
 
+      # The plugin pages and README gallery link a sample only once it
+      # exists in docs/examples/, so a new plugin's first sample needs
+      # them regenerated too. A failure here leaves the pages as they
+      # are and still drafts the samples: a page only ever links a
+      # sample that exists, so stale pages are behind, never broken.
+      - name: Regenerate docs pages
+        id: docs
+        continue-on-error: true
+        run: go run ./internal/tools/gen-plugin-docs
+
       - name: Note failed renders (if any)
         id: failed
         env:
@@ -418,17 +428,19 @@ jobs:
       - name: Check for changes
         id: diff
         run: |
-          if git diff --quiet HEAD -- docs/examples/; then
+          # Staged, so that a sample new to docs/examples/ counts too.
+          git add -A -- docs/examples/ docs/plugins/ README.md README_ja.md
+          if git diff --cached --quiet; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
-            count=$(git diff --name-only HEAD -- docs/examples/ | wc -l | tr -d ' ')
+            count=$(git diff --cached --name-only | wc -l | tr -d ' ')
             echo "changed=true"  >> "$GITHUB_OUTPUT"
             echo "count=${count}" >> "$GITHUB_OUTPUT"
           fi
 
       - name: No changes — skip PR
         if: steps.diff.outputs.changed == 'false'
-        run: echo "docs/examples/ is already up to date. No PR needed."
+        run: echo "docs/examples/ and the docs pages are already up to date. No PR needed."
 
       - name: Commit and push branch
         if: steps.diff.outputs.changed == 'true'
@@ -463,7 +475,6 @@ jobs:
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git checkout -b "${branch}"
-          git add docs/examples/
           commit_msg=$(printf 'chore(docs): regenerate doc samples\n\nTriggered by workflow_dispatch on %s.\n%s\nUser: %s / Repo: %s\nChanged files: %s' \
             "${short_sha}" "${source_line}" "${COMMIT_USER}" "${COMMIT_REPO}" "${COMMIT_COUNT}")
           git commit -m "${commit_msg}"
@@ -488,12 +499,16 @@ jobs:
           PR_REPO: ${{ inputs.repo }}
           PR_COUNT: ${{ steps.diff.outputs.count }}
           PR_FAILED_NOTE: ${{ steps.failed.outputs.note }}
+          PR_DOCS_OUTCOME: ${{ steps.docs.outcome }}
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           script: |
-            const { PR_TAG, PR_BRANCH, PR_IMAGE, PR_USER, PR_REPO, PR_COUNT, PR_FAILED_NOTE, branch } = process.env;
+            const { PR_TAG, PR_BRANCH, PR_IMAGE, PR_USER, PR_REPO, PR_COUNT, PR_FAILED_NOTE, PR_DOCS_OUTCOME, branch } = process.env;
             const partial = PR_FAILED_NOTE
               ? `## Partial run\n\n> ${PR_FAILED_NOTE}\n\n`
+              : '';
+            const docs = PR_DOCS_OUTCOME === 'failure'
+              ? '## Docs pages not regenerated\n\n> `gen-plugin-docs` failed, so `docs/plugins/` and the README gallery may not link the new samples yet. Check the workflow run, then run `make docs` on this branch.\n\n'
               : '';
             const sourceLine = PR_BRANCH
               ? `- Source: branch \`${PR_BRANCH}\` (preview image \`${PR_IMAGE}\`)`
@@ -509,7 +524,7 @@ jobs:
               `- Repo: \`${PR_REPO}\``,
               `- Changed files: ${PR_COUNT}`,
               '',
-              `${partial}## Review checklist`,
+              `${partial}${docs}## Review checklist`,
               '',
               '- [ ] SVG/PNG diffs look correct (no rendering regressions)',
               '- [ ] No unexpected files added or removed',
