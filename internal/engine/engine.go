@@ -33,8 +33,8 @@ type Request struct {
 	// with Login as `<Login>/<Repo>` to form the GitHub identifier.
 	Repo string
 	// Template is the registered template name to invoke for output.
-	// Pass "noop" (or any registered no-op template) to wire the
-	// pipeline without actually rendering anything (M1 default).
+	// Empty collects the data without rendering it: the output is the
+	// JSON document.
 	Template string
 	// Format is "svg" / "png" / "jpeg" / "json" / "yaml" / "markdown"; the
 	// active Template validates it via Check.
@@ -136,12 +136,10 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		return nil, xerrors.NewInputError("user", errors.New("engine: login is required"))
 	}
 
-	// Template lookup happens before any expensive work. "noop" is a
-	// reserved sentinel for tests; the engine does not require a
-	// registered noop template, it short-circuits straight to the
-	// post-plugin output path.
+	// Template lookup happens before any expensive work. No template
+	// goes straight from the plugins to the JSON output.
 	var tmpl templates.Template
-	if req.Template != "" && req.Template != "noop" {
+	if req.Template != "" {
 		t, err := templates.MustGet(req.Template)
 		if err != nil {
 			return nil, fmt.Errorf("engine: template %q: %w", req.Template, err)
@@ -330,9 +328,8 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		return nil, res.Errors[0]
 	}
 
-	// Stage 3: dispatch the requested output format. M1 was a noop
-	// here; M2 implements [dispatchOutput] which routes "json" to the
-	// engine.Marshal path and "svg"/"png"/"jpeg" to Template.Run. The
+	// Stage 3: dispatch the requested output format. [dispatchOutput]
+	// routes "json" to the engine.Marshal path and "svg"/"png"/"jpeg" to Template.Run. The
 	// Provider is propagated so partials can resolve the user /
 	// organization / repository via the shared singleflight cache.
 	pcPartial := &templates.PartialContext{

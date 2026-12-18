@@ -59,7 +59,7 @@ func TestCompute_JSON(t *testing.T) {
 	t.Parallel()
 	for _, format := range []string{"json", ""} {
 		res, err := engine.Compute(context.Background(), engine.Request{
-			Login: "octocat", Template: "noop", Format: format,
+			Login: "octocat", Format: format,
 			Inputs: map[string]any{"use_mocked_data": true},
 		}, newPerPluginTestDeps())
 		if err != nil {

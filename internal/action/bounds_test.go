@@ -85,7 +85,7 @@ func TestAssembleInputs_ClampsNumberInputs(t *testing.T) {
 		"INPUT_PLUGIN_LANGUAGES_ANALYSIS_TIMEOUT": "90",
 		"INPUTS": `{"retries": 50}`,
 	}
-	cf := &CLIFlags{Plugins: map[string]string{"plugin_people_size": "4", "plugin_stars_limit": "150"}}
+	cf := parseFlags(t, "--plugin", "plugin_people_size=4", "--plugin", "plugin_stars_limit=150")
 	inputs, _, err := assembleInputs(cf, env)
 	if err != nil {
 		t.Fatalf("assembleInputs: %v", err)

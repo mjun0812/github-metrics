@@ -21,7 +21,7 @@ import (
 // `run: metrics-cli --debug` overrides.
 //
 // The fields map 1:1 onto action.yml inputs so the merged inputs map
-// produced by applyFlagsOver / ToInvocation feeds the same engine
+// produced by applyFlagsOver feeds the same engine
 // pipeline regardless of whether the data came from env, YAML, or
 // flags.
 type CLIFlags struct {
@@ -41,9 +41,7 @@ type CLIFlags struct {
 	// command line (populated via fs.Visit in ParseFlags). The unified
 	// pipeline uses it to decide whether to override env-provided
 	// inputs: a flag without a user-supplied value MUST NOT clobber
-	// INPUT_<UPPER>. When nil (CLIFlags built directly in tests),
-	// applyFlagsOver falls back to "non-zero value == set" semantics
-	// to preserve historical test behaviour.
+	// INPUT_<UPPER>.
 	setFlags map[string]bool
 }
 
@@ -51,12 +49,9 @@ type CLIFlags struct {
 // by cmd/metrics-cli after bootstrap flags are stripped) into a
 // CLIFlags struct. Errors come from flag.FlagSet (continue on error).
 //
-// Default values for `template` and `output` are applied so callers
-// that read CLIFlags directly (not through applyFlagsOver) still see
-// the historical "classic" / "svg" defaults. The setFlags map only
-// records flags the user explicitly passed — defaults do NOT participate
-// — so the unified pipeline correctly leaves INPUT_TEMPLATE alone when
-// the user did not pass --template.
+// The setFlags map only records flags the user explicitly passed, so
+// the unified pipeline leaves INPUT_TEMPLATE alone when the user did
+// not pass --template.
 func ParseFlags(args []string) (*CLIFlags, error) {
 	cf := &CLIFlags{Plugins: map[string]string{}}
 	fs := flag.NewFlagSet("metrics-cli", flag.ContinueOnError)
@@ -85,39 +80,16 @@ func ParseFlags(args []string) (*CLIFlags, error) {
 	// keeps INPUT_TEMPLATE intact.
 	cf.setFlags = map[string]bool{}
 	fs.Visit(func(f *flag.Flag) { cf.setFlags[f.Name] = true })
-
-	// Defaults are applied AFTER setFlags is populated so callers that
-	// read cf.Template / cf.Output directly still see the historical
-	// fallback values. Tests + the unified pipeline check setFlags, not
-	// the value, to decide whether a flag was actually supplied.
-	if cf.Template == "" {
-		cf.Template = "classic"
-	}
-	if cf.Output == "" {
-		cf.Output = "svg"
-	}
 	return cf, nil
 }
 
 // applyFlagsOver overlays CLI-supplied flags onto inputs and returns
 // the list of overwritten input keys.
 //
-// When setFlags is populated (= ParseFlags path), only flags the user
-// explicitly passed override env-provided values — this is what makes
-// hybrid `INPUT_TOKEN=secret metrics-cli --debug` invocations work
-// correctly. When setFlags is nil (= test-constructed CLIFlags), every
-// non-zero scalar field counts as "set", preserving the legacy
-// ToInvocation semantics those tests depend on.
+// Only flags the user explicitly passed override env-provided values —
+// this is what makes hybrid `INPUT_TOKEN=secret metrics-cli --debug`
+// invocations work correctly.
 func (c *CLIFlags) applyFlagsOver(inputs map[string]any) []string {
-	if c == nil {
-		return nil
-	}
-	wasSet := func(name string, present bool) bool {
-		if c.setFlags == nil {
-			return present
-		}
-		return c.setFlags[name]
-	}
 	var applied []string
 	set := func(key string, value any) {
 		inputs[key] = value
@@ -127,12 +99,10 @@ func (c *CLIFlags) applyFlagsOver(inputs map[string]any) []string {
 	// `--config` is layered as a distinct overlay in assembleInputs, so
 	// we do not write to inputs here. The keys it brings carry their
 	// own "config" source label in that step.
-	_ = wasSet
-
-	if wasSet("user", c.User != "") {
+	if c.setFlags["user"] {
 		set("user", c.User)
 	}
-	if wasSet("repo", c.Repo != "") {
+	if c.setFlags["repo"] {
 		repo := c.Repo
 		if idx := strings.LastIndex(repo, "/"); idx >= 0 {
 			slog.Warn("--repo: drop the 'owner/' prefix; canonical form is --user <owner> --repo <name>",
@@ -141,22 +111,22 @@ func (c *CLIFlags) applyFlagsOver(inputs map[string]any) []string {
 		}
 		set("repo", repo)
 	}
-	if wasSet("template", c.Template != "") {
+	if c.setFlags["template"] {
 		set("template", c.Template)
 	}
-	if wasSet("output", c.Output != "") {
+	if c.setFlags["output"] {
 		set("config_output", c.Output)
 	}
-	if wasSet("filename", c.Filename != "") {
+	if c.setFlags["filename"] {
 		set("filename", c.Filename)
 	}
-	if wasSet("dryrun", c.Dryrun) {
+	if c.setFlags["dryrun"] {
 		set("dryrun", c.Dryrun)
 	}
-	if wasSet("output-dir", c.OutputDir != "") {
+	if c.setFlags["output-dir"] {
 		set("output_dir", c.OutputDir)
 	}
-	if wasSet("combined", c.Combined) {
+	if c.setFlags["combined"] {
 		set("combined", c.Combined)
 	}
 	// --plugin key=value entries always overlay; each Set call already
@@ -277,40 +247,6 @@ func parseYAMLConfig(path string, raw []byte) (map[string]any, error) {
 		}
 	}
 	return out, nil
-}
-
-// ToInvocation merges --config YAML, env, and CLI flag overrides into
-// a flat `map[string]any` suitable for newInvocation.
-//
-// Priority (highest first):
-//  1. CLI flag (--user, --plugin key=val, ...)
-//  2. --config <path>.yaml
-//  3. INPUT_<UPPER> / INPUTS env variables (loaded via ParseInputs).
-//  4. metadata.yml defaults (applied by ParseInputs).
-//
-// The unified runtime pipeline (runWith → assembleInputs) does NOT go
-// through ToInvocation — it does the layering inline so it can also
-// emit per-key source attribution for debug logs. ToInvocation is
-// retained because internal tests construct CLIFlags directly and
-// assert on the merged map shape.
-func (c *CLIFlags) ToInvocation(env map[string]string) (map[string]any, error) {
-	inputs, err := ParseInputs(env)
-	if err != nil {
-		return nil, fmt.Errorf("CLI ToInvocation: env: %w", err)
-	}
-
-	if c.Config != "" {
-		ycfg, yerr := LoadYAMLConfig(c.Config)
-		if yerr != nil {
-			return nil, yerr
-		}
-		for k, v := range ycfg {
-			inputs[k] = v
-		}
-	}
-
-	c.applyFlagsOver(inputs)
-	return inputs, nil
 }
 
 // ResolveOutputWriter returns the io.Writer + close func for the

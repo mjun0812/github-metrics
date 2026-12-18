@@ -83,7 +83,7 @@ func TestRun_GitHubAPIRequestLog_Zero(t *testing.T) {
 	logs := captureRequestLogs(t)
 	err := runWith(t.Context(), runOptions{
 		Env:       []string{"INPUT_USER=octocat", "INPUT_USE_MOCKED_DATA=yes", "INPUT_COMBINED=yes", "INPUT_DRYRUN=yes"},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: func(context.Context, *Invocation) (engine.Deps, error) { return engine.MockedDeps(), nil },
 	})
@@ -102,8 +102,9 @@ func requestLogRunOptions(t *testing.T, server *httptest.Server) runOptions {
 			"INPUT_PLUGIN_ACTIVITY=yes", "INPUT_PLUGIN_HEADER=yes",
 			"INPUT_GITHUB_API_REST=" + server.URL, "INPUT_GITHUB_API_GRAPHQL=" + server.URL,
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
+		BuildDeps: defaultBuildDeps,
 	}
 }
 

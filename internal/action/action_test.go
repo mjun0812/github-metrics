@@ -191,7 +191,7 @@ func TestRun_Dryrun_NoCommitterCall(t *testing.T) {
 	outDir := t.TempDir()
 	t.Setenv("GITHUB_OUTPUT", filepath.Join(outDir, "github_output"))
 
-	var stdout bytes.Buffer
+	var stderr bytes.Buffer
 	err := runWith(context.Background(), runOptions{
 		Env: []string{
 			"GITHUB_REPOSITORY=mjun0812/test-repo",
@@ -207,7 +207,7 @@ func TestRun_Dryrun_NoCommitterCall(t *testing.T) {
 			// opt into combined mode explicitly.
 			"INPUT_COMBINED=yes",
 		},
-		Stdout:    &stdout,
+		Stderr:    &stderr,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
 	})
@@ -215,9 +215,9 @@ func TestRun_Dryrun_NoCommitterCall(t *testing.T) {
 		t.Fatalf("runWith: %v", err)
 	}
 
-	// Banner emitted to stdout.
-	if !strings.Contains(stdout.String(), "metrics-cli — startup banner") {
-		t.Errorf("banner missing in stdout: %s", stdout.String())
+	// Banner emitted to stderr.
+	if !strings.Contains(stderr.String(), "metrics-cli — startup banner") {
+		t.Errorf("banner missing in stderr: %s", stderr.String())
 	}
 
 	// Output file NOT written under dryrun.
@@ -250,7 +250,6 @@ func TestRun_JSONOutput_NoMetricsSHA(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logBuf, &slog.HandlerOptions{Level: slog.LevelWarn})))
 	t.Cleanup(func() { slog.SetDefault(oldDefault) })
 
-	var stdout bytes.Buffer
 	err := runWith(context.Background(), runOptions{
 		Env: []string{
 			"GITHUB_REPOSITORY=mjun0812/test-repo",
@@ -264,7 +263,7 @@ func TestRun_JSONOutput_NoMetricsSHA(t *testing.T) {
 			"INPUT_COMBINED=yes",
 			"INPUT_CONFIG_OUTPUT=json",
 		},
-		Stdout:    &stdout,
+		Stderr:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
 	})
@@ -294,7 +293,7 @@ func TestRun_SkipEvent(t *testing.T) {
 			"INPUT_USER=octocat",
 			"INPUT_TOKEN=ghp_mock",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: dir,
 		EventPath: eventPath,
 	})
@@ -353,7 +352,7 @@ func TestRun_RepoTemplate_MissingRepo_FailFast(t *testing.T) {
 			"INPUT_DRYRUN=yes",
 			// INPUT_REPO deliberately omitted.
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: buildTestDeps(t, rest),
 	})

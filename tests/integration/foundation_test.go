@@ -361,8 +361,7 @@ func TestEngine_ComputeUser(t *testing.T) {
 	})
 
 	res, err := engine.Compute(context.Background(), engine.Request{
-		Login:    "octocat",
-		Template: "noop",
+		Login: "octocat",
 	}, deps)
 	if err != nil {
 		t.Fatalf("Compute: %v", err)
@@ -437,9 +436,8 @@ func TestEngine_ComputeOrganization(t *testing.T) {
 	})
 
 	res, err := engine.Compute(context.Background(), engine.Request{
-		Login:    "github",
-		Template: "noop",
-		Account:  plugins.AccountUser,
+		Login:   "github",
+		Account: plugins.AccountUser,
 	}, deps)
 	if err != nil {
 		t.Fatalf("Compute: %v", err)
