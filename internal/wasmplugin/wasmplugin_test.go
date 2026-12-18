@@ -270,6 +270,55 @@ func TestModule_Failures(t *testing.T) {
 	}
 }
 
+// A section whose markup the card could not parse is an error, so the
+// section alone is left out; markup that parses is embedded as it is.
+func TestResult_RenderSVGMarkup(t *testing.T) {
+	t.Parallel()
+	module := loadProbe(t)
+	const xlinkNS = `xmlns:xlink="http://www.w3.org/1999/xlink"`
+	for _, tc := range []struct {
+		name   string
+		markup string
+		valid  bool
+	}{
+		{"plain element", `<text x="5" y="15">x</text>`, true},
+		{"comment and CDATA", `<!-- note --><text x="5" y="15"><![CDATA[a < b]]></text>`, true},
+		{"prefix declared on the element", `<use ` + xlinkNS + ` xlink:href="#icon"/>`, true},
+		{"prefix declared on an ancestor", `<g ` + xlinkNS + `><g><use xlink:href="#icon"/></g></g>`, true},
+		{"prefixed element name declared", `<s:rect xmlns:s="http://www.w3.org/2000/svg"/>`, true},
+		{"xml prefix", `<text xml:space="preserve">a  b</text>`, true},
+		{"default namespace declaration", `<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>`, true},
+		{"several top-level elements", `<rect width="1" height="1"/><text x="5" y="15">x</text>`, true},
+		{"text outside any element", `plain text`, true},
+		{"unclosed element", `<text>unclosed`, false},
+		{"XML declaration", `<?xml version="1.0" encoding="UTF-8"?><text x="5" y="15">x</text>`, false},
+		{"processing instruction", `<?xml-stylesheet href="card.css"?><text x="5" y="15">x</text>`, false},
+		{"DOCTYPE", `<!DOCTYPE svg><text x="5" y="15">x</text>`, false},
+		{"directive", `<!ENTITY a "b"><text x="5" y="15">x</text>`, false},
+		{"unbound attribute prefix", `<use xlink:href="#icon"/><text x="5" y="15">x</text>`, false},
+		{"unbound element prefix", `<s:rect/>`, false},
+		{"prefix declared by a sibling", `<g ` + xlinkNS + `/><use xlink:href="#icon"/>`, false},
+		{"prefix declared by a descendant", `<g><use xlink:href="#icon"/><g ` + xlinkNS + `/></g>`, false},
+		{"closes the enclosing element and reopens it", `</g><g>`, false},
+		{"closes the enclosing element around content", `<text>x</text></g><rect/><g>`, false},
+		{"closes the enclosing svg and reopens it", `</svg><svg>`, false},
+		{"end element with nothing open", `<rect/></g>`, false},
+	} {
+		inputs := map[string]any{"plugin_probe": "yes", "plugin_probe_mode": "markup", "plugin_probe_markup": tc.markup}
+		res, err := module.Build(context.Background(), []byte(`{}`), inputs, nil, false)
+		if err != nil {
+			t.Fatalf("%s: Build: %v", tc.name, err)
+		}
+		svg, height, err := res.RenderSVG(context.Background())
+		if tc.valid && (err != nil || svg != tc.markup || height != 20) {
+			t.Errorf("%s: RenderSVG = %q, %d, %v; want the markup embedded", tc.name, svg, height, err)
+		}
+		if !tc.valid && (err == nil || !strings.Contains(err.Error(), "render_svg markup")) {
+			t.Errorf("%s: RenderSVG = %q, %v; want a markup error", tc.name, svg, err)
+		}
+	}
+}
+
 // pluginInputsFixture holds the inputs of a run with two WASM plugins.
 var pluginInputsFixture = map[string]any{
 	"plugin_intro":                     "yes",

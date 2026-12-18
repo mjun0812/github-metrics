@@ -2,6 +2,7 @@ package wasmplugin_test
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,6 +33,13 @@ func (rt redirectTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	return http.DefaultTransport.RoundTrip(clone)
 }
 
+// failingTransport fails every request without reaching a server.
+type failingTransport struct{}
+
+func (failingTransport) RoundTrip(*http.Request) (*http.Response, error) {
+	return nil, errors.New("connection refused")
+}
+
 // startProbeServer answers the probe's requests and counts them.
 func startProbeServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
@@ -45,6 +53,8 @@ func startProbeServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
 		switch req.URL.Path {
 		case "/redirect-out":
 			http.Redirect(writer, req, "https://evil.example.test/x", http.StatusFound)
+		case "/redirect-out-keyed":
+			http.Redirect(writer, req, "https://evil.example.test/x?key=secret#section", http.StatusFound)
 		case "/redirect-in":
 			http.Redirect(writer, req, "https://other.example.test/ok", http.StatusFound)
 		case "/binary":
@@ -123,6 +133,37 @@ func TestNetwork_DeclaredHostsOnly(t *testing.T) {
 	}
 	if got := fetchProbe(t, module, network, "https://probe.example.test/limited"); got["status"] != float64(http.StatusTooManyRequests) {
 		t.Errorf("429 response: %v, want the status passed to the guest", got)
+	}
+}
+
+// A module can return the error of a failed request, which the run's log
+// then shows. The error keeps the URL's scheme, host and path and the
+// reason, and never the query or fragment, which may hold an API key.
+func TestNetwork_FailedRequestErrorOmitsQuery(t *testing.T) {
+	t.Parallel()
+	module := loadProbe(t)
+	server, _ := startProbeServer(t)
+
+	failing := wasmplugin.NewNetwork(nil, wasmplugin.NetworkOptions{Transport: failingTransport{}})
+	got := fetchProbe(t, module, failing, "https://probe.example.test/v1/data?key=secret#section")
+	msg, _ := got["error"].(string)
+	for _, want := range []string{"https://probe.example.test/v1/data", "connection refused"} {
+		if !strings.Contains(msg, want) {
+			t.Errorf("transport failure: error %q, want it to contain %q", msg, want)
+		}
+	}
+	if strings.Contains(msg, "secret") || strings.Contains(msg, "section") {
+		t.Errorf("transport failure: error %q holds the query or fragment", msg)
+	}
+
+	redirecting := wasmplugin.NewNetwork(nil, wasmplugin.NetworkOptions{Transport: redirectTransport{server: server}})
+	got = fetchProbe(t, module, redirecting, "https://probe.example.test/redirect-out-keyed")
+	msg, _ = got["error"].(string)
+	if !strings.Contains(msg, "not declared") {
+		t.Errorf("refused redirect: error %q, want the host named as not declared", msg)
+	}
+	if strings.Contains(msg, "secret") || strings.Contains(msg, "section") {
+		t.Errorf("refused redirect: error %q holds the query or fragment", msg)
 	}
 }
 
