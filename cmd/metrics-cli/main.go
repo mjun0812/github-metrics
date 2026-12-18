@@ -70,7 +70,7 @@ Common invocations:
   # Local CLI — same pipeline, driven by flags (and GITHUB_TOKEN):
   GITHUB_TOKEN=$(gh auth token) \
     metrics-cli --user <login> --template classic [--config inputs.yaml]
-                [--plugin key=value ...] [--output svg|png|jpeg|json|markdown]
+                [--plugin key=value ...] [--output svg|png|jpeg|json|yaml|markdown]
                 [--filename <path-or-->] [--dryrun]
                 [--output-dir <dir>] [--combined]
 

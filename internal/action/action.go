@@ -35,7 +35,7 @@ type Invocation struct {
 	Token             config.Token
 	Template          string
 	Login             string
-	Format            string // "svg" / "png" / "jpeg" / "json" / "markdown"
+	Format            string // "svg" / "png" / "jpeg" / "json" / "yaml" / "markdown"
 	Dryrun            bool
 	OutputAction      string
 	OutputCondition   string
@@ -861,7 +861,8 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 	// Combined mode is triggered by:
 	//   1. explicit `combined: yes` input, OR
 	//   2. an explicit non-default filename (i.e. the user passed --filename foo.svg), OR
-	//   3. stdout mode (filename == "-").
+	//   3. stdout mode (filename == "-"), OR
+	//   4. a data output (json / yaml), which is one document.
 	// Everything else defaults to per-plugin mode.
 	//
 	// Markdown output keeps per-plugin mode under an explicit filename:
@@ -871,7 +872,8 @@ func newInvocation(inputs map[string]any, env map[string]string, outputDir strin
 	filenameForcesCombined := !filenameIsDefault && inv.OutputFilename != "" && inv.Format != "markdown"
 	combined := pluginutil.ReadBoolDefault(inputs, "combined") ||
 		filenameForcesCombined ||
-		inv.OutputFilename == "-"
+		inv.OutputFilename == "-" ||
+		inv.Format == "json" || inv.Format == "yaml"
 	inv.PerPlugin = !combined
 
 	// Resolve per-plugin output directory.

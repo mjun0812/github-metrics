@@ -90,6 +90,7 @@ func TestWildcardFilename(t *testing.T) {
 		{"github-metrics.*", "jpeg", "github-metrics.jpeg", false},
 		{"github-metrics.*", "jpg", "github-metrics.jpeg", false}, // jpg → jpeg
 		{"github-metrics.*", "json", "github-metrics.json", false},
+		{"github-metrics.*", "yaml", "github-metrics.yaml", false},
 		{"github-metrics.*", "", "github-metrics.svg", false}, // empty → svg
 		{"custom.svg", "json", "custom.svg", false},           // no wildcard, pass-through
 		{"a.*.b.*.c", "svg", "", true},                        // multiple wildcards → error

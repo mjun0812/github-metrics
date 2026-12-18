@@ -42,19 +42,19 @@
 
 `internal/action/cli.go` (`ParseFlags`) が受け付けるフラグ:
 
-| フラグ                          | 対応する入力             | 備考                                          |
-| ------------------------------- | ------------------------ | --------------------------------------------- |
-| `--user <login>`                | `user`                   |                                               |
-| `--template <name>`             | `template`               | 既定 `classic`                                |
-| `--repo <name>`                 | `repo`                   | `--template=repository` で必須                |
-| `--plugin key=value`            | 任意の入力               | 繰り返し可。最も強い上書き                    |
-| `--output svg\|png\|jpeg\|json` | `config_output`          | 既定 `svg`                                    |
-| `--filename <path>`             | `filename`               | `-` で stdout。指定すると `--combined` を含意 |
-| `--output-dir <dir>`            | `output_dir`             | プラグイン別 SVG 出力 (既定モード)            |
-| `--combined`                    | `combined`               | 単一 SVG モード                               |
-| `--config <path>.yaml`          | ([§4](#4---config-yaml)) |                                               |
-| `--dryrun`                      | `dryrun`                 | 出力ファイル・commit / PR なし (`-` は出力)   |
-| `--no-env`                      | —                        | env レイヤを無視                              |
+| フラグ                                          | 対応する入力             | 備考                                                                                 |
+| ----------------------------------------------- | ------------------------ | ------------------------------------------------------------------------------------ |
+| `--user <login>`                                | `user`                   |                                                                                      |
+| `--template <name>`                             | `template`               | 既定 `classic`                                                                       |
+| `--repo <name>`                                 | `repo`                   | `--template=repository` で必須                                                       |
+| `--plugin key=value`                            | 任意の入力               | 繰り返し可。最も強い上書き                                                           |
+| `--output svg\|png\|jpeg\|json\|yaml\|markdown` | `config_output`          | 既定 `svg`                                                                           |
+| `--filename <path>`                             | `filename`               | `-` で stdout。指定すると `--combined` を含意 (`markdown` では `-` 以外のパスを除く) |
+| `--output-dir <dir>`                            | `output_dir`             | プラグイン別 SVG 出力 (既定モード)                                                   |
+| `--combined`                                    | `combined`               | 単一 SVG モード                                                                      |
+| `--config <path>.yaml`                          | ([§4](#4---config-yaml)) |                                                                                      |
+| `--dryrun`                                      | `dryrun`                 | 出力ファイル・commit / PR なし (`-` は出力)                                          |
+| `--no-env`                                      | —                        | env レイヤを無視                                                                     |
 
 ユーザーが明示的に渡したフラグ (`fs.Visit`) のみが env 値を上書きする。例えば `INPUT_TOKEN=secret metrics-cli --dryrun` では `INPUT_TOKEN` はそのまま残る。
 

@@ -129,7 +129,7 @@ inputs:
 
       Per-plugin mode (the default in v1.x) does NOT support `output_action` other than
       `none` — pass `combined: yes` if you rely on the action to commit / open PRs / push
-      to a gist. Setting `filename` to a non-default value or `-` also forces combined mode.
+      to a gist. Setting `filename` to a non-default value or `-`, or `config_output` to `json` or `yaml`, also forces combined mode.
     type: boolean
     default: 'no'
 
@@ -452,6 +452,7 @@ inputs:
       - `png`: PNG image (animations not supported)
       - `jpeg`: JPEG image (animations and transparency not supported)
       - `json`: JSON data dump
+      - `yaml`: the JSON data dump as YAML
       - `markdown`: Markdown with links, for a README (classic template). Plugins with a markdown form (`activity`, `notable`, `repositories`) render as markdown; in per-plugin mode the others are embedded as their SVGs from [`output_dir`](core.md#output_dir)
       - `markdown-pdf`: PDF from markdown rendered file
       - `insights`: Metrics Insights self-contained HTML file (not configurable)
@@ -463,6 +464,7 @@ inputs:
       - png
       - jpeg
       - json
+      - yaml
       - markdown
       - markdown-pdf
       - insights

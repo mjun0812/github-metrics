@@ -30,7 +30,7 @@ type CLIFlags struct {
 	Template  string            // --template <name>
 	Repo      string            // --repo <name> (M7 — repository template input)
 	Plugins   map[string]string // --plugin key=value (repeatable)
-	Output    string            // --output svg|png|jpeg|json|markdown
+	Output    string            // --output svg|png|jpeg|json|yaml|markdown
 	Filename  string            // --filename <path-or-->; setting this implies --combined.
 	Dryrun    bool              // --dryrun
 	OutputDir string            // --output-dir <dir> (per-plugin mode)
@@ -66,7 +66,7 @@ func ParseFlags(args []string) (*CLIFlags, error) {
 	fs.StringVar(&cf.User, "user", "", "GitHub user / org login")
 	fs.StringVar(&cf.Repo, "repo", "", "repository name (required when --template=repository)")
 	fs.StringVar(&cf.Template, "template", "", "template name (default: classic)")
-	fs.StringVar(&cf.Output, "output", "", "output format: svg|png|jpeg|json|markdown")
+	fs.StringVar(&cf.Output, "output", "", "output format: svg|png|jpeg|json|yaml|markdown")
 	fs.StringVar(&cf.Filename, "filename", "", "output path; '-' for stdout")
 	fs.BoolVar(&cf.Dryrun, "dryrun", false, "skip writing the output file (stdout via --filename - still prints) and commit/PR output_action side effects")
 	fs.StringVar(&cf.OutputDir, "output-dir", "", "directory for per-plugin SVG output (default mode)")

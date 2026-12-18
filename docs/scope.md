@@ -100,7 +100,7 @@ A user who wants one of the upstream plugins below can build it as a WASM plugin
 | Community plugin / dynamic template fetching (WASM plugins: [§2.4](#24-wasm-plugins)) | Safety / maintenance cost                                                     |
 | SVGO-equivalent SVG optimization                                                      | CSS purge + XML formatting is sufficient                                      |
 
-The only adopted output formats are **SVG / PNG / JPEG / JSON / Markdown** (Markdown: [§2.3](#23-markdown-output)). See [`rendering.md`](rendering.md) for details.
+The only adopted output formats are **SVG / PNG / JPEG / JSON / YAML / Markdown** (YAML is the JSON data dump re-encoded; Markdown: [§2.3](#23-markdown-output)). See [`rendering.md`](rendering.md) for details.
 
 ## 4. Compliance gate
 

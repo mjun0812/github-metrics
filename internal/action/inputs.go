@@ -86,6 +86,8 @@ func normalizeExtension(format string) string {
 		return "jpeg"
 	case "json":
 		return "json"
+	case "yaml":
+		return "yaml"
 	case "markdown":
 		return "md"
 	default:

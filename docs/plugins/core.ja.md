@@ -49,7 +49,7 @@
 | <a id="config_base64"></a>`config_base64` | 画像をBase64に変換して埋め込みます。 | `yes` | no | boolean |
 | <a id="config_padding"></a>`config_padding` | 出力の周囲に余白を追加します。 | `0` | no | string |
 | <a id="config_rate_limit_guard"></a>`config_rate_limit_guard` | 起動時にGitHub APIの利用枠の残量を確認します。 | `off` | no | string |
-| <a id="config_output"></a>`config_output` | 出力形式を選びます。`classic`ではSVG、PNG、JPEG、JSON、Markdownを使えます。 | `auto` | no | string |
+| <a id="config_output"></a>`config_output` | 出力形式を選びます。`classic`ではSVG、PNG、JPEG、JSON、YAML、Markdownを使えます。 | `auto` | no | string |
 | <a id="retries"></a>`retries` | レンダリング失敗時の再試行回数です。 | `3` | no | number (1–10) |
 | <a id="retries_delay"></a>`retries_delay` | レンダリングを再試行するまでの待ち時間（秒）です。 | `300` | no | number (0–3600) |
 | <a id="retries_output_action"></a>`retries_output_action` | 生成結果の公開に失敗したときの再試行回数です。 | `5` | no | number (1–10) |
