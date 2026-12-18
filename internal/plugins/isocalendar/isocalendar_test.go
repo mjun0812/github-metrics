@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
@@ -58,7 +59,7 @@ func run(t *testing.T, cal *plugins.ContributionCalendar, in map[string]any) *is
 	for k, v := range in {
 		inputs[k] = v
 	}
-	pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data), GraphQL: noWindowGraphQL(t)}
+	pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data), GraphQL: noWindowGraphQL(t), Now: time.Now}
 	out, err := isocalendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -128,6 +129,7 @@ func TestRun_OrganizationSkipped(t *testing.T) {
 		Data:     plugins.NewData(),
 		Provider: mock,
 		GraphQL:  noWindowGraphQL(t),
+		Now:      time.Now,
 	}
 	out, err := isocalendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -156,6 +158,7 @@ func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
 		Data:     plugins.NewData(),
 		Provider: mock,
 		GraphQL:  noWindowGraphQL(t),
+		Now:      time.Now,
 	}
 	out, err := isocalendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -215,7 +218,7 @@ func TestPartial_Isocalendar_Golden(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(isocalendar.Name, r)
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, _, err := isocalendar.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)

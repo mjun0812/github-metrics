@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -41,7 +42,7 @@ func TestPartial_Languages_Golden(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(languages.Name, r)
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 
 	got, _, err := languages.Partial(context.Background(), pc)
 	if err != nil {
@@ -55,7 +56,7 @@ func TestPartial_Languages_Skipped(t *testing.T) {
 	t.Parallel()
 	data := plugins.NewData()
 	data.SetPlugin(languages.Name, &languages.Result{Skipped: true})
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, _, err := languages.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -88,7 +89,7 @@ func TestPartial_Languages_NoDuplicateMaskID(t *testing.T) {
 		Latest:    5,
 		Repos:     []string{"octocat/py"},
 	})
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, _, err := languages.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -138,7 +139,7 @@ func TestPartial_Languages_Indepth(t *testing.T) {
 		Analyzed:      []string{"octocat/svc"},
 		AnalyzedCount: 1,
 	})
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, _, err := languages.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -191,7 +192,7 @@ func TestPartial_Languages_IndepthDrivesRows(t *testing.T) {
 		Analyzed:      []string{"octocat/alpha"},
 		AnalyzedCount: 1,
 	})
-	got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)})
+	got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -255,7 +256,7 @@ func TestPartial_Languages_IndepthOtherIsMissed(t *testing.T) {
 			data := plugins.NewData()
 			data.SetPlugin(languages.Name, standard)
 			data.SetPlugin(languages.IndepthName, tc.indepth)
-			got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)})
+			got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
 			if err != nil {
 				t.Fatalf("Partial: %v", err)
 			}
@@ -301,7 +302,7 @@ func TestPartial_Languages_IndepthNothingShown(t *testing.T) {
 				Sections:  []string{"most-used"},
 			})
 			data.SetPlugin(languages.IndepthName, tc.indepth)
-			got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)})
+			got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
 			if err != nil {
 				t.Fatalf("Partial: %v", err)
 			}
@@ -332,7 +333,7 @@ func TestPartial_Languages_IndepthOtherAlias(t *testing.T) {
 		Other:     plugins.LanguageStat{Name: "Other", Color: "#cccccc", Size: 400, Value: 0.4},
 		Analyzed:  []string{"octocat/alpha"},
 	})
-	got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)})
+	got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}

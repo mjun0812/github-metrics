@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
-	"sync"
 	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -82,31 +81,6 @@ type ChartPoint struct {
 // daysInput is the input naming the chart window in days.
 const daysInput = "plugin_stargazers_days"
 
-var (
-	nowMu   sync.RWMutex
-	nowFunc = func() time.Time { return time.Now().UTC() }
-)
-
-// SetNowForTest overrides the stargazers clock and returns a restore function.
-func SetNowForTest(fn func() time.Time) func() {
-	nowMu.Lock()
-	old := nowFunc
-	nowFunc = fn
-	nowMu.Unlock()
-	return func() {
-		nowMu.Lock()
-		nowFunc = old
-		nowMu.Unlock()
-	}
-}
-
-func currentNow() time.Time {
-	nowMu.RLock()
-	fn := nowFunc
-	nowMu.RUnlock()
-	return fn()
-}
-
 // StargazersWorldmap carries the geocoded stargazer origins used by
 // the worldmap variant. Points are deduplicated by (lat,lng) — each
 // entry represents a unique location and its Count is the number of
@@ -149,7 +123,7 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 		pc.Data.AppendError(xerrors.NewRetryableError(err))
 		return base, nil
 	}
-	now := currentNow().UTC()
+	now := pc.Now().UTC()
 	days := stargazersDays(ctx, pc)
 	worldmap := isTruthy(pc.Inputs["plugin_stargazers_worldmap"])
 	var since time.Time
@@ -405,7 +379,7 @@ func stargazersDays(ctx context.Context, pc *plugins.PluginContext) int {
 	if created.IsZero() {
 		return pluginutil.DefaultInt(daysInput)
 	}
-	age := int(currentNow().Sub(created).Hours() / 24)
+	age := int(pc.Now().Sub(created).Hours() / 24)
 	if age < 0 {
 		age = -age
 	}

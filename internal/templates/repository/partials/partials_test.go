@@ -8,12 +8,13 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 func newPC(repo *plugins.Repo) *templates.PartialContext {
 	d := plugins.NewData()
 	d.Repo = repo
-	return &templates.PartialContext{Data: d}
+	return &templates.PartialContext{Data: d, Now: time.Now}
 }
 
 func TestBaseHeader_NilRepoSafe(t *testing.T) {
@@ -50,12 +51,8 @@ func TestBaseHeader_RepoNameAndOwner(t *testing.T) {
 // (Created / Deployed / disk usage / Environments / calendar) renders
 // from the repo payload. #464.
 func TestBaseHeader_UpstreamFields(t *testing.T) {
-	restore := SetNow(func() time.Time {
-		return time.Date(2026, 5, 31, 10, 0, 0, 0, time.UTC)
-	})
-	defer restore()
-
-	got, _, err := BaseHeader(context.Background(), newPC(&plugins.Repo{
+	t.Parallel()
+	pc := newPC(&plugins.Repo{
 		Owner: "mjun0812", Name: "flash-attention-prebuild-wheels",
 		CreatedAt:    time.Date(2025, 3, 1, 0, 0, 0, 0, time.UTC),
 		DiskUsageKB:  18739, // ~18.3 MB
@@ -64,7 +61,9 @@ func TestBaseHeader_UpstreamFields(t *testing.T) {
 		Calendar: []plugins.ContributionDay{
 			{Color: "#9be9a8"}, {Color: "#40c463"},
 		},
-	}))
+	})
+	pc.Now = mocks.FixedClock(time.Date(2026, 5, 31, 10, 0, 0, 0, time.UTC))
+	got, _, err := BaseHeader(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}

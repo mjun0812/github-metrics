@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
@@ -115,6 +116,7 @@ func TestRun_DefaultTypes(t *testing.T) {
 		Inputs:   map[string]any{"user": "octocat", "plugin_people": true},
 		GraphQL:  newGQL(t, followersBody),
 		Provider: dataprovidertest.NewCountingMock(),
+		Now:      time.Now,
 	}
 	out, _ := people.Plugin.Run(context.Background(), pc)
 	r := out.(*people.Result)
@@ -149,6 +151,7 @@ func TestRun_Shuffle(t *testing.T) {
 			Inputs:   map[string]any{"user": "octocat", "plugin_people": true, "plugin_people_shuffle": tc.shuffle},
 			GraphQL:  newGQL(t, followersBody),
 			Provider: dataprovidertest.NewCountingMock(),
+			Now:      time.Now,
 		}
 		out, err := people.NewPluginWithShuffle(reverse).Run(context.Background(), pc)
 		if err != nil {
@@ -174,6 +177,7 @@ func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
 		Inputs:   map[string]any{"user": "octocat", "plugin_people": true},
 		GraphQL:  newGQL(t, followersBody),
 		Provider: provider,
+		Now:      time.Now,
 	}
 	out, err := people.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -220,7 +224,7 @@ func TestRun_GraphQLSizeAndLimit(t *testing.T) {
 			for k, v := range tc.inputs {
 				inputs[k] = v
 			}
-			pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: inputs, GraphQL: gql, Provider: dataprovidertest.NewCountingMock()}
+			pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: inputs, GraphQL: gql, Provider: dataprovidertest.NewCountingMock(), Now: time.Now}
 			out, err := people.Plugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatal(err)
@@ -291,7 +295,7 @@ func TestRun_PagesUserPeople(t *testing.T) {
 		}
 		pc := &plugins.PluginContext{Data: plugins.NewData(), GraphQL: gql, Inputs: map[string]any{
 			"user": "octocat", "plugin_people": true, "plugin_people_limit": tc.limit,
-		}}
+		}, Now: time.Now}
 		out, err := people.Plugin.Run(context.Background(), pc)
 		if err != nil {
 			t.Fatalf("limit %d: Run: %v", tc.limit, err)
@@ -342,7 +346,7 @@ func TestRun_UserPeopleLimitAfterNullUser(t *testing.T) {
 	}
 	pc := &plugins.PluginContext{Data: plugins.NewData(), GraphQL: gql, Inputs: map[string]any{
 		"user": "octocat", "plugin_people": true, "plugin_people_limit": 2,
-	}}
+	}, Now: time.Now}
 	out, err := people.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -366,7 +370,7 @@ func TestPartial_HonorsResultSize(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(people.Name, r)
-	got, _, err := people.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := people.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -387,6 +391,7 @@ func TestRun_UnknownAndRepoOnlyTypes(t *testing.T) {
 		Inputs:   map[string]any{"user": "octocat", "plugin_people": true, "plugin_people_types": "followers,bogus,contributors"},
 		GraphQL:  newGQL(t, followersBody),
 		Provider: dataprovidertest.NewCountingMock(),
+		Now:      time.Now,
 	}
 	out, _ := people.Plugin.Run(context.Background(), pc)
 	r := out.(*people.Result)
@@ -581,7 +586,7 @@ func TestPartial_RepositoryGolden(t *testing.T) {
 	data := plugins.NewData()
 	data.SetRepo(&plugins.Repo{Owner: "octocat", Name: "hello-world"})
 	data.SetPlugin(people.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 
 	got, _, err := people.Partial(context.Background(), pc)
 	if err != nil {
@@ -610,7 +615,7 @@ func TestPartial_HeadingPrefersCountsOverFetchedLen(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(people.Name, r)
-	got, _, err := people.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := people.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -838,6 +843,7 @@ func TestRun_ZeroLimitStopsAtPageCap(t *testing.T) {
 					"plugin_people_types": strings.Join(tc.types, ","),
 					"plugin_people_limit": tc.limit,
 				},
+				Now: time.Now,
 			}
 			if slices.Contains(tc.types, "members") {
 				pc.Provider = orgProvider()
@@ -895,6 +901,7 @@ func TestRun_MembersAvatarSize(t *testing.T) {
 				GraphQL:  newPagesGQL(t, mux),
 				Provider: orgProvider(),
 				Inputs:   inputs,
+				Now:      time.Now,
 			}
 			if _, err := people.Plugin.Run(context.Background(), pc); err != nil {
 				t.Fatalf("Run: %v", err)
@@ -1013,6 +1020,7 @@ func TestRun_TypeAliases(t *testing.T) {
 		Inputs:   map[string]any{"user": "octocat", "plugin_people": true, "plugin_people_types": "followed, following, sponsored"},
 		GraphQL:  newGQL(t, followersBody),
 		Provider: dataprovidertest.NewCountingMock(),
+		Now:      time.Now,
 	}
 	out, err := people.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -1036,6 +1044,7 @@ func TestPartial_RequestedOrder(t *testing.T) {
 		Inputs:   map[string]any{"user": "octocat", "plugin_people": true, "plugin_people_types": "following, followers"},
 		GraphQL:  newGQL(t, followersBody),
 		Provider: dataprovidertest.NewCountingMock(),
+		Now:      time.Now,
 	}
 	out, err := people.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -1046,7 +1055,7 @@ func TestPartial_RequestedOrder(t *testing.T) {
 		t.Fatalf("Order = %v, want %v", result.Order, want)
 	}
 	pc.Data.SetPlugin(people.Name, result)
-	got, _, err := people.Partial(context.Background(), &templates.PartialContext{Data: pc.Data})
+	got, _, err := people.Partial(context.Background(), &templates.PartialContext{Data: pc.Data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}

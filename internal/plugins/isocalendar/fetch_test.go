@@ -127,6 +127,7 @@ func TestFetchWindowedWeeks_ChunkedFetch(t *testing.T) {
 		GraphQL:  gql,
 		Inputs:   map[string]any{"plugin_isocalendar": true},
 		Provider: dataprovidertest.FromData(data),
+		Now:      time.Now,
 	}
 
 	weeks, err := fetchWindowedWeeks(context.Background(), pc, "half-year")
@@ -176,6 +177,7 @@ func TestRun_ThreadsEmptyGraphQLResponseToDataErrors(t *testing.T) {
 		GraphQL:  gql,
 		Inputs:   map[string]any{"plugin_isocalendar": true, "user": "octocat"},
 		Provider: dataprovidertest.FromData(data),
+		Now:      time.Now,
 	}
 
 	if _, runErr := Plugin.Run(context.Background(), pc); runErr != nil {

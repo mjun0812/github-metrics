@@ -14,7 +14,6 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 
 	enry "github.com/go-enry/go-enry/v2"
 
@@ -138,7 +137,7 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		return skipped("no recent commits"), nil
 	}
 
-	cutoff := time.Now().UTC().AddDate(0, 0, -days)
+	cutoff := pc.Now().UTC().AddDate(0, 0, -days)
 	location := plugins.TimezoneOf(pc.Data)
 	var charts HabitCharts
 	commitsInWindow := 0

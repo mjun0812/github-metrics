@@ -69,6 +69,7 @@ func pcWith(t *testing.T, body string, inputs map[string]any) *plugins.PluginCon
 		Data:   plugins.NewData(),
 		Inputs: map[string]any{"user": "octocat", "plugin_habits": true},
 		REST:   newREST(t, body),
+		Now:    time.Now,
 	}
 	for k, v := range inputs {
 		pc.Inputs[k] = v
@@ -268,7 +269,7 @@ func renderPartial(t *testing.T, r *habits.Result) string {
 	t.Helper()
 	data := plugins.NewData()
 	data.SetPlugin(habits.Name, r)
-	got, _, err := habits.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := habits.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -296,6 +297,7 @@ func pcWithRoutes(t *testing.T, routes map[string]string, inputs map[string]any)
 		Data:   plugins.NewData(),
 		Inputs: map[string]any{"user": "octocat", "plugin_habits": true},
 		REST:   newRESTWithRoutes(t, routes),
+		Now:    time.Now,
 	}
 	for k, v := range inputs {
 		pc.Inputs[k] = v
@@ -686,7 +688,7 @@ func TestPartial_Habits_FactsUseConfiguredLocale(t *testing.T) {
 		data := plugins.NewData()
 		data.Config.DateTimeLocale = plugins.DateTimeLocaleConfig{Locale: dateLocale}
 		data.SetPlugin(habits.Name, r)
-		got, _, err := habits.Partial(context.Background(), &templates.PartialContext{Data: data})
+		got, _, err := habits.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 		if err != nil {
 			t.Fatalf("Partial: %v", err)
 		}

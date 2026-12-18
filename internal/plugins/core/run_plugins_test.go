@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -55,7 +56,7 @@ func TestRunPlugins_AggregatesSuccessErrorPanic(t *testing.T) {
 
 	for _, parallelism := range []int{0, 3} {
 		successCalls.Store(0)
-		pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{}}
+		pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{}, Now: time.Now}
 
 		if err := core.RunPlugins(context.Background(), pc, parallelism); err != nil {
 			t.Fatalf("RunPlugins: %v", err)

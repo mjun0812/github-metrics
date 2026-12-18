@@ -73,6 +73,7 @@ func TestClassic_Run_ConfigAnimations(t *testing.T) {
 			pc := &templates.PartialContext{
 				Inputs: map[string]any{},
 				Data:   &plugins.Data{Config: plugins.ComputedConfig{Animations: tc.animations}},
+				Now:    time.Now,
 			}
 			out, err := classic.Template.Run(context.Background(), pc)
 			if err != nil {
@@ -96,6 +97,7 @@ func TestClassic_Run_EmptyCardKeepsValidSVGSize(t *testing.T) {
 	pc := &templates.PartialContext{
 		Inputs: map[string]any{},
 		Data:   &plugins.Data{},
+		Now:    time.Now,
 	}
 	out, err := classic.Template.Run(context.Background(), pc)
 	if err != nil {
@@ -119,6 +121,7 @@ func TestClassic_Run_BaseInputEmptySuppressesBaseSections(t *testing.T) {
 	pc := &templates.PartialContext{
 		Inputs: map[string]any{"base": ""},
 		Data:   data,
+		Now:    time.Now,
 	}
 	out, err := classic.Template.Run(context.Background(), pc)
 	if err != nil {
@@ -149,6 +152,7 @@ func TestClassic_Run_BaseInputMetadataRendersFooter(t *testing.T) {
 	pc := &templates.PartialContext{
 		Inputs: map[string]any{"chrome_metadata": "yes"},
 		Data:   data,
+		Now:    time.Now,
 	}
 	before := time.Now().In(tokyo)
 	out, err := classic.Template.Run(context.Background(), pc)
@@ -211,6 +215,7 @@ func TestClassic_Run_HeaderDedupBaseAndPlugin(t *testing.T) {
 			"plugin_header": "yes",
 		},
 		Data: d,
+		Now:  time.Now,
 	}
 	out, err := classic.Template.Run(context.Background(), pc)
 	if err != nil {
@@ -295,6 +300,7 @@ func TestClassic_Run_PluginPartialWrapper(t *testing.T) {
 			pc := &templates.PartialContext{
 				Inputs: tc.inputs,
 				Data:   data,
+				Now:    time.Now,
 			}
 			out, err := classic.Template.Run(context.Background(), pc)
 			if err != nil {

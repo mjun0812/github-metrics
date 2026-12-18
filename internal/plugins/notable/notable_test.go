@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -42,7 +43,7 @@ func repoRoot(t *testing.T) string {
 func runWith(t *testing.T, inputs map[string]any) *notable.Result {
 	t.Helper()
 	data := plugins.NewData()
-	pc := &plugins.PluginContext{Data: data, Inputs: inputs}
+	pc := &plugins.PluginContext{Data: data, Inputs: inputs, Now: time.Now}
 	out, err := notable.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -482,7 +483,7 @@ func TestPartial_BasicGolden(t *testing.T) {
 			{Name: "azooKey", AvatarURL: "https://avatars.githubusercontent.com/u/4?v=4", Organization: true, Login: "azooKey", Repo: "azooKey/azooKey-Desktop", Title: "azooKey/azooKey-Desktop", Type: "owner", StargazerCount: 600},
 		},
 	})
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := notable.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -507,7 +508,7 @@ func TestPartial_BasicTruncatesLongHandle(t *testing.T) {
 			StargazerCount: 4,
 		}},
 	})
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := notable.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -542,7 +543,7 @@ func TestPartial_IndepthGolden(t *testing.T) {
 			Percentage:     1,
 		}},
 	})
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := notable.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)

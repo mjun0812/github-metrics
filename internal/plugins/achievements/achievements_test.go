@@ -26,7 +26,7 @@ func run(t *testing.T, data *plugins.Data, inputs map[string]any) *achievements.
 	for k, v := range inputs {
 		in[k] = v
 	}
-	pc := &plugins.PluginContext{Inputs: in, Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &plugins.PluginContext{Inputs: in, Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	out, err := achievements.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -250,7 +250,7 @@ func TestPartial_Achievements_Golden(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(achievements.Name, r)
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, _, err := achievements.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -272,7 +272,7 @@ func TestPartial_AchievementsCompact_Golden(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(achievements.Name, r)
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, _, err := achievements.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -298,7 +298,7 @@ func TestPartial_IconResolution(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(achievements.Name, r)
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, _, err := achievements.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -342,7 +342,7 @@ func TestPartial_RankPrefixLabels(t *testing.T) {
 		}
 		data := plugins.NewData()
 		data.SetPlugin(achievements.Name, r)
-		pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+		pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 		got, _, err := achievements.Partial(context.Background(), pc)
 		if err != nil {
 			t.Fatalf("rank %s Partial: %v", tc.rank, err)
@@ -368,7 +368,7 @@ func TestPartial_UnknownIDFallsBackToTrophy(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(achievements.Name, r)
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, _, err := achievements.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -517,6 +517,7 @@ func TestRun_Organization_FromProvider(t *testing.T) {
 		Inputs:   map[string]any{"plugin_achievements": true, "plugin_achievements_only": "organization,sponsors"},
 		Data:     plugins.NewData(),
 		Provider: orgProvider{data: orgData()},
+		Now:      time.Now,
 	}
 	out, err := achievements.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -552,7 +553,7 @@ func TestPartial_OrganizationIcons(t *testing.T) {
 		}
 		data := plugins.NewData()
 		data.SetPlugin(achievements.Name, res)
-		got, _, err := achievements.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)})
+		got, _, err := achievements.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
 		if err != nil {
 			t.Fatalf("Partial(%s): %v", id, err)
 		}

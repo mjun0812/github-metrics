@@ -15,7 +15,7 @@ import (
 func run(t *testing.T, inputs map[string]any) *sponsorships.Result {
 	t.Helper()
 	data := plugins.NewData()
-	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: inputs}
+	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: inputs, Now: time.Now}
 	out, err := sponsorships.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -41,7 +41,7 @@ func partialFor(t *testing.T, r *sponsorships.Result, login string) string {
 	data := plugins.NewData()
 	data.User = &plugins.User{Login: login}
 	data.SetPlugin(sponsorships.Name, r)
-	out, _, err := sponsorships.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)})
+	out, _, err := sponsorships.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestPartial_StartedUsesConfiguredTimezone(t *testing.T) {
 		Amount:   10,
 		Started:  &started,
 	})
-	out, _, err := sponsorships.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)})
+	out, _, err := sponsorships.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"sync"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
@@ -37,6 +38,11 @@ type PluginContext struct {
 	// implementation lives in internal/dataprovider; the engine
 	// constructs one per request after template validation.
 	Provider Provider
+	// Now is the run's clock. Plugins read the current time only from it.
+	Now func() time.Time
+	// HistoryClone clones the repositories whose history a plugin
+	// analyzes.
+	HistoryClone HistoryCloneFunc
 	// Render carries the engine's renderer. Only the SVG -> PNG/JPEG
 	// resize pipeline (engine.dispatch.go) consumes this field today;
 	// plugins themselves never type-assert it. Tests inject a
@@ -142,6 +148,12 @@ type Fixup struct {
 	Formats []string
 	Run     func(ctx context.Context)
 }
+
+// HistoryCloneFunc clones the repository at url, with its history,
+// into dst and returns the clone's directory. With refs, the
+// repository's other branches and its tags are fetched too, for a
+// :commits range to name.
+type HistoryCloneFunc func(ctx context.Context, dst, url string, refs bool) (string, error)
 
 // CloneFunc clones the repository at url into dst and returns the
 // clone's directory.

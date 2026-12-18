@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/base"
@@ -12,7 +13,7 @@ import (
 
 // newPC seeds a PartialContext with the given Data and inputs.
 func newPC(d *plugins.Data, inputs map[string]any) *templates.PartialContext {
-	return &templates.PartialContext{Data: d, Inputs: inputs}
+	return &templates.PartialContext{Data: d, Inputs: inputs, Now: time.Now}
 }
 
 func putResult(d *plugins.Data, r *base.Result) { d.SetPlugin(base.Name, r) }

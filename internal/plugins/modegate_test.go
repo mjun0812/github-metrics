@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestRequireMode(t *testing.T) {
@@ -25,7 +26,7 @@ func TestRequireMode(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			var logs strings.Builder
-			pc := &PluginContext{Logger: slog.New(slog.NewTextHandler(&logs, nil)), Data: NewData()}
+			pc := &PluginContext{Logger: slog.New(slog.NewTextHandler(&logs, nil)), Data: NewData(), Now: time.Now}
 			if tc.repoMode {
 				pc.Data.SetRepo(&Repo{Owner: "o", Name: "r"})
 			}
@@ -102,7 +103,7 @@ func TestRequireUserAccount(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			var logs strings.Builder
-			pc := &PluginContext{Logger: slog.New(slog.NewTextHandler(&logs, nil)), Data: NewData(), Provider: tc.provider}
+			pc := &PluginContext{Logger: slog.New(slog.NewTextHandler(&logs, nil)), Data: NewData(), Provider: tc.provider, Now: time.Now}
 			reason, skip := RequireUserAccount(context.Background(), pc, "x")
 			if skip != (tc.wantReason != "") || reason != tc.wantReason {
 				t.Fatalf("RequireUserAccount = %q, %v; want %q", reason, skip, tc.wantReason)

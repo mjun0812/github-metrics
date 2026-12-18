@@ -78,6 +78,7 @@ func ComputeMarkdownBundle(ctx context.Context, req Request, deps Deps, svgDir s
 		Logger:   deps.Logger,
 		Data:     run.res.Data,
 		Provider: run.res.Provider,
+		Now:      deps.Now,
 	}
 	doc, err := renderMarkdown(ctx, req, deps, run.tmpl, pcPartial, svgPath)
 	if err != nil {
@@ -174,6 +175,7 @@ func renderOnePlugin(
 		Logger:   deps.Logger,
 		Data:     res.Data,
 		Provider: res.Provider,
+		Now:      deps.Now,
 	}
 
 	rendered, rerr := tmpl.Run(ctx, pcPartial)

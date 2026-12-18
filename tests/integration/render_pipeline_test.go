@@ -8,12 +8,9 @@ import (
 	"github.com/mjun0812/github-metrics/internal/engine"
 )
 
-// TestComputeSVG_OptimizeInputHonored is the regression guard for the
-// wiring bug where the upstream `optimize` input (the only form the
-// action / CLI loader emits, metadata default "css, xml") was ignored
-// because the render dispatch only consulted the `svg.optimize.css`
-// boolean. The fix makes [buildPipelineStages] honor the `optimize`
-// list, so the css pass MUST run for every shape the input can take —
+// TestComputeSVG_OptimizeInputHonored checks that the upstream
+// `optimize` input (metadata default "css, xml") turns the css pass on
+// for every shape the input can take —
 // a normalized []string, a raw string, and the comma-separated /
 // whitespace-padded multi-pass string that arrives straight from
 // INPUT_OPTIMIZE. Each must drop the `/* SVG global context */` comment

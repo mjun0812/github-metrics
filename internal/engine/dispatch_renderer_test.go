@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -45,6 +46,7 @@ func TestDispatch_SVG_SkipsRenderer(t *testing.T) {
 	deps := Deps{
 		Logger: slog.Default(),
 		Render: &render.FakeRenderer{ErrOnConvert: map[string]error{"svg": errors.New("renderer must not be called for svg")}},
+		Now:    time.Now,
 	}
 	res := &Result{}
 	out, mime, err := dispatchOutput(
@@ -53,7 +55,7 @@ func TestDispatch_SVG_SkipsRenderer(t *testing.T) {
 		deps,
 		stubTemplate{},
 		plugins.NewData(),
-		&templates.PartialContext{Logger: deps.Logger},
+		&templates.PartialContext{Logger: deps.Logger, Now: time.Now},
 		res,
 	)
 	if err != nil {
@@ -81,6 +83,7 @@ func TestDispatch_RendererError_PNG_NilOutput(t *testing.T) {
 	deps := Deps{
 		Logger: slog.Default(),
 		Render: &render.FakeRenderer{ErrOnConvert: map[string]error{"png": sentinel}},
+		Now:    time.Now,
 	}
 
 	res := &Result{}
@@ -90,7 +93,7 @@ func TestDispatch_RendererError_PNG_NilOutput(t *testing.T) {
 		deps,
 		stubTemplate{},
 		plugins.NewData(),
-		&templates.PartialContext{Logger: deps.Logger},
+		&templates.PartialContext{Logger: deps.Logger, Now: time.Now},
 		res,
 	)
 	if err != nil {
@@ -114,14 +117,14 @@ func TestDispatch_RendererError_PNG_NilOutput(t *testing.T) {
 // surfaces as *UnsupportedFormatError.
 func TestDispatch_UnknownFormat(t *testing.T) {
 	t.Parallel()
-	deps := Deps{Logger: slog.Default()}
+	deps := Deps{Logger: slog.Default(), Now: time.Now}
 	_, _, err := dispatchOutput(
 		context.Background(),
 		Request{Format: "bogus", Template: "stub"},
 		deps,
 		stubTemplate{},
 		plugins.NewData(),
-		&templates.PartialContext{Logger: deps.Logger},
+		&templates.PartialContext{Logger: deps.Logger, Now: time.Now},
 		&Result{},
 	)
 	var ufe *xerrors.UnsupportedFormatError
@@ -166,8 +169,8 @@ func TestDispatch_ConfigPadding(t *testing.T) {
 		}
 		out, _, err := dispatchOutput(context.Background(),
 			Request{Format: "svg", Template: "stub", Inputs: inputs},
-			Deps{Logger: slog.Default()}, sizedTemplate{}, plugins.NewData(),
-			&templates.PartialContext{Logger: slog.Default()}, &Result{})
+			Deps{Logger: slog.Default(), Now: time.Now}, sizedTemplate{}, plugins.NewData(),
+			&templates.PartialContext{Logger: slog.Default(), Now: time.Now}, &Result{})
 		if err != nil {
 			t.Fatalf("padding %v: %v", tc.padding, err)
 		}
@@ -179,8 +182,8 @@ func TestDispatch_ConfigPadding(t *testing.T) {
 	rec := &paddingRecorder{}
 	out, mime, err := dispatchOutput(context.Background(),
 		Request{Format: "png", Template: "stub", Inputs: map[string]any{"config_padding": "0, 10 + 50%"}},
-		Deps{Logger: slog.Default(), Render: rec}, sizedTemplate{}, plugins.NewData(),
-		&templates.PartialContext{Logger: slog.Default()}, &Result{})
+		Deps{Logger: slog.Default(), Render: rec, Now: time.Now}, sizedTemplate{}, plugins.NewData(),
+		&templates.PartialContext{Logger: slog.Default(), Now: time.Now}, &Result{})
 	if err != nil {
 		t.Fatal(err)
 	}

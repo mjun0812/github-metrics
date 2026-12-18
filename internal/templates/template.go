@@ -13,6 +13,7 @@ import (
 	"slices"
 	"sort"
 	"sync"
+	"time"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -63,6 +64,9 @@ type PartialContext struct {
 	// organization / repository via Provider rather than the legacy
 	// pc.Data fields.
 	Provider plugins.Provider
+	// Now is the run's clock. Partials read the current time only from
+	// it.
+	Now func() time.Time
 }
 
 // AllowedFormats is the set of output formats. "markdown" is a format

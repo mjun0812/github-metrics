@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -50,7 +51,7 @@ func (f *fakeNavigator) FetchRepos(_ context.Context, listURL string) ([]starlis
 	return r, nil
 }
 
-func newPC(_ *testing.T, nav starlists.Navigator, inputs map[string]any) *plugins.PluginContext {
+func newPC(_ *testing.T, inputs map[string]any) *plugins.PluginContext {
 	data := plugins.NewData()
 	pc := &plugins.PluginContext{
 		Inputs: map[string]any{
@@ -58,9 +59,7 @@ func newPC(_ *testing.T, nav starlists.Navigator, inputs map[string]any) *plugin
 			"plugin_starlists": true,
 		},
 		Data: data,
-	}
-	if nav != nil {
-		pc.Inputs[starlists.NavigatorKey] = nav
+		Now:  time.Now,
 	}
 	for k, v := range inputs {
 		pc.Inputs[k] = v
@@ -72,10 +71,10 @@ func newPC(_ *testing.T, nav starlists.Navigator, inputs map[string]any) *plugin
 func TestRun_Skipped_PuppeteerDisabled(t *testing.T) {
 	t.Parallel()
 	nav := &fakeNavigator{lists: []starlists.Starlist{{Name: "foo"}}}
-	pc := newPC(t, nav, map[string]any{
+	pc := newPC(t, map[string]any{
 		"extras.metrics.run.puppeteer.scrapping": false,
 	})
-	out, _ := starlists.Plugin.Run(context.Background(), pc)
+	out, _ := starlists.NewPluginWithNavigator(nav).Run(context.Background(), pc)
 	r := out.(*starlists.Result)
 	if !r.Skipped {
 		t.Fatalf("Skipped = false, want true")
@@ -100,10 +99,10 @@ func TestRun_Languages(t *testing.T) {
 			},
 		},
 	}
-	pc := newPC(t, nav, map[string]any{
+	pc := newPC(t, map[string]any{
 		"plugin_starlists_languages": true,
 	})
-	out, _ := starlists.Plugin.Run(context.Background(), pc)
+	out, _ := starlists.NewPluginWithNavigator(nav).Run(context.Background(), pc)
 	r := out.(*starlists.Result)
 	if len(r.List) != 1 {
 		t.Fatalf("List len = %d, want 1", len(r.List))
@@ -143,8 +142,8 @@ func TestRun_LanguagesExcludePrivate(t *testing.T) {
 				},
 			},
 		}
-		pc := newPC(t, nav, map[string]any{"plugin_starlists_languages": true, "repositories_private": tc.mode})
-		out, _ := starlists.Plugin.Run(context.Background(), pc)
+		pc := newPC(t, map[string]any{"plugin_starlists_languages": true, "repositories_private": tc.mode})
+		out, _ := starlists.NewPluginWithNavigator(nav).Run(context.Background(), pc)
 		if got := out.(*starlists.Result).List[0].Languages; !slices.Equal(got, tc.want) {
 			t.Errorf("repositories_private %s: Languages = %+v, want %+v", tc.mode, got, tc.want)
 		}
@@ -168,11 +167,11 @@ func TestRun_LimitRepositories(t *testing.T) {
 	}}}
 
 	// Cap = 1, unshuffled: expect the first repo only.
-	pc := newPC(t, nav, map[string]any{
+	pc := newPC(t, map[string]any{
 		"plugin_starlists_limit_repositories":   "1",
 		"plugin_starlists_shuffle_repositories": false,
 	})
-	out, err := starlists.Plugin.Run(context.Background(), pc)
+	out, err := starlists.NewPluginWithNavigator(nav).Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -191,7 +190,7 @@ func TestRun_LimitRepositories(t *testing.T) {
 	}
 
 	// 0 lists none, as upstream's slice(0, 0).
-	out0, err := starlists.Plugin.Run(context.Background(), newPC(t, nav, map[string]any{
+	out0, err := starlists.NewPluginWithNavigator(nav).Run(context.Background(), newPC(t, map[string]any{
 		"plugin_starlists_limit_repositories": "0",
 	}))
 	if err != nil {
@@ -235,7 +234,7 @@ func TestRun_PrivateRepositories(t *testing.T) {
 			if tc.mode != "" {
 				inputs["repositories_private"] = tc.mode
 			}
-			out, err := starlists.Plugin.Run(context.Background(), newPC(t, nav, inputs))
+			out, err := starlists.NewPluginWithNavigator(nav).Run(context.Background(), newPC(t, inputs))
 			if err != nil {
 				t.Fatalf("Run: %v", err)
 			}
@@ -272,7 +271,7 @@ func TestFetchSizes(t *testing.T) {
 		{map[string]any{"plugin_starlists_limit_repositories": 1, "plugin_starlists_shuffle_repositories": false, "repositories_private": "exclude"}, 2, 100},
 		{map[string]any{"plugin_starlists_limit_repositories": 0, "plugin_starlists_shuffle_repositories": false, "plugin_starlists_languages": true, "repositories_private": "show"}, 2, 100},
 	} {
-		pc := newPC(t, nil, tc.inputs)
+		pc := newPC(t, tc.inputs)
 		pc.GraphQL = gql
 		lists, repositories := starlists.FetchSizes(pc)
 		if lists != tc.lists || repositories != tc.repositories {
@@ -285,8 +284,8 @@ func TestFetchSizes(t *testing.T) {
 func TestRun_TimeoutWrapped(t *testing.T) {
 	t.Parallel()
 	nav := &fakeNavigator{err: errors.New("navigator: timeout")}
-	pc := newPC(t, nav, nil)
-	_, err := starlists.Plugin.Run(context.Background(), pc)
+	pc := newPC(t, nil)
+	_, err := starlists.NewPluginWithNavigator(nav).Run(context.Background(), pc)
 	if err == nil {
 		t.Fatalf("expected error")
 	}
@@ -309,7 +308,7 @@ func TestPartial_Starlists_Golden(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(starlists.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := starlists.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -337,7 +336,7 @@ func TestPartial_Starlists_Repositories(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(starlists.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := starlists.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -384,7 +383,7 @@ func TestPartial_Starlists_NoDuplicateMaskID(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(starlists.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := starlists.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -427,7 +426,7 @@ func TestPartial_Starlists_CJKDescriptionWraps(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(starlists.Name, r)
-	got, _, err := starlists.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := starlists.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -480,7 +479,7 @@ func TestRun_ShuffleRepositories(t *testing.T) {
 		if tc.shuffle != nil {
 			inputs["plugin_starlists_shuffle_repositories"] = tc.shuffle
 		}
-		out, err := starlists.NewPluginWithShuffle(reverse).Run(context.Background(), newPC(t, nav, inputs))
+		out, err := starlists.NewPluginWithShuffle(nav, reverse).Run(context.Background(), newPC(t, inputs))
 		if err != nil {
 			t.Fatalf("%s: Run: %v", name, err)
 		}

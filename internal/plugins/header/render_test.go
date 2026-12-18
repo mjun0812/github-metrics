@@ -11,6 +11,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/header"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 // providerStub is a hand-rolled plugins.Provider double scoped to the
@@ -90,7 +91,7 @@ func (p *providerStub) RefineRepositorySummary(context.Context) {}
 
 // newPC returns a minimal PartialContext seeded with the given Data.
 func newPC(d *plugins.Data) *templates.PartialContext {
-	return &templates.PartialContext{Data: d, Provider: dataprovidertest.FromData(d)}
+	return &templates.PartialContext{Data: d, Provider: dataprovidertest.FromData(d), Now: time.Now}
 }
 
 // putResult writes a *header.Result under data.Plugins[header.Name] so
@@ -162,10 +163,8 @@ func TestPartial_UserPopulatedEscapesName(t *testing.T) {
 // TestPartial_UserCountersAndAge anchors the joined / followers /
 // following / contributed-to rows together with a 14-day calendar.
 func TestPartial_UserCountersAndAge(t *testing.T) {
-	restore := header.SetNowForTest(func() time.Time {
-		return time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC))
 
 	// Build a 14-day calendar so the mini calendar emits a non-empty row.
 	week := plugins.ContributionWeek{
@@ -198,7 +197,9 @@ func TestPartial_UserCountersAndAge(t *testing.T) {
 		CommitCalendar: cal,
 	})
 
-	got, _, err := header.Partial(context.Background(), newPC(d))
+	pc := newPC(d)
+	pc.Now = clock
+	got, _, err := header.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -243,10 +244,8 @@ func TestPartial_ContributedToSingular(t *testing.T) {
 // TestPartial_HidesZeroCounters confirms zero followers / following /
 // contributed-to do not surface rows.
 func TestPartial_HidesZeroCounters(t *testing.T) {
-	restore := header.SetNowForTest(func() time.Time {
-		return time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC))
 
 	d := plugins.NewData()
 	putResult(d, &header.Result{
@@ -258,7 +257,9 @@ func TestPartial_HidesZeroCounters(t *testing.T) {
 			},
 		},
 	})
-	got, _, err := header.Partial(context.Background(), newPC(d))
+	pc := newPC(d)
+	pc.Now = clock
+	got, _, err := header.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -323,6 +324,7 @@ func TestBasePartial_ChromeHeaderGate(t *testing.T) {
 		Data:     d,
 		Provider: dataprovidertest.FromData(d),
 		Inputs:   map[string]any{"chrome_metadata": "yes"},
+		Now:      time.Now,
 	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil || got != "" {
@@ -346,6 +348,7 @@ func TestBasePartial_LegacyPluginBaseEnables(t *testing.T) {
 		Data:     d,
 		Provider: dataprovidertest.FromData(d),
 		Inputs:   map[string]any{"plugin_base": "yes"},
+		Now:      time.Now,
 	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil {
@@ -379,6 +382,7 @@ func TestBasePartial_UsesPluginResult(t *testing.T) {
 		Data:     d,
 		Provider: prov,
 		Inputs:   map[string]any{"chrome_header": "yes"},
+		Now:      time.Now,
 	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil {
@@ -399,10 +403,8 @@ func TestBasePartial_UsesPluginResult(t *testing.T) {
 // plugin Result published, so BasePartial calls Profile and
 // CommitCalendar via the Provider.
 func TestBasePartial_LazyFetchSuccess(t *testing.T) {
-	restore := header.SetNowForTest(func() time.Time {
-		return time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC))
 
 	week := plugins.ContributionWeek{
 		Days: []plugins.ContributionDay{
@@ -425,6 +427,7 @@ func TestBasePartial_LazyFetchSuccess(t *testing.T) {
 		Data:     plugins.NewData(),
 		Provider: prov,
 		Inputs:   map[string]any{"chrome_header": "yes"},
+		Now:      clock,
 	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil {
@@ -451,6 +454,7 @@ func TestBasePartial_ProfileErrorSkips(t *testing.T) {
 		Data:     plugins.NewData(),
 		Provider: prov,
 		Inputs:   map[string]any{"chrome_header": "yes"},
+		Now:      time.Now,
 	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil || got != "" {
@@ -461,10 +465,8 @@ func TestBasePartial_ProfileErrorSkips(t *testing.T) {
 // TestBasePartial_CalendarErrorDegrades renders the header chrome
 // without the contribution row when the calendar fetch fails.
 func TestBasePartial_CalendarErrorDegrades(t *testing.T) {
-	restore := header.SetNowForTest(func() time.Time {
-		return time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC))
 
 	prov := &providerStub{
 		profile: &plugins.Profile{
@@ -481,6 +483,7 @@ func TestBasePartial_CalendarErrorDegrades(t *testing.T) {
 		Data:     plugins.NewData(),
 		Provider: prov,
 		Inputs:   map[string]any{"chrome_header": "yes"},
+		Now:      clock,
 	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil {

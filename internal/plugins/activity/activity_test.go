@@ -46,6 +46,7 @@ func newPC(t *testing.T, mux http.RoundTripper, inputs map[string]any) *plugins.
 		Data:    data,
 		REST:    newREST(t, mux),
 		GraphQL: mocks.NewGraphQL(t, gql),
+		Now:     time.Now,
 	}
 	for k, v := range inputs {
 		pc.Inputs[k] = v

@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
@@ -51,6 +52,7 @@ func run(t *testing.T, scopes string) *sponsors.Result {
 		Inputs:   map[string]any{"plugin_sponsors": true},
 		REST:     newREST(t, scopes),
 		GraphQL:  noSponsorsGraphQL(t),
+		Now:      time.Now,
 	}
 	out, err := sponsors.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -85,6 +87,7 @@ func TestRun_SizeReadsStringInput(t *testing.T) {
 		Inputs:   map[string]any{"plugin_sponsors": true, "plugin_sponsors_size": "48"},
 		REST:     newREST(t, "read:user, read:org"),
 		GraphQL:  noSponsorsGraphQL(t),
+		Now:      time.Now,
 	}
 	out, err := sponsors.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -103,7 +106,7 @@ func TestRun_RepoMode_Skipped(t *testing.T) {
 	t.Parallel()
 	data := plugins.NewData()
 	data.SetRepo(&plugins.Repo{Owner: "mjun0812", Name: "github-metrics"})
-	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: map[string]any{"plugin_sponsors": true}}
+	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: map[string]any{"plugin_sponsors": true}, Now: time.Now}
 	out, _ := sponsors.Plugin.Run(context.Background(), pc)
 	r := out.(*sponsors.Result)
 	if !r.Skipped {

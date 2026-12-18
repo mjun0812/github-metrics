@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -50,6 +51,7 @@ func runWith(t *testing.T, repos []plugins.Repository, inputs map[string]any) *l
 		Inputs:   inputs,
 		Data:     data,
 		Provider: dataprovidertest.FromData(data),
+		Now:      time.Now,
 	}
 	out, err := languages.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -78,6 +80,7 @@ func TestRun_RepositoriesErrorRecorded(t *testing.T) {
 		Inputs:   map[string]any{"plugin_languages": true, "user": "octocat"},
 		Data:     data,
 		Provider: mock,
+		Now:      time.Now,
 	}
 	if _, err := languages.Plugin.Run(context.Background(), pc); err != nil {
 		t.Fatalf("Run: %v", err)
