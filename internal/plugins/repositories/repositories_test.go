@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -40,7 +41,7 @@ func run(t *testing.T, repos []plugins.Repository, in map[string]any) *repositor
 	for k, v := range in {
 		inputs[k] = v
 	}
-	pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	out, err := repositories.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -98,7 +99,7 @@ func TestRun_Random(t *testing.T) {
 		data.Computed.RepositoryList = octocatRepos()
 		inputs := map[string]any{"plugin_repositories": true}
 		maps.Copy(inputs, tc.in)
-		pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data)}
+		pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 		out, err := repositories.NewPluginWithShuffle(reverseShuffle).Run(context.Background(), pc)
 		if err != nil {
 			t.Fatalf("%s: Run: %v", tc.name, err)
@@ -133,6 +134,7 @@ func TestRun_FeaturedExplicitList(t *testing.T) {
 			},
 			Data:     data,
 			Provider: dataprovidertest.FromData(data),
+			Now:      time.Now,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -198,7 +200,7 @@ func TestPartial_Repositories_Golden(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(repositories.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := repositories.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -292,6 +294,7 @@ func TestRun_ForksFromAllRepositories(t *testing.T) {
 			Inputs:   map[string]any{"plugin_repositories": true, "plugin_repositories_forks": forks},
 			Data:     plugins.NewData(),
 			Provider: mock,
+			Now:      time.Now,
 		}
 		out, err := repositories.Plugin.Run(context.Background(), pc)
 		if err != nil {

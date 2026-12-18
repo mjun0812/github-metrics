@@ -2,36 +2,10 @@ package calendar
 
 import (
 	"context"
-	"sync"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
-
-var (
-	nowMu   sync.RWMutex
-	nowFunc = func() time.Time { return time.Now().UTC() }
-)
-
-// SetNowForTest overrides the calendar clock and returns a restore function.
-func SetNowForTest(fn func() time.Time) func() {
-	nowMu.Lock()
-	old := nowFunc
-	nowFunc = fn
-	nowMu.Unlock()
-	return func() {
-		nowMu.Lock()
-		nowFunc = old
-		nowMu.Unlock()
-	}
-}
-
-func currentNow() time.Time {
-	nowMu.RLock()
-	fn := nowFunc
-	nowMu.RUnlock()
-	return fn()
-}
 
 func fetchYearlyWeeks(ctx context.Context, pc *plugins.PluginContext, limit int) ([]plugins.ContributionWeek, error) {
 	user, ok := resolveUser(ctx, pc)
@@ -42,7 +16,7 @@ func fetchYearlyWeeks(ctx context.Context, pc *plugins.PluginContext, limit int)
 	if login == "" {
 		return nil, nil
 	}
-	now := currentNow().UTC()
+	now := pc.Now().UTC()
 	createdYear := user.CreatedAt.UTC().Year()
 	startYear := createdYear
 	if limit > 0 {

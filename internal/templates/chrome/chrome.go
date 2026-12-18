@@ -12,7 +12,6 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -190,7 +189,7 @@ func MetadataFooter(pc *templates.PartialContext, sections map[string]struct{}, 
 	if opts.IncludePrivateNotice && pc.Data.Account == plugins.AccountUser {
 		rows = append(rows, "These metrics include private contributions")
 	}
-	stamp := dateLocale.DateTime(time.Now().In(location))
+	stamp := dateLocale.DateTime(pc.Now().In(location))
 	if tz != "" && tz != "UTC" {
 		rows = append(rows, fmt.Sprintf("Last updated %s (timezone %s) with mjun0812/github-metrics@%s",
 			stamp, tz, engine.Version()))

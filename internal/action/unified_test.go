@@ -7,6 +7,7 @@ import (
 	"io"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
 )
@@ -23,7 +24,7 @@ var errCaptured = errors.New("test: invocation captured")
 func captureInvocation(out **Invocation) func(context.Context, *Invocation) (engine.Deps, error) {
 	return func(_ context.Context, inv *Invocation) (engine.Deps, error) {
 		*out = inv
-		return engine.Deps{}, errCaptured
+		return engine.Deps{Now: time.Now}, errCaptured
 	}
 }
 

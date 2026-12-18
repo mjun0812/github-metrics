@@ -33,7 +33,7 @@ func TestPartial_ClassicBarSpacing(t *testing.T) {
 			data.SetPlugin(stargazers.Name, &stargazers.Result{
 				Charts: stargazers.StargazersCharts{Type: "classic", Series: series},
 			})
-			markup, height, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data})
+			markup, height, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -185,7 +185,7 @@ func TestPartial_ClassicDropsCrowdedFirstCaption(t *testing.T) {
 		data.SetPlugin(stargazers.Name, &stargazers.Result{
 			Charts: stargazers.StargazersCharts{Type: "classic", Series: series},
 		})
-		markup, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data})
+		markup, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 		if err != nil {
 			t.Fatal(err)
 		}

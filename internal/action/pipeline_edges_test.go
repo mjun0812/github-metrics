@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
 )
@@ -144,7 +145,7 @@ func TestRunWith_BuildDepsError(t *testing.T) {
 		Stdout:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: func(context.Context, *Invocation) (engine.Deps, error) {
-			return engine.Deps{}, errBoom
+			return engine.Deps{Now: time.Now}, errBoom
 		},
 	})
 	if !errors.Is(err, errBoom) {

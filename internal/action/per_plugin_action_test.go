@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
@@ -159,14 +160,14 @@ func buildDepsWithGraphQL(gql http.RoundTripper) func(context.Context, *Invocati
 		restClient, rerr := githubapi.NewREST(inv.Token, "http://mock.localhost",
 			httpx.Options{Transport: newFakeREST(), DisableRetries: true})
 		if rerr != nil {
-			return engine.Deps{}, rerr
+			return engine.Deps{Now: time.Now}, rerr
 		}
 		gqlClient, gerr := githubapi.NewGraphQL(inv.Token, "http://mock.localhost/graphql",
 			httpx.Options{Transport: gql, DisableRetries: true})
 		if gerr != nil {
-			return engine.Deps{}, gerr
+			return engine.Deps{Now: time.Now}, gerr
 		}
-		return engine.Deps{REST: restClient, GraphQL: gqlClient, HTTPClient: httpx.NewOffline(), Render: render.NewFakeRenderer()}, nil
+		return engine.Deps{REST: restClient, GraphQL: gqlClient, HTTPClient: httpx.NewOffline(), Render: render.NewFakeRenderer(), Now: time.Now}, nil
 	}
 }
 

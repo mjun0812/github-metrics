@@ -19,7 +19,7 @@ func run(t *testing.T, account plugins.AccountKind) *contributors.Result {
 	t.Helper()
 	data := plugins.NewData()
 	data.Account = account
-	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{"plugin_contributors": true}}
+	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{"plugin_contributors": true}, Now: time.Now}
 	out, err := contributors.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -104,11 +104,8 @@ func TestRun_RepositoryContributionsStats(t *testing.T) {
 }
 
 func TestRun_RepositoryStatsFailureKeepsMinimalStub(t *testing.T) {
-	// Override the 202 retry backoff so the bounded poll loop runs
-	// instantly. Cannot run in parallel because SetSleepFn mutates a
-	// package-level hook.
-	restore := contributors.SetSleepFn(func(_ context.Context, _ time.Duration) {})
-	defer restore()
+	t.Parallel()
+	// The plugin retries the 202 answers without waiting.
 
 	rest := mocks.NewRESTMux(t)
 	rest.OnBody("/repos/octocat/hello-world/stats/contributors", http.StatusAccepted, `{"message":"Accepted"}`)
@@ -129,7 +126,7 @@ func TestRun_RepositoryStatsFailureKeepsMinimalStub(t *testing.T) {
 		mocks.WithInputs(map[string]any{"plugin_contributors": true, "plugin_contributors_contributions": true}),
 	)
 
-	out, err := contributors.Plugin.Run(context.Background(), pc)
+	out, err := contributors.NewPluginWithoutSleep().Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -149,8 +146,7 @@ func TestRun_RepositoryStatsFailureKeepsMinimalStub(t *testing.T) {
 }
 
 func TestRun_RepositoryStatsPendingFallsBackToContributorList(t *testing.T) {
-	restore := contributors.SetSleepFn(func(_ context.Context, _ time.Duration) {})
-	defer restore()
+	t.Parallel()
 
 	rest := mocks.NewRESTMux(t)
 	rest.OnBody("/repos/octocat/hello-world/stats/contributors", http.StatusAccepted, `{"message":"Accepted"}`)
@@ -175,7 +171,7 @@ func TestRun_RepositoryStatsPendingFallsBackToContributorList(t *testing.T) {
 		mocks.WithInputs(map[string]any{"plugin_contributors": true, "plugin_contributors_contributions": true}),
 	)
 
-	out, err := contributors.Plugin.Run(context.Background(), pc)
+	out, err := contributors.NewPluginWithoutSleep().Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -197,8 +193,7 @@ func TestRun_RepositoryStatsPendingFallsBackToContributorList(t *testing.T) {
 // cold cache still yields the real per-contributor commits/additions/
 // deletions instead of the "stats pending" placeholder.
 func TestRun_RepositoryStatsRetriesPendingThenSucceeds(t *testing.T) {
-	restore := contributors.SetSleepFn(func(_ context.Context, _ time.Duration) {})
-	defer restore()
+	t.Parallel()
 
 	rest := mocks.NewRESTMux(t)
 	path := "/repos/octocat/hello-world/stats/contributors"
@@ -233,7 +228,7 @@ func TestRun_RepositoryStatsRetriesPendingThenSucceeds(t *testing.T) {
 		mocks.WithInputs(map[string]any{"plugin_contributors": true, "plugin_contributors_contributions": true}),
 	)
 
-	out, err := contributors.Plugin.Run(context.Background(), pc)
+	out, err := contributors.NewPluginWithoutSleep().Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -408,7 +403,7 @@ func TestPartial_ContributionsDisplayMode(t *testing.T) {
 		}},
 		Sections: []string{"contributors"},
 	})
-	got, _, err := contributors.Partial(context.Background(), &templates.PartialContext{Data: d})
+	got, _, err := contributors.Partial(context.Background(), &templates.PartialContext{Data: d, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -444,7 +439,7 @@ func TestPartial_StatsPendingOmitsDiffSpan(t *testing.T) {
 		}},
 		Sections: []string{"contributors"},
 	})
-	got, _, err := contributors.Partial(context.Background(), &templates.PartialContext{Data: d})
+	got, _, err := contributors.Partial(context.Background(), &templates.PartialContext{Data: d, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -478,7 +473,7 @@ func TestPartial_DefaultDisplayHidesContributionNumbers(t *testing.T) {
 		}},
 		Sections: []string{"contributors"},
 	})
-	got, _, err := contributors.Partial(context.Background(), &templates.PartialContext{Data: d})
+	got, _, err := contributors.Partial(context.Background(), &templates.PartialContext{Data: d, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -529,6 +524,7 @@ func TestRun_PluginDisabled_Skipped(t *testing.T) {
 			Data:   data,
 			Inputs: map[string]any{},
 			Logger: slog.New(slog.NewTextHandler(&logs, nil)),
+			Now:    time.Now,
 		}
 
 		out, err := contributors.Plugin.Run(context.Background(), pc)

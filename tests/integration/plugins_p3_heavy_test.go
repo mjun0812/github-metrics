@@ -21,7 +21,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/render"
 
-	"github.com/mjun0812/github-metrics/internal/plugins/languages"
+	_ "github.com/mjun0812/github-metrics/internal/plugins/languages"
 )
 
 // makeHeavyRepo prepares a minimal git repo with the supplied
@@ -175,17 +175,18 @@ func TestComputeSVG_P3HeavyAllPlugins(t *testing.T) {
 	}
 
 	deps := engine.Deps{
-		GraphQL:    gql,
-		REST:       rest,
-		HTTPClient: newPixelHTTPClient(),
-		Render:     &render.FakeRenderer{},
+		GraphQL:      gql,
+		REST:         rest,
+		HTTPClient:   newPixelHTTPClient(),
+		Now:          time.Now,
+		HistoryClone: cln.Clone,
+		Render:       &render.FakeRenderer{},
 	}
 
 	inputs := map[string]any{
 		"plugin_languages":          true,
 		"plugin_languages_sections": "most-used,recently-used",
 		"plugin_languages_indepth":  true,
-		languages.IndepthClonerKey:  languages.IndepthCloner(cln),
 	}
 
 	res, err := engine.Compute(context.Background(), engine.Request{

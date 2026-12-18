@@ -3,6 +3,7 @@ package chrome_test
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -109,7 +110,7 @@ func TestAnyChromeInputPresent(t *testing.T) {
 
 func TestMetadataFooter(t *testing.T) {
 	t.Run("not enabled", func(t *testing.T) {
-		got, h := chrome.MetadataFooter(&templates.PartialContext{Inputs: map[string]any{}}, nil, chrome.FooterOpts{})
+		got, h := chrome.MetadataFooter(&templates.PartialContext{Inputs: map[string]any{}, Now: time.Now}, nil, chrome.FooterOpts{})
 		if got != "" || h != 0 {
 			t.Errorf("expected empty/0, got %q, %d", got, h)
 		}
@@ -119,6 +120,7 @@ func TestMetadataFooter(t *testing.T) {
 		pc := &templates.PartialContext{
 			Inputs: map[string]any{},
 			Data:   plugins.NewData(),
+			Now:    time.Now,
 		}
 		got, h := chrome.MetadataFooter(pc, map[string]struct{}{"metadata": {}}, chrome.FooterOpts{})
 		if !strings.Contains(got, `data-section="metadata"`) {
@@ -143,7 +145,7 @@ func TestMetadataFooter(t *testing.T) {
 	t.Run("private notice (classic)", func(t *testing.T) {
 		data := plugins.NewData()
 		data.Account = plugins.AccountUser
-		pc := &templates.PartialContext{Inputs: map[string]any{}, Data: data}
+		pc := &templates.PartialContext{Inputs: map[string]any{}, Data: data, Now: time.Now}
 		got, _ := chrome.MetadataFooter(pc, map[string]struct{}{"metadata": {}}, chrome.FooterOpts{IncludePrivateNotice: true})
 		if !strings.Contains(got, "include private contributions") {
 			t.Errorf("missing private notice: %q", got)
@@ -153,7 +155,7 @@ func TestMetadataFooter(t *testing.T) {
 	t.Run("no private notice (repository)", func(t *testing.T) {
 		data := plugins.NewData()
 		data.Account = plugins.AccountUser
-		pc := &templates.PartialContext{Inputs: map[string]any{}, Data: data}
+		pc := &templates.PartialContext{Inputs: map[string]any{}, Data: data, Now: time.Now}
 		got, _ := chrome.MetadataFooter(pc, map[string]struct{}{"metadata": {}}, chrome.FooterOpts{})
 		if strings.Contains(got, "include private contributions") {
 			t.Errorf("unexpected private notice: %q", got)
@@ -164,6 +166,7 @@ func TestMetadataFooter(t *testing.T) {
 		pc := &templates.PartialContext{
 			Inputs: map[string]any{"base.metadata": "yes"},
 			Data:   plugins.NewData(),
+			Now:    time.Now,
 		}
 		got, _ := chrome.MetadataFooter(pc, nil, chrome.FooterOpts{})
 		if !strings.Contains(got, `data-section="metadata"`) {

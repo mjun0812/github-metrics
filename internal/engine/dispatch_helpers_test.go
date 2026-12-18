@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -39,31 +40,6 @@ func TestStringSliceInput(t *testing.T) {
 	}
 }
 
-func TestAsBool(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name  string
-		value any
-		want  bool
-	}{
-		{"true bool", true, true},
-		{"false bool", false, false},
-		{"string true", "true", true},
-		{"string 1", "1", true},
-		{"string yes", "yes", false},
-		{"int", 42, false},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			t.Parallel()
-			if got := asBool(map[string]any{"k": tc.value}, "k"); got != tc.want {
-				t.Errorf("asBool(%v) = %v, want %v", tc.value, got, tc.want)
-			}
-		})
-	}
-}
-
 func TestOptimizeEnabled(t *testing.T) {
 	t.Parallel()
 
@@ -73,8 +49,6 @@ func TestOptimizeEnabled(t *testing.T) {
 		pass   string
 		want   bool
 	}{
-		{"bool form", map[string]any{"svg.optimize.css": true}, "css", true},
-		{"bool form false", map[string]any{"svg.optimize.css": false}, "css", false},
 		{"slice form", map[string]any{"optimize": []string{"css", "xml"}}, "xml", true},
 		{"slice form other pass", map[string]any{"optimize": []string{"css", "xml"}}, "svg", false},
 		{"comma-separated string", map[string]any{"optimize": "css, xml"}, "xml", true},
@@ -207,7 +181,7 @@ func TestCollectPluginErrors(t *testing.T) {
 func TestDispatch_EmptyFormat_WithTemplate(t *testing.T) {
 	t.Parallel()
 
-	deps := Deps{Logger: slog.Default(), Render: &render.FakeRenderer{}}
+	deps := Deps{Logger: slog.Default(), Render: &render.FakeRenderer{}, Now: time.Now}
 	data := plugins.NewData()
 
 	out, mime, err := dispatchOutput(
@@ -233,7 +207,7 @@ func TestDispatch_EmptyFormat_WithTemplate(t *testing.T) {
 func TestDispatch_SVG_NoTemplate(t *testing.T) {
 	t.Parallel()
 
-	deps := Deps{Logger: slog.Default()}
+	deps := Deps{Logger: slog.Default(), Now: time.Now}
 
 	_, _, err := dispatchOutput(
 		context.Background(),

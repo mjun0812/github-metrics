@@ -79,7 +79,13 @@ func makeRepo(t *testing.T, dir string, files map[string]string) string {
 	return dir
 }
 
-// fakeCloner implements the cloner interface by copying a prepared
+// historyCloner is a test double whose Clone is a
+// plugins.HistoryCloneFunc.
+type historyCloner interface {
+	Clone(ctx context.Context, dst, url string, refs bool) (string, error)
+}
+
+// fakeCloner is a historyCloner that copies a prepared
 // source directory into the destination. Tests use this to avoid
 // hitting a real git server.
 type fakeCloner struct {
@@ -143,8 +149,8 @@ func (f *fakeCloner) Clone(ctx context.Context, dst, url string, refs bool) (str
 }
 
 // newIndepthPC builds a minimal PluginContext with the indepth plugin
-// enabled and a fakeCloner injected via the cloner-key input.
-func newIndepthPC(t *testing.T, cln languages.IndepthCloner, repos []plugins.Repository, inputs map[string]any) *plugins.PluginContext {
+// enabled, cloning with cln and reading the real clock.
+func newIndepthPC(t *testing.T, cln historyCloner, repos []plugins.Repository, inputs map[string]any) *plugins.PluginContext {
 	t.Helper()
 	data := plugins.NewData()
 	data.Computed.RepositoryList = repos
@@ -153,10 +159,11 @@ func newIndepthPC(t *testing.T, cln languages.IndepthCloner, repos []plugins.Rep
 			"user":                     "octocat",
 			"plugin_languages":         true,
 			"plugin_languages_indepth": true,
-			languages.IndepthClonerKey: cln,
 		},
-		Data:     data,
-		Provider: dataprovidertest.FromData(data),
+		Data:         data,
+		Provider:     dataprovidertest.FromData(data),
+		Now:          time.Now,
+		HistoryClone: cln.Clone,
 	}
 	for k, v := range inputs {
 		pc.Inputs[k] = v
@@ -345,10 +352,14 @@ func TestIndepth_CommitsRangeAndPartial(t *testing.T) {
 		"https://github.com/octocat/ranged.git": src,
 	}}
 	// Each run analyzes one repository, so its clock is read by one
-	// analysis only.
-	run := func(t *testing.T, repos []plugins.Repository, inputs map[string]any) *languages.IndepthResult {
+	// analysis only. A nil clock is the real one.
+	run := func(t *testing.T, repos []plugins.Repository, clock func() time.Time, inputs map[string]any) *languages.IndepthResult {
 		t.Helper()
-		out, err := languages.IndepthPlugin.Run(context.Background(), newIndepthPC(t, cln, repos, inputs))
+		pc := newIndepthPC(t, cln, repos, inputs)
+		if clock != nil {
+			pc.Now = clock
+		}
+		out, err := languages.IndepthPlugin.Run(context.Background(), pc)
 		if err != nil {
 			t.Fatalf("Run: %v", err)
 		}
@@ -356,7 +367,7 @@ func TestIndepth_CommitsRangeAndPartial(t *testing.T) {
 	}
 
 	// v1..HEAD~1 lists b.go's commit and, as its boundary, v1's.
-	ranged := run(t, nil, map[string]any{"plugin_languages_indepth_custom": "octocat/ranged@master:v1..HEAD~1"})
+	ranged := run(t, nil, nil, map[string]any{"plugin_languages_indepth_custom": "octocat/ranged@master:v1..HEAD~1"})
 	if got := ranged.Repositories["octocat/ranged"].Bytes["Go"]; got != 19 {
 		t.Errorf("ranged Go bytes = %d, want 19 (errors %v)", got, ranged.Errors)
 	}
@@ -365,14 +376,14 @@ func TestIndepth_CommitsRangeAndPartial(t *testing.T) {
 	}
 
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
-	timed := run(t, []plugins.Repository{{NameWithOwner: "octocat/alpha"}}, map[string]any{
+	// Each reading moves the clock a minute, so the timeout is reached
+	// before the second commit.
+	clock := func() time.Time {
+		now = now.Add(time.Minute)
+		return now
+	}
+	timed := run(t, []plugins.Repository{{NameWithOwner: "octocat/alpha"}}, clock, map[string]any{
 		"plugin_languages_analysis_timeout_repositories": "90s",
-		// Each reading moves the clock a minute, so the timeout is
-		// reached before the second commit.
-		languages.IndepthClockKey: func() time.Time {
-			now = now.Add(time.Minute)
-			return now
-		},
 	})
 	// Only the newest commit, "package ccc".
 	if got := timed.Repositories["octocat/alpha"].Bytes["Go"]; got != 11 {
@@ -759,7 +770,7 @@ func TestIndepth_PartialSizeAndPercentageShareAggregation(t *testing.T) {
 	pc.Data.SetPlugin(languages.Name, std)
 	pc.Data.SetPlugin(languages.IndepthName, ind)
 
-	got, _, err := languages.Partial(ctx, &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs, Provider: pc.Provider})
+	got, _, err := languages.Partial(ctx, &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs, Provider: pc.Provider, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -951,20 +962,20 @@ func TestIndepth_PrivatePartialHidden(t *testing.T) {
 			now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 			inputs := map[string]any{
 				"plugin_languages_analysis_timeout_repositories": "30s",
-				// Each reading moves the clock a minute, so every
-				// repository reaches its timeout before its first commit.
-				languages.IndepthClockKey: func() time.Time {
-					clockMu.Lock()
-					defer clockMu.Unlock()
-					now = now.Add(time.Minute)
-					return now
-				},
 			}
 			if tc.mode != "" {
 				inputs["repositories_private"] = tc.mode
 			}
 			pc := newIndepthPC(t, cln, nil, inputs)
 			pc.Provider = providerFor(t, pc.Inputs)
+			// Each reading moves the clock a minute, so every
+			// repository reaches its timeout before its first commit.
+			pc.Now = func() time.Time {
+				clockMu.Lock()
+				defer clockMu.Unlock()
+				now = now.Add(time.Minute)
+				return now
+			}
 			out, err := languages.IndepthPlugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatalf("Run: %v", err)
@@ -1045,7 +1056,7 @@ func TestIndepth_PrivateRepositoryNames(t *testing.T) {
 
 			pc.Data.SetPlugin(languages.Name, std)
 			pc.Data.SetPlugin(languages.IndepthName, r)
-			card, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs, Provider: pc.Provider})
+			card, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs, Provider: pc.Provider, Now: time.Now})
 			if err != nil {
 				t.Fatalf("Partial: %v", err)
 			}
@@ -1108,12 +1119,10 @@ func TestIndepth_RepositoryTimeoutFromClone(t *testing.T) {
 		// The clone takes two minutes, past the 90s timeout.
 		cloneCallback: func(context.Context, string) { clock(); clock() },
 	}
-	out, err := languages.IndepthPlugin.Run(context.Background(), newIndepthPC(t, cln,
-		[]plugins.Repository{{NameWithOwner: "octocat/alpha"}},
-		map[string]any{
-			"plugin_languages_analysis_timeout_repositories": "90s",
-			languages.IndepthClockKey:                        clock,
-		}))
+	pc := newIndepthPC(t, cln, []plugins.Repository{{NameWithOwner: "octocat/alpha"}},
+		map[string]any{"plugin_languages_analysis_timeout_repositories": "90s"})
+	pc.Now = clock
+	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}

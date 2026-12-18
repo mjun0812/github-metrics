@@ -24,13 +24,17 @@ import (
 const Name = "topics"
 
 // Plugin is the singleton registered with the global plugin registry.
-var Plugin plugins.Plugin = &topicsPlugin{}
+var Plugin plugins.Plugin = &topicsPlugin{navigator: httpNavigatorFor}
 
 func init() {
 	plugins.Register(Plugin)
 }
 
-type topicsPlugin struct{}
+type topicsPlugin struct {
+	// navigator builds the Navigator a run reads the topics page with;
+	// tests replace it with a fake.
+	navigator func(pc *plugins.PluginContext) Navigator
+}
 
 func (p *topicsPlugin) Name() string { return Name }
 
@@ -67,11 +71,6 @@ type Topic struct {
 type Navigator interface {
 	Fetch(ctx context.Context, url string) ([]Topic, error)
 }
-
-// NavigatorKey is the inputs map slot tests use to inject a fake
-// Navigator. Production code never sets this — the plugin falls back to
-// pc.Render.
-const NavigatorKey = "_test_topics_navigator"
 
 type topicsInputs struct {
 	mode  string
@@ -131,7 +130,7 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		}, nil
 	}
 
-	nav := pickNavigator(pc)
+	nav := p.navigator(pc)
 
 	login := pluginutil.LoginFromInputs(pc.Inputs)
 	if login == "" {
@@ -179,15 +178,10 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}, nil
 }
 
-// pickNavigator returns the test-injected Navigator if present.
-// Otherwise it returns an httpNavigator on pc.HTTPClient, which threads
-// the project's retryable transport and standard UA. Result is never
-// nil — the topics page does not depend on chromium / a logged-in
-// session.
-func pickNavigator(pc *plugins.PluginContext) Navigator {
-	if n, ok := pc.Inputs[NavigatorKey].(Navigator); ok {
-		return n
-	}
+// httpNavigatorFor returns an httpNavigator on pc.HTTPClient, which
+// threads the project's retryable transport and standard UA. The topics
+// page does not depend on chromium / a logged-in session.
+func httpNavigatorFor(pc *plugins.PluginContext) Navigator {
 	return NewHTTPNavigator(pc.HTTPClient.HTTPClient(), "")
 }
 

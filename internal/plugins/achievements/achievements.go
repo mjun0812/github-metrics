@@ -12,7 +12,7 @@
 // mirrors upstream `list/organizations.mjs`. Its tenth upstream entry,
 // Managers, is not adopted for the same Projects classic reason.
 //
-// Each entry's value source is a `func(*plugins.Data) int` so the
+// Each entry's value source is a `func(subject) int` so the
 // table stays parseable and the lookup happens at run time against
 // whichever Data fields the base plugin has already populated.
 package achievements
@@ -23,7 +23,6 @@ import (
 	"math"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -32,36 +31,6 @@ import (
 
 // Name is the canonical plugin slug.
 const Name = "achievements"
-
-// nowFunc is the time source consulted by the "member" achievement's
-// year-since-registration calculation. It defaults to time.Now; tests
-// overwrite it via SetNowForTest to anchor the rendered value so the
-// per-plugin golden does not drift across calendar years.
-var (
-	nowMu   sync.RWMutex
-	nowFunc = time.Now
-)
-
-// SetNowForTest overrides the time source used by the "member"
-// achievement. The returned function restores the previous value.
-func SetNowForTest(fn func() time.Time) func() {
-	nowMu.Lock()
-	prev := nowFunc
-	nowFunc = fn
-	nowMu.Unlock()
-	return func() {
-		nowMu.Lock()
-		nowFunc = prev
-		nowMu.Unlock()
-	}
-}
-
-func currentNow() time.Time {
-	nowMu.RLock()
-	fn := nowFunc
-	nowMu.RUnlock()
-	return fn()
-}
 
 const (
 	displayDetailed = "detailed"
@@ -102,6 +71,13 @@ type Achievement struct {
 	Value       int    `json:"value"`
 }
 
+// subject is what a rank-table value function reads: the account's
+// data and the run's current time.
+type subject struct {
+	*plugins.Data
+	now time.Time
+}
+
 // rankSpec lists the per-achievement thresholds. The thresholds vector
 // is `[C, B, A, S, X-max]` taken verbatim from upstream `users.mjs` /
 // `organizations.mjs` `rank(value, [...])` invocations: a value at or
@@ -118,7 +94,7 @@ type rankSpec struct {
 	title       string
 	icon        string
 	thresholds  [4]int // C, B, A, S minimums
-	value       func(*plugins.Data) int
+	value       func(subject) int
 	description func(value int) string
 }
 
@@ -146,7 +122,7 @@ var userRankTable = []rankSpec{
 		title:      "Contributor",
 		icon:       "git-pull-request",
 		thresholds: [4]int{1, 200, 500, 1000},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -161,7 +137,7 @@ var userRankTable = []rankSpec{
 		title:      "Reviewer",
 		icon:       "eye",
 		thresholds: [4]int{1, 200, 500, 1000},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -176,7 +152,7 @@ var userRankTable = []rankSpec{
 		title:      "Packager",
 		icon:       "package",
 		thresholds: [4]int{1, 5, 10, 20},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			return d.Computed.Repositories.Packages
 		},
 		description: describePackages,
@@ -186,7 +162,7 @@ var userRankTable = []rankSpec{
 		title:      "Gister",
 		icon:       "code",
 		thresholds: [4]int{1, 20, 50, 100},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -201,7 +177,7 @@ var userRankTable = []rankSpec{
 		title:      "Worker",
 		icon:       "organization",
 		thresholds: [4]int{1, 2, 4, 8},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -216,7 +192,7 @@ var userRankTable = []rankSpec{
 		title:      "Stargazer",
 		icon:       "star",
 		thresholds: [4]int{1, 200, 500, 1000},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -231,7 +207,7 @@ var userRankTable = []rankSpec{
 		title:      "Follower",
 		icon:       "person-add",
 		thresholds: [4]int{1, 200, 500, 1000},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -246,7 +222,7 @@ var userRankTable = []rankSpec{
 		title:      "Influencer",
 		icon:       "people",
 		thresholds: [4]int{1, 200, 500, 1000},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -285,11 +261,11 @@ var userRankTable = []rankSpec{
 		title:      "Member",
 		icon:       "calendar",
 		thresholds: [4]int{1, 3, 5, 10},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
-			return yearsSince(d.User.CreatedAt)
+			return yearsSince(d.now, d.User.CreatedAt)
 		},
 		description: describeYears,
 	},
@@ -298,7 +274,7 @@ var userRankTable = []rankSpec{
 		title:      "Sponsor",
 		icon:       "heart",
 		thresholds: [4]int{1, 3, 5, 10},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -311,7 +287,7 @@ var userRankTable = []rankSpec{
 		title:      "Deployer",
 		icon:       "rocket",
 		thresholds: [4]int{1, 200, 500, 1000},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			return d.Computed.Repositories.Deployments
 		},
 		description: func(v int) string {
@@ -323,7 +299,7 @@ var userRankTable = []rankSpec{
 		title:      "Chatter",
 		icon:       "comment-discussion",
 		thresholds: [4]int{1, 200, 500, 1000},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -338,7 +314,7 @@ var userRankTable = []rankSpec{
 		title:      "Helper",
 		icon:       "comment",
 		thresholds: [4]int{1, 20, 50, 100},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.User == nil {
 				return 0
 			}
@@ -380,7 +356,7 @@ var orgRankTable = []rankSpec{
 		title:      "Packagers",
 		icon:       "package",
 		thresholds: [4]int{1, 20, 50, 100},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.Organization == nil {
 				return 0
 			}
@@ -421,7 +397,7 @@ var orgRankTable = []rankSpec{
 		title:      "Sponsors",
 		icon:       "heart",
 		thresholds: [4]int{1, 5, 10, 20},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.Organization == nil {
 				return 0
 			}
@@ -434,7 +410,7 @@ var orgRankTable = []rankSpec{
 		title:      "Organization",
 		icon:       "people",
 		thresholds: [4]int{1, 100, 500, 1000},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.Organization == nil {
 				return 0
 			}
@@ -449,25 +425,25 @@ var orgRankTable = []rankSpec{
 		title:      "Member",
 		icon:       "calendar",
 		thresholds: [4]int{1, 3, 5, 10},
-		value: func(d *plugins.Data) int {
+		value: func(d subject) int {
 			if d.Organization == nil {
 				return 0
 			}
-			return yearsSince(d.Organization.CreatedAt)
+			return yearsSince(d.now, d.Organization.CreatedAt)
 		},
 		description: describeYears,
 	},
 }
 
 // repositoryCount is the number of public repositories the account owns.
-func repositoryCount(d *plugins.Data) int {
+func repositoryCount(d subject) int {
 	return d.Computed.Repositories.Count
 }
 
 // forkCount counts the account's forks. Upstream counts them with its
 // own query, whatever repositories_forks says, so it reads
 // AllRepositoryList.
-func forkCount(d *plugins.Data) int {
+func forkCount(d subject) int {
 	count := 0
 	for _, repo := range d.Computed.AllRepositoryList {
 		if repo.IsFork {
@@ -478,7 +454,7 @@ func forkCount(d *plugins.Data) int {
 }
 
 // maxStars is the stargazer count of the account's most starred repository.
-func maxStars(d *plugins.Data) int {
+func maxStars(d subject) int {
 	count := 0
 	for _, repo := range d.Computed.RepositoryList {
 		if repo.Stars > count {
@@ -489,7 +465,7 @@ func maxStars(d *plugins.Data) int {
 }
 
 // maxForks is the fork count of the account's most forked repository.
-func maxForks(d *plugins.Data) int {
+func maxForks(d subject) int {
 	count := 0
 	for _, repo := range d.Computed.RepositoryList {
 		if repo.Forks > count {
@@ -501,7 +477,7 @@ func maxForks(d *plugins.Data) int {
 
 // languageCount is the number of distinct languages across the
 // account's repositories.
-func languageCount(d *plugins.Data) int {
+func languageCount(d subject) int {
 	seen := map[string]struct{}{}
 	for _, repo := range d.Computed.RepositoryList {
 		for _, lang := range repo.Languages {
@@ -516,11 +492,11 @@ func languageCount(d *plugins.Data) int {
 
 // yearsSince returns the whole years between created and now, or 0
 // when created is unknown or in the future.
-func yearsSince(created time.Time) int {
+func yearsSince(now, created time.Time) int {
 	if created.IsZero() {
 		return 0
 	}
-	years := currentNow().Sub(created).Hours() / (24 * 365.25)
+	years := now.Sub(created).Hours() / (24 * 365.25)
 	if years <= 0 {
 		return 0
 	}
@@ -614,7 +590,7 @@ func (p *achievementsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		if !shouldInclude(spec, in) {
 			continue
 		}
-		val := spec.value(eff)
+		val := spec.value(subject{Data: eff, now: pc.Now()})
 		rank := rankOf(val, spec.thresholds)
 		ranks[spec.id] = rank
 		if !meetsThreshold(rank, in.threshold) {

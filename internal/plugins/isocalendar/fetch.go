@@ -59,7 +59,7 @@ func fetchWindowedWeeks(ctx context.Context, pc *plugins.PluginContext, duration
 	if login == "" {
 		return nil, nil
 	}
-	now := time.Now().UTC()
+	now := pc.Now().UTC()
 	var weeks []plugins.ContributionWeek
 	for _, r := range chunkRanges(windowStart(now, duration), now) {
 		resp, err := pc.GraphQL.UserIsocalendar(ctx, login, r[0], r[1])

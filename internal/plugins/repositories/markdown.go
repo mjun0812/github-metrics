@@ -35,7 +35,7 @@ func Markdown(_ context.Context, pc *templates.PartialContext) (string, error) {
 	}
 
 	var rows strings.Builder
-	now := time.Now()
+	now := pc.Now()
 	dateLocale := plugins.DateTimeLocaleOf(pc.Data)
 	for _, repo := range cardRepositories(result) {
 		if repo.NameWithOwner == "" || repo.Hidden != nil {

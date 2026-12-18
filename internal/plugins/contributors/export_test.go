@@ -23,19 +23,16 @@ const StatsPendingMaxAttempts = statsPendingMaxAttempts
 // tests.
 const ContributorsMaxPages = contributorsMaxPages
 
-// SetSleepFn swaps the 202-retry sleep implementation for tests and
-// returns a restore function. External tests use this to drive the
-// retry loop without real wall-clock delays.
-func SetSleepFn(fn func(ctx context.Context, d time.Duration)) (restore func()) {
-	prev := sleepFn
-	sleepFn = fn
-	return func() { sleepFn = prev }
+// NewPluginWithoutSleep returns a contributors plugin that retries
+// /stats/contributors without waiting.
+func NewPluginWithoutSleep() plugins.Plugin {
+	return &contributorsPlugin{clone: cloneHistory, sleep: func(context.Context, time.Duration) {}}
 }
 
 // NewPluginWithClone returns a contributors plugin that clones with
 // clone instead of from GitHub.
 func NewPluginWithClone(clone func(ctx context.Context, dst, url string) (*gogit.Repository, error)) plugins.Plugin {
-	return &contributorsPlugin{clone: clone}
+	return &contributorsPlugin{clone: clone, sleep: sleepContext}
 }
 
 // CloneHistory exposes cloneHistory to external tests.

@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -51,7 +52,7 @@ func TestRecordedFollowersCount(t *testing.T) {
 
 	data := plugins.NewData()
 	data.SetPlugin(people.Name, out)
-	rendered, _, err := people.Partial(context.Background(), &templates.PartialContext{Data: data})
+	rendered, _, err := people.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("people.Partial: %v", err)
 	}

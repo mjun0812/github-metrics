@@ -78,7 +78,7 @@ func TestIndepth_GitClonerWindowsDeviceNames(t *testing.T) {
 	}
 
 	dst := filepath.Join(t.TempDir(), "clone")
-	dir, err := gitCloner{}.Clone(context.Background(), dst, "file://"+src, false)
+	dir, err := sourcecode.HistoryClone(context.Background(), dst, "file://"+src, false)
 	if err != nil {
 		t.Fatalf("Clone: %v", err)
 	}
@@ -217,7 +217,7 @@ func cloneFixture(t *testing.T, files map[string]string) string {
 	if _, err = wt.Commit("seed", &gogit.CommitOptions{Author: sig}); err != nil {
 		t.Fatalf("Commit: %v", err)
 	}
-	dir, err := gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, false)
+	dir, err := sourcecode.HistoryClone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, false)
 	if err != nil {
 		t.Fatalf("Clone: %v", err)
 	}
@@ -304,7 +304,7 @@ func TestIndepth_GitClonerRangeNamesBranch(t *testing.T) {
 	}
 
 	analysis := repositoryAnalysis{authoring: fixtureAuthoring, commits: "release..HEAD"}
-	dir, err := gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, true)
+	dir, err := sourcecode.HistoryClone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, true)
 	if err != nil {
 		t.Fatalf("Clone: %v", err)
 	}
@@ -316,7 +316,7 @@ func TestIndepth_GitClonerRangeNamesBranch(t *testing.T) {
 		t.Errorf("bytes = %v, want Go from the default branch and no Rust from feature", langs.Bytes)
 	}
 
-	dir, err = gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, false)
+	dir, err = sourcecode.HistoryClone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, false)
 	if err != nil {
 		t.Fatalf("Clone: %v", err)
 	}

@@ -91,7 +91,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 
 	dateLocale := plugins.DateTimeLocaleOf(pc.Data)
 	for _, repo := range cardRepositories(r) {
-		y += writeRepoCard(&body, repo, dateLocale, y)
+		y += writeRepoCard(&body, repo, dateLocale, pc.Now(), y)
 	}
 
 	height := int(y)
@@ -125,7 +125,7 @@ func cardRepositories(r *Result) []plugins.Repository {
 // single repo starting at y=top, returning the height it consumes
 // (including the 6px top/bottom card margins). Reused for the Featured +
 // Pinned sections.
-func writeRepoCard(body *strings.Builder, repo plugins.Repository, dateLocale locale.DateTime, top float64) float64 {
+func writeRepoCard(body *strings.Builder, repo plugins.Repository, dateLocale locale.DateTime, now time.Time, top float64) float64 {
 	const (
 		cardMargin = 6.0
 		nameWidth  = 440.0
@@ -141,7 +141,7 @@ func writeRepoCard(body *strings.Builder, repo plugins.Repository, dateLocale lo
 		icon = repoForkOcticon
 	}
 	date := ""
-	if created := formatCreated(repo.CreatedAt, time.Now(), dateLocale); created != "" {
+	if created := formatCreated(repo.CreatedAt, now, dateLocale); created != "" {
 		date = "created " + created
 	}
 	nameRow, h := chrome.SVGRepoName(0, y, nameWidth, 14, icon, repo.NameWithOwner, repo.URL, date)

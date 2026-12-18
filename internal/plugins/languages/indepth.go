@@ -15,7 +15,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"maps"
 	"net/url"
@@ -28,7 +27,6 @@ import (
 	"unicode/utf8"
 
 	gogit "github.com/go-git/go-git/v5"
-	gitconfig "github.com/go-git/go-git/v5/config"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
 	"github.com/go-git/go-git/v5/utils/diff"
@@ -105,64 +103,6 @@ type Missed struct {
 	Lines int64 `json:"lines"`
 }
 
-// IndepthCloner abstracts the clone step so tests can substitute
-// a local-filesystem fixture without going through a real git server.
-// Production code never sees this interface; only the heavy test file
-// injects a custom implementation via IndepthClonerKey.
-type IndepthCloner interface {
-	// Clone clones url into dst and returns the clone's directory. With
-	// refs, the repository's other branches and its tags are fetched
-	// too, for a :commits range to name.
-	Clone(ctx context.Context, dst, url string, refs bool) (string, error)
-}
-
-// gitCloner is the production cloner backed by go-git PlainCloneContext.
-type gitCloner struct{}
-
-// Clone makes a bare clone of the default branch with its full history,
-// which analyzeRepository walks commit by commit. analyzeRepository
-// reads only the object store, so writing a working tree would be
-// wasted I/O. It also means no path is ever written, so names a
-// filesystem would refuse (aux.rs, docs/con.rst, which go-git rejects
-// on every OS) do not fail the clone. A single-branch clone stores no
-// other branch and, in go-git, no tag, so with refs every branch and tag
-// is fetched afterwards, with what it points to. HEAD stays on the
-// default branch, which is still the one analyzed.
-func (gitCloner) Clone(ctx context.Context, dst, url string, refs bool) (string, error) {
-	repo, err := gogit.PlainCloneContext(ctx, dst, true, &gogit.CloneOptions{
-		URL:               url,
-		SingleBranch:      true,
-		Tags:              gogit.NoTags,
-		ShallowSubmodules: true,
-		NoCheckout:        true,
-		Progress:          io.Discard,
-	})
-	if err != nil {
-		return "", err
-	}
-	if refs {
-		err = repo.FetchContext(ctx, &gogit.FetchOptions{
-			RefSpecs: []gitconfig.RefSpec{"+refs/heads/*:refs/heads/*", "+refs/tags/*:refs/tags/*"},
-			Tags:     gogit.NoTags,
-			Progress: io.Discard,
-		})
-		if err != nil && !errors.Is(err, gogit.NoErrAlreadyUpToDate) {
-			return "", fmt.Errorf("fetch branches and tags: %w", err)
-		}
-	}
-	return dst, nil
-}
-
-// IndepthClonerKey is the inputs map key tests use to inject a custom
-// IndepthCloner. The key is intentionally exported-only-for-tests; the
-// dotted-leading-underscore shape keeps it from colliding with the
-// user-facing `plugin_languages_*` input namespace.
-const IndepthClonerKey = "_test_languages_indepth_cloner"
-
-// IndepthClockKey is the inputs map key tests use to inject the clock,
-// a func() time.Time, that the repository timeout reads.
-const IndepthClockKey = "_test_languages_indepth_clock"
-
 type indepthInputs struct {
 	timeoutRepo  time.Duration
 	timeoutTotal time.Duration
@@ -236,9 +176,8 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		repos = append(repos, target.repo)
 	}
 
-	cln := pickIndepthCloner(pc.Inputs)
+	clone := pc.HistoryClone
 	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
-	clock, _ := pc.Inputs[IndepthClockKey].(func() time.Time)
 
 	overall, overallCancel := context.WithTimeout(ctx, in.timeoutTotal)
 	defer overallCancel()
@@ -330,10 +269,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			// upstream's starts with the analysis and leaves the clone
 			// unbounded, so a stalled clone cannot hold its worker for the
 			// rest of the run. A timeout of 0 disables it, as upstream.
-			budgetStart := time.Now()
-			if clock != nil {
-				budgetStart = clock()
-			}
+			budgetStart := pc.Now()
 			cloneCtx, cancel := ctx, context.CancelFunc(func() {})
 			if in.timeoutRepo > 0 {
 				cloneCtx, cancel = context.WithTimeout(ctx, in.timeoutRepo)
@@ -350,10 +286,10 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			case repo.Hidden != nil:
 				cloneDir, err = pc.Provider.CloneHidden(cloneCtx, repo.Hidden, tmp,
 					func(ctx context.Context, dst, url string) (string, error) {
-						return cln.Clone(ctx, dst, url, refs)
+						return clone(ctx, dst, url, refs)
 					})
 			default:
-				cloneDir, err = cln.Clone(cloneCtx, tmp, cmp.Or(target.cloneURL, repo.CloneURL()), refs)
+				cloneDir, err = clone(cloneCtx, tmp, cmp.Or(target.cloneURL, repo.CloneURL()), refs)
 			}
 			if err != nil {
 				mu.Lock()
@@ -364,7 +300,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 
 			analysis := repositoryAnalysis{
 				authoring: authoring, commits: target.commits,
-				timeout: in.timeoutRepo, start: budgetStart, now: clock,
+				timeout: in.timeoutRepo, start: budgetStart, now: pc.Now,
 			}
 			langs, cut, err := analyzeRepository(ctx, cloneCtx, cloneDir, analysis, logger)
 			if err != nil {
@@ -517,10 +453,10 @@ type repositoryAnalysis struct {
 	// once that long has passed since start, as upstream's repository
 	// timeout does.
 	timeout time.Duration
-	// start is when the repository's timeout started; zero is when its
-	// commits are selected.
+	// start is when the repository's timeout started. It and now are
+	// read only when timeout is over 0.
 	start time.Time
-	// now reads the clock; nil is time.Now.
+	// now reads the clock.
 	now func() time.Time
 }
 
@@ -580,21 +516,13 @@ func analyzeRepository(ctx, selectCtx context.Context, dir string, analysis repo
 	}
 	logger.Debug("languages.indepth: commits selected", "commits", len(selected))
 
-	now := analysis.now
-	if now == nil {
-		now = time.Now
-	}
-	start := analysis.start
-	if start.IsZero() {
-		start = now()
-	}
 	langs = LanguageBytes{Bytes: map[string]int64{}, Lines: map[string]int64{}}
 	pathLanguages := map[string]string{}
 	for done, commit := range selected {
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return LanguageBytes{}, false, ctxErr
 		}
-		if elapsed := now().Sub(start); analysis.timeout > 0 && elapsed > analysis.timeout {
+		if analysis.timeout > 0 && analysis.now().Sub(analysis.start) > analysis.timeout {
 			logger.Warn("languages.indepth: repository timeout reached, remaining commits not analyzed",
 				"timeout", analysis.timeout, "analyzed", done, "commits", len(selected))
 			return langs, true, nil
@@ -887,15 +815,4 @@ func parseIndepthInputs(in map[string]any) indepthInputs {
 		out.categories[strings.ToLower(c)] = struct{}{}
 	}
 	return out
-}
-
-// pickIndepthCloner returns the test-injected cloner if present,
-// otherwise the production gitCloner.
-func pickIndepthCloner(in map[string]any) IndepthCloner {
-	if v, ok := in[IndepthClonerKey]; ok {
-		if c, ok := v.(IndepthCloner); ok {
-			return c
-		}
-	}
-	return gitCloner{}
 }

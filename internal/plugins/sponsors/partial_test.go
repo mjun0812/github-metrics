@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/sponsors"
@@ -19,6 +20,7 @@ func renderPartial(t *testing.T, r *sponsors.Result) string {
 	pc := &templates.PartialContext{
 		Data:   data,
 		Inputs: map[string]any{"plugin_sponsors": true},
+		Now:    time.Now,
 	}
 	frag, _, err := sponsors.Partial(context.Background(), pc)
 	if err != nil {

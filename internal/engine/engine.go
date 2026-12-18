@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -20,6 +21,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins/core"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/render"
+	"github.com/mjun0812/github-metrics/internal/sourcecode"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/wasmplugin"
 )
@@ -114,6 +116,12 @@ type Deps struct {
 	HTTPClient *httpx.Client
 	REST       *githubapi.REST
 	GraphQL    *githubapi.GraphQL
+	// Now is the run's clock, which plugins and partials read the
+	// current time from.
+	Now func() time.Time
+	// HistoryClone clones the repositories whose history a plugin
+	// analyzes.
+	HistoryClone plugins.HistoryCloneFunc
 	// Render rasterizes the finalized SVG to PNG / JPEG and is consumed
 	// only when Request.Format ∈ {"png","jpeg"} (svg output skips it).
 	// Nil is permitted: when needed, Compute lazily allocates a default
@@ -231,15 +239,17 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 	}
 
 	pc := &plugins.PluginContext{
-		Inputs:     inputs,
-		Logger:     deps.Logger,
-		HTTPClient: deps.HTTPClient,
-		REST:       deps.REST,
-		GraphQL:    deps.GraphQL,
-		Data:       data,
-		Imports:    plugins.NewImports(data),
-		Provider:   provider,
-		Render:     deps.Render,
+		Inputs:       inputs,
+		Logger:       deps.Logger,
+		HTTPClient:   deps.HTTPClient,
+		REST:         deps.REST,
+		GraphQL:      deps.GraphQL,
+		Data:         data,
+		Imports:      plugins.NewImports(data),
+		Provider:     provider,
+		Now:          deps.Now,
+		HistoryClone: deps.HistoryClone,
+		Render:       deps.Render,
 	}
 
 	// Repository-template subject hydration (#605): when the request
@@ -340,6 +350,7 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		Logger:   deps.Logger,
 		Data:     data,
 		Provider: provider,
+		Now:      deps.Now,
 	}
 	output, mime, err := dispatchOutput(ctx, req, deps, tmpl, data, pcPartial, res)
 	if err != nil {
@@ -428,13 +439,15 @@ func collectPluginErrors(d *plugins.Data) []error {
 }
 
 // MockedDeps returns the Deps of a run on mocked data: offline API
-// clients answered from embedded fixtures, an HTTP client that never
-// reaches the network, and a renderer that does not shell out.
+// clients answered from embedded fixtures, an HTTP client and a cloner
+// that never reach the network, and a renderer that does not shell out.
 func MockedDeps() Deps {
 	return Deps{
-		REST:       githubapi.NewMockREST(),
-		GraphQL:    githubapi.NewMockGraphQL(),
-		HTTPClient: httpx.NewOffline(),
-		Render:     render.NewFakeRenderer(),
+		REST:         githubapi.NewMockREST(),
+		GraphQL:      githubapi.NewMockGraphQL(),
+		HTTPClient:   httpx.NewOffline(),
+		Now:          time.Now,
+		HistoryClone: sourcecode.OfflineHistoryClone,
+		Render:       render.NewFakeRenderer(),
 	}
 }

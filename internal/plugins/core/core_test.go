@@ -15,6 +15,7 @@ func TestCore_Run_ResolvesAsiaTokyoTimezone(t *testing.T) {
 	pc := &plugins.PluginContext{
 		Inputs: map[string]any{"config_timezone": "Asia/Tokyo"},
 		Data:   plugins.NewData(),
+		Now:    time.Now,
 	}
 	if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
 		t.Fatalf("core.Run: %v", err)
@@ -43,7 +44,7 @@ func TestCore_Run_TimezoneFallsBackToUTC(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			pc := &plugins.PluginContext{Inputs: tc.inputs, Data: plugins.NewData()}
+			pc := &plugins.PluginContext{Inputs: tc.inputs, Data: plugins.NewData(), Now: time.Now}
 			if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
 				t.Fatalf("core.Run: %v", err)
 			}
@@ -74,7 +75,7 @@ func TestCore_Run_ResolvesLocale(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			pc := &plugins.PluginContext{Inputs: tc.inputs, Data: plugins.NewData()}
+			pc := &plugins.PluginContext{Inputs: tc.inputs, Data: plugins.NewData(), Now: time.Now}
 			if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
 				t.Fatalf("core.Run: %v", err)
 			}
@@ -91,7 +92,7 @@ func TestCore_Run_ResolvesLocale(t *testing.T) {
 func TestCore_Run_InitializesComputedRepositoriesLanguages(t *testing.T) {
 	t.Parallel()
 
-	pc := &plugins.PluginContext{Data: plugins.NewData()}
+	pc := &plugins.PluginContext{Data: plugins.NewData(), Now: time.Now}
 	if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
 		t.Fatalf("core.Run: %v", err)
 	}
@@ -111,6 +112,7 @@ func TestCore_BooleanAndDisplayAndDebugFlags(t *testing.T) {
 			"debug_flags":       []string{"a", "b"},
 		},
 		Data: plugins.NewData(),
+		Now:  time.Now,
 	}
 	if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
 		t.Fatalf("core.Run: %v", err)
@@ -132,7 +134,7 @@ func TestCore_BooleanAndDisplayAndDebugFlags(t *testing.T) {
 func TestCore_BooleanDefaults(t *testing.T) {
 	t.Parallel()
 
-	pc := &plugins.PluginContext{Inputs: map[string]any{}, Data: plugins.NewData()}
+	pc := &plugins.PluginContext{Inputs: map[string]any{}, Data: plugins.NewData(), Now: time.Now}
 	if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
 		t.Fatalf("core.Run: %v", err)
 	}
