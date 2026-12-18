@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/config"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -33,12 +34,23 @@ func newREST(t *testing.T, scopes string) *githubapi.REST {
 	return rest
 }
 
+// noSponsorsGraphQL answers the sponsors query with no viewer.
+func noSponsorsGraphQL(t *testing.T) *githubapi.GraphQL {
+	t.Helper()
+	mux := mocks.NewGraphQLMux(t)
+	mux.OnBody("ViewerSponsors", http.StatusOK, `{"data":{"viewer":null}}`)
+	return mocks.NewGraphQL(t, mux)
+}
+
 func run(t *testing.T, scopes string) *sponsors.Result {
 	t.Helper()
+	data := plugins.NewData()
 	pc := &plugins.PluginContext{
-		Data:   plugins.NewData(),
-		Inputs: map[string]any{"plugin_sponsors": true},
-		REST:   newREST(t, scopes),
+		Data:     data,
+		Provider: dataprovidertest.FromData(data),
+		Inputs:   map[string]any{"plugin_sponsors": true},
+		REST:     newREST(t, scopes),
+		GraphQL:  noSponsorsGraphQL(t),
 	}
 	out, err := sponsors.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -66,10 +78,13 @@ func TestRun_DefaultsWithoutUserScopes(t *testing.T) {
 // bare v.(int) assertion silently ignored (size stayed at 24).
 func TestRun_SizeReadsStringInput(t *testing.T) {
 	t.Parallel()
+	data := plugins.NewData()
 	pc := &plugins.PluginContext{
-		Data:   plugins.NewData(),
-		Inputs: map[string]any{"plugin_sponsors": true, "plugin_sponsors_size": "48"},
-		REST:   newREST(t, "read:user, read:org"),
+		Data:     data,
+		Provider: dataprovidertest.FromData(data),
+		Inputs:   map[string]any{"plugin_sponsors": true, "plugin_sponsors_size": "48"},
+		REST:     newREST(t, "read:user, read:org"),
+		GraphQL:  noSponsorsGraphQL(t),
 	}
 	out, err := sponsors.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -88,7 +103,7 @@ func TestRun_RepoMode_Skipped(t *testing.T) {
 	t.Parallel()
 	data := plugins.NewData()
 	data.SetRepo(&plugins.Repo{Owner: "mjun0812", Name: "github-metrics"})
-	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{"plugin_sponsors": true}}
+	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: map[string]any{"plugin_sponsors": true}}
 	out, _ := sponsors.Plugin.Run(context.Background(), pc)
 	r := out.(*sponsors.Result)
 	if !r.Skipped {

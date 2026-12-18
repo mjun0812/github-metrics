@@ -80,9 +80,6 @@ func colorDotOcticon(color string) string {
 // `<g class="languages-indepth">` carries the per-language byte totals
 // for downstream JSON contract spot-checks. Reports its consumed height.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil
@@ -294,9 +291,6 @@ func writeSimpleList(b *strings.Builder, bars []plugins.LanguageStat, top float6
 // the recent progress bar, and the per-language list. Returns the y
 // cursor after the block.
 func writeRecentlyUsedSection(b *strings.Builder, pc *templates.PartialContext, top float64) float64 {
-	if pc == nil || pc.Data == nil {
-		return top
-	}
 	raw, ok := pc.Data.GetPlugin(RecentName)
 	if !ok || raw == nil {
 		return top
@@ -359,9 +353,6 @@ func pluralRepository(n int) string {
 // hasIndepth reports whether the languages.indepth plugin returned a
 // non-skipped result with at least one totalled language.
 func hasIndepth(pc *templates.PartialContext) bool {
-	if pc == nil || pc.Data == nil {
-		return false
-	}
 	raw, ok := pc.Data.GetPlugin(IndepthName)
 	if !ok || raw == nil {
 		return false
@@ -374,9 +365,6 @@ func hasIndepth(pc *templates.PartialContext) bool {
 // analyzed repositor(y/ies)" string when indepth data is present.
 // Returns ("", false) when no indepth data.
 func buildIndepthSummary(pc *templates.PartialContext) (string, bool) {
-	if pc == nil || pc.Data == nil {
-		return "", false
-	}
 	raw, ok := pc.Data.GetPlugin(IndepthName)
 	if !ok || raw == nil {
 		return "", false
@@ -423,9 +411,6 @@ func formatBytes(n int64) string {
 // blocks have anything to render — used to keep the wrapping <section>
 // from being emitted when ALL three blocks are empty.
 func hasRecentSection(pc *templates.PartialContext) bool {
-	if pc == nil || pc.Data == nil {
-		return false
-	}
 	if raw, ok := pc.Data.GetPlugin(RecentName); ok {
 		if r, ok := raw.(*RecentResult); ok && r != nil && !r.Skipped && len(r.Favorites) > 0 {
 			return true
@@ -492,9 +477,6 @@ func colorOrDefault(c string) string {
 // Details mode rendering). Returns an empty Result if missing — the
 // caller's bars slice is already valid.
 func mustResult(pc *templates.PartialContext) *Result {
-	if pc == nil || pc.Data == nil {
-		return &Result{}
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return &Result{}
@@ -602,9 +584,6 @@ func writeDetailsRows(b *strings.Builder, bars []plugins.LanguageStat, details [
 // indepthResult returns the non-skipped languages.indepth result when
 // present.
 func indepthResult(pc *templates.PartialContext) (*IndepthResult, bool) {
-	if pc == nil || pc.Data == nil {
-		return nil, false
-	}
 	raw, ok := pc.Data.GetPlugin(IndepthName)
 	if !ok || raw == nil {
 		return nil, false
@@ -615,9 +594,6 @@ func indepthResult(pc *templates.PartialContext) (*IndepthResult, bool) {
 
 func indepthLinesByLanguage(pc *templates.PartialContext) map[string]int64 {
 	out := map[string]int64{}
-	if pc == nil || pc.Data == nil {
-		return out
-	}
 	raw, ok := pc.Data.GetPlugin(IndepthName)
 	if !ok || raw == nil {
 		return out

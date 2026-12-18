@@ -73,9 +73,6 @@ const (
 // The wrapping `<g data-section="people">` and per-type
 // `data-type` hooks are our addition for downstream CSS/JS selectors.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

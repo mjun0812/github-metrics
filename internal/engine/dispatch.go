@@ -8,6 +8,7 @@ import (
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/render"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
@@ -98,7 +99,7 @@ func dispatchOutput(
 		// Stage 2-4: decoration pipeline. US3 wires the actual
 		// stages; here we keep an empty slice so the chain is
 		// observable but a no-op.
-		decorated, stageErrs := render.Apply(buildPipelineStages(ctx, req.Inputs, imageFetcher(deps)), rendered)
+		decorated, stageErrs := render.Apply(buildPipelineStages(ctx, req.Inputs, deps.HTTPClient), rendered)
 		for _, e := range stageErrs {
 			deps.Logger.Warn("engine: pipeline stage error", "err", e)
 			if res != nil {
@@ -204,8 +205,8 @@ func obtainRenderer(deps Deps) (render.Renderer, error) {
 //
 //  1. octicon       — always enabled. Replaces `:octicon-<name>(-<size>)?:`
 //     placeholders with the embedded SVG fragment.
-//  2. image-inline  — only when an ImageFetcher is available (i.e. an
-//     HTTP client is wired). Rewrites remote `<img src="http(s)://...">`
+//  2. image-inline  — skipped on mocked data, which must not reach the
+//     network. Rewrites remote `<img src="http(s)://...">`
 //     avatars / icons into self-contained `data:` URIs so the SVG
 //     renders on GitHub's camo proxy and offline.
 //  3. css           — when the "css" optimization pass is requested.
@@ -226,7 +227,7 @@ func buildPipelineStages(ctx context.Context, inputs map[string]any, fetcher ren
 	stages := []render.PipelineStage{
 		{Name: "octicon", Run: render.ReplaceOcticons},
 	}
-	if fetcher != nil {
+	if !pluginutil.TruthyInput(inputs, "use_mocked_data") {
 		stages = append(stages, render.InlineImagesStage(ctx, fetcher))
 	}
 	if optimizeEnabled(inputs, "css") {
@@ -267,19 +268,6 @@ func optimizeEnabled(inputs map[string]any, pass string) bool {
 		}
 	}
 	return false
-}
-
-// imageFetcher adapts deps.HTTPClient to the render.ImageFetcher
-// interface the inline stage consumes. It returns a nil interface when
-// no HTTP client is wired (e.g. the mocked-data path), which the
-// pipeline reads as "skip image inlining" — guarding against the
-// typed-nil interface trap that a direct *httpx.Client assignment would
-// hit.
-func imageFetcher(deps Deps) render.ImageFetcher {
-	if deps.HTTPClient == nil {
-		return nil
-	}
-	return deps.HTTPClient
 }
 
 // asBool inspects the normalized Inputs map for a boolean-shaped

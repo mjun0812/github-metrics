@@ -155,7 +155,8 @@ func newIndepthPC(t *testing.T, cln languages.IndepthCloner, repos []plugins.Rep
 			"plugin_languages_indepth": true,
 			languages.IndepthClonerKey: cln,
 		},
-		Data: data,
+		Data:     data,
+		Provider: dataprovidertest.FromData(data),
 	}
 	for k, v := range inputs {
 		pc.Inputs[k] = v
@@ -758,7 +759,7 @@ func TestIndepth_PartialSizeAndPercentageShareAggregation(t *testing.T) {
 	pc.Data.SetPlugin(languages.Name, std)
 	pc.Data.SetPlugin(languages.IndepthName, ind)
 
-	got, _, err := languages.Partial(ctx, &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs})
+	got, _, err := languages.Partial(ctx, &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs, Provider: pc.Provider})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -1044,7 +1045,7 @@ func TestIndepth_PrivateRepositoryNames(t *testing.T) {
 
 			pc.Data.SetPlugin(languages.Name, std)
 			pc.Data.SetPlugin(languages.IndepthName, r)
-			card, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs})
+			card, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: pc.Data, Inputs: pc.Inputs, Provider: pc.Provider})
 			if err != nil {
 				t.Fatalf("Partial: %v", err)
 			}

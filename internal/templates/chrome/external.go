@@ -14,9 +14,6 @@ import (
 // fails to render is logged and left out, so one plugin cannot break
 // the card.
 func ExternalSections(ctx context.Context, pc *templates.PartialContext) []StackedSection {
-	if pc == nil || pc.Data == nil {
-		return nil
-	}
 	var sections []StackedSection
 	for _, slug := range pc.Data.ExternalPlugins() {
 		renderer, ok := templates.ExternalRenderer(pc, slug)

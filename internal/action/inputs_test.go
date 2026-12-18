@@ -13,6 +13,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/metadata"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/repositories"
@@ -262,7 +263,7 @@ func TestAssembleInputs_RepositoriesFeaturedByStars(t *testing.T) {
 		{NameWithOwner: "octocat/beta", Stars: 80},
 		{NameWithOwner: "octocat/gamma", Stars: 200},
 	}
-	out, err := repositories.Plugin.Run(context.Background(), &plugins.PluginContext{Inputs: inputs, Data: data})
+	out, err := repositories.Plugin.Run(context.Background(), &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data)})
 	if err != nil {
 		t.Fatal(err)
 	}

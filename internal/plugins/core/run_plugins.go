@@ -32,9 +32,6 @@ import (
 // itself does not touch Data.Errors so the mutex-protected accumulator
 // stays in one place.
 func RunPlugins(ctx context.Context, pc *plugins.PluginContext, parallel int) error {
-	if pc == nil {
-		return fmt.Errorf("core.RunPlugins: nil PluginContext")
-	}
 	if parallel <= 0 {
 		parallel = runtime.GOMAXPROCS(0)
 	}

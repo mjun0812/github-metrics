@@ -68,7 +68,7 @@ func InlineImagesStage(ctx context.Context, fetcher ImageFetcher) PipelineStage 
 	return PipelineStage{
 		Name: "image-inline",
 		Run: func(in string) (string, error) {
-			if in == "" || fetcher == nil {
+			if in == "" {
 				return in, nil
 			}
 			return inlineImages(ctx, fetcher, in)

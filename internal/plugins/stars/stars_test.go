@@ -173,16 +173,6 @@ func TestRun_5xxRetryable(t *testing.T) {
 	}
 }
 
-func TestRun_NilGraphQL_Skipped(t *testing.T) {
-	t.Parallel()
-	pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{"user": "octocat", "plugin_stars": true}}
-	out, _ := stars.Plugin.Run(context.Background(), pc)
-	r := out.(*stars.Result)
-	if !r.Skipped {
-		t.Errorf("nil GraphQL should yield Skipped")
-	}
-}
-
 // TestRun_LicenseNoAssertion verifies the upstream `format.license`
 // fallback: a "NOASSERTION" spdxId renders the full license name.
 func TestRun_LicenseNoAssertion(t *testing.T) {

@@ -426,3 +426,15 @@ func collectPluginErrors(d *plugins.Data) []error {
 	out = append(out, d.SnapshotErrors()...)
 	return out
 }
+
+// MockedDeps returns the Deps of a run on mocked data: offline API
+// clients answered from embedded fixtures, an HTTP client that never
+// reaches the network, and a renderer that does not shell out.
+func MockedDeps() Deps {
+	return Deps{
+		REST:       githubapi.NewMockREST(),
+		GraphQL:    githubapi.NewMockGraphQL(),
+		HTTPClient: httpx.NewOffline(),
+		Render:     render.NewFakeRenderer(),
+	}
+}

@@ -154,23 +154,14 @@ type inputs struct {
 }
 
 func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{Skipped: true, SkippedReason: plugins.SkipReasonDisabled, Events: []ActivityEvent{}}, nil
 	}
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
 		return &Result{Skipped: true, SkippedReason: reason, Events: []ActivityEvent{}}, nil
 	}
-	if pc.REST == nil {
-		return &Result{Skipped: true, SkippedReason: "REST client unavailable"}, nil
-	}
 	if pluginutil.LoginFromInputs(pc.Inputs) == "" {
 		return &Result{Skipped: true, SkippedReason: "no login"}, nil
-	}
-	if pc.Provider == nil {
-		return &Result{Skipped: true, SkippedReason: "data provider unavailable"}, nil
 	}
 	in, err := parseInputs(pc.Inputs)
 	if err != nil {
@@ -401,9 +392,6 @@ func applyPullRequest(event *ActivityEvent, pull rawPullRequest) {
 // rate-limit drops from other failures (#531 surface-degradation
 // contract).
 func fetchPullRequest(ctx context.Context, pc *plugins.PluginContext, repo string, number int) (rawPullRequest, error) {
-	if pc == nil || pc.REST == nil {
-		return rawPullRequest{}, fmt.Errorf("nil REST client")
-	}
 	if number <= 0 {
 		return rawPullRequest{}, fmt.Errorf("invalid PR number %d", number)
 	}

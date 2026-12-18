@@ -114,9 +114,6 @@ type CountBucket struct {
 // (height=8) even though upstream renders a full card on the same account.
 // The scope gate is removed here to restore upstream parity.
 func (p *sponsorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,
@@ -165,12 +162,6 @@ func (p *sponsorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 		Count:        Count{Active: CountBucket{Total: 0}, Past: CountBucket{Total: 0}},
 	}
 
-	// GraphQL data fetch (spec 013). On nil client we return the M4
-	// baseline (empty, non-Skipped) without accumulating Data.Errors
-	// entries.
-	if pc.GraphQL == nil {
-		return base, nil
-	}
 	// GitHub's GraphQL API rejects a connection `first: 0` (it must be a
 	// positive integer), so we never pass 0. Upstream only fetches the
 	// past connection when `plugin_sponsors_past` is enabled; we mirror
@@ -185,9 +176,7 @@ func (p *sponsorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if err != nil {
 		base.Skipped = true
 		base.SkippedReason = fmt.Sprintf("GraphQL fetch failed: %v", err)
-		if pc.Data != nil {
-			pc.Data.AppendError(xerrors.NewRetryableError(err))
-		}
+		pc.Data.AppendError(xerrors.NewRetryableError(err))
 		return base, nil
 	}
 	populateFromGraphQL(base, resp, past)
@@ -276,20 +265,11 @@ func collectPast(nodes []*githubapi.ViewerSponsorsViewerUserPastSponsorshipConne
 }
 
 // loginFromProvider reads the page user's login via the shared
-// dataprovider (#603), falling back to pc.Data.User for unit tests
-// that build PluginContext by hand without wiring a Provider. Returns
-// "" when neither source carries a login.
+// dataprovider (#603). Returns "" when the fetch fails.
 func loginFromProvider(ctx context.Context, pc *plugins.PluginContext) string {
-	if pc == nil {
+	u, err := pc.Provider.User(ctx)
+	if err != nil || u == nil {
 		return ""
 	}
-	if pc.Provider != nil {
-		if u, err := pc.Provider.User(ctx); err == nil && u != nil && u.Login != "" {
-			return u.Login
-		}
-	}
-	if pc.Data != nil && pc.Data.User != nil {
-		return pc.Data.User.Login
-	}
-	return ""
+	return u.Login
 }

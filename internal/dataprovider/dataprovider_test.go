@@ -20,6 +20,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 // countingTransport is a tiny http.RoundTripper that tallies hits
@@ -118,7 +119,7 @@ func newProviderWith(t *testing.T, transport http.RoundTripper) *dataprovider.Pr
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", "", gql, nil, nil, dataprovider.Options{})
+	return dataprovider.New("octocat", "", gql, mocks.NewEmptyREST(t), nil, dataprovider.Options{})
 }
 
 // newProviderWithRepo is newProviderWith but in repository-template mode
@@ -134,7 +135,7 @@ func newProviderWithRepo(t *testing.T, repo string, transport http.RoundTripper)
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", repo, gql, nil, nil, dataprovider.Options{SkipPrivate: true})
+	return dataprovider.New("octocat", repo, gql, mocks.NewEmptyREST(t), nil, dataprovider.Options{SkipPrivate: true})
 }
 
 // newProviderWithOpts is newProviderWith but with an explicit Options
@@ -148,7 +149,7 @@ func newProviderWithOpts(t *testing.T, transport http.RoundTripper, opts datapro
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", "", gql, nil, nil, opts)
+	return dataprovider.New("octocat", "", gql, mocks.NewEmptyREST(t), nil, opts)
 }
 
 const userResponseBody = `{
@@ -850,7 +851,7 @@ func TestProvider_HidePrivate_RepoModeKeepsName(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	p := dataprovider.New("octocat", "secret", gql, nil, nil, dataprovider.Options{HidePrivate: true})
+	p := dataprovider.New("octocat", "secret", gql, mocks.NewEmptyREST(t), nil, dataprovider.Options{HidePrivate: true})
 	repos, err := p.Repositories(context.Background())
 	if err != nil {
 		t.Fatalf("Repositories: %v", err)
@@ -943,7 +944,7 @@ func newProviderNoHTTPRetry(t *testing.T, transport http.RoundTripper) *dataprov
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", "", gql, nil, nil, dataprovider.Options{IncludeForks: true})
+	return dataprovider.New("octocat", "", gql, mocks.NewEmptyREST(t), nil, dataprovider.Options{IncludeForks: true})
 }
 
 // TestProvider_RepoResult_BatchOneFailureEndsWalk asserts that once
@@ -1124,7 +1125,7 @@ func TestProvider_ContributedTo(t *testing.T) {
 			if err != nil {
 				t.Fatalf("NewGraphQL: %v", err)
 			}
-			p := dataprovider.New("octocat", "", gql, nil, logger, dataprovider.Options{})
+			p := dataprovider.New("octocat", "", gql, mocks.NewEmptyREST(t), logger, dataprovider.Options{})
 
 			if _, uerr := p.User(context.Background()); uerr != nil {
 				t.Fatalf("User: %v", uerr)
@@ -1211,7 +1212,7 @@ func TestProvider_CommitCalendar_MergesWindows(t *testing.T) {
 // called again.
 func TestProvider_SetLoginOnce(t *testing.T) {
 	t.Parallel()
-	p := dataprovider.New("OctoCat", "", nil, nil, nil, dataprovider.Options{})
+	p := dataprovider.New("OctoCat", "", mocks.NewGraphQL(t, mocks.NewGraphQLMux(t)), mocks.NewEmptyREST(t), nil, dataprovider.Options{})
 	if err := p.SetLogin("octocat"); err != nil || p.Login() != "octocat" {
 		t.Fatalf("SetLogin = %v, login %q; want nil, octocat", err, p.Login())
 	}

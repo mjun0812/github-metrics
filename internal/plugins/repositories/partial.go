@@ -76,9 +76,6 @@ func langDotOcticon(color string) string {
 // plugins.RepositoryLicense.Label. A repository with a zero CreatedAt
 // or nil License skips that fragment.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil
@@ -106,8 +103,6 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 // single `list` of featured + pinned items. Like upstream's
 // `order.indexOf` sort, a section Order leaves out comes first, and a
 // repository in both sections is shown only in the one shown first.
-// The no-token test path sets `r.Pinned = r.Featured`, which the dedupe
-// collapses to a no-op.
 func cardRepositories(r *Result) []plugins.Repository {
 	sections := [][]plugins.Repository{r.Featured, r.Pinned}
 	if slices.Index(r.Order, "pinned") < slices.Index(r.Order, "featured") {

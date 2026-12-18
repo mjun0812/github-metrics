@@ -60,9 +60,6 @@ const (
 //	    return &Result{Skipped: true, SkippedReason: reason}, nil
 //	}
 func RequireUserMode(pc *PluginContext, slug string) (string, bool) {
-	if pc == nil || pc.Data == nil {
-		return "", false
-	}
 	if pc.Data.RepoRef() == nil {
 		return "", false
 	}
@@ -76,9 +73,6 @@ func RequireUserMode(pc *PluginContext, slug string) (string, bool) {
 // template) for a plugin that only has meaning against a single
 // repository (today: contributors).
 func RequireRepoMode(pc *PluginContext, slug string) (string, bool) {
-	if pc == nil || pc.Data == nil {
-		return "", false
-	}
 	if pc.Data.RepoRef() != nil {
 		return "", false
 	}
@@ -93,9 +87,6 @@ func RequireRepoMode(pc *PluginContext, slug string) (string, bool) {
 // is a configuration mistake, so it logs one WARN line. It records no
 // error, so the run does not fail on it.
 func RequireUserAccount(ctx context.Context, pc *PluginContext, slug string) (string, bool) {
-	if pc == nil {
-		return "", false
-	}
 	logger := loggerFor(pc)
 	if !IsOrganization(ctx, pc.Provider, logger) {
 		return "", false
@@ -105,10 +96,9 @@ func RequireUserAccount(ctx context.Context, pc *PluginContext, slug string) (st
 }
 
 // loggerFor returns pc.Logger when non-nil, falling back to
-// slog.Default(). Plugins do not always carry a logger in tests, so
-// the mode gate must not nil-panic.
+// slog.Default().
 func loggerFor(pc *PluginContext) *slog.Logger {
-	if pc != nil && pc.Logger != nil {
+	if pc.Logger != nil {
 		return pc.Logger
 	}
 	return slog.Default()

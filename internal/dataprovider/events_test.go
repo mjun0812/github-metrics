@@ -20,6 +20,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/testutil/eventfeed"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 func newEventsProvider(t *testing.T, login string, gqlTransport http.RoundTripper, mux *githubapi.MockTransport) *dataprovider.Provider {
@@ -46,7 +47,7 @@ func newEventsProviderWithOpts(
 	if err != nil {
 		t.Fatalf("NewREST: %v", err)
 	}
-	var gql *githubapi.GraphQL
+	gql := mocks.NewUserGraphQL(t, login)
 	if gqlTransport != nil {
 		gql, err = githubapi.NewGraphQL(config.NewToken("ghp_test"), "", httpx.Options{
 			Transport:      gqlTransport,
@@ -481,7 +482,7 @@ func TestEvents_LaterPageFailureKeepsEarlierPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := dataprovider.New("octocat", "", nil, rest, nil, dataprovider.Options{})
+	p := dataprovider.New("octocat", "", mocks.NewUserGraphQL(t, "octocat"), rest, nil, dataprovider.Options{})
 	for range 2 {
 		got, err := p.Events(context.Background(), 0)
 		var partial *plugins.EventsPartialError
@@ -553,7 +554,7 @@ func TestEvents_FailureOnlyForRequestsThatNeedThePage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := dataprovider.New("octocat", "", nil, rest, nil, dataprovider.Options{})
+	p := dataprovider.New("octocat", "", mocks.NewUserGraphQL(t, "octocat"), rest, nil, dataprovider.Options{})
 	ctx := context.Background()
 	if got, err := p.Events(ctx, 100); err != nil || len(got) != 100 {
 		t.Fatalf("Events(100) = %d events, %v; want page 1 without error", len(got), err)

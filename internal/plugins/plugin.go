@@ -35,9 +35,7 @@ type PluginContext struct {
 	// Repositories(ctx) / CommitCalendar(ctx) instead of reading the
 	// eagerly-populated Data.User / Data.Organization fields. Concrete
 	// implementation lives in internal/dataprovider; the engine
-	// constructs one per request after template validation. Nil in
-	// legacy code paths and in plugin unit tests that do not exercise
-	// profile-dependent branches.
+	// constructs one per request after template validation.
 	Provider Provider
 	// Render carries the engine's renderer. Only the SVG -> PNG/JPEG
 	// resize pipeline (engine.dispatch.go) consumes this field today;

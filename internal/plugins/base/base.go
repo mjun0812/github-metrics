@@ -75,9 +75,6 @@ func (r *Result) IsSkipped() bool { return r == nil }
 // so we must NOT call SetPlugin from inside Run — a nil return would
 // overwrite the error-state Result and silently drop the failure.
 func (*basePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Provider == nil {
-		return &Result{}, nil
-	}
 	// Auto-enable (#640): skip the Profile / RepositorySummary fetches
 	// when the user did not opt into any of the chrome panels the base
 	// plugin populates. The legacy `plugin_base=yes` master switch is
@@ -116,7 +113,7 @@ func (*basePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, err
 // would live only on Result.Error (json:"-"), invisible to logs, the
 // error list, and the exit code.
 func recordError(pc *plugins.PluginContext, err error) {
-	if pc == nil || pc.Data == nil || err == nil {
+	if err == nil {
 		return
 	}
 	pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))

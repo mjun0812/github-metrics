@@ -16,6 +16,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 // ownerReposBody holds alpha (3 watchers, 5 stargazers), beta (1
@@ -108,7 +109,7 @@ func newLoggedProvider(t *testing.T, transport http.RoundTripper, logger *slog.L
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", "", gql, nil, logger, opts)
+	return dataprovider.New("octocat", "", gql, mocks.NewEmptyREST(t), logger, opts)
 }
 
 // TestProvider_OwnerLeftOutWithOwnToken leaves the owner's watches

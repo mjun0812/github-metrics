@@ -123,9 +123,10 @@ func TestFetchWindowedWeeks_ChunkedFetch(t *testing.T) {
 	data := plugins.NewData()
 	data.User = &plugins.User{Login: "octocat"}
 	pc := &plugins.PluginContext{
-		Data:    data,
-		GraphQL: gql,
-		Inputs:  map[string]any{"plugin_isocalendar": true},
+		Data:     data,
+		GraphQL:  gql,
+		Inputs:   map[string]any{"plugin_isocalendar": true},
+		Provider: dataprovidertest.FromData(data),
 	}
 
 	weeks, err := fetchWindowedWeeks(context.Background(), pc, "half-year")

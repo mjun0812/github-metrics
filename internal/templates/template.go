@@ -53,8 +53,7 @@ type Template interface {
 type PartialFunc func(ctx context.Context, pc *PartialContext) (markup string, height int, err error)
 
 // PartialContext carries the data a partial needs to render its slice
-// of the SVG/Markdown output. Helpers (octicon/twemoji/gemoji) land in
-// M3; the field is nil-safe for M1 callers.
+// of the SVG/Markdown output. The engine sets every field.
 type PartialContext struct {
 	Inputs map[string]any
 	Logger *slog.Logger
@@ -62,8 +61,7 @@ type PartialContext struct {
 	// Provider is the lazy + memoized dataprovider (#603) the engine
 	// constructs per request. Partials read the resolved user /
 	// organization / repository via Provider rather than the legacy
-	// pc.Data fields. Nil-safe: unit tests that build PartialContext
-	// by hand without wiring a Provider fall back to pc.Data fields.
+	// pc.Data fields.
 	Provider plugins.Provider
 }
 
@@ -135,7 +133,7 @@ func CheckAccount(meta *TemplateMetadata, account string) error {
 // one Data.ExternalPlugins lists, its plugin_<slug> input is truthy
 // and its result renders itself and was not skipped.
 func ExternalRenderer(pc *PartialContext, slug string) (plugins.SectionRenderer, bool) {
-	if pc == nil || pc.Data == nil || !pluginutil.TruthyInput(pc.Inputs, "plugin_"+slug) {
+	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+slug) {
 		return nil, false
 	}
 	if !slices.Contains(pc.Data.ExternalPlugins(), slug) {
@@ -156,7 +154,7 @@ func ExternalRenderer(pc *PartialContext, slug string) (plugins.SectionRenderer,
 // lists. A template skips its own partial of that name, as the
 // external plugin's section takes its place.
 func IsExternal(pc *PartialContext, slug string) bool {
-	return pc != nil && pc.Data != nil && slices.Contains(pc.Data.ExternalPlugins(), slug)
+	return slices.Contains(pc.Data.ExternalPlugins(), slug)
 }
 
 // Registry plumbing -----------------------------------------------------

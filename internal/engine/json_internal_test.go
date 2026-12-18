@@ -7,6 +7,7 @@ import (
 	"sort"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
@@ -35,7 +36,7 @@ func (r *skipResult) IsSkipped() bool { return r.Skipped }
 // TestMarshalEnabled_OmitsDisabledPlugins asserts the JSON of a computed
 // request lists only the plugins its plugin_<name> inputs enable, as
 // upstream does, and a sub-plugin only when its parent is enabled and it
-// did not skip, while Marshal still writes every plugin.
+// did not skip, while MarshalWithProvider still writes every plugin.
 func TestMarshalEnabled_OmitsDisabledPlugins(t *testing.T) {
 	t.Parallel()
 
@@ -74,7 +75,7 @@ func TestMarshalEnabled_OmitsDisabledPlugins(t *testing.T) {
 		return names
 	}
 
-	body, err := marshalEnabled(context.Background(), data, nil, inputs)
+	body, err := marshalEnabled(context.Background(), data, dataprovidertest.FromData(data), inputs)
 	if err != nil {
 		t.Fatalf("marshalEnabled: %v", err)
 	}
@@ -82,7 +83,7 @@ func TestMarshalEnabled_OmitsDisabledPlugins(t *testing.T) {
 		t.Errorf("enabled plugins = %v, want %v", got, want)
 	}
 
-	body, err = Marshal(data)
+	body, err = MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}

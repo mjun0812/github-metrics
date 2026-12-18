@@ -166,7 +166,7 @@ func buildDepsWithGraphQL(gql http.RoundTripper) func(context.Context, *Invocati
 		if gerr != nil {
 			return engine.Deps{}, gerr
 		}
-		return engine.Deps{REST: restClient, GraphQL: gqlClient, Render: render.NewFakeRenderer()}, nil
+		return engine.Deps{REST: restClient, GraphQL: gqlClient, HTTPClient: httpx.NewOffline(), Render: render.NewFakeRenderer()}, nil
 	}
 }
 

@@ -66,22 +66,6 @@ func runWithGraphQL(t *testing.T, inputs map[string]any, body string) (*notable.
 	return out.(*notable.Result), gql
 }
 
-// TestRun_SkippedWithoutGraphQL verifies that without a GraphQL client Run
-// returns a Skipped result with an empty list and a reason naming GraphQL.
-func TestRun_SkippedWithoutGraphQL(t *testing.T) {
-	t.Parallel()
-	r := runWith(t, map[string]any{"plugin_notable": true})
-	if !r.Skipped {
-		t.Errorf("notable should be Skipped without a GraphQL client")
-	}
-	if len(r.List) != 0 {
-		t.Errorf("List should be empty; got %+v", r.List)
-	}
-	if !strings.Contains(r.SkippedReason, "GraphQL") {
-		t.Errorf("SkippedReason should mention GraphQL; got %q", r.SkippedReason)
-	}
-}
-
 // TestRun_SkippedWhenDisabled verifies that with plugin_notable off Run
 // skips with the shared disabled reason.
 func TestRun_SkippedWhenDisabled(t *testing.T) {

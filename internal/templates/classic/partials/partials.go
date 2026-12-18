@@ -23,9 +23,6 @@ import (
 // then the partial returns "" so the partial dispatch order stays
 // stable.
 func Introduction(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	if _, ok := pc.Data.GetPlugin("introduction"); !ok {
 		return "", 0, nil
 	}

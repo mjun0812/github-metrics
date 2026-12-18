@@ -149,9 +149,6 @@ func bgLevel(p float64) int {
 // not resolve the CSS `var()` ramp). Returns the markup and the pixel
 // height it consumes.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

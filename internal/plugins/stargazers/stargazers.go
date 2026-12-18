@@ -132,9 +132,6 @@ type WorldmapPoint struct {
 // locations from all dates. Hidden repositories are fetched by ID
 // through REST, which supplies dates but no locations.
 func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	base := &Result{
 		Mode:   plugins.AggregationMode(pc.Data),
 		List:   []Stargazer{},
@@ -143,11 +140,6 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 	if !isTruthy(pc.Inputs["plugin_stargazers"]) {
 		base.Skipped = true
 		base.SkippedReason = plugins.SkipReasonDisabled
-		return base, nil
-	}
-	if pc.GraphQL == nil {
-		base.Skipped = true
-		base.SkippedReason = "GraphQL client unavailable"
 		return base, nil
 	}
 	repos, err := repositoryList(ctx, pc)
@@ -194,12 +186,8 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 }
 
 // repositoryList returns the account's repository list from the shared
-// data provider, falling back to pc.Data.Computed.RepositoryList when no
-// provider is wired (unit tests that build the context by hand).
+// data provider.
 func repositoryList(ctx context.Context, pc *plugins.PluginContext) ([]plugins.Repository, error) {
-	if pc.Provider == nil {
-		return pc.Data.Computed.RepositoryList, nil
-	}
 	return pc.Provider.Repositories(ctx)
 }
 
@@ -262,12 +250,8 @@ const hiddenStargazersPerPage = 100
 // whose name is hidden, oldest first, from the REST API by its ID. The
 // REST list carries star dates and logins but no locations, so these
 // stargazers add to the chart and not to the worldmap. Errors word the
-// repository as hidden.Error does. Without a REST client it returns no
-// stargazers.
+// repository as hidden.Error does.
 func fetchHiddenStargazers(ctx context.Context, rest *githubapi.REST, hidden *plugins.HiddenRepository) ([]Stargazer, error) {
-	if rest == nil {
-		return nil, nil
-	}
 	// The star media type adds starred_at to each entry.
 	header := http.Header{"Accept": []string{"application/vnd.github.star+json"}}
 	var out []Stargazer
@@ -342,7 +326,7 @@ func buildWorldmap(stars []Stargazer, pc *plugins.PluginContext) *StargazersWorl
 		}
 		resolved, ok := geocoder.Lookup(loc)
 		if !ok {
-			if pc != nil && pc.Logger != nil {
+			if pc.Logger != nil {
 				pc.Logger.Debug("stargazers.worldmap: geocode miss", "location", loc)
 			}
 			continue
@@ -433,18 +417,14 @@ func stargazersDays(ctx context.Context, pc *plugins.PluginContext) int {
 }
 
 // accountCreatedAt returns the creation date of the user or organization
-// the card is drawn for: from the data provider's profile, else from
-// pc.Data (unit tests that build the context by hand), else the zero
-// time.
+// the card is drawn for, from the data provider's profile, else the
+// zero time.
 func accountCreatedAt(ctx context.Context, pc *plugins.PluginContext) time.Time {
-	if pc.Provider != nil {
-		if prof, err := pc.Provider.Profile(ctx); err == nil && prof != nil {
-			if created := profileCreatedAt(prof.User, prof.Organization); !created.IsZero() {
-				return created
-			}
-		}
+	prof, err := pc.Provider.Profile(ctx)
+	if err != nil || prof == nil {
+		return time.Time{}
 	}
-	return profileCreatedAt(pc.Data.User, pc.Data.Organization)
+	return profileCreatedAt(prof.User, prof.Organization)
 }
 
 // profileCreatedAt returns the creation date of user, else of org, else

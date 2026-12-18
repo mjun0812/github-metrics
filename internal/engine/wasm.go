@@ -114,7 +114,7 @@ func buildWASMPlugin(
 // set, and a run on mocked data must not reach the network.
 func wasmNetworkDisabled(inputs map[string]any, deps Deps) string {
 	if pluginutil.TruthyInput(inputs, "use_mocked_data") ||
-		(deps.REST != nil && deps.REST.TokenKind() == githubapi.TokenMocked) {
+		deps.REST.TokenKind() == githubapi.TokenMocked {
 		return "the run uses mocked data"
 	}
 	if !pluginutil.TruthyInput(inputs, wasmplugin.NetworkInputKey) {

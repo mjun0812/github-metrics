@@ -23,9 +23,6 @@ func init() {
 // keeps the card's line, its verb and the repository's name, without
 // links or titles.
 func Markdown(_ context.Context, pc *templates.PartialContext) (string, error) {
-	if pc == nil || pc.Data == nil {
-		return "", nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", nil

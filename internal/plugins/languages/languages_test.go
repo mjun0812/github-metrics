@@ -47,8 +47,9 @@ func runWith(t *testing.T, repos []plugins.Repository, inputs map[string]any) *l
 	data := plugins.NewData()
 	data.Computed.RepositoryList = repos
 	pc := &plugins.PluginContext{
-		Inputs: inputs,
-		Data:   data,
+		Inputs:   inputs,
+		Data:     data,
+		Provider: dataprovidertest.FromData(data),
 	}
 	out, err := languages.Plugin.Run(context.Background(), pc)
 	if err != nil {

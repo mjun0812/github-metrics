@@ -96,9 +96,6 @@ type rawCommitFile struct {
 // bins each event into the 24-hour and 7-day histograms. Returns
 // Skipped when no events surface so the partial stays out of the SVG.
 func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	factsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_facts")
 	chartsEnabled := pluginutil.ReadBoolDefault(pc.Inputs, "plugin_habits_charts")
 	skipped := func(reason string) *Result {
@@ -115,14 +112,8 @@ func (p *habitsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	if reason, skip := plugins.RequireUserMode(pc, Name); skip {
 		return skipped(reason), nil
 	}
-	if pc.REST == nil {
-		return skipped("REST client unavailable"), nil
-	}
 	if pluginutil.LoginFromInputs(pc.Inputs) == "" {
 		return skipped("no login"), nil
-	}
-	if pc.Provider == nil {
-		return skipped("data provider unavailable"), nil
 	}
 	from := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_from")
 	days := pluginutil.ReadIntDefault(pc.Inputs, "plugin_habits_days")

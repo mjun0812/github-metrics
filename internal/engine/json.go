@@ -15,19 +15,9 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
 
-// Marshal serializes the populated Data structure into the upstream-
-// compatible JSON shape. Equivalent to MarshalWithProvider with a nil
-// Provider; preserved for callers (tests, downstream tooling) that
-// construct a fully-populated Data without wiring a dataprovider.
-func Marshal(data *plugins.Data) ([]byte, error) {
-	return MarshalWithProvider(context.Background(), data, nil)
-}
-
 // MarshalWithProvider serializes Data into the upstream-compatible JSON
 // shape, sourcing the user / organization / repository totals from the
-// dataprovider (#603/#605) when one is wired. Falls back to Data fields
-// when Provider is nil or returns an error so unit tests that build
-// Data by hand still produce the expected envelope.
+// dataprovider (#603/#605).
 //
 // The wire format mirrors upstream lowlighter/metrics output keys
 // (account, user, config, computed, plugins, errors) while normalizing
@@ -96,57 +86,28 @@ func pluginEnabled(inputs map[string]any, name string, result any) bool {
 // buildEnvelope assembles the top-level JSON shape from Data. Each
 // branch normalizes its value via cycleDetector.normalize so the
 // resulting map can be marshalled by encoding/json without further
-// preprocessing. When provider is non-nil it overrides the
-// user/repositories totals for the user and computed branches so the
-// JSON output reflects the canonical Provider-resolved values rather
-// than whatever the (Provider-migrated) plugin pipeline left on Data.
+// preprocessing. The user/repositories totals for the user and computed
+// branches come from provider, so the JSON output reflects the
+// canonical Provider-resolved values.
 //
 // opts selects the plugins written and the extended fields.
 func buildEnvelope(
 	ctx context.Context, data *plugins.Data, provider plugins.Provider, opts envelopeOptions,
 ) map[string]any {
-	envelope := map[string]any{
-		"account": "",
-		"user":    nil,
-		"config":  map[string]any{},
-		"computed": map[string]any{
-			"commits": 0,
-			"repositories": map[string]any{
-				"count":        0,
-				"stargazers":   0,
-				"forks":        0,
-				"releases":     0,
-				"watchers":     0,
-				"issues":       0,
-				"pullRequests": 0,
-				"languages":    map[string]any{},
-				"forked":       0,
-				"deployments":  0,
-			},
-			"licenses": licensesToMap(nil),
-		},
-		"plugins": map[string]any{},
-		"errors":  []map[string]string{},
-	}
-	if data == nil {
-		return envelope
-	}
-
+	envelope := map[string]any{}
 	cd := newCycleDetector()
 	envelope["account"] = string(data.Account)
 
-	user := data.User
+	var user *plugins.User
 	withTotals := false
-	repoSummary := data.Computed.Repositories
-	if provider != nil {
-		if u, ok := provider.CachedUserContributions(); ok && u != nil {
-			user, withTotals = u, true
-		} else if u, err := provider.User(ctx); err == nil && u != nil {
-			user = u
-		}
-		if s, err := provider.RepositorySummary(ctx); err == nil && s != nil {
-			repoSummary = *s
-		}
+	var repoSummary plugins.ComputedRepositories
+	if u, ok := provider.CachedUserContributions(); ok && u != nil {
+		user, withTotals = u, true
+	} else if u, err := provider.User(ctx); err == nil && u != nil {
+		user = u
+	}
+	if s, err := provider.RepositorySummary(ctx); err == nil && s != nil {
+		repoSummary = *s
 	}
 	// Mirror core.Plugin's zero-init: a nil Languages map marshals as
 	// `null` in JSON, which breaks downstream consumers that expect an
@@ -159,21 +120,17 @@ func buildEnvelope(
 	// The top-level `user` is the account: the user, or for an
 	// organization the organization, as upstream's data.user is.
 	var recent []plugins.ContributionDay
-	if provider != nil {
-		if cal, ok := provider.CachedCommitCalendar(); ok {
-			recent = recentDays(cal)
-		}
+	if cal, ok := provider.CachedCommitCalendar(); ok {
+		recent = recentDays(cal)
 	}
 	account := userToMap(user, withTotals, recent)
 	if m, ok := account.(map[string]any); ok {
 		m["repositories"] = accountRepositories(repoSummary)
-		if provider != nil {
-			if n, ok := provider.CachedContributedTo(); ok {
-				m["repositoriesContributedTo"] = map[string]any{"totalCount": n}
-			}
+		if n, ok := provider.CachedContributedTo(); ok {
+			m["repositoriesContributedTo"] = map[string]any{"totalCount": n}
 		}
 	}
-	if account == nil && provider != nil {
+	if account == nil {
 		if o, err := provider.Organization(ctx); err == nil && o != nil {
 			om := orgToMap(o)
 			om["repositories"] = accountRepositories(repoSummary)
@@ -259,9 +216,6 @@ func extendEnvelope(
 ) {
 	if m, ok := account.(map[string]any); ok && user != nil {
 		m["bio"] = user.Bio
-	}
-	if provider == nil {
-		return
 	}
 	if repos, err := provider.Repositories(ctx); err == nil {
 		if publicOnly {

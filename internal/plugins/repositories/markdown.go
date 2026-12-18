@@ -25,9 +25,6 @@ func init() {
 // repository. A repository whose name was removed (a hidden private
 // one) is left out, as there is nothing to link to.
 func Markdown(_ context.Context, pc *templates.PartialContext) (string, error) {
-	if pc == nil || pc.Data == nil {
-		return "", nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", nil

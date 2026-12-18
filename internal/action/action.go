@@ -239,7 +239,7 @@ func runWith(ctx context.Context, opts runOptions) error {
 	// Banner already emitted at step 7b above.
 
 	// 11. Notice — best-effort newer-version hint.
-	if inv.NoticeReleases && deps.REST != nil {
+	if inv.NoticeReleases && !inv.UseMockedData {
 		if msg := CheckLatestRelease(ctx, deps.REST, "mjun0812/github-metrics", engine.Version()); msg != "" {
 			slog.Info(msg)
 		}
@@ -988,7 +988,7 @@ func loadMarkdownTemplate(inputs map[string]any, workingDir string) (string, err
 
 func defaultBuildDeps(_ context.Context, inv *Invocation) (engine.Deps, error) {
 	if inv.UseMockedData {
-		return engine.Deps{GraphQL: githubapi.NewMockGraphQL(), Render: render.NewFakeRenderer()}, nil
+		return engine.MockedDeps(), nil
 	}
 	// REST keeps the inner retryablehttp loop off: the action-level
 	// RetryPolicy owns retries there, and the committer issues

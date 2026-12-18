@@ -82,14 +82,6 @@ func TestNewCommitter_Errors(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "repo owner/name") {
 		t.Fatalf("expected repo identity error, got %v", err)
 	}
-	_, err = NewCommitter(nil, &Invocation{
-		OutputAction: "commit",
-		RepoOwner:    "o",
-		RepoName:     "r",
-	}, []byte("x"))
-	if err == nil || !strings.Contains(err.Error(), "nil REST") {
-		t.Fatalf("expected nil REST error, got %v", err)
-	}
 }
 
 // TestCommitter_RunNoneAction covers no-op action dispatch.

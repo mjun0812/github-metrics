@@ -22,7 +22,7 @@ import (
 func runWith(t *testing.T, inputs map[string]any) *stargazers.Result {
 	t.Helper()
 	data := plugins.NewData()
-	pc := &plugins.PluginContext{Data: data, Inputs: inputs}
+	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: inputs}
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -76,6 +76,7 @@ func TestRun_WorldmapPopulatedFromStargazerLocations(t *testing.T) {
 			"plugin_stargazers_worldmap": true,
 		}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -115,6 +116,7 @@ func TestRun_WorldmapNilWhenNotRequested(t *testing.T) {
 			"plugin_stargazers_charts_type": "graph",
 		}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -142,6 +144,7 @@ func TestRun_ChartsUseLast14DailyBuckets(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -202,6 +205,7 @@ func TestRun_ChartsHonourDaysInput(t *testing.T) {
 				mocks.WithData(data),
 				mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true, "plugin_stargazers_days": tc.days}),
 			)
+			pc.Provider = dataprovidertest.FromData(data)
 			out, err := stargazers.Plugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatalf("Run: %v", err)
@@ -372,6 +376,7 @@ func TestPartial_ChartistOutputIdenticalToGraph(t *testing.T) {
 				"plugin_stargazers_charts_type": chartsType,
 			}),
 		)
+		pc.Provider = dataprovidertest.FromData(data)
 		out, err := stargazers.Plugin.Run(context.Background(), pc)
 		if err != nil {
 			t.Fatalf("Run(%s): %v", chartsType, err)
@@ -599,6 +604,7 @@ func TestRun_PagesUntilChartStart(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octo-org", "plugin_stargazers": true, "plugin_stargazers_days": 3}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -632,6 +638,7 @@ func TestRun_FetchErrorSkips(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -661,6 +668,7 @@ func TestRun_RepositoryModeChartsTheTargetRepository(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -725,6 +733,7 @@ func TestRun_TotalBelowFetchedStargazers(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -779,6 +788,7 @@ func TestRun_HiddenRepositoryReadsRESTByID(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -811,6 +821,7 @@ func TestRun_HiddenRepositoryErrorHidesID(t *testing.T) {
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
 	)
+	pc.Provider = dataprovidertest.FromData(data)
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -858,6 +869,7 @@ func TestRun_DisabledSkipsInEveryMode(t *testing.T) {
 				mocks.WithData(data),
 				mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": tc.enabled}),
 			)
+			pc.Provider = dataprovidertest.FromData(data)
 			out, err := stargazers.Plugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatalf("Run: %v", err)

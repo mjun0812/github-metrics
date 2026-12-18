@@ -91,7 +91,7 @@ func TestRunWith_ComputeError(t *testing.T) {
 		Stdout:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: func(context.Context, *Invocation) (engine.Deps, error) {
-			return engine.Deps{}, nil
+			return engine.MockedDeps(), nil
 		},
 	})
 	if err == nil || !strings.Contains(err.Error(), "engine.Compute") {

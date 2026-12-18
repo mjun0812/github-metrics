@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/header"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -89,7 +90,7 @@ func (p *providerStub) RefineRepositorySummary(context.Context) {}
 
 // newPC returns a minimal PartialContext seeded with the given Data.
 func newPC(d *plugins.Data) *templates.PartialContext {
-	return &templates.PartialContext{Data: d}
+	return &templates.PartialContext{Data: d, Provider: dataprovidertest.FromData(d)}
 }
 
 // putResult writes a *header.Result under data.Plugins[header.Name] so
@@ -319,8 +320,9 @@ func TestBasePartial_ChromeHeaderGate(t *testing.T) {
 		},
 	})
 	pc := &templates.PartialContext{
-		Data:   d,
-		Inputs: map[string]any{"chrome_metadata": "yes"},
+		Data:     d,
+		Provider: dataprovidertest.FromData(d),
+		Inputs:   map[string]any{"chrome_metadata": "yes"},
 	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil || got != "" {
@@ -341,8 +343,9 @@ func TestBasePartial_LegacyPluginBaseEnables(t *testing.T) {
 		},
 	})
 	pc := &templates.PartialContext{
-		Data:   d,
-		Inputs: map[string]any{"plugin_base": "yes"},
+		Data:     d,
+		Provider: dataprovidertest.FromData(d),
+		Inputs:   map[string]any{"plugin_base": "yes"},
 	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil {
@@ -419,6 +422,7 @@ func TestBasePartial_LazyFetchSuccess(t *testing.T) {
 		cal: &plugins.ContributionCalendar{Weeks: []plugins.ContributionWeek{week}},
 	}
 	pc := &templates.PartialContext{
+		Data:     plugins.NewData(),
 		Provider: prov,
 		Inputs:   map[string]any{"chrome_header": "yes"},
 	}
@@ -443,7 +447,11 @@ func TestBasePartial_LazyFetchSuccess(t *testing.T) {
 func TestBasePartial_ProfileErrorSkips(t *testing.T) {
 	t.Parallel()
 	prov := &providerStub{profileErr: errors.New("boom")}
-	pc := &templates.PartialContext{Provider: prov}
+	pc := &templates.PartialContext{
+		Data:     plugins.NewData(),
+		Provider: prov,
+		Inputs:   map[string]any{"chrome_header": "yes"},
+	}
 	got, _, err := header.BasePartial(context.Background(), pc)
 	if err != nil || got != "" {
 		t.Fatalf("BasePartial(profile err) = %q, %v; want \"\", nil", got, err)
@@ -470,6 +478,7 @@ func TestBasePartial_CalendarErrorDegrades(t *testing.T) {
 		calErr: errors.New("api down"),
 	}
 	pc := &templates.PartialContext{
+		Data:     plugins.NewData(),
 		Provider: prov,
 		Inputs:   map[string]any{"chrome_header": "yes"},
 	}

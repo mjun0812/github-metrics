@@ -42,9 +42,6 @@ const graphOcticon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16
 // Count == 0 are filtered before sorting/rendering so the per-repo
 // breakdown only shows repos that actually received traffic.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

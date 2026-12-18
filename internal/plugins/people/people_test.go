@@ -555,16 +555,6 @@ func TestRun_RepositoryPeopleCapsPages(t *testing.T) {
 	}
 }
 
-func TestRun_NilGraphQL_Skipped(t *testing.T) {
-	t.Parallel()
-	pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{"user": "octocat", "plugin_people": true}, Provider: dataprovidertest.NewCountingMock()}
-	out, _ := people.Plugin.Run(context.Background(), pc)
-	r := out.(*people.Result)
-	if !r.Skipped {
-		t.Errorf("nil GraphQL should yield Skipped")
-	}
-}
-
 // TestPartial_RepositoryGolden renders the repository-context people
 // partial (contributors / stargazers / watchers) and compares it
 // against the golden SVG fragment. The DOM structure mirrors upstream
@@ -947,26 +937,6 @@ func TestRun_MembersSkippedForUsers(t *testing.T) {
 	}
 	if _, ok := result.Types["members"]; ok {
 		t.Errorf("Types = %+v, want no members section", result.Types)
-	}
-}
-
-// TestRun_OrganizationMembersWithoutGraphQL verifies members are skipped,
-// not fetched through a nil client, when no GraphQL client is wired.
-func TestRun_OrganizationMembersWithoutGraphQL(t *testing.T) {
-	t.Parallel()
-	pc := mocks.NewPluginContext(t, mocks.WithInputs(map[string]any{
-		"user":                "octo-org",
-		"plugin_people":       true,
-		"plugin_people_types": "members",
-	}))
-	pc.Provider = orgProvider()
-
-	out, err := people.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if result := out.(*people.Result); !result.Skipped || result.SkippedReason != "GraphQL client unavailable" {
-		t.Errorf("Result = %+v, want skipped as GraphQL client unavailable", result)
 	}
 }
 

@@ -18,6 +18,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 // repoPage is one UserRepositories request: its page size and cursor.
@@ -109,7 +110,7 @@ func newProviderHTTPRetry(t *testing.T, transport http.RoundTripper, logger *slo
 	if err != nil {
 		t.Fatalf("NewGraphQL: %v", err)
 	}
-	return dataprovider.New("octocat", "", gql, nil, logger, dataprovider.Options{})
+	return dataprovider.New("octocat", "", gql, mocks.NewEmptyREST(t), logger, dataprovider.Options{})
 }
 
 func warnLog() (*slog.Logger, *bytes.Buffer) {

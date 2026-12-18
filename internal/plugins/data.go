@@ -108,9 +108,6 @@ func (d *Data) AddExternalPlugin(name string) {
 // ExternalPlugins returns a copy of the names AddExternalPlugin
 // recorded, in the order they were added. Goroutine-safe.
 func (d *Data) ExternalPlugins() []string {
-	if d == nil {
-		return nil
-	}
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	return slices.Clone(d.external)
@@ -277,12 +274,8 @@ func (c TimezoneConfig) Loc() *time.Location {
 	return c.Location
 }
 
-// TimezoneOf returns the configured location of data, or UTC when data
-// is nil.
+// TimezoneOf returns the configured location of data.
 func TimezoneOf(data *Data) *time.Location {
-	if data == nil {
-		return time.UTC
-	}
 	return data.Config.Timezone.Loc()
 }
 
@@ -295,12 +288,8 @@ type DateTimeLocaleConfig struct {
 	Error  error
 }
 
-// DateTimeLocaleOf returns the configured date and time locale of data,
-// or the default locale when data is nil.
+// DateTimeLocaleOf returns the configured date and time locale of data.
 func DateTimeLocaleOf(data *Data) locale.DateTime {
-	if data == nil {
-		return locale.DateTime{}
-	}
 	return data.Config.DateTimeLocale.Locale
 }
 

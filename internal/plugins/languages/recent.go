@@ -77,9 +77,6 @@ type recentInputs struct {
 }
 
 func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	in := parseRecentInputs(pc.Inputs)
 	// Gate on `plugin_languages` truthy + sections containing
 	// "recently-used". The plugin shares a top-level slug with standard
@@ -115,30 +112,10 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			Repos:         []string{},
 		}, nil
 	}
-	if pc.REST == nil {
-		return &RecentResult{
-			Skipped:       true,
-			SkippedReason: "REST client unavailable",
-			Favorites:     []plugins.LanguageStat{},
-			Days:          in.days,
-			Load:          in.load,
-			Repos:         []string{},
-		}, nil
-	}
 	if recentLoginFromInputs(pc.Inputs) == "" {
 		return &RecentResult{
 			Skipped:       true,
 			SkippedReason: "no login",
-			Favorites:     []plugins.LanguageStat{},
-			Days:          in.days,
-			Load:          in.load,
-			Repos:         []string{},
-		}, nil
-	}
-	if pc.Provider == nil {
-		return &RecentResult{
-			Skipped:       true,
-			SkippedReason: "data provider unavailable",
 			Favorites:     []plugins.LanguageStat{},
 			Days:          in.days,
 			Load:          in.load,

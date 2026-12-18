@@ -429,7 +429,7 @@ func TestPartial_NativeSVG(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(calendar.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
 	got, h, err := calendar.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -488,21 +488,5 @@ func TestRun_OrganizationSkipped(t *testing.T) {
 	}
 	if calendarCalls != 0 {
 		t.Errorf("CommitCalendar called %d times for an organization, want 0", calendarCalls)
-	}
-}
-
-// TestRun_NoProviderUsesComputedCalendar verifies a context built
-// without a Provider renders from Data.Computed.ContributionCalendar.
-func TestRun_NoProviderUsesComputedCalendar(t *testing.T) {
-	t.Parallel()
-	data := plugins.NewData()
-	data.Computed.ContributionCalendar = makeCal([]int{2025})
-	pc := &plugins.PluginContext{Data: data, Inputs: map[string]any{"plugin_calendar": true}}
-	out, err := calendar.Plugin.Run(context.Background(), pc)
-	if err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if result := out.(*calendar.Result); result.Skipped || len(result.Years) == 0 {
-		t.Errorf("Result = %+v, want the computed calendar rendered", result)
 	}
 }

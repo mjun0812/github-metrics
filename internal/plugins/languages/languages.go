@@ -80,9 +80,6 @@ type inputs struct {
 // (the contract reserves *RetryableError for plugins that hit the
 // network).
 func (p *languagesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	in := parseInputs(pc.Inputs)
 	// Upstream parity (#537): every plugin defaults to off — see
 	// org_repo/source/app/metrics/index.mjs:143-148. The repository
@@ -369,9 +366,7 @@ func splitPair(s, sep string) (string, string, bool) {
 }
 
 // resolveRepositoryList reads the paged repository accumulator via the
-// shared dataprovider (#603), falling back to
-// pc.Data.Computed.RepositoryList for unit tests that build
-// PluginContext by hand without wiring a Provider.
+// shared dataprovider (#603).
 //
 // In repository-template mode (Account == AccountRepository) the
 // Provider's Repositories accessor returns the synthesized
@@ -379,26 +374,14 @@ func splitPair(s, sep string) (string, string, bool) {
 // dataprovider.synthesizeRepoResult), so callers can dispatch through
 // Provider in both modes without a special case.
 func resolveRepositoryList(ctx context.Context, pc *plugins.PluginContext) []plugins.Repository {
-	if pc == nil {
+	repos, err := pc.Provider.Repositories(ctx)
+	if err != nil {
+		// Surface the failure instead of silently degrading to an
+		// empty card: record it on the shared accumulator so
+		// engine.collectPluginErrors logs it and honours
+		// plugins_errors_fatal (mirrors the base/header contract).
+		pc.Data.AppendError(fmt.Errorf("languages: repositories fetch: %w", err))
 		return nil
 	}
-	if pc.Provider != nil {
-		repos, err := pc.Provider.Repositories(ctx)
-		switch {
-		case err != nil:
-			// Surface the failure instead of silently degrading to an
-			// empty card: record it on the shared accumulator so
-			// engine.collectPluginErrors logs it and honours
-			// plugins_errors_fatal (mirrors the base/header contract).
-			if pc.Data != nil {
-				pc.Data.AppendError(fmt.Errorf("languages: repositories fetch: %w", err))
-			}
-		case repos != nil:
-			return repos
-		}
-	}
-	if pc.Data != nil {
-		return pc.Data.Computed.RepositoryList
-	}
-	return nil
+	return repos
 }

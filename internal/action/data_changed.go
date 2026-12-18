@@ -40,9 +40,6 @@ type HashComparator struct {
 // Transport errors and 5xx responses are wrapped as
 // *xerrors.RetryableError so the RetryPolicy can retry them.
 func (c *HashComparator) Equal(ctx context.Context) (bool, error) {
-	if c.REST == nil {
-		return false, fmt.Errorf("data-changed: nil REST client")
-	}
 	path := fmt.Sprintf("/repos/%s/%s/contents/%s", c.RepoOwner, c.RepoName, escapeSegments(c.Filename))
 	if c.Branch != "" {
 		path += "?ref=" + url.QueryEscape(c.Branch)

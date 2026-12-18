@@ -107,9 +107,6 @@ func (t *classicTemplate) Check(_ map[string]any, account, format string) error 
 //  3. Open <svg width="480" height="<sum>" viewBox="0 0 480 <sum>">
 //     with the fonts / style blocks, then the translated sections.
 func (t *classicTemplate) Run(ctx context.Context, pc *templates.PartialContext) (string, error) {
-	if pc == nil {
-		return "", fmt.Errorf("classic: nil PartialContext")
-	}
 	if err := t.styles.Load(t.fsys); err != nil {
 		return "", err
 	}
@@ -227,9 +224,6 @@ func (t *classicTemplate) Run(ctx context.Context, pc *templates.PartialContext)
 // so the dispatcher does not need a hard dependency on every plugin's
 // Result type.
 func pluginResultReady(pc *templates.PartialContext, slug string) bool {
-	if pc.Data == nil {
-		return false
-	}
 	raw, present := pc.Data.GetPlugin(slug)
 	if !present || raw == nil {
 		return false
@@ -246,9 +240,6 @@ func pluginResultReady(pc *templates.PartialContext, slug string) bool {
 // or embedded as its per-plugin SVG. The chrome sections have no
 // markdown form and are not rendered.
 func (t *classicTemplate) RunMarkdown(ctx context.Context, pc *templates.PartialContext, opts templates.MarkdownOptions) (string, []string, error) {
-	if pc == nil {
-		return "", nil, fmt.Errorf("classic: nil PartialContext")
-	}
 	enabled := func(slug string) bool {
 		return chrome.TruthyInput(pc.Inputs, "plugin_"+slug) && pluginResultReady(pc, slug)
 	}

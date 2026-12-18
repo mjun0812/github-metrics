@@ -1,6 +1,7 @@
 package engine_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -8,6 +9,7 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/base"
@@ -27,7 +29,7 @@ func TestMarshal_TopLevelShape(t *testing.T) {
 	data.Computed.Repositories.LicensePreference = []plugins.LicenseShare{{Name: "MIT", Count: 4}, {Name: "Apache-2.0", Count: 2}}
 	data.Plugins["base"] = &base.Result{Profile: &plugins.Profile{}, RepositorySummary: &data.Computed.Repositories}
 
-	body, err := engine.Marshal(data)
+	body, err := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -107,7 +109,7 @@ func TestMarshal_OmitEmpty(t *testing.T) {
 	data := plugins.NewData()
 	data.Plugins["sample"] = &result{EmptySlice: []string{}, EmptyMap: map[string]int{}, Kept: "x"}
 
-	body, err := engine.Marshal(data)
+	body, err := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -145,7 +147,7 @@ func TestMarshal_UniqueLogins(t *testing.T) {
 		Complete:   map[string][]string{"octocat/alpha": {"ann"}},
 		Incomplete: map[string]plugins.PartialLogins{"octocat/beta": {TotalCount: 300, Logins: []string{"bob"}}},
 	}
-	body, err := engine.Marshal(data)
+	body, err := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -167,7 +169,7 @@ func TestMarshal_UniqueLogins(t *testing.T) {
 		t.Errorf("computed.repositories = %s, want the per-repository sum watchers 5", got.Computed["repositories"])
 	}
 
-	body, err = engine.Marshal(plugins.NewData())
+	body, err = engine.MarshalWithProvider(context.Background(), plugins.NewData(), dataprovidertest.FromData(plugins.NewData()))
 	if err != nil {
 		t.Fatalf("Marshal: %v", err)
 	}
@@ -183,7 +185,7 @@ func TestMarshal_TimezoneError(t *testing.T) {
 	data.Config.Timezone.Name = "UTC"
 	data.Config.Timezone.Error = errors.New("invalid timezone: Not/AZone")
 
-	body, _ := engine.Marshal(data)
+	body, _ := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if !strings.Contains(string(body), `"invalid timezone: Not/AZone"`) {
 		t.Fatalf("timezone error not surfaced into errors[]: %s", body)
 	}
@@ -195,7 +197,7 @@ func TestMarshal_TokenNeverLeaks(t *testing.T) {
 	data := plugins.NewData()
 	data.SetPlugin("traffic", config.NewToken("ghp_secret_value"))
 
-	body, _ := engine.Marshal(data)
+	body, _ := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if strings.Contains(string(body), "ghp_secret_value") {
 		t.Fatalf("Token raw value leaked into JSON: %s", body)
 	}
@@ -210,25 +212,9 @@ func TestMarshal_TimeAsRFC3339(t *testing.T) {
 	data := plugins.NewData()
 	data.SetPlugin("ts", time.Date(2025, 1, 1, 0, 30, 0, 0, time.UTC))
 
-	body, _ := engine.Marshal(data)
+	body, _ := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	if !strings.Contains(string(body), `"2025-01-01T00:30:00Z"`) {
 		t.Fatalf("time not serialized as RFC 3339: %s", body)
-	}
-}
-
-func TestMarshal_NilDataReturnsEmptyEnvelope(t *testing.T) {
-	t.Parallel()
-
-	body, err := engine.Marshal(nil)
-	if err != nil {
-		t.Fatalf("Marshal(nil): %v", err)
-	}
-	var got map[string]any
-	if err := json.Unmarshal(body, &got); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if got["account"] != "" {
-		t.Errorf("expected empty account for nil data, got %v", got["account"])
 	}
 }
 
@@ -241,7 +227,7 @@ func TestMarshal_NonStringKeyMapBecomesPairs(t *testing.T) {
 		1: "a",
 		2: "b",
 	})
-	body, _ := engine.Marshal(data)
+	body, _ := engine.MarshalWithProvider(context.Background(), data, dataprovidertest.FromData(data))
 	var got struct {
 		Plugins map[string]any `json:"plugins"`
 	}

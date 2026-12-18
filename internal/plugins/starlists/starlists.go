@@ -111,9 +111,6 @@ type starlistsInputs struct {
 }
 
 func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	in := parseInputs(pc.Inputs)
 
 	// Gate on the user-facing `plugin_starlists` input so the plugin
@@ -166,20 +163,6 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	}
 
 	nav := pickNavigator(pc, login, in)
-	if nav == nil {
-		// The GraphQL client is absent (test harnesses with no API
-		// dep). Skip cleanly and record a retryable error so the
-		// engine surfaces the degraded path on Result.Errors.
-		pc.Data.AppendError(xerrors.NewRetryableError(
-			fmt.Errorf("starlists: graphql client not available"),
-		))
-		return &Result{
-			Skipped:       true,
-			SkippedReason: "graphql client not available",
-			List:          []Starlist{},
-			Languages:     in.languages,
-		}, nil
-	}
 
 	url := fmt.Sprintf("https://github.com/stars/%s/lists", login)
 	list, err := nav.FetchLists(ctx, url)
@@ -302,19 +285,10 @@ func limitRepositories(repos []Repository, limit int, hidePrivate bool) []Reposi
 }
 
 // pickNavigator returns the test-injected Navigator if present.
-// Otherwise it constructs a graphqlNavigator on top of pc.GraphQL;
-// nil when pc.GraphQL is unset (test harnesses without GraphQL
-// wiring).
+// Otherwise it constructs a graphqlNavigator on top of pc.GraphQL.
 func pickNavigator(pc *plugins.PluginContext, login string, in starlistsInputs) Navigator {
-	if pc != nil && pc.Inputs != nil {
-		if v, ok := pc.Inputs[NavigatorKey]; ok {
-			if n, ok := v.(Navigator); ok {
-				return n
-			}
-		}
-	}
-	if pc == nil || pc.GraphQL == nil {
-		return nil
+	if n, ok := pc.Inputs[NavigatorKey].(Navigator); ok {
+		return n
 	}
 	// Shuffling picks from a whole page of repositories, as upstream
 	// does from the first page of a list; 100 is GitHub's largest page.

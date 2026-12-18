@@ -5,9 +5,11 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"net/http"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
+	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/isocalendar"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -39,6 +41,15 @@ func makeCalendar(weeks int, dayFn func(w, d int) int) *plugins.ContributionCale
 	return cal
 }
 
+// noWindowGraphQL answers the windowed calendar query without a
+// calendar, so the plugin slices the shared calendar.
+func noWindowGraphQL(t *testing.T) *githubapi.GraphQL {
+	t.Helper()
+	mux := mocks.NewGraphQLMux(t)
+	mux.OnBody("UserIsocalendar", http.StatusOK, `{"data":{"user":null}}`)
+	return mocks.NewGraphQL(t, mux)
+}
+
 func run(t *testing.T, cal *plugins.ContributionCalendar, in map[string]any) *isocalendar.Result {
 	t.Helper()
 	data := plugins.NewData()
@@ -47,7 +58,7 @@ func run(t *testing.T, cal *plugins.ContributionCalendar, in map[string]any) *is
 	for k, v := range in {
 		inputs[k] = v
 	}
-	pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data), GraphQL: noWindowGraphQL(t)}
 	out, err := isocalendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -116,6 +127,7 @@ func TestRun_OrganizationSkipped(t *testing.T) {
 		Inputs:   map[string]any{"plugin_isocalendar": true},
 		Data:     plugins.NewData(),
 		Provider: mock,
+		GraphQL:  noWindowGraphQL(t),
 	}
 	out, err := isocalendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -143,6 +155,7 @@ func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
 		Inputs:   map[string]any{"user": "octocat", "plugin_isocalendar": true},
 		Data:     plugins.NewData(),
 		Provider: mock,
+		GraphQL:  noWindowGraphQL(t),
 	}
 	out, err := isocalendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -202,7 +215,7 @@ func TestPartial_Isocalendar_Golden(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(isocalendar.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
 	got, _, err := isocalendar.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)

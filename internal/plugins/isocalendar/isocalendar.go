@@ -67,9 +67,6 @@ type Streak struct {
 }
 
 func (p *isocalendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,
@@ -117,17 +114,15 @@ func (p *isocalendarPlugin) Run(ctx context.Context, pc *plugins.PluginContext) 
 		// shared calendar was fetched independently earlier in the
 		// pipeline and may have succeeded before the secondary rate
 		// limit kicked in.
-		if pc.Data != nil {
-			if errors.Is(fetchErr, githubapi.ErrEmptyGraphQLResponse) {
-				pc.Data.AppendError(fmt.Errorf("isocalendar: windowed calendar fetch returned empty GraphQL response: %w", fetchErr))
-			} else {
-				pc.Data.AppendError(fmt.Errorf("isocalendar: windowed calendar fetch failed: %w", fetchErr))
-			}
+		if errors.Is(fetchErr, githubapi.ErrEmptyGraphQLResponse) {
+			pc.Data.AppendError(fmt.Errorf("isocalendar: windowed calendar fetch returned empty GraphQL response: %w", fetchErr))
+		} else {
+			pc.Data.AppendError(fmt.Errorf("isocalendar: windowed calendar fetch failed: %w", fetchErr))
 		}
 	}
 	if len(weeks) == 0 {
-		// Degraded path (no GraphQL client / fetch failure): slice the
-		// most-recent weeks off the shared calendar like before.
+		// Degraded path (no windowed calendar / fetch failure): slice
+		// the most-recent weeks off the shared calendar.
 		cal := resolveContributionCalendar(ctx, pc)
 		if cal == nil || len(cal.Weeks) == 0 {
 			return &Result{

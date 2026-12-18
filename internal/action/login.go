@@ -25,7 +25,7 @@ func resolveLogin(ctx context.Context, inv *Invocation, rest *githubapi.REST) er
 	if inv.Login != "" {
 		return nil
 	}
-	if !inv.UseMockedData && rest != nil {
+	if !inv.UseMockedData {
 		owner, err := tokenOwner(ctx, rest)
 		if err == nil {
 			inv.Login = owner

@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
-	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/templates"
 )
@@ -36,7 +35,7 @@ type StackedSection struct {
 // animation-duration; otherwise it is empty (the animated default) and
 // OptimizeCSS drops the now-unmatched rule.
 func RootSVGClass(pc *templates.PartialContext) string {
-	if pc != nil && pc.Data != nil && !pc.Data.Config.Animations {
+	if !pc.Data.Config.Animations {
 		return "no-animations"
 	}
 	return ""
@@ -180,20 +179,15 @@ const (
 // ("" / 0 when the footer is disabled).
 func MetadataFooter(pc *templates.PartialContext, sections map[string]struct{}, opts FooterOpts) (string, int) {
 	_, enabledByBase := sections["metadata"]
-	if !enabledByBase && (pc == nil || pc.Inputs == nil || !TruthyInput(pc.Inputs, "base.metadata")) {
+	if !enabledByBase && !TruthyInput(pc.Inputs, "base.metadata") {
 		return "", 0
 	}
-	tz := ""
-	location := time.UTC
-	var dateLocale locale.DateTime
-	if pc != nil && pc.Data != nil {
-		tz = pc.Data.Config.Timezone.Name
-		location = pc.Data.Config.Timezone.Loc()
-		dateLocale = pc.Data.Config.DateTimeLocale.Locale
-	}
+	tz := pc.Data.Config.Timezone.Name
+	location := pc.Data.Config.Timezone.Loc()
+	dateLocale := pc.Data.Config.DateTimeLocale.Locale
 
 	var rows []string
-	if opts.IncludePrivateNotice && pc != nil && pc.Data != nil && pc.Data.Account == plugins.AccountUser {
+	if opts.IncludePrivateNotice && pc.Data.Account == plugins.AccountUser {
 		rows = append(rows, "These metrics include private contributions")
 	}
 	stamp := dateLocale.DateTime(time.Now().In(location))

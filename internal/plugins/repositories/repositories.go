@@ -89,9 +89,6 @@ type inputs struct {
 }
 
 func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
 			Skipped:       true,
@@ -158,22 +155,15 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		markProcessed(processed, featured)
 	}
 	if in.pinned > 0 {
-		// When the GraphQL client is unavailable (test paths /
-		// dryrun-no-token CLI) the Featured repositories stand in for the
-		// pinned ones, counted and de-duplicated in the same way.
-		if pc.GraphQL == nil {
-			res.Pinned = takeUnprocessed(featured, in.pinned, processed)
+		pinned, perr := fetchPinned(ctx, pc, in.hidePrivate)
+		if perr != nil {
+			pc.Data.AppendError(xerrors.NewRetryableError(perr))
+			res.Pinned = nil
 		} else {
-			pinned, perr := fetchPinned(ctx, pc, in.hidePrivate)
-			if perr != nil {
-				pc.Data.AppendError(xerrors.NewRetryableError(perr))
-				res.Pinned = nil
-			} else {
-				res.Pinned = takeUnprocessed(pinned, in.pinned, processed)
-				// As upstream, pinned repositories past the count stay out
-				// of the starred and random sections too.
-				markProcessed(processed, pinned)
-			}
+			res.Pinned = takeUnprocessed(pinned, in.pinned, processed)
+			// As upstream, pinned repositories past the count stay out
+			// of the starred and random sections too.
+			markProcessed(processed, pinned)
 		}
 	}
 	if in.starred > 0 {
@@ -403,9 +393,7 @@ func pinnedToRepository(r *githubapi.PinnedRepository) plugins.Repository {
 }
 
 // resolveRepositoryList reads the paged repository accumulator via the
-// shared dataprovider (#603), falling back to
-// pc.Data.Computed.RepositoryList for unit tests that build
-// PluginContext by hand without wiring a Provider.
+// shared dataprovider (#603); nil when the fetch fails.
 //
 // In repository-template mode (Account == AccountRepository) the
 // Provider's Repositories accessor already returns the synthesized
@@ -413,36 +401,21 @@ func pinnedToRepository(r *githubapi.PinnedRepository) plugins.Repository {
 // dataprovider.synthesizeRepoResult), so callers can dispatch through
 // Provider in both modes without a special case.
 func resolveRepositoryList(ctx context.Context, pc *plugins.PluginContext) []plugins.Repository {
-	if pc == nil {
+	// plugin_repositories_forks, not repositories_forks, decides
+	// whether this plugin shows forks, as upstream.
+	repos, err := pc.Provider.AllRepositories(ctx)
+	if err != nil {
 		return nil
 	}
-	if pc.Provider != nil {
-		// plugin_repositories_forks, not repositories_forks, decides
-		// whether this plugin shows forks, as upstream.
-		if repos, err := pc.Provider.AllRepositories(ctx); err == nil && repos != nil {
-			return repos
-		}
-	}
-	if pc.Data != nil {
-		return pc.Data.Computed.RepositoryList
-	}
-	return nil
+	return repos
 }
 
 // resolveUserFromProvider reads the user profile via the shared
-// dataprovider (#603), falling back to pc.Data.User for unit tests
-// that build PluginContext by hand without wiring a Provider.
+// dataprovider (#603); nil when the fetch fails.
 func resolveUserFromProvider(ctx context.Context, pc *plugins.PluginContext) *plugins.User {
-	if pc == nil {
+	u, err := pc.Provider.User(ctx)
+	if err != nil {
 		return nil
 	}
-	if pc.Provider != nil {
-		if u, err := pc.Provider.User(ctx); err == nil && u != nil {
-			return u
-		}
-	}
-	if pc.Data != nil {
-		return pc.Data.User
-	}
-	return nil
+	return u
 }

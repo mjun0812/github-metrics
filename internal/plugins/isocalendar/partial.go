@@ -67,9 +67,6 @@ const (
 //
 // Settings: mjun0812 uses plugin_isocalendar: yes, plugin_isocalendar_duration: full-year.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
-	if pc == nil || pc.Data == nil {
-		return "", 0, nil
-	}
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
 		return "", 0, nil

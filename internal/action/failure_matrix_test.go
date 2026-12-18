@@ -167,9 +167,10 @@ func buildFailureMatrixDeps(t *testing.T, transport http.RoundTripper) func(cont
 			return engine.Deps{}, err
 		}
 		return engine.Deps{
-			REST:    restClient,
-			GraphQL: gqlClient,
-			Render:  render.NewFakeRenderer(),
+			REST:       restClient,
+			GraphQL:    gqlClient,
+			HTTPClient: httpx.NewOffline(),
+			Render:     render.NewFakeRenderer(),
 		}, nil
 	}
 }

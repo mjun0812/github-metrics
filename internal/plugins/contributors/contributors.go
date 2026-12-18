@@ -72,9 +72,6 @@ type Contributor struct {
 // modes continue to return Skipped — they have no meaningful single
 // base/head commit range.
 func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
-	if pc == nil || pc.Data == nil {
-		return nil, nil
-	}
 	in := parseInputs(pc.Inputs)
 	if !pluginutil.TruthyInput(pc.Inputs, "plugin_"+Name) {
 		return &Result{
@@ -93,22 +90,20 @@ func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		mode := plugins.AggregationMode(pc.Data)
 		list := fallbackList(r, in.ignored)
 		statsPending := false
-		if pc.REST != nil {
-			loaded, status := fetchContributorStats(ctx, pc, r.Owner, r.Name, in.ignored)
-			switch status {
-			case statsStatusOK:
-				list = loaded
-			case statsStatusPending:
-				if fallback, ok := fetchContributorList(ctx, pc, r.Owner, r.Name, in.ignored); ok {
-					list = fallback
-				}
-				statsPending = true
-			case statsStatusFailed:
-				if fallback, ok := fetchContributorList(ctx, pc, r.Owner, r.Name, in.ignored); ok {
-					list = fallback
-				}
-				pc.Data.AppendError(fmt.Errorf("contributors: /stats/contributors unavailable for %s/%s (stats fetch failed)", r.Owner, r.Name))
+		loaded, status := fetchContributorStats(ctx, pc, r.Owner, r.Name, in.ignored)
+		switch status {
+		case statsStatusOK:
+			list = loaded
+		case statsStatusPending:
+			if fallback, ok := fetchContributorList(ctx, pc, r.Owner, r.Name, in.ignored); ok {
+				list = fallback
 			}
+			statsPending = true
+		case statsStatusFailed:
+			if fallback, ok := fetchContributorList(ctx, pc, r.Owner, r.Name, in.ignored); ok {
+				list = fallback
+			}
+			pc.Data.AppendError(fmt.Errorf("contributors: /stats/contributors unavailable for %s/%s (stats fetch failed)", r.Owner, r.Name))
 		}
 		var categories []Category
 		if slices.Contains(in.sections, "categories") &&
@@ -176,9 +171,6 @@ type rawContributor struct {
 const contributorsMaxPages = 10
 
 func fetchContributorList(ctx context.Context, pc *plugins.PluginContext, owner, repo string, ignored map[string]struct{}) ([]Contributor, bool) {
-	if pc == nil || pc.REST == nil {
-		return nil, false
-	}
 	out := make([]Contributor, 0)
 	page := 1
 	morePages := false

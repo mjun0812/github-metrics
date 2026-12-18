@@ -101,9 +101,8 @@ func targetKey(target indepthTarget) any {
 
 // contributedRepositories lists the repositories on other accounts that
 // the user committed to, in user mode only, as the provider gives them.
-// Without a provider it lists none.
 func contributedRepositories(ctx context.Context, pc *plugins.PluginContext) ([]plugins.Repository, error) {
-	if pc.Provider == nil || !userMode(ctx, pc) {
+	if !userMode(ctx, pc) {
 		return nil, nil
 	}
 	repos, err := pc.Provider.ContributedRepositories(ctx, contributedRepositoriesLimit)
@@ -115,7 +114,7 @@ func contributedRepositories(ctx context.Context, pc *plugins.PluginContext) ([]
 
 // userMode reports whether the analysis is of a user account: not of a
 // single repository, nor of an organization, which has no contributed
-// repositories. pc.Provider must be set.
+// repositories.
 func userMode(ctx context.Context, pc *plugins.PluginContext) bool {
 	if plugins.AggregationMode(pc.Data) == plugins.ModeRepo {
 		return false

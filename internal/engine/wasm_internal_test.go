@@ -16,6 +16,11 @@ func TestWASMNetworkDisabled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewREST: %v", err)
 	}
+	classic, err := githubapi.NewREST(config.NewToken("ghp_test"), "", httpx.Options{})
+	if err != nil {
+		t.Fatalf("NewREST: %v", err)
+	}
+	real := Deps{REST: classic}
 	network := map[string]any{"plugins_wasm_network": "yes"}
 	for _, tc := range []struct {
 		name   string
@@ -23,10 +28,10 @@ func TestWASMNetworkDisabled(t *testing.T) {
 		deps   Deps
 		want   string
 	}{
-		{"unset", map[string]any{}, Deps{}, "plugins_wasm_network is not set"},
-		{"off", map[string]any{"plugins_wasm_network": "no"}, Deps{}, "plugins_wasm_network is not set"},
-		{"on", network, Deps{}, ""},
-		{"mocked data", map[string]any{"plugins_wasm_network": true, "use_mocked_data": "yes"}, Deps{}, "the run uses mocked data"},
+		{"unset", map[string]any{}, real, "plugins_wasm_network is not set"},
+		{"off", map[string]any{"plugins_wasm_network": "no"}, real, "plugins_wasm_network is not set"},
+		{"on", network, real, ""},
+		{"mocked data", map[string]any{"plugins_wasm_network": true, "use_mocked_data": "yes"}, real, "the run uses mocked data"},
 		{"mocked token", network, Deps{REST: mocked}, "the run uses mocked data"},
 	} {
 		if got := wasmNetworkDisabled(tc.inputs, tc.deps); got != tc.want {
