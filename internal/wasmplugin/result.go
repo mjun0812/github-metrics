@@ -201,9 +201,10 @@ type openElement struct {
 
 // checkWellFormed reports an error unless the card can embed markup as
 // it is. Beyond being a well-formed XML fragment, which closes only the
-// elements it opens, it has no XML declaration, processing instruction
-// or directive, which are valid only at the start of a document, and it
-// declares every namespace prefix it uses, as the card declares none.
+// elements it opens, it has no XML declaration (a processing instruction
+// whose target is xml in any case) or directive, which are valid only at
+// the start of a document, and it declares every namespace prefix it
+// uses, as the card declares none.
 func checkWellFormed(markup string) error {
 	decoder := xml.NewDecoder(strings.NewReader(markup))
 	decoder.Strict = true
@@ -223,7 +224,9 @@ func checkWellFormed(markup string) error {
 		}
 		switch token := token.(type) {
 		case xml.ProcInst:
-			return fmt.Errorf("processing instruction <?%s?> is not allowed", token.Target)
+			if strings.EqualFold(token.Target, "xml") {
+				return fmt.Errorf("XML declaration <?%s?> is not allowed", token.Target)
+			}
 		case xml.Directive:
 			return errors.New("directive <!...> is not allowed")
 		case xml.StartElement:
