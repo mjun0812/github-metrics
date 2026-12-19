@@ -37,6 +37,7 @@ type prRESTMock struct {
 	refPosts         []string      // request bodies of POST /git/refs
 	contentPuts      []mockFilePut // PUT /contents requests
 	calls            []string      // "METHOD path" history
+	gitData          mockGitData   // git data API state (committer_tree_test.go)
 }
 
 // mockReply is a canned response a prRESTMock serves instead of
@@ -108,8 +109,10 @@ func (m *prRESTMock) RoundTrip(req *http.Request) (*http.Response, error) {
 	m.record(method, path)
 	h := http.Header{"Content-Type": []string{"application/json"}}
 	switch {
+	case m.isGitDataCall(req):
+		return m.serveGitData(req, h), nil
 	case method == http.MethodGet && strings.HasSuffix(path, "/repos/o/r"):
-		body := `{"default_branch":"` + m.defaultBranch + `"}`
+		body := `{"default_branch":"` + m.defaultBranch + `","node_id":"` + mockRepositoryID + `"}`
 		return mkPRResp(req, http.StatusOK, h, body), nil
 	case method == http.MethodGet && strings.Contains(path, "/git/ref/heads/"):
 		branch := strings.TrimPrefix(path, "/repos/o/r/git/ref/heads/")
@@ -136,14 +139,17 @@ func (m *prRESTMock) RoundTrip(req *http.Request) (*http.Response, error) {
 	case method == http.MethodPost && strings.HasSuffix(path, "/git/refs"):
 		bodyBytes, _ := io.ReadAll(req.Body)
 		m.refPosts = append(m.refPosts, string(bodyBytes))
-		var doc struct{ Ref string }
+		var doc struct{ Ref, SHA string }
 		_ = json.Unmarshal(bodyBytes, &doc)
 		newBranch := strings.TrimPrefix(doc.Ref, "refs/heads/")
 		if m.existingBranches[newBranch] {
 			return mkPRResp(req, http.StatusUnprocessableEntity, h, `{"message":"Reference already exists"}`), nil
 		}
 		m.existingBranches[newBranch] = true
-		m.branchSHAs[newBranch] = "newrefsha"
+		m.branchSHAs[newBranch] = doc.SHA
+		if doc.SHA == "" {
+			m.branchSHAs[newBranch] = "newrefsha"
+		}
 		return mkPRResp(req, http.StatusCreated, h, `{"ref":"`+doc.Ref+`","object":{"sha":"newrefsha"}}`), nil
 	case method == http.MethodDelete && strings.Contains(path, "/git/refs/heads/"):
 		if len(m.deleteReplies) > 0 {

@@ -61,7 +61,7 @@ metrics-cli --wasm-info bin/wasm/depsdev.wasm
 4. 出力:
    - **JSON**: `plugins.<slug>` は `build` が返した値。
    - **SVG / PNG / JPEG**: `render_svg` が組み込みプラグインのセクションの後にセクションを描画する。描画に失敗したセクションは警告とともに省かれ、1 つのプラグインがカード全体を壊すことはない。repository テンプレートでは、同じ slug の組み込み partial を WASM プラグインが置き換える。
-   - **Markdown**: `render_markdown` がセクションを描画する。この export がない、またはフォールバックを求めたモジュールは、markdown 形式のない組み込みプラグインと同じく扱われる: プラグイン単位モードではプラグイン単位の SVG として埋め込まれ、結合モードでは警告とともに省かれる。
+   - **Markdown**: `render_markdown` がセクションを描画する。この export がない、またはフォールバックを求めたモジュールは、markdown 形式のない組み込みプラグインと同じく扱われる: `<img>` で SVG として埋め込まれる: プラグイン単位モードでは [`output_dir`](plugins/core.ja.md#output_dir) に書き出した SVG、結合モードでは [`markdown_cache`](plugins/core.ja.md#markdown_cache) に書き出した SVG。SVG の描画に失敗したモジュールは警告とともに省かれる。
 
 `build` の失敗は組み込みプラグインのエラーと同じく記録され、`plugins_errors_fatal` のもとでは実行全体を失敗させる。
 

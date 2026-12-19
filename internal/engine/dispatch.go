@@ -41,8 +41,9 @@ func outputFormat(req Request, tmpl templates.Template) string {
 //     comes from deps.Render; nil triggers a lazy *render.Resvg
 //     construction.
 //   - "markdown": the template's [templates.MarkdownTemplate] output.
-//     A single file has no per-plugin SVGs to embed, so plugins without
-//     a markdown partial are left out with a warning.
+//     This path renders no per-plugin SVGs to embed, so plugins without
+//     a markdown partial are left out with a warning;
+//     [ComputeMarkdownBundle] renders and embeds them.
 //   - anything else: *UnsupportedFormatError.
 //
 // Stage-level errors (decoration, rasterization) are appended to
@@ -182,8 +183,7 @@ func renderMarkdown(
 		return "", fmt.Errorf("engine: template %q markdown: %w", req.Template, err)
 	}
 	if len(omitted) > 0 {
-		deps.Logger.Warn("engine: plugins without a markdown form left out of the markdown output; "+
-			"per-plugin mode embeds them as SVG images",
+		deps.Logger.Warn("engine: plugins without a markdown form or a rendered SVG left out of the markdown output",
 			"plugins", omitted)
 	}
 	return doc, nil
