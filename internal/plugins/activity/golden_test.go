@@ -114,7 +114,7 @@ func TestPartial_VerbByCategory(t *testing.T) {
 				Events: []activity.ActivityEvent{{Type: tc.typ, Repo: "octocat/alpha", Visibility: "public"}},
 				Days:   14,
 			})
-			got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data})
+			got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 			if err != nil {
 				t.Fatalf("Partial: %v", err)
 			}
@@ -129,7 +129,7 @@ func TestPartial_Activity_Golden(t *testing.T) {
 	r := fixedResult()
 	data := plugins.NewData()
 	data.SetPlugin(activity.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := activity.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -156,7 +156,7 @@ func TestPartial_DateUsesConfiguredTimezone(t *testing.T) {
 		}},
 		Days: 14,
 	})
-	got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestPartial_DateUsesConfiguredLocale(t *testing.T) {
 		}},
 		Days: 14,
 	})
-	got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := activity.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}

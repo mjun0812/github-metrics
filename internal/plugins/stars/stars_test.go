@@ -18,6 +18,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/stars"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 // graphqlMux serves a single canned GraphQL response. status/body
@@ -72,6 +73,7 @@ func TestRun_Normal(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_stars": true},
 		GraphQL: newGQL(t, mux),
+		Now:     time.Now,
 	}
 	out, err := stars.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -126,6 +128,7 @@ func TestRun_Limit(t *testing.T) {
 			Data:    plugins.NewData(),
 			Inputs:  map[string]any{"user": "octocat", "plugin_stars": true, "plugin_stars_limit": tc.in},
 			GraphQL: newGQL(t, mux),
+			Now:     time.Now,
 		}
 		out, err := stars.Plugin.Run(context.Background(), pc)
 		if err != nil {
@@ -144,6 +147,7 @@ func TestRun_NilUser(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_stars": true},
 		GraphQL: newGQL(t, mux),
+		Now:     time.Now,
 	}
 	out, _ := stars.Plugin.Run(context.Background(), pc)
 	r := out.(*stars.Result)
@@ -162,6 +166,7 @@ func TestRun_5xxRetryable(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_stars": true},
 		GraphQL: newGQL(t, mux),
+		Now:     time.Now,
 	}
 	_, err := stars.Plugin.Run(context.Background(), pc)
 	if err == nil {
@@ -184,6 +189,7 @@ func TestRun_LicenseNoAssertion(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_stars": true},
 		GraphQL: newGQL(t, mux),
+		Now:     time.Now,
 	}
 	out, err := stars.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -219,7 +225,7 @@ func TestPartial_RendersRepoMetadata(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(stars.Name, r)
-	got, _, err := stars.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := stars.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -246,8 +252,7 @@ func TestPartial_RendersRepoMetadata(t *testing.T) {
 // negative-duration clamp for future timestamps.
 func TestPartial_RelativeStarredDateBoundaries(t *testing.T) {
 	now := time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC)
-	restore := stars.SetNowForTest(func() time.Time { return now })
-	defer restore()
+	clock := mocks.FixedClock(now)
 
 	r := &stars.Result{
 		List: []stars.StarredRepo{
@@ -265,7 +270,7 @@ func TestPartial_RelativeStarredDateBoundaries(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(stars.Name, r)
-	got, _, err := stars.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := stars.Partial(context.Background(), &templates.PartialContext{Data: data, Now: clock})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -311,6 +316,7 @@ func TestRun_PrivateStarred(t *testing.T) {
 				Data:    plugins.NewData(),
 				Inputs:  inputs,
 				GraphQL: newGQL(t, &graphqlMux{body: body}),
+				Now:     time.Now,
 			}
 			out, err := stars.Plugin.Run(context.Background(), pc)
 			if err != nil {

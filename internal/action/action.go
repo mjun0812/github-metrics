@@ -15,6 +15,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/engine"
@@ -24,6 +25,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/render"
+	"github.com/mjun0812/github-metrics/internal/sourcecode"
 	"github.com/mjun0812/github-metrics/internal/wasmplugin"
 )
 
@@ -987,9 +989,11 @@ func defaultBuildDeps(_ context.Context, inv *Invocation) (engine.Deps, error) {
 		return engine.Deps{}, fmt.Errorf("new GraphQL: %w", err)
 	}
 	return engine.Deps{
-		REST:       rest,
-		GraphQL:    gql,
-		HTTPClient: httpx.New(httpx.Options{}),
+		REST:         rest,
+		GraphQL:      gql,
+		HTTPClient:   httpx.New(httpx.Options{}),
+		Now:          time.Now,
+		HistoryClone: sourcecode.HistoryClone,
 	}, nil
 }
 

@@ -215,10 +215,7 @@ func obtainRenderer(deps Deps) (render.Renderer, error) {
 //     Re-indents the document with two-space indentation.
 //
 // A pass is "requested" when the upstream `optimize` input lists it
-// (default "css, xml") or the explicit `svg.optimize.<pass>` boolean is
-// truthy — see [optimizeEnabled]. Honoring the `optimize` input here is
-// what wires the upstream default through: the action / CLI loader only
-// ever produces the `optimize` key, never the `svg.optimize.*` form.
+// (default "css, xml") — see [optimizeEnabled].
 //
 // Each stage is best-effort: errors land in res.Errors (via Apply)
 // and the input is forwarded unchanged to the next stage so a
@@ -242,20 +239,9 @@ func buildPipelineStages(ctx context.Context, inputs map[string]any, fetcher ren
 // optimizeEnabled reports whether the named optimization pass should
 // run. The wired passes are "css" and "xml"; "svg" (SVGO) is accepted
 // by the input grammar but not yet implemented, so buildPipelineStages
-// never queries it. It accepts two input shapes and OR's them:
-//
-//   - the upstream `optimize` input — a comma-separated list normalized
-//     to []string (metadata default "css, xml"); this is the only form
-//     the action / CLI input loader emits, so it carries the real
-//     upstream default into the render pipeline.
-//   - the explicit `svg.optimize.<pass>` boolean — set directly by
-//     integration tests and advanced callers that bypass the loader.
-//
-// Either form turning the pass on is sufficient.
+// never queries it. The pass is on when the upstream `optimize` input,
+// a comma-separated list (metadata default "css, xml"), names it.
 func optimizeEnabled(inputs map[string]any, pass string) bool {
-	if asBool(inputs, "svg.optimize."+pass) {
-		return true
-	}
 	// The `optimize` input may arrive as a normalized []string
 	// ({"css","xml"}) or as a raw comma-separated string ("css,xml")
 	// when it comes straight from an INPUT_OPTIMIZE env var, so split
@@ -268,24 +254,6 @@ func optimizeEnabled(inputs map[string]any, pass string) bool {
 		}
 	}
 	return false
-}
-
-// asBool inspects the normalized Inputs map for a boolean-shaped
-// value at `key`. The upstream-compatible input loader produces real
-// bool values, but we also tolerate the truthy strings "true" and
-// "1" so the dispatch survives test fixtures that bypass the loader.
-func asBool(inputs map[string]any, key string) bool {
-	if inputs == nil {
-		return false
-	}
-	switch v := inputs[key].(type) {
-	case bool:
-		return v
-	case string:
-		return v == "true" || v == "1"
-	default:
-		return false
-	}
 }
 
 // stringSliceInput extracts a slice-of-strings input from the

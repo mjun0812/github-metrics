@@ -22,7 +22,7 @@ import (
 func runWith(t *testing.T, inputs map[string]any) *stargazers.Result {
 	t.Helper()
 	data := plugins.NewData()
-	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: inputs}
+	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: inputs, Now: time.Now}
 	out, err := stargazers.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -131,15 +131,14 @@ func TestRun_WorldmapNilWhenNotRequested(t *testing.T) {
 }
 
 func TestRun_ChartsUseLast14DailyBuckets(t *testing.T) {
-	restore := stargazers.SetNowForTest(func() time.Time {
-		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC))
 
 	mux := mocks.NewGraphQLMux(t)
 	data := singleRepo(mux, 10, `{"starredAt":"2026-05-15T00:00:00Z"},{"starredAt":"2026-05-14T09:00:00Z"},{"starredAt":"2026-05-02T00:00:00Z"},{"starredAt":"2026-05-01T23:59:59Z"}`)
 	pc := mocks.NewPluginContext(
 		t,
+		mocks.WithNow(clock),
 		mocks.WithGraphQL(mux),
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
@@ -170,10 +169,8 @@ func TestRun_ChartsUseLast14DailyBuckets(t *testing.T) {
 }
 
 func TestRun_ChartsHonourDaysInput(t *testing.T) {
-	restore := stargazers.SetNowForTest(func() time.Time {
-		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC))
 
 	created := time.Date(2026, 4, 4, 0, 0, 0, 0, time.UTC)
 	for _, tc := range []struct {
@@ -201,6 +198,7 @@ func TestRun_ChartsHonourDaysInput(t *testing.T) {
 			data.Organization = tc.org
 			pc := mocks.NewPluginContext(
 				t,
+				mocks.WithNow(clock),
 				mocks.WithGraphQL(mux),
 				mocks.WithData(data),
 				mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true, "plugin_stargazers_days": tc.days}),
@@ -260,7 +258,7 @@ func TestPartial_WorldmapRendersBaseMapAndMarkers(t *testing.T) {
 			{Location: "London", Lat: 51.5, Lng: -0.13, Count: 1},
 		}},
 	})
-	got, h, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, h, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -384,7 +382,7 @@ func TestPartial_ChartistOutputIdenticalToGraph(t *testing.T) {
 		r := out.(*stargazers.Result)
 		data = plugins.NewData()
 		data.SetPlugin("stargazers", r)
-		got, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data})
+		got, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 		if err != nil {
 			t.Fatalf("Partial(%s): %v", chartsType, err)
 		}
@@ -412,7 +410,7 @@ func renderPartial(t *testing.T, chartsType string) string {
 			},
 		},
 	})
-	got, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -455,7 +453,7 @@ func renderGraphCharts(t *testing.T) []string {
 		List:   []stargazers.Stargazer{},
 		Charts: stargazers.StargazersCharts{Type: "graph", Series: graphSeries()},
 	})
-	got, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data})
+	got, _, err := stargazers.Partial(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}
@@ -561,10 +559,8 @@ func TestPartial_GraphLabelsDoNotCollide(t *testing.T) {
 }
 
 func TestRun_PagesUntilChartStart(t *testing.T) {
-	restore := stargazers.SetNowForTest(func() time.Time {
-		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC))
 
 	var (
 		mu    sync.Mutex
@@ -600,6 +596,7 @@ func TestRun_PagesUntilChartStart(t *testing.T) {
 	}
 	pc := mocks.NewPluginContext(
 		t,
+		mocks.WithNow(clock),
 		mocks.WithGraphQL(mux),
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octo-org", "plugin_stargazers": true, "plugin_stargazers_days": 3}),
@@ -654,16 +651,15 @@ func TestRun_FetchErrorSkips(t *testing.T) {
 // TestRun_RepositoryModeChartsTheTargetRepository checks the repository
 // template draws the chart from the target repository's stargazers.
 func TestRun_RepositoryModeChartsTheTargetRepository(t *testing.T) {
-	restore := stargazers.SetNowForTest(func() time.Time {
-		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC))
 
 	mux := mocks.NewGraphQLMux(t)
 	data := singleRepo(mux, 4, `{"starredAt":"2026-05-14T09:00:00Z"}`)
 	data.Repo = &plugins.Repo{Owner: "octocat", Name: "hello-world"}
 	pc := mocks.NewPluginContext(
 		t,
+		mocks.WithNow(clock),
 		mocks.WithGraphQL(mux),
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
@@ -686,10 +682,8 @@ func TestRun_RepositoryModeChartsTheTargetRepository(t *testing.T) {
 // takes the account's creation date from the data provider's profile,
 // which is where a normal run holds it.
 func TestRun_DaysZeroReadsProviderProfile(t *testing.T) {
-	restore := stargazers.SetNowForTest(func() time.Time {
-		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC))
 
 	mux := mocks.NewGraphQLMux(t)
 	data := singleRepo(mux, 1, `{"starredAt":"2026-05-14T09:00:00Z"}`)
@@ -702,6 +696,7 @@ func TestRun_DaysZeroReadsProviderProfile(t *testing.T) {
 	}
 	pc := mocks.NewPluginContext(
 		t,
+		mocks.WithNow(clock),
 		mocks.WithGraphQL(mux),
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true, "plugin_stargazers_days": 0}),
@@ -720,15 +715,14 @@ func TestRun_DaysZeroReadsProviderProfile(t *testing.T) {
 // before a new star was given does not push earlier days below zero:
 // the series ends at the stargazers fetched.
 func TestRun_TotalBelowFetchedStargazers(t *testing.T) {
-	restore := stargazers.SetNowForTest(func() time.Time {
-		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC))
 
 	mux := mocks.NewGraphQLMux(t)
 	data := singleRepo(mux, 1, `{"starredAt":"2026-05-14T09:00:00Z"},{"starredAt":"2026-05-14T08:00:00Z"}`)
 	pc := mocks.NewPluginContext(
 		t,
+		mocks.WithNow(clock),
 		mocks.WithGraphQL(mux),
 		mocks.WithData(data),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_stargazers": true}),
@@ -761,10 +755,8 @@ func hiddenStargazersPage(count int, starredAt string) string {
 // whose name is hidden has its stargazers read through REST by its ID,
 // page by page, with the star media type that carries starred_at.
 func TestRun_HiddenRepositoryReadsRESTByID(t *testing.T) {
-	restore := stargazers.SetNowForTest(func() time.Time {
-		return time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC))
 
 	rest := mocks.NewRESTMux(t)
 	rest.OnFunc("/repositories/42/stargazers", func(req *http.Request) (int, string, http.Header) {
@@ -783,6 +775,7 @@ func TestRun_HiddenRepositoryReadsRESTByID(t *testing.T) {
 	data.Computed.RepositoryList = []plugins.Repository{{Hidden: &plugins.HiddenRepository{ID: "42"}, Stars: 101}}
 	pc := mocks.NewPluginContext(
 		t,
+		mocks.WithNow(clock),
 		mocks.WithGraphQL(mocks.NewGraphQLMux(t)),
 		mocks.WithREST(rest),
 		mocks.WithData(data),

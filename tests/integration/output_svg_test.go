@@ -7,12 +7,13 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
-	"github.com/mjun0812/github-metrics/internal/plugins/header"
+	_ "github.com/mjun0812/github-metrics/internal/plugins/header"
 	"github.com/mjun0812/github-metrics/internal/testutil/golden"
 
 	// Side-effect import: registers the classic template with the
 	// templates registry so engine.MustGet("classic") resolves.
 	_ "github.com/mjun0812/github-metrics/internal/templates/classic"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 // TestComputeSVG_ClassicOctocatGolden drives engine.Compute through
@@ -23,19 +24,16 @@ import (
 // diff messages on mismatch).
 func TestComputeSVG_ClassicOctocatGolden(t *testing.T) {
 	engine.SetVersionForTest(t, "test-version")
-	// Anchor the header plugin's "Joined GitHub <age>" label so the
-	// golden SVG stays stable across days. octocat.createdAt is
-	// 2008-01-14; freezing now() to 2026-01-14 gives a clean "18 years
-	// ago". (#605: BaseHeader moved into the header plugin.)
-	restore := header.SetNowForTest(func() time.Time {
-		return time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC)
-	})
-	t.Cleanup(restore)
 
 	deps, _ := newEngineDeps(t, map[string]string{
 		"User":             userOctocat,
 		"UserRepositories": userRepositories250,
 	})
+	// Anchor the header plugin's "Joined GitHub <age>" label so the
+	// golden SVG stays stable across days. octocat.createdAt is
+	// 2008-01-14; freezing now() to 2026-01-14 gives a clean "18 years
+	// ago".
+	deps.Now = mocks.FixedClock(time.Date(2026, 1, 14, 0, 0, 0, 0, time.UTC))
 
 	res, err := engine.Compute(context.Background(), engine.Request{
 		Login:    "octocat",

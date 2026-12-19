@@ -2,6 +2,7 @@ package engine
 
 import (
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
@@ -20,7 +21,7 @@ func TestWASMNetworkDisabled(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewREST: %v", err)
 	}
-	real := Deps{REST: classic}
+	real := Deps{REST: classic, Now: time.Now}
 	network := map[string]any{"plugins_wasm_network": "yes"}
 	for _, tc := range []struct {
 		name   string
@@ -32,7 +33,7 @@ func TestWASMNetworkDisabled(t *testing.T) {
 		{"off", map[string]any{"plugins_wasm_network": "no"}, real, "plugins_wasm_network is not set"},
 		{"on", network, real, ""},
 		{"mocked data", map[string]any{"plugins_wasm_network": true, "use_mocked_data": "yes"}, real, "the run uses mocked data"},
-		{"mocked token", network, Deps{REST: mocked}, "the run uses mocked data"},
+		{"mocked token", network, Deps{REST: mocked, Now: time.Now}, "the run uses mocked data"},
 	} {
 		if got := wasmNetworkDisabled(tc.inputs, tc.deps); got != tc.want {
 			t.Errorf("%s: wasmNetworkDisabled = %q, want %q", tc.name, got, tc.want)

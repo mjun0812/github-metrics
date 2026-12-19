@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/repositories"
@@ -15,7 +16,7 @@ func newPC(t *testing.T, r *repositories.Result) *templates.PartialContext {
 	t.Helper()
 	data := plugins.NewData()
 	data.SetPlugin(repositories.Name, r)
-	return &templates.PartialContext{Data: data}
+	return &templates.PartialContext{Data: data, Now: time.Now}
 }
 
 func render(t *testing.T, r *repositories.Result) string {

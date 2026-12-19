@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	gogit "github.com/go-git/go-git/v5"
 
@@ -169,7 +170,7 @@ func partialFor(t *testing.T, r *contributors.Result) (string, int) {
 	t.Helper()
 	d := plugins.NewData()
 	d.SetPlugin(contributors.Name, r)
-	got, h, err := contributors.Partial(context.Background(), &templates.PartialContext{Data: d})
+	got, h, err := contributors.Partial(context.Background(), &templates.PartialContext{Data: d, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
 	}

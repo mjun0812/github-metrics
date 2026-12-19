@@ -49,6 +49,7 @@ func newGateDeps(t *testing.T, token string, mock *githubapi.MockTransport) Deps
 		Logger:  slog.New(slog.NewTextHandler(&strings.Builder{}, nil)),
 		REST:    rest,
 		GraphQL: gql,
+		Now:     time.Now,
 	}
 }
 

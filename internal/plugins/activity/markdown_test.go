@@ -20,6 +20,7 @@ func renderActivityMarkdown(t *testing.T, result *activity.Result) string {
 	out, err := activity.Markdown(context.Background(), &templates.PartialContext{
 		Data:   data,
 		Inputs: map[string]any{"user": "octocat"},
+		Now:    time.Now,
 	})
 	if err != nil {
 		t.Fatalf("Markdown: %v", err)

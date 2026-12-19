@@ -23,7 +23,7 @@ import (
 const Name = "contributors"
 
 // Plugin is the singleton registered with the global plugin registry.
-var Plugin plugins.Plugin = &contributorsPlugin{clone: cloneHistory}
+var Plugin plugins.Plugin = &contributorsPlugin{clone: cloneHistory, sleep: sleepContext}
 
 func init() {
 	plugins.Register(Plugin)
@@ -31,6 +31,9 @@ func init() {
 
 type contributorsPlugin struct {
 	clone cloneFunc
+	// sleep waits between /stats/contributors retries; tests replace it
+	// to skip the wait.
+	sleep func(ctx context.Context, d time.Duration)
 }
 
 func (p *contributorsPlugin) Name() string { return Name }
@@ -90,7 +93,7 @@ func (p *contributorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		mode := plugins.AggregationMode(pc.Data)
 		list := fallbackList(r, in.ignored)
 		statsPending := false
-		loaded, status := fetchContributorStats(ctx, pc, r.Owner, r.Name, in.ignored)
+		loaded, status := p.fetchContributorStats(ctx, pc, r.Owner, r.Name, in.ignored)
 		switch status {
 		case statsStatusOK:
 			list = loaded
@@ -289,9 +292,8 @@ const statsPendingMaxAttempts = 5
 // of attempts without blocking the run for long.
 const statsPendingBackoff = 2 * time.Second
 
-// sleepFn is indirected so unit tests can drive the 202 retry loop
-// without real wall-clock delays. Production uses time.Sleep.
-var sleepFn = func(ctx context.Context, d time.Duration) {
+// sleepContext waits d, or until ctx is done.
+func sleepContext(ctx context.Context, d time.Duration) {
 	timer := time.NewTimer(d)
 	defer timer.Stop()
 	select {
@@ -300,7 +302,7 @@ var sleepFn = func(ctx context.Context, d time.Duration) {
 	}
 }
 
-func fetchContributorStats(ctx context.Context, pc *plugins.PluginContext, owner, repo string, ignored map[string]struct{}) ([]Contributor, statsStatus) {
+func (p *contributorsPlugin) fetchContributorStats(ctx context.Context, pc *plugins.PluginContext, owner, repo string, ignored map[string]struct{}) ([]Contributor, statsStatus) {
 	path := fmt.Sprintf("/repos/%s/%s/stats/contributors", url.PathEscape(owner), url.PathEscape(repo))
 
 	var body []byte
@@ -320,7 +322,7 @@ func fetchContributorStats(ctx context.Context, pc *plugins.PluginContext, owner
 			if attempt >= statsPendingMaxAttempts-1 {
 				return nil, statsStatusPending
 			}
-			sleepFn(ctx, statsPendingBackoff)
+			p.sleep(ctx, statsPendingBackoff)
 			if ctx.Err() != nil {
 				return nil, statsStatusPending
 			}

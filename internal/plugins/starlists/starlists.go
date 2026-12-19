@@ -25,7 +25,7 @@ import (
 const Name = "starlists"
 
 // Plugin is the singleton registered with the global plugin registry.
-var Plugin plugins.Plugin = &starlistsPlugin{shuffle: rand.Shuffle}
+var Plugin plugins.Plugin = &starlistsPlugin{shuffle: rand.Shuffle, navigator: graphqlNavigatorFor}
 
 func init() {
 	plugins.Register(Plugin)
@@ -36,6 +36,9 @@ type starlistsPlugin struct {
 	// plugin_starlists_shuffle_repositories is set; tests replace it to
 	// get a fixed order.
 	shuffle func(n int, swap func(i, j int))
+	// navigator builds the Navigator a run fetches the lists with;
+	// tests replace it with a fake.
+	navigator func(pc *plugins.PluginContext, login string, in starlistsInputs) Navigator
 }
 
 func (p *starlistsPlugin) Name() string { return Name }
@@ -95,11 +98,6 @@ type Navigator interface {
 	FetchLists(ctx context.Context, url string) ([]Starlist, error)
 	FetchRepos(ctx context.Context, listURL string) ([]ListedRepository, error)
 }
-
-// NavigatorKey is the inputs map slot tests use to inject a fake
-// Navigator. Production code never sets this — the plugin falls back to
-// pc.Render.
-const NavigatorKey = "_test_starlists_navigator"
 
 type starlistsInputs struct {
 	limit             int
@@ -162,7 +160,7 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 		}, nil
 	}
 
-	nav := pickNavigator(pc, login, in)
+	nav := p.navigator(pc, login, in)
 
 	url := fmt.Sprintf("https://github.com/stars/%s/lists", login)
 	list, err := nav.FetchLists(ctx, url)
@@ -284,12 +282,9 @@ func limitRepositories(repos []Repository, limit int, hidePrivate bool) []Reposi
 	return out
 }
 
-// pickNavigator returns the test-injected Navigator if present.
-// Otherwise it constructs a graphqlNavigator on top of pc.GraphQL.
-func pickNavigator(pc *plugins.PluginContext, login string, in starlistsInputs) Navigator {
-	if n, ok := pc.Inputs[NavigatorKey].(Navigator); ok {
-		return n
-	}
+// graphqlNavigatorFor constructs a graphqlNavigator on top of
+// pc.GraphQL.
+func graphqlNavigatorFor(pc *plugins.PluginContext, login string, in starlistsInputs) Navigator {
 	// Shuffling picks from a whole page of repositories, as upstream
 	// does from the first page of a list; 100 is GitHub's largest page.
 	// A whole page is also fetched when private repositories are

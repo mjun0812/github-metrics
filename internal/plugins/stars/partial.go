@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"math"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/locale"
@@ -17,31 +16,6 @@ import (
 
 func init() {
 	partials.Register("plugin."+Name, Partial)
-}
-
-var (
-	nowMu   sync.RWMutex
-	nowFunc = time.Now
-)
-
-// SetNowForTest overrides the stars partial clock and returns a restore function.
-func SetNowForTest(fn func() time.Time) func() {
-	nowMu.Lock()
-	old := nowFunc
-	nowFunc = fn
-	nowMu.Unlock()
-	return func() {
-		nowMu.Lock()
-		nowFunc = old
-		nowMu.Unlock()
-	}
-}
-
-func currentNow() time.Time {
-	nowMu.RLock()
-	fn := nowFunc
-	nowMu.RUnlock()
-	return fn()
 }
 
 // starOcticon is the upstream `<%- octicon "star" %>` 16x16 path used
@@ -123,7 +97,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 
 		date := ""
 		if !s.StarredAt.IsZero() {
-			date = "starred " + formatStarredAt(s.StarredAt, currentNow(), dateLocale)
+			date = "starred " + formatStarredAt(s.StarredAt, pc.Now(), dateLocale)
 		}
 		icon := repoOcticon
 		if s.IsFork {

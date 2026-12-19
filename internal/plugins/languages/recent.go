@@ -128,7 +128,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	// that failed part way stays an error.
 	var cutoff time.Time
 	if in.days > 0 {
-		cutoff = time.Now().UTC().AddDate(0, 0, -in.days)
+		cutoff = pc.Now().UTC().AddDate(0, 0, -in.days)
 	}
 
 	pushes, err := pushEvents(ctx, pc, in.load, cutoff)
@@ -240,7 +240,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 	latest := 0
 	if !oldest.IsZero() {
-		latest = int(math.Round(time.Since(oldest).Hours() / 24))
+		latest = int(math.Round(pc.Now().Sub(oldest).Hours() / 24))
 	}
 
 	totalBytes := 0

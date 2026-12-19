@@ -20,7 +20,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
-	"github.com/mjun0812/github-metrics/internal/plugins/languages"
+	_ "github.com/mjun0812/github-metrics/internal/plugins/languages"
 	"github.com/mjun0812/github-metrics/internal/render"
 )
 
@@ -183,7 +183,6 @@ func privateNamesInputs(mode string) map[string]any {
 		"plugin_notable_self":                   true,
 		"plugin_activity_visibility":            "all",
 		"plugin_activity_days":                  0,
-		languages.IndepthClonerKey:              languages.IndepthCloner(privateNamesCloner{}),
 	}
 	for _, name := range []string{
 		"achievements", "activity", "base", "calendar", "contributors",
@@ -229,9 +228,11 @@ func privateNamesDeps(t *testing.T, logs *bytes.Buffer) engine.Deps {
 		GraphQL: gql,
 		REST:    rest,
 		// No plugin reaches the network: pages and images fail.
-		HTTPClient: httpx.New(httpx.Options{Transport: offlineTransport{}, DisableRetries: true}),
-		Logger:     slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
-		Render:     &render.FakeRenderer{},
+		HTTPClient:   httpx.New(httpx.Options{Transport: offlineTransport{}, DisableRetries: true}),
+		Logger:       slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})),
+		Now:          time.Now,
+		HistoryClone: privateNamesCloner{}.Clone,
+		Render:       &render.FakeRenderer{},
 	}
 }
 

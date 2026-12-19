@@ -11,27 +11,12 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/mjun0812/github-metrics/internal/format"
 	"github.com/mjun0812/github-metrics/internal/render/fontmetrics"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
 )
-
-// nowFunc is the time source used by BaseHeader's "Created <N> ago"
-// relative-age field. Tests swap it via SetNow to keep the rendered
-// age deterministic.
-var nowFunc = time.Now
-
-// SetNow overrides the BaseHeader clock for tests and returns a restore
-// function. Not safe for concurrent use across parallel tests sharing
-// the clock.
-func SetNow(now func() time.Time) func() {
-	prev := nowFunc
-	nowFunc = now
-	return func() { nowFunc = prev }
-}
 
 // Native-SVG repository header geometry. Mirrors the classic user
 // header (internal/plugins/header/render.go) but the title band carries
@@ -69,7 +54,7 @@ func BaseHeader(_ context.Context, pc *templates.PartialContext) (string, int, e
 
 	// Left column: Created / Deployed / disk usage.
 	left := chrome.NewSVGColumn(0, chrome.CardWidth/2, repoHdrTitleBottom)
-	if age := format.RelativeAge(r.CreatedAt, nowFunc()); age != "" {
+	if age := format.RelativeAge(r.CreatedAt, pc.Now()); age != "" {
 		left.Field(":octicon-clock:", "Created "+age)
 	}
 	left.Field(":octicon-rocket:", fmt.Sprintf("Deployed %d time%s",

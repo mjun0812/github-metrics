@@ -17,6 +17,8 @@ import (
 	gogit "github.com/go-git/go-git/v5"
 	"github.com/go-git/go-git/v5/plumbing"
 	"github.com/go-git/go-git/v5/plumbing/object"
+
+	"github.com/mjun0812/github-metrics/internal/sourcecode"
 )
 
 // historyCommit is one commit of a commitHistory fixture.
@@ -182,7 +184,7 @@ func TestIndepth_GitClonerKeepsHistory(t *testing.T) {
 		{name: "octocat", email: "o@example.com", files: map[string]string{"a.go": "package a\n"}},
 		{name: "Other", email: "other@example.com", files: map[string]string{"b.go": "package b\n"}},
 	})
-	dir, err := gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, false)
+	dir, err := sourcecode.HistoryClone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, false)
 	if err != nil {
 		t.Fatalf("Clone: %v", err)
 	}
@@ -225,7 +227,8 @@ func TestAnalyzeRepository_TimeoutKeepsCommitsDone(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			analysis := repositoryAnalysis{authoring: fixtureAuthoring, timeout: tc.timeout, now: steppingClock()}
+			clock := steppingClock()
+			analysis := repositoryAnalysis{authoring: fixtureAuthoring, timeout: tc.timeout, start: clock(), now: clock}
 			langs, partial, err := analyzeRepository(context.Background(), context.Background(), dir, analysis, slog.New(slog.DiscardHandler))
 			if err != nil {
 				t.Fatalf("analyzeRepository: %v", err)
@@ -331,7 +334,7 @@ func TestAnalyzeRepository_CommitsRange(t *testing.T) {
 	if _, err = repo.CreateTag("v2", hashes[1], nil); err != nil {
 		t.Fatal(err)
 	}
-	dir, err := gitCloner{}.Clone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, true)
+	dir, err := sourcecode.HistoryClone(context.Background(), filepath.Join(t.TempDir(), "clone"), "file://"+src, true)
 	if err != nil {
 		t.Fatalf("Clone: %v", err)
 	}

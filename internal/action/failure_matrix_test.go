@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
@@ -159,18 +160,19 @@ func buildFailureMatrixDeps(t *testing.T, transport http.RoundTripper) func(cont
 		restClient, err := githubapi.NewREST(inv.Token, "http://mock.localhost",
 			httpx.Options{Transport: transport, DisableRetries: true})
 		if err != nil {
-			return engine.Deps{}, err
+			return engine.Deps{Now: time.Now}, err
 		}
 		gqlClient, err := githubapi.NewGraphQL(inv.Token, "http://mock.localhost/graphql",
 			httpx.Options{Transport: &fakeGraphQL{}, DisableRetries: true})
 		if err != nil {
-			return engine.Deps{}, err
+			return engine.Deps{Now: time.Now}, err
 		}
 		return engine.Deps{
 			REST:       restClient,
 			GraphQL:    gqlClient,
 			HTTPClient: httpx.NewOffline(),
 			Render:     render.NewFakeRenderer(),
+			Now:        time.Now,
 		}, nil
 	}
 }

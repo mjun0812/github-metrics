@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/traffic"
@@ -18,7 +19,7 @@ func renderTraffic(t *testing.T, r *traffic.Result) string {
 	if r != nil {
 		data.SetPlugin(traffic.Name, r)
 	}
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := traffic.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)

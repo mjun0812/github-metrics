@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
@@ -163,20 +164,21 @@ func buildTestDeps(t *testing.T, rest *fakeREST) func(context.Context, *Invocati
 			httpx.Options{Transport: rest, DisableRetries: true},
 		)
 		if err != nil {
-			return engine.Deps{}, err
+			return engine.Deps{Now: time.Now}, err
 		}
 		gqlClient, err := githubapi.NewGraphQL(
 			inv.Token, "http://mock.localhost/graphql",
 			httpx.Options{Transport: &fakeGraphQL{}, DisableRetries: true},
 		)
 		if err != nil {
-			return engine.Deps{}, err
+			return engine.Deps{Now: time.Now}, err
 		}
 		return engine.Deps{
 			REST:       restClient,
 			GraphQL:    gqlClient,
 			HTTPClient: httpx.NewOffline(),
 			Render:     render.NewFakeRenderer(),
+			Now:        time.Now,
 		}, nil
 	}
 }

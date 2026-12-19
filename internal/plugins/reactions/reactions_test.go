@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
@@ -80,6 +81,7 @@ func TestRun_AggregatesReactionContent(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_reactions": true},
 		GraphQL: newGQL(t, body),
+		Now:     time.Now,
 	}
 	out, _ := reactions.Plugin.Run(context.Background(), pc)
 	r := out.(*reactions.Result)
@@ -139,7 +141,7 @@ func TestRun_IgnoredUsers(t *testing.T) {
 			for k, v := range tc.inputs {
 				inputs[k] = v
 			}
-			pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: inputs, GraphQL: newGQL(t, body)}
+			pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: inputs, GraphQL: newGQL(t, body), Now: time.Now}
 			out, err := reactions.Plugin.Run(context.Background(), pc)
 			if err != nil {
 				t.Fatalf("Run: %v", err)
@@ -172,6 +174,7 @@ func TestRun_ClampsConnectionLimitTo100(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_reactions": true, "plugin_reactions_limit": 200},
 		GraphQL: gql,
+		Now:     time.Now,
 	}
 	if _, err := reactions.Plugin.Run(context.Background(), pc); err != nil {
 		t.Fatalf("Run: %v", err)
@@ -219,6 +222,7 @@ func TestRun_ZeroLimitSkipsConnection(t *testing.T) {
 					"plugin_reactions_limit_issues": tc.issues,
 				},
 				GraphQL: gql,
+				Now:     time.Now,
 			}
 			out, err := reactions.Plugin.Run(context.Background(), pc)
 			if err != nil {
@@ -253,6 +257,7 @@ func TestRun_RelativeDisplayScalesByMax(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_reactions": true, "plugin_reactions_display": "relative"},
 		GraphQL: newGQL(t, body),
+		Now:     time.Now,
 	}
 	out, _ := reactions.Plugin.Run(context.Background(), pc)
 	r := out.(*reactions.Result)
@@ -271,6 +276,7 @@ func TestRun_DetailsParsed(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_reactions": true, "plugin_reactions_details": "percentage, count"},
 		GraphQL: newGQL(t, body),
+		Now:     time.Now,
 	}
 	out, _ := reactions.Plugin.Run(context.Background(), pc)
 	r := out.(*reactions.Result)
@@ -291,6 +297,7 @@ func TestRun_EmptyGraphQLResponsePropagatesError(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"user": "octocat", "plugin_reactions": true},
 		GraphQL: newGQL(t, body),
+		Now:     time.Now,
 	}
 	_, err := reactions.Plugin.Run(context.Background(), pc)
 	if err == nil {
@@ -310,7 +317,7 @@ func TestRun_EmptyGraphQLResponsePropagatesError(t *testing.T) {
 func TestRun_PluginDisabled_Skipped(t *testing.T) {
 	t.Parallel()
 	body := `{"data":{"user":null}}`
-	pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{}, GraphQL: newGQL(t, body)}
+	pc := &plugins.PluginContext{Data: plugins.NewData(), Inputs: map[string]any{}, GraphQL: newGQL(t, body), Now: time.Now}
 	out, _ := reactions.Plugin.Run(context.Background(), pc)
 	r := out.(*reactions.Result)
 	if !r.Skipped {
@@ -332,6 +339,7 @@ func TestRun_NoLogin_Skipped(t *testing.T) {
 		Data:    plugins.NewData(),
 		Inputs:  map[string]any{"plugin_reactions": true},
 		GraphQL: newGQL(t, body),
+		Now:     time.Now,
 	}
 	out, _ := reactions.Plugin.Run(context.Background(), pc)
 	r := out.(*reactions.Result)
@@ -359,7 +367,7 @@ func TestPartial_Reactions_Golden(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(reactions.Name, r)
-	pc := &templates.PartialContext{Data: data}
+	pc := &templates.PartialContext{Data: data, Now: time.Now}
 	got, _, err := reactions.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)

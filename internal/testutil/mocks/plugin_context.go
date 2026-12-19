@@ -7,12 +7,14 @@ import (
 	"log/slog"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/sourcecode"
 )
 
 // PluginContextOption is the functional-options surface for
@@ -25,6 +27,7 @@ type pluginContextConfig struct {
 	inputs     map[string]any
 	data       *plugins.Data
 	logger     *slog.Logger
+	now        func() time.Time
 }
 
 // WithGraphQL installs the given mux as the PluginContext's GraphQL
@@ -49,6 +52,16 @@ func WithData(d *plugins.Data) PluginContextOption {
 	return func(c *pluginContextConfig) { c.data = d }
 }
 
+// WithNow overrides the default clock, time.Now.
+func WithNow(now func() time.Time) PluginContextOption {
+	return func(c *pluginContextConfig) { c.now = now }
+}
+
+// FixedClock returns a clock that always reads at.
+func FixedClock(at time.Time) func() time.Time {
+	return func() time.Time { return at }
+}
+
 // NewPluginContext bundles a *GraphQLMux + *RESTMux into a
 // *plugins.PluginContext ready for `Plugin.Run`. Defaults:
 //
@@ -58,12 +71,15 @@ func WithData(d *plugins.Data) PluginContextOption {
 //   - GraphQL:    an empty mux, so any GraphQL call fails the test
 //   - REST:       an empty mux, so every REST call answers 404
 //   - HTTPClient: httpx.NewOffline, so every request fails
+//   - Now:        time.Now
+//   - HistoryClone: sourcecode.OfflineHistoryClone, so every clone fails
 func NewPluginContext(t *testing.T, opts ...PluginContextOption) *plugins.PluginContext {
 	t.Helper()
 	cfg := pluginContextConfig{
 		inputs: map[string]any{"user": "octocat"},
 		data:   plugins.NewData(),
 		logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
+		now:    time.Now,
 	}
 	for _, opt := range opts {
 		opt(&cfg)
@@ -76,12 +92,14 @@ func NewPluginContext(t *testing.T, opts ...PluginContextOption) *plugins.Plugin
 	}
 
 	return &plugins.PluginContext{
-		Inputs:     cfg.inputs,
-		Logger:     cfg.logger,
-		Data:       cfg.data,
-		HTTPClient: httpx.NewOffline(),
-		REST:       NewREST(t, cfg.restMux),
-		GraphQL:    NewGraphQL(t, cfg.graphQLMux),
+		Inputs:       cfg.inputs,
+		Logger:       cfg.logger,
+		Data:         cfg.data,
+		HTTPClient:   httpx.NewOffline(),
+		REST:         NewREST(t, cfg.restMux),
+		GraphQL:      NewGraphQL(t, cfg.graphQLMux),
+		Now:          cfg.now,
+		HistoryClone: sourcecode.OfflineHistoryClone,
 	}
 }
 

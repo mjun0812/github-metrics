@@ -179,7 +179,7 @@ func (p *activityPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	// failed part way stays an error.
 	var cutoff time.Time
 	if in.days > 0 {
-		cutoff = time.Now().UTC().AddDate(0, 0, -in.days)
+		cutoff = pc.Now().UTC().AddDate(0, 0, -in.days)
 	}
 
 	raws, err := pc.Provider.Events(ctx, in.load)

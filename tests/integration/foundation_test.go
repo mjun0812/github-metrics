@@ -17,6 +17,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider"
@@ -305,6 +306,7 @@ func newEngineDeps(t testing.TB, gqlBody map[string]string) (engine.Deps, *graph
 		GraphQL:    gql,
 		REST:       rest,
 		HTTPClient: newPixelHTTPClient(),
+		Now:        time.Now,
 		// Inject a FakeRenderer so the M3 dispatch path can be
 		// exercised without starting a real browser.
 		Render: &render.FakeRenderer{},

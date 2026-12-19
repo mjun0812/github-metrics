@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"gopkg.in/yaml.v3"
 
@@ -263,7 +264,7 @@ func TestAssembleInputs_RepositoriesFeaturedByStars(t *testing.T) {
 		{NameWithOwner: "octocat/beta", Stars: 80},
 		{NameWithOwner: "octocat/gamma", Stars: 200},
 	}
-	out, err := repositories.Plugin.Run(context.Background(), &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data)})
+	out, err := repositories.Plugin.Run(context.Background(), &plugins.PluginContext{Inputs: inputs, Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

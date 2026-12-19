@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/format"
@@ -19,34 +18,6 @@ import (
 // header mini-calendar renders. 14 mirrors upstream core/index.mjs's
 // slice(-14).
 const headerCalendarDays = 14
-
-// nowFunc is the time source used by Partial's "Joined GitHub" label.
-// Tests overwrite it via SetNowForTest to anchor the rendered string.
-var (
-	nowMu   sync.RWMutex
-	nowFunc = time.Now
-)
-
-// SetNowForTest overrides the time source used by Partial. The
-// returned function restores the previous value.
-func SetNowForTest(now func() time.Time) func() {
-	nowMu.Lock()
-	prev := nowFunc
-	nowFunc = now
-	nowMu.Unlock()
-	return func() {
-		nowMu.Lock()
-		nowFunc = prev
-		nowMu.Unlock()
-	}
-}
-
-func currentNow() time.Time {
-	nowMu.RLock()
-	fn := nowFunc
-	nowMu.RUnlock()
-	return fn()
-}
 
 func init() {
 	partials.Register("plugin."+Name, Partial)
@@ -70,7 +41,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	if !ok || r == nil || r.Profile == nil {
 		return "", 0, nil
 	}
-	return renderResult(r)
+	return renderResult(r, pc.Now())
 }
 
 // basePartialEnabled is the explicit input-level gate for BasePartial.
@@ -119,7 +90,7 @@ func BasePartial(ctx context.Context, pc *templates.PartialContext) (string, int
 	// Prefer a Result already published by the header plugin's Run.
 	if raw, ok := pc.Data.GetPlugin(Name); ok && raw != nil {
 		if r, ok := raw.(*Result); ok && r != nil && r.Profile != nil {
-			return renderResult(r)
+			return renderResult(r, pc.Now())
 		}
 	}
 	// Lazy path: no plugin result available. Fetch the two profile
@@ -135,7 +106,7 @@ func BasePartial(ctx context.Context, pc *templates.PartialContext) (string, int
 	if cal, cErr := pc.Provider.CommitCalendar(ctx); cErr == nil {
 		r.CommitCalendar = cal
 	}
-	return renderResult(r)
+	return renderResult(r, pc.Now())
 }
 
 // Native-SVG header geometry. The title band holds the 20px avatar and
@@ -162,7 +133,7 @@ const (
 // dispatch path) and BasePartial (static dispatch path). r is assumed
 // non-nil with a populated Profile; callers handle the empty cases. It
 // returns the native-SVG markup and the pixel height it consumes.
-func renderResult(r *Result) (string, int, error) {
+func renderResult(r *Result, now time.Time) (string, int, error) {
 	prof := r.Profile
 	// header partial only renders for user accounts.
 	if prof.Kind != plugins.ProfileKindUser || prof.User == nil {
@@ -181,7 +152,7 @@ func renderResult(r *Result) (string, int, error) {
 	// Two-column counters layout mirroring upstream base.header.ejs.
 	// Left column: Joined / Followed by.
 	left := chrome.NewSVGColumn(0, chrome.CardWidth/2, hdrTitleBottom)
-	if age := format.RelativeAge(u.CreatedAt, currentNow()); age != "" {
+	if age := format.RelativeAge(u.CreatedAt, now); age != "" {
 		left.Field(":octicon-clock:", "Joined GitHub "+age)
 	}
 	if u.Followers > 0 {

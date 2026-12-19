@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/markdown"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -119,7 +120,7 @@ func TestRender(t *testing.T) {
 	enabled := func(slug string) bool { return slug != "test-off" }
 	svgPath := func(slug string) (string, bool) { return "renders/" + slug + ".svg", slug == "test-svg" }
 
-	sections, omitted, err := markdown.Render(context.Background(), &templates.PartialContext{},
+	sections, omitted, err := markdown.Render(context.Background(), &templates.PartialContext{Now: time.Now},
 		[]string{"test-md", "test-off", "test-svg", "test-nosvg", "test-empty"}, enabled, svgPath)
 	if err != nil {
 		t.Fatalf("Render: %v", err)
@@ -146,7 +147,7 @@ func TestRender_PartialError(t *testing.T) {
 	markdown.Register("test-err", func(context.Context, *templates.PartialContext) (string, error) {
 		return "", errors.New("boom")
 	})
-	_, _, err := markdown.Render(context.Background(), &templates.PartialContext{},
+	_, _, err := markdown.Render(context.Background(), &templates.PartialContext{Now: time.Now},
 		[]string{"test-err"}, func(string) bool { return true }, nil)
 	if err == nil {
 		t.Fatal("Render: want error")

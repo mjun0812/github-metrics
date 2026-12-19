@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/people"
@@ -43,6 +44,7 @@ func TestRun_NoChromeEmptyCard(t *testing.T) {
 	pc := &templates.PartialContext{
 		Data:   d,
 		Inputs: map[string]any{"repo": "hello-world"},
+		Now:    time.Now,
 	}
 	out, err := Template.Run(context.Background(), pc)
 	if err != nil {
@@ -75,6 +77,7 @@ func TestRun_RepositoryPeopleCard(t *testing.T) {
 		// #464: plugin partials are now gated by `plugin_<slug>`; the
 		// people section only renders when the toggle is on.
 		Inputs: map[string]any{"repo": "hello-world", "plugin_people": "yes"},
+		Now:    time.Now,
 	}
 
 	out, err := Template.Run(context.Background(), pc)

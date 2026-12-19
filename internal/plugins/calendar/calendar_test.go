@@ -44,7 +44,7 @@ func run(t *testing.T, cal *plugins.ContributionCalendar, inputs map[string]any)
 	for k, v := range inputs {
 		in[k] = v
 	}
-	pc := &plugins.PluginContext{Data: data, Inputs: in, Provider: dataprovidertest.FromData(data)}
+	pc := &plugins.PluginContext{Data: data, Inputs: in, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	out, err := calendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
@@ -68,6 +68,7 @@ func TestRun_ProfileErrorRunsAsUser(t *testing.T) {
 		Data:     plugins.NewData(),
 		Inputs:   map[string]any{"user": "octocat", "plugin_calendar": true},
 		Provider: provider,
+		Now:      time.Now,
 	}
 	out, err := calendar.Plugin.Run(context.Background(), pc)
 	if err != nil {
@@ -112,10 +113,8 @@ func TestRun_LimitKeepsMostRecentYears(t *testing.T) {
 }
 
 func TestRun_FetchesFullCalendarYears(t *testing.T) {
-	restore := calendar.SetNowForTest(func() time.Time {
-		return time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC))
 
 	data := plugins.NewData()
 	data.User = &plugins.User{
@@ -144,6 +143,7 @@ func TestRun_FetchesFullCalendarYears(t *testing.T) {
 		t,
 		mocks.WithGraphQL(mux),
 		mocks.WithData(data),
+		mocks.WithNow(clock),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": 0}),
 	)
 	pc.Provider = dataprovidertest.FromData(data)
@@ -164,10 +164,8 @@ func TestRun_FetchesFullCalendarYears(t *testing.T) {
 }
 
 func TestRun_FetchesLimitedCalendarYears(t *testing.T) {
-	restore := calendar.SetNowForTest(func() time.Time {
-		return time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC))
 
 	for _, tc := range []struct {
 		name          string
@@ -205,6 +203,7 @@ func TestRun_FetchesLimitedCalendarYears(t *testing.T) {
 				t,
 				mocks.WithGraphQL(mux),
 				mocks.WithData(data),
+				mocks.WithNow(clock),
 				mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": tc.limit}),
 			)
 			pc.Provider = dataprovidertest.FromData(data)
@@ -227,10 +226,8 @@ func TestRun_FetchesLimitedCalendarYears(t *testing.T) {
 // return it as two partial weeks and calendar.go would emit two broken
 // columns.
 func TestRun_ChunkBoundaryWeekStaysWhole(t *testing.T) {
-	restore := calendar.SetNowForTest(func() time.Time {
-		return time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	t.Parallel()
+	clock := mocks.FixedClock(time.Date(2026, 6, 10, 12, 0, 0, 0, time.UTC))
 
 	data := plugins.NewData()
 	data.User = &plugins.User{
@@ -247,6 +244,7 @@ func TestRun_ChunkBoundaryWeekStaysWhole(t *testing.T) {
 		t,
 		mocks.WithGraphQL(mux),
 		mocks.WithData(data),
+		mocks.WithNow(clock),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": 1}),
 	)
 	pc.Provider = dataprovidertest.FromData(data)
@@ -345,10 +343,7 @@ func TestRun_FetchedCalendarOverridesComputedCalendar(t *testing.T) {
 	// Pin the clock early in the year so the single fetched year fits in
 	// one 13-week window; a fixed OnBody response would otherwise be
 	// replayed (and double-counted) across multiple chunks.
-	restore := calendar.SetNowForTest(func() time.Time {
-		return time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC)
-	})
-	defer restore()
+	clock := mocks.FixedClock(time.Date(2026, 2, 1, 0, 0, 0, 0, time.UTC))
 
 	data := plugins.NewData()
 	data.User = &plugins.User{
@@ -362,6 +357,7 @@ func TestRun_FetchedCalendarOverridesComputedCalendar(t *testing.T) {
 		t,
 		mocks.WithGraphQL(mux),
 		mocks.WithData(data),
+		mocks.WithNow(clock),
 		mocks.WithInputs(map[string]any{"user": "octocat", "plugin_calendar": true, "plugin_calendar_limit": 1}),
 	)
 	pc.Provider = dataprovidertest.FromData(data)
@@ -429,7 +425,7 @@ func TestPartial_NativeSVG(t *testing.T) {
 	}
 	data := plugins.NewData()
 	data.SetPlugin(calendar.Name, r)
-	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data)}
+	pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
 	got, h, err := calendar.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -477,6 +473,7 @@ func TestRun_OrganizationSkipped(t *testing.T) {
 		Inputs:   map[string]any{"plugin_calendar": true},
 		Data:     plugins.NewData(),
 		Provider: mock,
+		Now:      time.Now,
 	}
 	out, err := calendar.Plugin.Run(context.Background(), pc)
 	if err != nil {

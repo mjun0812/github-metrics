@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/markdown"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -52,7 +53,7 @@ func renderNotableMarkdown(t *testing.T, inputs map[string]any) string {
 	result, _ := runWithGraphQL(t, inputs, notableMarkdownBody)
 	data := plugins.NewData()
 	data.SetPlugin(notable.Name, result)
-	out, err := notable.Markdown(context.Background(), &templates.PartialContext{Data: data, Inputs: inputs})
+	out, err := notable.Markdown(context.Background(), &templates.PartialContext{Data: data, Inputs: inputs, Now: time.Now})
 	if err != nil {
 		t.Fatalf("Markdown: %v", err)
 	}
@@ -134,7 +135,7 @@ func TestMarkdown_EmptyWhenSkipped(t *testing.T) {
 	t.Parallel()
 	data := plugins.NewData()
 	data.SetPlugin(notable.Name, &notable.Result{Skipped: true})
-	out, err := notable.Markdown(context.Background(), &templates.PartialContext{Data: data})
+	out, err := notable.Markdown(context.Background(), &templates.PartialContext{Data: data, Now: time.Now})
 	if err != nil || out != "" {
 		t.Errorf("Markdown = %q, %v; want empty", out, err)
 	}
