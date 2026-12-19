@@ -32,6 +32,7 @@ import (
 	"github.com/tetratelabs/wazero/imports/wasi_snapshot_preview1"
 
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
+	"github.com/mjun0812/github-metrics/internal/wasm"
 )
 
 // InputKey is the input that lists the WASM plugin modules to load.
@@ -139,7 +140,8 @@ var runtime = sync.OnceValues(func() (wazero.Runtime, error) {
 	ctx := context.Background()
 	cfg := wazero.NewRuntimeConfig().
 		WithCloseOnContextDone(true).
-		WithMemoryLimitPages(memoryLimitPages)
+		WithMemoryLimitPages(memoryLimitPages).
+		WithCompilationCache(wasm.CompilationCache())
 	rt := wazero.NewRuntimeWithConfig(ctx, cfg)
 	if _, err := wasi_snapshot_preview1.Instantiate(ctx, rt); err != nil {
 		return nil, fmt.Errorf("wasm: instantiate WASI: %w", err)

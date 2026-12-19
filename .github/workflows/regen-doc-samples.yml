@@ -27,11 +27,11 @@ name: Regen doc samples
 #                    from GHCR (success or failure)
 #
 # Why job-level containers instead of `docker run` (#523): the render
-# jobs run the production image (which now rasterizes via the resvg
-# binary, #409 Phase D) as a job-level container on the
-# `ubuntu-latest` GitHub-hosted runners. This historically also sidestepped the
-# chromium-in-DinD breakage that predated the resvg switch; resvg is a
-# self-contained subprocess with none of those constraints.
+# jobs run the production image (which rasterizes with resvg, #409 Phase
+# D, embedded in the binaries as WebAssembly) as a job-level container
+# on the `ubuntu-latest` GitHub-hosted runners. This historically also
+# sidestepped the chromium-in-DinD breakage that predated the resvg
+# switch; resvg runs in-process with none of those constraints.
 #
 # Requirements:
 #   - METRICS_TOKEN secret: classic PAT with read:user + repo scopes.

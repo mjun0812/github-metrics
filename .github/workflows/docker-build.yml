@@ -28,6 +28,9 @@ on:
       - go.sum
       # svg2png ships in the image and runs in the rasterize check below.
       - internal/tools/svg2png/**
+      # The Dockerfile runs these to build the embedded resvg module.
+      - scripts/build-resvg-wasm.sh
+      - scripts/resvg-wasm/**
       - tests/integration/dockerfile_test.go
   workflow_dispatch:
 

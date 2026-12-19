@@ -190,9 +190,9 @@ func renderMarkdown(
 }
 
 // obtainRenderer returns the configured Renderer when deps.Render is
-// non-nil. When nil, a fresh *render.Resvg is constructed. resvg holds
-// no long-lived resources (it shells out per call), so there is
-// nothing for the caller to close.
+// non-nil. When nil, a fresh *render.Resvg is constructed. It holds no
+// resources of its own (the embedded module is compiled once per
+// process and shared), so there is nothing for the caller to close.
 func obtainRenderer(deps Deps) (render.Renderer, error) {
 	if deps.Render != nil {
 		return deps.Render, nil
