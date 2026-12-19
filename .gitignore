@@ -14,7 +14,14 @@ coverage.out
 # M6 cross-compile output
 /dist/
 
-# Download caches of the build scripts (scripts/build-geonames.sh).
+# resvg built to WebAssembly by scripts/build-resvg-wasm.sh (`make
+# resvg-wasm`) and embedded into the Go binaries.
+/internal/wasm/resvg/*
+!/internal/wasm/resvg/.gitkeep
+
+# Download caches of the build scripts (scripts/build-geonames.sh,
+# scripts/build-resvg-wasm.sh): the GeoNames dump, the resvg crate
+# download and the cargo build cache.
 /.cache/
 
 # Asset generation toolchain (M3: @primer/octicons drives gen-octicons,

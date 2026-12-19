@@ -1,6 +1,6 @@
 # Rendering
 
-Output comes in 6 formats: **SVG / PNG / JPEG / JSON / YAML / Markdown**. Since v4.0.0 (#409), rendering is completely browser-free, with no runtime dependency on Chromium / chromedp. The SVG's height is finalized on the Go side, and only rasterization (PNG / JPEG) is delegated to the external `resvg` binary.
+Output comes in 6 formats: **SVG / PNG / JPEG / JSON / YAML / Markdown**. Since v4.0.0 (#409), rendering is completely browser-free, with no runtime dependency on Chromium / chromedp. The SVG's height is finalized on the Go side, and only rasterization (PNG / JPEG) is delegated to `resvg`. Binaries built with `make` run resvg inside the process as an embedded WebAssembly module; binaries built without the module (plain `go build` / `go install`) need an external `resvg` binary ([SS4.1](#41-embedded-module-external-binary-and-fonts)).
 
 ## Table of Contents
 
@@ -60,20 +60,23 @@ Only octicon emoji are supported. SVGO-equivalent SVG optimization and twemoji /
 
 ## 4. resvg rasterization
 
-PNG / JPEG rasterize the finalized SVG with the `resvg` binary (`internal/render/resvg.go`, `render.NewResvg`).
+PNG / JPEG rasterize the finalized SVG with resvg (`internal/render/resvg.go`, `render.NewResvg`). The resvg command-line program is compiled to WebAssembly (`wasm32-wasip1`) and embedded in the binary; `internal/wasm` runs it in-process with [wazero](https://github.com/tetratelabs/wazero), a pure-Go runtime, so neither cgo nor a resvg binary is needed.
 
-- **PNG**: Streams the SVG into the `resvg` subprocess via stdin and receives the PNG via stdout (`rasterizePNG`). Since the generated SVG already has images inlined as base64, a resources-dir is not needed.
+- **PNG**: Passes the SVG to resvg on stdin and receives the PNG on stdout (`rasterizePNG`), whether resvg is the embedded module or an external binary. Since the generated SVG already has images inlined as base64, a resources-dir is not needed.
 - **Resolution**: PNG/JPEG are rasterized at `render.RasterScale` (= 2) scale (`--zoom 2`). The SVG coordinate system's 480px width becomes a 960px output width. This is to prevent blurriness on high-DPI (Retina) displays; when embedding at the card's native size, specify the display width as in `<img width="480">`.
 - **JPEG**: Since resvg does not output JPEG, it is first converted to PNG and then re-encoded with Go's standard `image/jpeg`.
 - **SVG**: Not rasterized. `Resize` with `Convert: svg` only applies padding, but the engine calls `render.PadSVG`, the same step, directly for SVG output.
 
-### 4.1 Binary resolution and fonts
+### 4.1 Embedded module, external binary, and fonts
 
-- Resolution order: `ResvgOpts.ExecPath` -> environment variable `METRICS_RESVG_PATH` -> `resvg` on `PATH`. It is stat-checked at construction time, and if not found, it immediately errors out (`*InputError`) to prevent silent degradation.
+- Resolution order: `ResvgOpts.ExecPath` -> environment variable `METRICS_RESVG_PATH` -> the embedded module -> `resvg` on `PATH`. An external binary is stat-checked at construction time; when there is neither a module nor a binary, construction errors out immediately (`*InputError`) to prevent silent degradation.
+- **Building the module**: the module is not in the repository. `make resvg-wasm` (a dependency of `make build` / `make test`) runs `scripts/build-resvg-wasm.sh`, which downloads the pinned resvg crate from crates.io, verifies its checksum, and builds it into the gitignored `internal/wasm/resvg/`, from where `//go:embed` picks it up. The script also writes `NOTICES.txt` there, the license texts of the crates compiled into the module (generated with cargo-about), which is embedded too and shipped with releases and the Docker image. The resvg program requires its `memmap-fonts` feature, but WASI cannot memory-map files, so the script removes that requirement and builds without the feature; fonts are read into memory instead. A binary built without the module (plain `go build`, `go install`) uses an external binary.
 - **Font flags are mandatory**. Since the generated SVG's font stack ends with CSS generic families (`sans-serif` / `monospace`), map them to the Liberation family with `--sans-serif-family "Liberation Sans"`, etc. Without this mapping, resvg silently skips all `<text>` elements.
+- **Fonts of the embedded module**: WebAssembly cannot reach the system font database, so the module runs with `--skip-system-fonts` and loads fonts from read-only directory mounts (`internal/render/fontdirs.go`): the Liberation Sans / Serif / Mono files embedded in `internal/render/fontmetrics` (the same files used for measurement), then, when the SVG contains characters beyond ASCII (or numeric character references), the OS font directories the native resvg would search (on Linux `/usr/share/fonts`, `/usr/local/share/fonts`, `~/.fonts`, `~/.local/share/fonts`). The system directories supply CJK and emoji glyphs; the Docker image installs Noto for them. resvg reads every mounted font on each run, so an all-ASCII card skips the system directories and renders with the embedded fonts only. An external binary loads the system fonts itself.
+- Given the same fonts, the module and the native binary of the same version produce byte-identical PNGs (`TestResvgWasm_MatchesBinary`). The module is slower: compiling it takes about a second once per process, and a card then takes roughly 20-400 ms.
 - resvg does not interpret `var()` / `:root` / `:not`, etc. Colors are output as literal `fill` / `stroke` attributes (`@keyframes` are ignored and drawn with the inline final value, so animation CSS such as for gauges may be left as-is).
 
-Prebuilt resvg binaries are bundled in the Docker image. Local testing uses `make test-resvg` (requires `METRICS_RESVG_PATH`).
+Local testing uses `make test` or, for the rasterizer tests alone, `make test-resvg`.
 
 ## 5. padding
 

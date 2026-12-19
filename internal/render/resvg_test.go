@@ -6,8 +6,6 @@ import (
 	"errors"
 	"image/jpeg"
 	"image/png"
-	"os"
-	"os/exec"
 	"strings"
 	"testing"
 
@@ -19,16 +17,12 @@ import (
 // deterministic 40x30 image.
 const resvgFixtureSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#ff0000"/></svg>`
 
-// withResvg constructs a Resvg or skips when the binary is unavailable.
-// Resolution mirrors ResvgOpts.normalize (METRICS_RESVG_PATH → PATH) so
-// contributors can point the tests at a local build.
+// withResvg constructs a *Resvg or skips the test when no resvg
+// is available: neither the embedded module (built by `make
+// resvg-wasm`) nor a resvg binary (METRICS_RESVG_PATH or PATH). CI
+// builds the module, so these tests run there.
 func withResvg(t *testing.T) *Resvg {
 	t.Helper()
-	if os.Getenv(resvgPathEnv) == "" {
-		if _, err := exec.LookPath("resvg"); err != nil {
-			t.Skip("resvg binary unavailable: set METRICS_RESVG_PATH or add resvg to PATH")
-		}
-	}
 	r, err := NewResvg(ResvgOpts{})
 	if err != nil {
 		t.Skipf("resvg unavailable: %v", err)

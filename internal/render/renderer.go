@@ -82,7 +82,7 @@ func mimeForConvert(convert string) string {
 
 // FakeRenderer returns deterministic, minimal bytes for tests. Use
 // only in _test.go files or build-tagged fixtures: production code
-// always uses *Resvg. The fake never shells out to a rasterizer and
+// always uses *Resvg. The fake never runs a rasterizer and
 // never touches the network.
 type FakeRenderer struct {
 	// Width / Height override the returned ResizeResult dimensions.

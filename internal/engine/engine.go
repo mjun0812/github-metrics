@@ -126,7 +126,7 @@ type Deps struct {
 	// only when Request.Format ∈ {"png","jpeg"} (svg output skips it).
 	// Nil is permitted: when needed, Compute lazily allocates a default
 	// *render.Resvg on first use. Tests should inject a
-	// *render.FakeRenderer so they never shell out to resvg. JSON- and
+	// *render.FakeRenderer so they never run resvg. JSON- and
 	// svg-format requests never read this field.
 	Render render.Renderer
 	// WASMTransport sends the requests of WASM plugins that declare

@@ -12,7 +12,14 @@ LDFLAGS   := -s -w -X main.version=$(shell git describe --tags --dirty --always 
 
 BINARIES := metrics-cli
 
-.PHONY: all build build-cli test test-resvg test-heavy test-race update-golden golden-png lint vet gen \
+# resvg built to WebAssembly and embedded into the Go binaries (see
+# scripts/build-resvg-wasm.sh, which pins the resvg version), with its
+# version and the license notices of its crates. The files are
+# gitignored; targets that build or test the binaries depend on them, so
+# they are built when any is missing or the build inputs change.
+RESVG_WASM := $(addprefix internal/wasm/resvg/,resvg.wasm VERSION NOTICES.txt)
+
+.PHONY: all build build-cli resvg-wasm test test-resvg test-heavy test-race update-golden golden-png lint vet gen \
         gen-octicons verify-octicons gen-geonames verify-geonames gen-action-yml docker docker-build docker-run-cli \
         docker-smoke release-dry-run \
         hooks-install hooks-run hooks-uninstall \
@@ -26,17 +33,18 @@ help:
 	@echo "  build               Build cmd/metrics-cli into bin/"
 	@echo "  build-cli           Build only cmd/metrics-cli"
 	@echo "  wasm                Build the WASM plugins in wasm/plugins/ into bin/wasm/"
+	@echo "  resvg-wasm          Build resvg to WebAssembly for embedding (needs the mise.toml Rust toolchain)"
 	@echo "  gen-action-yml      Generate action.yml from assets/plugins/*/metadata.yml + core inputs (M6)"
 	@echo "  docker-build        Build the metrics-cli Docker image from Dockerfile (tagged :dev)"
 	@echo "  docker-run-cli      Run the metrics-cli Docker image in CLI mode against mocked octocat"
 	@echo "  docker-smoke        Run the M10 docker-smoke integration test (requires docker)"
 	@echo "  release-dry-run     Trigger .github/workflows/release.yml in dry_run=true mode and watch (requires gh CLI)"
 	@echo "  test                Run unit tests (go test ./...)"
-	@echo "  test-resvg          Run resvg-dependent tests (requires resvg; set METRICS_RESVG_PATH)"
+	@echo "  test-resvg          Run rasterizer tests, comparing embedded resvg with a resvg binary when one is found"
 	@echo "  test-heavy          Run heavy-tagged tests (M4 languages.recent / languages.indepth)"
 	@echo "  test-race           Run tests with the race detector"
 	@echo "  update-golden       Regenerate every golden file from the current output"
-	@echo "  golden-png          Rasterize the golden SVGs to bin/golden-png/ (requires resvg)"
+	@echo "  golden-png          Rasterize the golden SVGs to bin/golden-png/"
 	@echo "  vet                 Run go vet ./..."
 	@echo "  lint                Run golangci-lint and govulncheck"
 	@echo "  gen                 Run code generation (go generate ./...)"
@@ -57,9 +65,20 @@ build: $(addprefix $(BIN_DIR)/, $(BINARIES))
 
 build-cli: $(BIN_DIR)/metrics-cli
 
-$(BIN_DIR)/%: cmd/%/main.go
+$(BIN_DIR)/%: cmd/%/main.go $(RESVG_WASM)
 	@mkdir -p $(BIN_DIR)
 	$(GO) build -trimpath -ldflags="$(LDFLAGS)" $(GOFLAGS) -o $@ ./cmd/$*
+
+resvg-wasm: $(RESVG_WASM)
+
+# One run of the script writes all three files. A pattern rule with
+# several targets runs its recipe once for all of them in every GNU make
+# version (the `&:` grouped-target syntax needs make 4.3, newer than
+# macOS ships), so the targets share the stem `resvg`. mise.toml pins
+# the Rust, wasm-opt and cargo-about versions the build uses.
+internal/wasm/%/resvg.wasm internal/wasm/%/VERSION internal/wasm/%/NOTICES.txt: \
+		scripts/build-resvg-wasm.sh scripts/resvg-wasm/about.toml scripts/resvg-wasm/about.hbs mise.toml
+	./scripts/build-resvg-wasm.sh
 
 # Generate action.yml from assets/plugins/<slug>/metadata.yml + core
 # inputs. Driven by internal/tools/gen-action-yml/. Must be re-run
@@ -79,10 +98,9 @@ wasm:
 	  GOOS=wasip1 GOARCH=wasm $(GO) build -trimpath -buildmode=c-shared -o $(BIN_DIR)/wasm/$$slug.wasm ./$$dir || exit 1; \
 	done
 
-# Build the metrics-cli Docker image. The image is multi-stage: the Go
-# builder produces the binaries, a rust stage builds the resvg binary
-# for PNG/JPEG rasterization, and the runtime layer bundles both plus
-# fonts. Multi-arch build + size budget assertion live in
+# Build the metrics-cli Docker image. The image is multi-stage: a rust
+# stage builds resvg to WebAssembly, the Go builder embeds it into the
+# binaries, and the runtime layer bundles them plus fonts. Multi-arch build + size budget assertion live in
 # .github/workflows/release.yml (M10).
 docker-build:
 	docker build -t ghcr.io/mjun0812/github-metrics:dev .
@@ -97,16 +115,16 @@ docker-run-cli:
 	  --user octocat --plugin use_mocked_data=true --template classic \
 	  --output svg --dryrun --filename -
 
-test:
+test: $(RESVG_WASM)
 	$(GO) test ./...
 
-# Runs the resvg-dependent tests: PNG/JPEG rasterization round-trips and
+# Runs the rasterizer tests: PNG/JPEG rasterization round-trips and
 # applyPadding (internal/render), the engine E2E raster path
 # (tests/integration), and the golden-SVG visual regression suite
-# (tests/visual). Requires the `resvg` binary; set METRICS_RESVG_PATH or
-# rely on PATH auto-detection. These tests skip when the binary is
-# absent, so `make test` stays green for contributors without resvg.
-test-resvg:
+# (tests/visual). With a resvg binary on PATH or in METRICS_RESVG_PATH,
+# TestResvgWasm_MatchesBinary also checks that the embedded module and
+# the binary produce identical PNGs.
+test-resvg: $(RESVG_WASM)
 	$(GO) test ./internal/render -run 'Resvg|ApplyPadding'
 	$(GO) test ./tests/integration -run 'Resvg'
 	$(GO) test ./tests/visual
@@ -116,10 +134,10 @@ test-resvg:
 # pure-Go shallow clone, both of which add wall time / I/O overhead.
 # Default `make test` skips them; CI runs them as a separate parallel
 # job.
-test-heavy:
+test-heavy: $(RESVG_WASM)
 	$(GO) test -tags=heavy ./...
 
-test-race:
+test-race: $(RESVG_WASM)
 	$(GO) test -race ./...
 
 # Regenerates every golden: the integration SVG / JSON goldens, the
@@ -134,7 +152,7 @@ update-golden:
 
 # Rasterizes the classic / repository golden SVGs to bin/golden-png/ for
 # visual inspection, through the same resvg renderer production uses.
-golden-png:
+golden-png: $(RESVG_WASM)
 	$(GO) run ./internal/tools/svg2png --out $(BIN_DIR)/golden-png tests/golden/classic/*.svg tests/golden/repository/*.svg
 
 vet:
@@ -240,4 +258,4 @@ sync-assets:
 	./scripts/sync-assets.sh
 
 clean:
-	rm -rf $(BIN_DIR)
+	rm -rf $(BIN_DIR) $(RESVG_WASM)

@@ -15,13 +15,18 @@ import (
 	"strings"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/wasm"
 )
 
-// Resvg rasterizes SVG bytes by shelling out to the resvg CLI. It is
-// the Renderer used in production: resvg has no browser dependency, so
-// PNG/JPEG output needs no running browser. Because resvg does not
-// measure layout, it assumes the incoming SVG already carries a
-// finalized `height` — see Resize.
+// Resvg rasterizes SVG bytes with resvg. It is the Renderer used in
+// production: resvg has no browser dependency, so PNG/JPEG output needs
+// no running browser. Because resvg does not measure layout, it assumes
+// the incoming SVG already carries a finalized `height` — see Resize.
+//
+// resvg runs in one of two ways, chosen by NewResvg: the resvg program
+// compiled to WebAssembly and embedded in this binary
+// (internal/wasm), or an external resvg executable run as a
+// subprocess. Both receive the same rendering arguments.
 //
 // resvg cannot emit JPEG, so the JPEG branch rasterizes to PNG and
 // re-encodes via image/jpeg.
@@ -31,9 +36,11 @@ type Resvg struct {
 
 // ResvgOpts captures the construction-time configuration.
 type ResvgOpts struct {
-	// ExecPath, when non-empty, overrides the auto-detected resvg
-	// binary. Falls back to the METRICS_RESVG_PATH env var and then to
-	// a $PATH lookup when empty.
+	// ExecPath, when non-empty, selects an external resvg binary
+	// instead of the embedded module. Falls back to the
+	// METRICS_RESVG_PATH env var when empty. With neither set, the
+	// embedded module is used when present, and otherwise resvg on
+	// $PATH.
 	ExecPath string
 	// Logger is used for debug / warn events. nil falls back to
 	// slog.Default().
@@ -49,9 +56,11 @@ const resvgPathEnv = "METRICS_RESVG_PATH"
 // the Linux Docker image, so resvg resolves the stack through these
 // generics. Without a concrete mapping resvg cannot match the stack and
 // silently *skips every <text>* (verified against #409 Phase C). We map
-// the generics to the Liberation family, which the runtime image ships
-// via fonts-liberation and which is metric-compatible with Arial /
-// Times New Roman / Courier New.
+// the generics to the Liberation family, which is metric-compatible
+// with Arial / Times New Roman / Courier New. The embedded module
+// always has Liberation Sans, Serif and Mono (see embeddedFontsDir); an
+// external binary finds them among the system fonts (the Docker image
+// installs fonts-liberation).
 const (
 	fontSansSerif = "Liberation Sans"
 	fontSerif     = "Liberation Serif"
@@ -67,10 +76,12 @@ const (
 const RasterScale = 2
 
 // normalize fills in zero values with their documented defaults and
-// resolves the resvg executable path. Resolution order: ExecPath →
-// METRICS_RESVG_PATH env → exec.LookPath("resvg"). Returns an
-// *InputError when no binary can be located so a missing resvg fails
-// fast at construction rather than silently degrading.
+// resolves which resvg runs. Resolution order: ExecPath →
+// METRICS_RESVG_PATH env → the embedded module → exec.LookPath("resvg").
+// An empty ExecPath on return selects the embedded module. Returns an
+// *InputError when there is neither an embedded module nor a binary, so
+// a missing resvg fails fast at construction rather than silently
+// degrading.
 func (o ResvgOpts) normalize() (ResvgOpts, error) {
 	if o.Logger == nil {
 		o.Logger = slog.Default()
@@ -78,30 +89,43 @@ func (o ResvgOpts) normalize() (ResvgOpts, error) {
 	if o.ExecPath == "" {
 		o.ExecPath = os.Getenv(resvgPathEnv)
 	}
-	if o.ExecPath == "" {
+	if o.ExecPath == "" && !wasm.ResvgAvailable() {
 		found, err := exec.LookPath("resvg")
 		if err != nil {
 			return o, xerrors.NewInputError(resvgPathEnv,
-				fmt.Errorf("resvg binary not found: set %s or add resvg to PATH: %w", resvgPathEnv, err))
+				fmt.Errorf("resvg unavailable: this binary was built without the embedded resvg module "+
+					"(build it with `make`) and no resvg binary was found: set %s or add resvg to PATH: %w",
+					resvgPathEnv, err))
 		}
 		o.ExecPath = found
 	}
 	return o, nil
 }
 
-// NewResvg constructs a Resvg. The resvg binary is stat-checked up
-// front so a missing or unreadable executable fails fast instead of
+// NewResvg constructs a Resvg. An external resvg binary is stat-checked
+// up front so a missing or unreadable executable fails fast instead of
 // producing a confusing exec error on the first Resize call.
 func NewResvg(opts ResvgOpts) (*Resvg, error) {
 	opts, err := opts.normalize()
 	if err != nil {
 		return nil, err
 	}
+	if opts.ExecPath == "" {
+		opts.Logger.Debug("render: using embedded resvg", "version", wasm.ResvgVersion())
+		return &Resvg{opts: opts}, nil
+	}
 	if _, err := os.Stat(opts.ExecPath); err != nil {
 		return nil, xerrors.NewInputError(resvgPathEnv,
 			fmt.Errorf("resvg binary not found at %s: %w", opts.ExecPath, err))
 	}
+	opts.Logger.Debug("render: using external resvg", "path", opts.ExecPath)
 	return &Resvg{opts: opts}, nil
+}
+
+// Embedded reports whether r runs the embedded resvg module rather than
+// an external binary.
+func (r *Resvg) Embedded() bool {
+	return r.opts.ExecPath == ""
 }
 
 // Resize implements Renderer. Unlike the removed browser renderer it
@@ -113,7 +137,7 @@ func NewResvg(opts ResvgOpts) (*Resvg, error) {
 // svg branch is therefore a padding-only rewrite, and the raster
 // branches rasterize the padded SVG.
 //
-// resvg subprocess failures are wrapped as *xerrors.RetryableError so
+// resvg failures are wrapped as *xerrors.RetryableError so
 // the engine dispatch can surface them via Result.Errors while
 // preserving the typed shape callers match on with errors.As.
 func (r *Resvg) Resize(ctx context.Context, in string, opts ResizeOpts) (ResizeResult, error) {
@@ -133,7 +157,7 @@ func (r *Resvg) Resize(ctx context.Context, in string, opts ResizeOpts) (ResizeR
 		}, nil
 	}
 
-	// PNG / JPEG both rasterize to PNG first via the resvg subprocess.
+	// PNG / JPEG both rasterize to PNG first.
 	pngBytes, err := r.rasterizePNG(ctx, padded)
 	if err != nil {
 		return ResizeResult{}, err
@@ -166,22 +190,53 @@ func (r *Resvg) Resize(ctx context.Context, in string, opts ResizeOpts) (ResizeR
 	}, nil
 }
 
-// rasterizePNG runs `resvg [font flags] - -c`, streaming the SVG in via
-// stdin and reading the PNG back from stdout. Streaming avoids temp
+// resvgArgs are the arguments both resvg variants receive before any
+// font-directory flags: render at RasterScale, map the generic families
+// (see the font* constants for why they are mandatory), and stream the
+// SVG in on stdin and the PNG out on stdout. Streaming avoids temp
 // files; the SVGs the pipeline produces are self-contained (images are
-// inlined), so resvg's stdin resources-dir warning does not apply. The
-// generic-family flags let resvg resolve the SVG font stacks — see the
-// font* constants for why they are mandatory.
-func (r *Resvg) rasterizePNG(ctx context.Context, in string) ([]byte, error) {
-	// #nosec G204 -- ExecPath comes from caller config / METRICS_RESVG_PATH,
-	// trusted in this CLI's threat model. The remaining args are constants.
-	cmd := exec.CommandContext(ctx, r.opts.ExecPath,
+// inlined), so resvg's stdin resources-dir warning does not apply.
+func resvgArgs() []string {
+	return []string{
 		"--zoom", strconv.Itoa(RasterScale),
 		"--sans-serif-family", fontSansSerif,
 		"--serif-family", fontSerif,
 		"--monospace-family", fontMonospace,
 		"--font-family", fontSansSerif,
-		"-", "-c")
+	}
+}
+
+// rasterizePNG runs resvg on in and returns the PNG it writes.
+func (r *Resvg) rasterizePNG(ctx context.Context, in string) ([]byte, error) {
+	if r.Embedded() {
+		return rasterizeEmbedded(ctx, in)
+	}
+	return r.rasterizeExternal(ctx, in)
+}
+
+// rasterizeEmbedded runs the embedded resvg module. WebAssembly has no
+// access to the system font database, so system font loading is off and
+// the fonts come from fontDirMounts instead.
+func rasterizeEmbedded(ctx context.Context, in string) ([]byte, error) {
+	mounts := fontDirMounts(needsHostFonts(in))
+	args := append(resvgArgs(), "--skip-system-fonts")
+	for _, mount := range mounts {
+		args = append(args, "--use-fonts-dir", mount.GuestDir)
+	}
+	args = append(args, "-", "-c")
+	out, err := wasm.RunResvg(ctx, args, []byte(in), mounts)
+	if err != nil {
+		return nil, xerrors.NewRetryableError(fmt.Errorf("render: embedded resvg: %w", err))
+	}
+	return out, nil
+}
+
+// rasterizeExternal runs `resvg [font flags] - -c` as a subprocess,
+// letting it load the system fonts itself.
+func (r *Resvg) rasterizeExternal(ctx context.Context, in string) ([]byte, error) {
+	// #nosec G204 -- ExecPath comes from caller config / METRICS_RESVG_PATH,
+	// trusted in this CLI's threat model. The remaining args are constants.
+	cmd := exec.CommandContext(ctx, r.opts.ExecPath, append(resvgArgs(), "-", "-c")...)
 	cmd.Stdin = bytes.NewReader([]byte(in))
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

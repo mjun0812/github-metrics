@@ -11,6 +11,12 @@ bin/
 *.out
 coverage.out
 
+# resvg wasm build output: the image builds its own copy in the
+# resvg-wasm stage.
+internal/wasm/resvg/resvg.wasm
+internal/wasm/resvg/VERSION
+internal/wasm/resvg/NOTICES.txt
+
 # Asset generation toolchain (node_modules is huge and the image
 # embeds the pre-generated assets/octicons/data.json instead).
 node_modules/
@@ -21,7 +27,8 @@ node_modules/
 .vscode/
 .idea/
 
-# Download caches of the build scripts (scripts/build-geonames.sh)
+# Download caches of the build scripts (scripts/build-geonames.sh,
+# scripts/build-resvg-wasm.sh)
 .cache/
 
 # Git metadata

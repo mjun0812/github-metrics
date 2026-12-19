@@ -149,7 +149,7 @@ jobs:
             type=image,name=${{ env.REGISTRY_IMAGE }},push-by-digest=true,name-canonical=true,push=${{ github.event.inputs.dry_run != 'true' }}
           # GitHub Actions cache, scoped per architecture so amd64 and
           # arm64 don't collide. mode=max keeps every intermediate
-          # layer — the `cargo install resvg` build stage and the
+          # layer — the resvg WebAssembly build stage and the
           # apt-get install of Noto fonts are the dominant cost
           # (several minutes, especially arm64 via QEMU — worth caching).
           cache-from: type=gha,scope=${{ matrix.arch }}
@@ -318,6 +318,27 @@ jobs:
           fi
           echo "tag=${tag}" >> "$GITHUB_OUTPUT"
 
+      # The binaries embed resvg compiled to WebAssembly. Build it once
+      # (the module is the same for every target) with the Rust
+      # toolchain, wasm-opt and cargo-about pinned in mise.toml.
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: rust aqua:WebAssembly/binaryen github:EmbarkStudios/cargo-about
+      - name: Build resvg.wasm
+        run: |
+          set -euo pipefail
+          ./scripts/build-resvg-wasm.sh
+          # A binary built without the module would need a resvg binary
+          # at run time, so never release one.
+          test -s internal/wasm/resvg/resvg.wasm
+          # The license notices of the crates inside the module, and the
+          # OFL license of the Liberation fonts the binaries embed, ship
+          # next to the binaries. They stay out of SHA256SUMS, whose
+          # filenames scripts/release-verify.sh restricts to binaries.
+          mkdir -p dist
+          cp internal/wasm/resvg/NOTICES.txt dist/THIRD_PARTY_NOTICES_resvg.txt
+          cp internal/render/fontmetrics/fonts/LICENSE.txt dist/THIRD_PARTY_NOTICES_liberation-fonts.txt
+
       - name: Cross-compile metrics-cli (linux/darwin × amd64/arm64)
         env:
           CGO_ENABLED: "0"
@@ -393,9 +414,9 @@ jobs:
           #     re-runs after a CI flake; preserves any manual release-notes
           #     edits the maintainer may have made)
           #   - missing release   → `gh release create … --generate-notes` with
-          #     all 21 artifacts attached in one shot (4 binaries + SHA256SUMS +
-          #     per-artifact .sig / .cert / .cosign.bundle + the GeoNames
-          #     notice)
+          #     all 23 artifacts attached in one shot (4 binaries + SHA256SUMS +
+          #     per-artifact .sig / .cert / .cosign.bundle + the GeoNames,
+          #     resvg and Liberation fonts notices)
           if gh release view "${TAG}" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists — uploading via --clobber"
             gh release upload "${TAG}" * --clobber
