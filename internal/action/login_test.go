@@ -93,7 +93,7 @@ func TestRunWith_AccountIsTokenOwner(t *testing.T) {
 			"INPUT_USE_MOCKED_DATA=false",
 			"INPUT_COMBINED=yes",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: buildTestDeps(t, rest),
 	})

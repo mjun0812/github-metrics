@@ -2,6 +2,7 @@ package action
 
 import (
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"testing"
@@ -34,14 +35,16 @@ func TestParseFlags_AllRecognized(t *testing.T) {
 	}
 }
 
-func TestParseFlags_DefaultsApplied(t *testing.T) {
+// TestParseFlags_UnpassedFlagsKeepInputs asserts only the flags on the
+// command line override inputs: --template and --output, not passed,
+// leave the template and format the other layers set.
+func TestParseFlags_UnpassedFlagsKeepInputs(t *testing.T) {
 	t.Parallel()
-	cf, err := ParseFlags([]string{"--user", "x"})
-	if err != nil {
-		t.Fatalf("ParseFlags: %v", err)
-	}
-	if cf.Template != "classic" || cf.Output != "svg" {
-		t.Errorf("defaults not applied: template=%q output=%q", cf.Template, cf.Output)
+	inputs := map[string]any{"template": "repository", "config_output": "png"}
+	parseFlags(t, "--user", "x").applyFlagsOver(inputs)
+	want := map[string]any{"user": "x", "template": "repository", "config_output": "png"}
+	if !maps.Equal(inputs, want) {
+		t.Errorf("inputs = %v, want %v", inputs, want)
 	}
 }
 
@@ -57,9 +60,9 @@ func TestParseFlags_RepositoriesPrivate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ParseFlags: %v", err)
 	}
-	inputs, err := cf.ToInvocation(map[string]string{})
+	inputs, _, err := assembleInputs(cf, map[string]string{})
 	if err != nil {
-		t.Fatalf("ToInvocation: %v", err)
+		t.Fatalf("assembleInputs: %v", err)
 	}
 	if inputs["repositories_private"] != "exclude" {
 		t.Errorf("repositories_private = %v, want exclude", inputs["repositories_private"])
@@ -132,63 +135,48 @@ func TestLoadYAMLConfig_NestedSectionMustBeMap(t *testing.T) {
 	}
 }
 
-func TestToInvocation_PriorityCLIBeatsConfig(t *testing.T) {
+func TestAssembleInputs_PriorityCLIBeatsConfig(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	cfg := filepath.Join(dir, "c.yaml")
 	if err := os.WriteFile(cfg, []byte("user: from-config\ntemplate: classic\n"), 0o600); err != nil {
 		t.Fatalf("write: %v", err)
 	}
-	cf := &CLIFlags{
-		Config:   cfg,
-		User:     "from-cli",
-		Template: "classic",
-		Output:   "svg",
-		Plugins:  map[string]string{},
-	}
-	inputs, err := cf.ToInvocation(map[string]string{})
+	cf := parseFlags(t, "--config", cfg, "--user", "from-cli", "--template", "classic", "--output", "svg")
+	inputs, _, err := assembleInputs(cf, map[string]string{})
 	if err != nil {
-		t.Fatalf("ToInvocation: %v", err)
+		t.Fatalf("assembleInputs: %v", err)
 	}
 	if inputs["user"] != "from-cli" {
 		t.Errorf("CLI flag must beat YAML config; got %v", inputs["user"])
 	}
 }
 
-func TestToInvocation_PluginsMerged(t *testing.T) {
+func TestAssembleInputs_PluginsMerged(t *testing.T) {
 	t.Parallel()
-	cf := &CLIFlags{
-		User: "x", Template: "classic", Output: "svg",
-		Plugins: map[string]string{"plugin_languages": "true", "plugin_languages_limit": "5"},
-	}
-	inputs, _ := cf.ToInvocation(map[string]string{})
+	cf := parseFlags(t, "--user", "x", "--template", "classic", "--output", "svg", "--plugin", "plugin_languages=true", "--plugin", "plugin_languages_limit=5")
+	inputs, _, _ := assembleInputs(cf, map[string]string{})
 	if inputs["plugin_languages"] != "true" || inputs["plugin_languages_limit"] != "5" {
 		t.Errorf("plugins not merged: %v", inputs)
 	}
 }
 
-func TestToInvocation_RepoOwnerPrefixStripped(t *testing.T) {
+func TestAssembleInputs_RepoOwnerPrefixStripped(t *testing.T) {
 	t.Parallel()
-	cf := &CLIFlags{
-		User:     "octocat",
-		Template: "repository",
-		Repo:     "octocat/hello-world",
-		Output:   "svg",
-		Plugins:  map[string]string{},
-	}
-	inputs, err := cf.ToInvocation(map[string]string{})
+	cf := parseFlags(t, "--user", "octocat", "--template", "repository", "--repo", "octocat/hello-world", "--output", "svg")
+	inputs, _, err := assembleInputs(cf, map[string]string{})
 	if err != nil {
-		t.Fatalf("ToInvocation: %v", err)
+		t.Fatalf("assembleInputs: %v", err)
 	}
 	if inputs["repo"] != "hello-world" {
 		t.Errorf("repo = %v, want hello-world", inputs["repo"])
 	}
 }
 
-func TestToInvocation_ConfigErrorPropagates(t *testing.T) {
+func TestAssembleInputs_ConfigErrorPropagates(t *testing.T) {
 	t.Parallel()
-	cf := &CLIFlags{Config: filepath.Join(t.TempDir(), "missing.yaml"), Plugins: map[string]string{}}
-	if _, err := cf.ToInvocation(map[string]string{}); err == nil {
+	cf := parseFlags(t, "--config", filepath.Join(t.TempDir(), "missing.yaml"))
+	if _, _, err := assembleInputs(cf, map[string]string{}); err == nil {
 		t.Errorf("expected config load error")
 	}
 }
@@ -272,4 +260,15 @@ func TestApplyFlagsOver_ExplicitFalseBools(t *testing.T) {
 			t.Errorf("%s = %v, want true from the bare flag", key, inputs[key])
 		}
 	}
+}
+
+// parseFlags parses args as the metrics-cli command line, failing the
+// test on a parse error.
+func parseFlags(t *testing.T, args ...string) *CLIFlags {
+	t.Helper()
+	cf, err := ParseFlags(args)
+	if err != nil {
+		t.Fatalf("ParseFlags(%q): %v", args, err)
+	}
+	return cf
 }

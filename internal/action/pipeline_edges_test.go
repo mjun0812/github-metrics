@@ -22,7 +22,7 @@ func TestRunWith_LoginUnresolved(t *testing.T) {
 			"INPUT_COMBINED=yes",
 			"INPUT_OUTPUT_ACTION=none",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: buildTestDeps(t, newFakeREST()),
 	})
@@ -51,7 +51,7 @@ func TestRunWith_CommitterSuccess(t *testing.T) {
 			// the single-file commit path, so opt into combined mode.
 			"INPUT_COMBINED=yes",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
 	})
@@ -88,7 +88,7 @@ func TestRunWith_ComputeError(t *testing.T) {
 			// rejects the unregistered template with the expected wording.
 			"INPUT_COMBINED=yes",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: func(context.Context, *Invocation) (engine.Deps, error) {
 			return engine.MockedDeps(), nil
@@ -119,7 +119,7 @@ func TestRunWith_WriteOutputError(t *testing.T) {
 			// output path with the expected "write output" wording).
 			"INPUT_COMBINED=yes",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: blocker,
 		BuildDeps: buildTestDeps(t, newFakeREST()),
 	})
@@ -141,7 +141,7 @@ func TestRunWith_BuildDepsError(t *testing.T) {
 			"INPUT_TOKEN=ghp_mock_pat_valid",
 			"INPUT_DRYRUN=yes",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: func(context.Context, *Invocation) (engine.Deps, error) {
 			return engine.Deps{}, errBoom
@@ -168,7 +168,7 @@ func TestRunWith_QuotaInsufficientSkips(t *testing.T) {
 			"INPUT_DRYRUN=yes",
 			"INPUT_OUTPUT_DIR=" + outDir,
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
 	})
@@ -186,17 +186,12 @@ func TestRunWith_QuotaInsufficientSkips(t *testing.T) {
 func TestRunCLIWith_NonDryrunCommitterInitError(t *testing.T) {
 	t.Parallel()
 	out := filepath.Join(t.TempDir(), "github-metrics.svg")
-	err := runCLIWith(context.Background(), &CLIFlags{
-		User:     "octocat",
-		Template: "classic",
-		Output:   "svg",
-		Filename: out,
-		Dryrun:   false,
-		Plugins:  map[string]string{},
-	}, runOptions{
+	err := runWith(context.Background(), runOptions{
+		Args:      []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--filename", out},
 		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid"},
 		OutputDir: t.TempDir(),
 		BuildDeps: buildTestDeps(t, newFakeREST()),
+		Stderr:    io.Discard,
 	})
 	if err == nil || !strings.Contains(err.Error(), "committer init") {
 		t.Fatalf("expected committer init error, got %v", err)

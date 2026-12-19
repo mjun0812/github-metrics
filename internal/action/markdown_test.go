@@ -19,23 +19,17 @@ func TestRunCLIWith_Markdown_PerPlugin(t *testing.T) {
 	workDir := t.TempDir()
 	svgDir := filepath.Join(workDir, "metrics-renders")
 
-	cf := &CLIFlags{
-		User:      "octocat",
-		Template:  "classic",
-		Output:    "markdown",
-		Filename:  "README.md",
-		OutputDir: svgDir,
-		Plugins:   map[string]string{"plugin_header": "true"},
-	}
-	err := runCLIWith(context.Background(), cf, runOptions{
+	args := []string{"--user", "octocat", "--template", "classic", "--output", "markdown", "--filename", "README.md", "--output-dir", svgDir, "--plugin", "plugin_header=true"}
+	err := runWith(context.Background(), runOptions{
+		Args:       args,
 		Env:        []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
-		Stdout:     io.Discard,
+		Stderr:     io.Discard,
 		OutputDir:  workDir,
 		WorkingDir: workDir,
 		BuildDeps:  buildTestDeps(t, newFakeREST()),
 	})
 	if err != nil {
-		t.Fatalf("runCLIWith markdown: %v", err)
+		t.Fatalf("runWith markdown: %v", err)
 	}
 	if _, statErr := os.Stat(filepath.Join(svgDir, "header.svg")); statErr != nil {
 		t.Errorf("header.svg not written: %v", statErr)
@@ -58,26 +52,17 @@ func TestRunCLIWith_Markdown_FillsTemplateInPlace(t *testing.T) {
 	if err := os.WriteFile(readme, []byte("# Me\n\n<!-- github-metrics:header -->\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cf := &CLIFlags{
-		User:      "octocat",
-		Template:  "classic",
-		Output:    "markdown",
-		Filename:  "README.md",
-		OutputDir: filepath.Join(workDir, "metrics-renders"),
-		Plugins: map[string]string{
-			"plugin_header": "true",
-			"markdown":      "README.md",
-		},
-	}
-	err := runCLIWith(context.Background(), cf, runOptions{
+	args := []string{"--user", "octocat", "--template", "classic", "--output", "markdown", "--filename", "README.md", "--output-dir", filepath.Join(workDir, "metrics-renders"), "--plugin", "plugin_header=true", "--plugin", "markdown=README.md"}
+	err := runWith(context.Background(), runOptions{
+		Args:       args,
 		Env:        []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
-		Stdout:     io.Discard,
+		Stderr:     io.Discard,
 		OutputDir:  workDir,
 		WorkingDir: workDir,
 		BuildDeps:  buildTestDeps(t, newFakeREST()),
 	})
 	if err != nil {
-		t.Fatalf("runCLIWith markdown: %v", err)
+		t.Fatalf("runWith markdown: %v", err)
 	}
 	doc, err := os.ReadFile(readme)
 	if err != nil {

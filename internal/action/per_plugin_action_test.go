@@ -30,26 +30,17 @@ func TestRunCLIWith_PerPlugin_DefaultMode(t *testing.T) {
 	rest := newFakeREST()
 	// CLIFlags with no --filename and no --combined → per-plugin mode.
 	// We enable header and stars plugins.
-	cf := &CLIFlags{
-		User:      "octocat",
-		Template:  "classic",
-		Output:    "svg",
-		Filename:  "", // not set → per-plugin mode
-		OutputDir: outDir,
-		Plugins: map[string]string{
-			"plugin_header": "true",
-			"plugin_stars":  "true",
-		},
-	}
+	args := []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--output-dir", outDir, "--plugin", "plugin_header=true", "--plugin", "plugin_stars=true"}
 
-	err := runCLIWith(context.Background(), cf, runOptions{
+	err := runWith(context.Background(), runOptions{
+		Args:      args,
 		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
 	})
 	if err != nil {
-		t.Fatalf("runCLIWith per-plugin: %v", err)
+		t.Fatalf("runWith per-plugin: %v", err)
 	}
 
 	// Expect <outDir>/header.svg and <outDir>/stars.svg
@@ -68,22 +59,17 @@ func TestRunCLIWith_FilenameImpliesCombined(t *testing.T) {
 	outDir := t.TempDir()
 
 	rest := newFakeREST()
-	cf := &CLIFlags{
-		User:     "octocat",
-		Template: "classic",
-		Output:   "svg",
-		Filename: "foo.svg", // explicit filename → combined mode
-		Plugins:  map[string]string{},
-	}
+	args := []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--filename", "foo.svg"}
 
-	err := runCLIWith(context.Background(), cf, runOptions{
+	err := runWith(context.Background(), runOptions{
+		Args:      args,
 		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, rest),
 	})
 	if err != nil {
-		t.Fatalf("runCLIWith filename regression: %v", err)
+		t.Fatalf("runWith filename regression: %v", err)
 	}
 
 	// Single REGULAR FILE at outDir/foo.svg — not a directory.
@@ -126,25 +112,17 @@ func TestRunCLIWith_FilenameImpliesCombined(t *testing.T) {
 func TestRunCLIWith_PerPlugin_DryrunWritesNothing(t *testing.T) {
 	outDir := filepath.Join(t.TempDir(), "renders")
 
-	cf := &CLIFlags{
-		User:     "octocat",
-		Template: "classic",
-		Output:   "svg",
-		Dryrun:   true,
-		Plugins: map[string]string{
-			"plugin_header": "true",
-			"plugin_stars":  "true",
-		},
-	}
+	args := []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--dryrun", "--plugin", "plugin_header=true", "--plugin", "plugin_stars=true"}
 
-	err := runCLIWith(context.Background(), cf, runOptions{
+	err := runWith(context.Background(), runOptions{
+		Args:      args,
 		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid"},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildTestDeps(t, newFakeREST()),
 	})
 	if err != nil {
-		t.Fatalf("runCLIWith per-plugin dryrun: %v", err)
+		t.Fatalf("runWith per-plugin dryrun: %v", err)
 	}
 
 	if _, err := os.Stat(outDir); !os.IsNotExist(err) {
@@ -194,22 +172,17 @@ func TestRunCLIWith_PerPlugin_DryrunKeepsFailureWarnings(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(oldDefault) })
 
 	outDir := filepath.Join(t.TempDir(), "renders")
-	cf := &CLIFlags{
-		User:     "octocat",
-		Template: "classic",
-		Output:   "svg",
-		Dryrun:   true,
-		Plugins:  map[string]string{"plugin_stars": "true"},
-	}
+	args := []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--dryrun", "--plugin", "plugin_stars=true"}
 
-	err := runCLIWith(context.Background(), cf, runOptions{
+	err := runWith(context.Background(), runOptions{
+		Args:      args,
 		Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid"},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: outDir,
 		BuildDeps: buildDepsWithGraphQL(&failingStarsGraphQL{}),
 	})
 	if err != nil {
-		t.Fatalf("runCLIWith per-plugin dryrun: %v", err)
+		t.Fatalf("runWith per-plugin dryrun: %v", err)
 	}
 
 	if !strings.Contains(logBuf.String(), "per-plugin render failed") || !strings.Contains(logBuf.String(), "plugin=stars") {
@@ -262,21 +235,12 @@ func TestRunCLIWith_PerPlugin_PluginErrors(t *testing.T) {
 			t.Cleanup(func() { slog.SetDefault(oldDefault) })
 
 			outDir := t.TempDir()
-			cf := &CLIFlags{
-				User:      "octocat",
-				Template:  "classic",
-				Output:    "svg",
-				OutputDir: outDir,
-				Plugins: map[string]string{
-					"plugin_header":        "true",
-					"plugin_stars":         "true",
-					"plugins_errors_fatal": tc.fatal,
-				},
-			}
+			args := []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--output-dir", outDir, "--plugin", "plugin_header=true", "--plugin", "plugin_stars=true", "--plugin", "plugins_errors_fatal=" + tc.fatal}
 
-			err := runCLIWith(context.Background(), cf, runOptions{
+			err := runWith(context.Background(), runOptions{
+				Args:      args,
 				Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
-				Stdout:    io.Discard,
+				Stderr:    io.Discard,
 				OutputDir: outDir,
 				BuildDeps: buildDepsWithGraphQL(tc.gql),
 			})
@@ -285,7 +249,7 @@ func TestRunCLIWith_PerPlugin_PluginErrors(t *testing.T) {
 					t.Fatalf("want the calendar fetch error, got %v", err)
 				}
 			} else if err != nil {
-				t.Fatalf("runCLIWith per-plugin: %v", err)
+				t.Fatalf("runWith per-plugin: %v", err)
 			}
 
 			logs := logBuf.String()
@@ -359,23 +323,12 @@ func TestRunCLIWith_PerPlugin_RetriesFatalPluginErrors(t *testing.T) {
 
 			gql := &flakyStarsGraphQL{failures: tc.failures}
 			outDir := t.TempDir()
-			cf := &CLIFlags{
-				User:      "octocat",
-				Template:  "classic",
-				Output:    "svg",
-				OutputDir: outDir,
-				Plugins: map[string]string{
-					"plugin_header":        "true",
-					"plugin_stars":         "true",
-					"plugins_errors_fatal": tc.fatal,
-					"retries":              "2",
-					"retries_delay":        "0",
-				},
-			}
+			args := []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--output-dir", outDir, "--plugin", "plugin_header=true", "--plugin", "plugin_stars=true", "--plugin", "plugins_errors_fatal=" + tc.fatal, "--plugin", "retries=2", "--plugin", "retries_delay=0"}
 
-			err := runCLIWith(context.Background(), cf, runOptions{
+			err := runWith(context.Background(), runOptions{
+				Args:      args,
 				Env:       []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
-				Stdout:    io.Discard,
+				Stderr:    io.Discard,
 				OutputDir: outDir,
 				BuildDeps: buildDepsWithGraphQL(gql),
 			})
@@ -384,7 +337,7 @@ func TestRunCLIWith_PerPlugin_RetriesFatalPluginErrors(t *testing.T) {
 					t.Fatalf("want the stars error, got %v", err)
 				}
 			} else if err != nil {
-				t.Fatalf("runCLIWith per-plugin: %v", err)
+				t.Fatalf("runWith per-plugin: %v", err)
 			}
 
 			if got := gql.starsQueries.Load(); got != tc.wantQueries {

@@ -34,22 +34,19 @@ func captureInvocation(out **Invocation) func(context.Context, *Invocation) (eng
 // run step would silently lose the env values.
 func TestUnified_HybridFlagBeatsEnv(t *testing.T) {
 	t.Parallel()
-	cf, err := ParseFlags([]string{"--user", "fromflag", "--combined", "--dryrun"})
-	if err != nil {
-		t.Fatalf("ParseFlags: %v", err)
-	}
 	var inv *Invocation
-	err = runCLIWith(context.Background(), cf, runOptions{
+	err := runWith(context.Background(), runOptions{
+		Args: []string{"--user", "fromflag", "--combined", "--dryrun"},
 		Env: []string{
 			"INPUT_USER=fromenv",
 			"INPUT_TOKEN=ghp_mock_pat_valid",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: captureInvocation(&inv),
 	})
 	if !errors.Is(err, errCaptured) {
-		t.Fatalf("runCLIWith hybrid: %v", err)
+		t.Fatalf("runWith hybrid: %v", err)
 	}
 	if inv == nil {
 		t.Fatal("BuildDeps did not receive Invocation")
@@ -64,24 +61,20 @@ func TestUnified_HybridFlagBeatsEnv(t *testing.T) {
 // INPUT_<UPPER> alone (no CLI args) populates the invocation.
 func TestUnified_EnvOnly(t *testing.T) {
 	t.Parallel()
-	cf, err := ParseFlags(nil)
-	if err != nil {
-		t.Fatalf("ParseFlags: %v", err)
-	}
 	var inv *Invocation
-	err = runCLIWith(context.Background(), cf, runOptions{
+	err := runWith(context.Background(), runOptions{
 		Env: []string{
 			"INPUT_USER=octocat",
 			"INPUT_TOKEN=ghp_mock_pat_valid",
 			"INPUT_COMBINED=yes",
 			"INPUT_DRYRUN=yes",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: captureInvocation(&inv),
 	})
 	if !errors.Is(err, errCaptured) {
-		t.Fatalf("runCLIWith env-only: %v", err)
+		t.Fatalf("runWith env-only: %v", err)
 	}
 	if inv.Login != "octocat" {
 		t.Errorf("Login = %q, want octocat (from INPUT_USER)", inv.Login)
@@ -96,21 +89,15 @@ func TestUnified_EnvOnly(t *testing.T) {
 // invocation MUST resolve user from the --user flag alone.
 func TestUnified_NoEnvSuppressesEnvLayer(t *testing.T) {
 	t.Parallel()
-	cf, err := ParseFlags([]string{
-		"--no-env",
-		"--user", "fromflag",
-		"--combined",
-		"--dryrun",
-	})
-	if err != nil {
-		t.Fatalf("ParseFlags: %v", err)
-	}
-	if !cf.NoEnv {
-		t.Fatalf("ParseFlags did not record --no-env; cf.NoEnv=%v", cf.NoEnv)
-	}
 	var inv *Invocation
-	err = runCLIWith(context.Background(), cf, runOptions{
-		// Deliberately set INPUT_USER=fromenv to prove --no-env masks it.
+	err := runWith(context.Background(), runOptions{
+		Args: []string{
+			"--no-env",
+			"--combined",
+			"--dryrun",
+		},
+		// Deliberately set INPUT_USER=fromenv, with no --user flag, to
+		// prove --no-env masks it.
 		// GITHUB_TOKEN is consulted by newInvocation's token fallback —
 		// NOT by ParseInputs — so it survives --no-env. That's the
 		// documented behaviour: --no-env suppresses the INPUT_*/INPUTS
@@ -119,15 +106,15 @@ func TestUnified_NoEnvSuppressesEnvLayer(t *testing.T) {
 			"INPUT_USER=fromenv",
 			"GITHUB_TOKEN=ghp_mock_pat_valid",
 		},
-		Stdout:    io.Discard,
+		Stderr:    io.Discard,
 		OutputDir: t.TempDir(),
 		BuildDeps: captureInvocation(&inv),
 	})
 	if !errors.Is(err, errCaptured) {
-		t.Fatalf("runCLIWith --no-env: %v", err)
+		t.Fatalf("runWith --no-env: %v", err)
 	}
-	if inv.Login != "fromflag" {
-		t.Errorf("Login = %q, want fromflag (--no-env must suppress INPUT_USER=fromenv)",
+	if inv.Login != "" {
+		t.Errorf("Login = %q, want empty (--no-env must suppress INPUT_USER=fromenv)",
 			inv.Login)
 	}
 	// --no-env suppresses only the INPUT_*/INPUTS layer; the GITHUB_TOKEN
@@ -137,39 +124,26 @@ func TestUnified_NoEnvSuppressesEnvLayer(t *testing.T) {
 	}
 }
 
-// TestUnified_BannerWritesToStderr pins the v3.0 behavior change: the
-// startup banner goes to stderr (not stdout), so `--filename -` payloads
-// streamed to stdout cannot be corrupted by banner bytes. A future
-// refactor that flips the default would silently regress PNG output
-// over stdout (and contaminate committed SVG diffs piped from stdout).
-// PR #651 cap-1 review SHOULD-FIX #3.
+// TestUnified_BannerWritesToStderr asserts the startup banner goes to
+// stderr, so `--filename -` payloads streamed to stdout cannot be
+// corrupted by banner bytes.
 func TestUnified_BannerWritesToStderr(t *testing.T) {
-	var stdoutBuf, stderrBuf bytes.Buffer
-	cf, err := ParseFlags([]string{"--combined", "--dryrun"})
-	if err != nil {
-		t.Fatalf("ParseFlags: %v", err)
-	}
+	var stderrBuf bytes.Buffer
 	var inv *Invocation
-	err = runCLIWith(context.Background(), cf, runOptions{
+	err := runWith(context.Background(), runOptions{
+		Args: []string{"--combined", "--dryrun"},
 		Env: []string{
 			"INPUT_USER=octocat",
 			"INPUT_TOKEN=ghp_mock_pat_valid",
 		},
-		Stdout:    &stdoutBuf,
 		Stderr:    &stderrBuf,
 		OutputDir: t.TempDir(),
 		BuildDeps: captureInvocation(&inv),
 	})
 	if !errors.Is(err, errCaptured) {
-		t.Fatalf("runCLIWith: %v", err)
+		t.Fatalf("runWith: %v", err)
 	}
-	// Banner must land on stderr (not stdout) so payload streams stay
-	// clean for `--filename -` consumers.
 	if !strings.Contains(stderrBuf.String(), "metrics-cli") {
 		t.Errorf("banner missing from stderr; got %q", stderrBuf.String())
-	}
-	if strings.Contains(stdoutBuf.String(), "metrics-cli") ||
-		strings.Contains(stdoutBuf.String(), "startup banner") {
-		t.Errorf("banner leaked into stdout; got %q", stdoutBuf.String())
 	}
 }
