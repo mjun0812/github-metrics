@@ -203,7 +203,7 @@ func applyTranslation(base, overlay metadata.Plugin) (metadata.Plugin, error) {
 		if input.Warning != "" && jaStrings.Warnings[input.Warning] == "" {
 			return metadata.Plugin{}, fmt.Errorf("missing Japanese warning for %s: %s", key, input.Warning)
 		}
-		if input.Zero != "" && jaStrings.ZeroBehaviours[input.Zero] == "" {
+		if input.Zero != metadata.ZeroUnset && jaStrings.ZeroBehaviours[input.Zero] == "" {
 			return metadata.Plugin{}, fmt.Errorf("missing Japanese zero behaviour for %s: %s", key, input.Zero)
 		}
 		base.Inputs[key] = input
@@ -424,17 +424,13 @@ var usageInputs = map[string][]usageInput{
 }
 
 // formatInputRow renders a single row in the input config table. The
+// description's first paragraph comes first, followed by the inherits
+// and warning notes, then its other paragraphs, which an input that is
+// not implemented leaves out as they describe upstream's behaviour. The
 // input cell carries an anchor named after the input, so metadata
 // descriptions can link to an input as `<slug>.md#<input>`.
 func formatInputRow(key string, in metadata.Input, ls localeStrings) string {
-	desc := firstParagraph(in.Description)
-	// A "see description" zero note points at the rest of the
-	// description, so keep every paragraph.
-	if in.Zero == "see description" {
-		desc = strings.ReplaceAll(strings.TrimSpace(in.Description), "\n\n", "<br>")
-	}
-	desc = strings.ReplaceAll(desc, "\n", " ")
-	desc = strings.ReplaceAll(desc, "|", `\|`)
+	desc, details, _ := strings.Cut(descriptionCell(in.Description), "<br><br>")
 	if desc == "" {
 		desc = ls.NoDescriptionPlaceholder
 	}
@@ -448,6 +444,9 @@ func formatInputRow(key string, in metadata.Input, ls localeStrings) string {
 		}
 		desc += fmt.Sprintf(ls.WarningNote, warning)
 	}
+	if details != "" && in.Warning != "not implemented" {
+		desc += "<br><br>" + details
+	}
 
 	def := formatDefault(in.Default)
 	// Collapse newlines that appear in multi-line JSON / YAML defaults
@@ -456,6 +455,10 @@ func formatInputRow(key string, in metadata.Input, ls localeStrings) string {
 	// folding.
 	def = strings.Join(strings.Fields(def), " ")
 	def = strings.ReplaceAll(def, "|", `\|`)
+	defCell := noDefault
+	if def != "" {
+		defCell = "`" + def + "`"
+	}
 	req := ls.NoLabel
 	if in.Required {
 		req = ls.YesLabel
@@ -464,8 +467,43 @@ func formatInputRow(key string, in metadata.Input, ls localeStrings) string {
 	if typ == "" {
 		typ = "string"
 	}
-	typ += formatBounds(in, ls)
-	return fmt.Sprintf("| <a id=\"%s\"></a>`%s` | %s | `%s` | %s | %s |\n", key, key, desc, def, req, typ)
+	typ += formatBounds(in, ls) + formatValues(in, ls)
+	return fmt.Sprintf("| <a id=\"%s\"></a>`%s` | %s | %s | %s | %s |\n", key, key, desc, defCell, req, typ)
+}
+
+// formatValues lists the values a string or array input allows for the
+// type column: " (values: `a`, `b`)".
+func formatValues(in metadata.Input, ls localeStrings) string {
+	if len(in.Values) == 0 {
+		return ""
+	}
+	values := make([]string, 0, len(in.Values))
+	for _, value := range in.Values {
+		values = append(values, codeCell(string(value)))
+	}
+	return " (" + fmt.Sprintf(ls.ValuesNote, strings.Join(values, ", ")) + ")"
+}
+
+// codeCell renders text as inline code inside a Markdown table cell:
+// a pipe is escaped, line breaks become spaces, and the code span's
+// fence is one backtick longer than any run of backticks in text,
+// padded with spaces when text starts or ends with one.
+func codeCell(text string) string {
+	text = strings.Join(strings.Fields(strings.ReplaceAll(text, "|", `\|`)), " ")
+	longest, run := 0, 0
+	for _, char := range text {
+		if char == '`' {
+			run++
+			longest = max(longest, run)
+		} else {
+			run = 0
+		}
+	}
+	fence := strings.Repeat("`", longest+1)
+	if longest > 0 && (strings.HasPrefix(text, "`") || strings.HasSuffix(text, "`")) {
+		text = " " + text + " "
+	}
+	return fence + text + fence
 }
 
 // formatBounds renders a number input's limits and zero behaviour for
@@ -483,9 +521,9 @@ func formatBounds(in metadata.Input, ls localeStrings) string {
 	case in.Max != nil:
 		parts = append(parts, fmt.Sprintf("≤ %g", *in.Max))
 	}
-	if in.Zero != "" {
-		zero := in.Zero
-		if tr, ok := ls.ZeroBehaviours[zero]; ok {
+	if in.Zero != metadata.ZeroUnset {
+		zero := string(in.Zero)
+		if tr, ok := ls.ZeroBehaviours[in.Zero]; ok {
 			zero = tr
 		}
 		parts = append(parts, fmt.Sprintf(ls.ZeroNote, zero))
@@ -495,6 +533,10 @@ func formatBounds(in metadata.Input, ls localeStrings) string {
 	}
 	return " (" + strings.Join(parts, "; ") + ")"
 }
+
+// noDefault is the default column's cell for an input whose default is
+// empty: it has none.
+const noDefault = "—"
 
 // formatDefault shows a default as written, with YAML's true/false as
 // the yes/no the other boolean defaults use.
@@ -550,6 +592,43 @@ func defaultDescription(slug string) string {
 		return "`base` restores the activity / community / repositories summary panels that originally lived in the upstream `base` chrome (deleted by the #623 refactor). The panels read aggregated counters from the shared `internal/dataprovider`, so enabling them adds no GitHub API calls beyond what other plugins already trigger."
 	}
 	return fmt.Sprintf("`%s` plugin output for GitHub metrics.", slug)
+}
+
+// descriptionCell renders a description inside one Markdown table cell:
+// paragraphs are separated by a blank line's worth of <br>, each list
+// item and each line of a quote starts on its own line, a nested list
+// item indented by an em space for every two spaces before it, the quote
+// marker is dropped, other lines join with a space, and a pipe is
+// escaped.
+func descriptionCell(description string) string {
+	var paragraphs []string
+	for _, paragraph := range strings.Split(strings.TrimSpace(description), "\n\n") {
+		var cell strings.Builder
+		for _, line := range strings.Split(paragraph, "\n") {
+			indent := len(line) - len(strings.TrimLeft(line, " "))
+			line = strings.TrimSpace(line)
+			quoted := strings.HasPrefix(line, ">")
+			if quoted {
+				line = strings.TrimSpace(strings.TrimPrefix(line, ">"))
+			}
+			switch {
+			case line == "":
+				continue
+			case cell.Len() == 0:
+			case strings.HasPrefix(line, "- ") || strings.HasPrefix(line, "* "):
+				cell.WriteString("<br>" + strings.Repeat("&emsp;", indent/2))
+			case quoted:
+				cell.WriteString("<br>")
+			default:
+				cell.WriteString(" ")
+			}
+			cell.WriteString(line)
+		}
+		if cell.Len() > 0 {
+			paragraphs = append(paragraphs, strings.ReplaceAll(cell.String(), "|", `\|`))
+		}
+	}
+	return strings.Join(paragraphs, "<br><br>")
 }
 
 // firstParagraph returns the leading non-empty paragraph (text up to

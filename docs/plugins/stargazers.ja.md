@@ -16,9 +16,9 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_stargazers"></a>`plugin_stargazers` | スター数の推移を表示します。 | `no` | no | boolean |
-| <a id="plugin_stargazers_days"></a>`plugin_stargazers_days` | グラフに表示する日数です。`0`を指定するとアカウント登録日からの日数を使います（最大3,650日）。 | `14` | no | number (0–3650; 0: 説明を参照) |
+| <a id="plugin_stargazers_days"></a>`plugin_stargazers_days` | グラフに表示する日数です。 | `14` | no | number (0–3650; 0: アカウント作成日から（最大値まで）) |
 | <a id="plugin_stargazers_charts"></a>`plugin_stargazers_charts` | 累計数と新規スター数のグラフを表示します。(**未実装**) | `yes` | no | boolean |
-| <a id="plugin_stargazers_charts_type"></a>`plugin_stargazers_charts_type` | グラフの形式を指定します。 | `classic` | no | string |
+| <a id="plugin_stargazers_charts_type"></a>`plugin_stargazers_charts_type` | グラフの形式を指定します。 | `classic` | no | string (値: `classic`, `graph`, `chartist`) |
 | <a id="plugin_stargazers_worldmap"></a>`plugin_stargazers_worldmap` | スターを付けた人の所在地を世界地図に表示します。 | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 

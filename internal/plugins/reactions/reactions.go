@@ -11,6 +11,8 @@ package reactions
 import (
 	"context"
 	"fmt"
+	"log/slog"
+	"slices"
 	"strings"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -97,7 +99,7 @@ func (p *reactionsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	issuesLimit = min(max(issuesLimit, 0), 100)
 	days := pluginutil.ReadIntDefault(pc.Inputs, "plugin_reactions_days")
 	display := readDisplay(pc.Inputs)
-	details := readDetails(pc.Inputs)
+	details := readDetails(pc.Inputs, pc.Logger)
 
 	// Like upstream, a limit of 0 skips that connection; with both at 0
 	// there is nothing to fetch.
@@ -210,39 +212,35 @@ func readDisplay(in map[string]any) string {
 
 // readDetails parses plugin_reactions_details (comma-separated array of
 // "count" / "percentage", in priority order). Unknown values are
-// dropped; at most two entries are kept (primary + secondary).
-func readDetails(in map[string]any) []string {
+// dropped; at most two entries are kept (primary + secondary). The
+// deprecated true and false, as a boolean or as an item, read as
+// percentage and as nothing, with a warning.
+func readDetails(in map[string]any, logger *slog.Logger) []string {
 	v, ok := in["plugin_reactions_details"]
 	if !ok {
 		return nil
 	}
 	var raw []string
-	switch x := v.(type) {
-	case string:
-		raw = append(raw, strings.Split(x, ",")...)
-	case []string:
-		raw = x
-	case []any:
-		for _, e := range x {
-			if s, ok := e.(string); ok {
-				raw = append(raw, s)
-			}
-		}
-	case bool:
-		// Legacy boolean form: enabling details defaults to percentage.
-		if x {
-			return []string{"percentage"}
-		}
-		return nil
+	if enabled, ok := v.(bool); ok {
+		raw = []string{fmt.Sprint(enabled)}
+	} else {
+		raw = pluginutil.ReadCSV(in, "plugin_reactions_details")
 	}
 	out := make([]string, 0, 2)
-	for _, p := range raw {
-		s := strings.ToLower(strings.TrimSpace(p))
-		if s == "count" || s == "percentage" {
-			out = append(out, s)
+	for _, item := range raw {
+		detail := strings.ToLower(strings.TrimSpace(item))
+		if detail == "true" || detail == "false" {
+			if logger != nil {
+				logger.Warn("reactions: plugin_reactions_details true/false is deprecated; use percentage, or leave it unset",
+					"value", detail)
+			}
+			if detail == "false" {
+				continue
+			}
+			detail = "percentage"
 		}
-		if len(out) == 2 {
-			break
+		if (detail == "count" || detail == "percentage") && len(out) < 2 && !slices.Contains(out, detail) {
+			out = append(out, detail)
 		}
 	}
 	if len(out) == 0 {

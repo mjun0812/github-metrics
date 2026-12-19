@@ -324,6 +324,9 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		format = req.fixupFormat
 	}
 	provider.RunDeferred(ctx, format)
+	// A fixup can set the timezone, so results group dates by it only
+	// now.
+	data.ApplyTimezone()
 
 	res.Errors = collectPluginErrors(data)
 	if req.Die && len(res.Errors) > 0 {

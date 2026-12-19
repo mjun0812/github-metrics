@@ -83,11 +83,25 @@ REST に相当するエンドポイントが存在しないため GraphQL を使
 
 GitHub API が対応していないため HTML を直接パース。
 
-| URL                                      | 取得情報                                           | 使用プラグイン |
-| ---------------------------------------- | -------------------------------------------------- | -------------- |
-| `https://github.com/stars/{user}/topics` | スターした topics (topic 名 / 説明 / アイコン URL) | topics         |
+| URL                                      | 取得情報                                                  | 使用プラグイン                    |
+| ---------------------------------------- | --------------------------------------------------------- | --------------------------------- |
+| `https://github.com/stars/{user}/topics` | スターした topics (topic 名 / 説明 / アイコン URL)        | topics                            |
+| `https://github.com/{user}`              | プロフィールのローカル時刻の横に表示される UTC オフセット | core (`config_timezone` の既定値) |
 
-実装: `goquery` で `a[href^="/topics/"]` セレクターにマッチするアンカーを収集。
+実装: `goquery` で `a[href^="/topics/"]` セレクターにマッチするアンカーを収集し、プロフィールの `itemprop="localTime"` 項目にある `profile-timezone` 要素から `data-hours-ahead-of-utc` を読み取る。
+
+プロフィールページは、全プラグインのデータ取得後に deferred fixup として、`config_timezone` が空のユーザーアカウントに限り取得する。
+
+#### `metrics.run.puppeteer.scrapping` extra
+
+ブラウザは使わない。この extra は upstream の名前のまま残しており、github.com へのすべての取得を制御するものではない。無効にする (`extras.metrics.run.puppeteer.scrapping: false`) と、次のプラグインだけがスキップされる:
+
+| プラグイン | extra が制御するもの                                        |
+| ---------- | ----------------------------------------------------------- |
+| topics     | `https://github.com/stars/{user}/topics` ページ             |
+| starlists  | スターリスト (HTML ではなく GraphQL の `user.lists` で取得) |
+
+`config_timezone` の既定値のためのプロフィールページ取得や、その他の取得は制御しない。モックデータでの実行 (`use_mocked_data`) では無効になる。
 
 ### 2.4 ローカル計算 (API呼び出しなし)
 

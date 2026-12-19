@@ -16,9 +16,9 @@ This plugin displays stargazers evolution across affiliated repositories.
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_stargazers"></a>`plugin_stargazers` | Enable stargazers plugin | `no` | no | boolean |
-| <a id="plugin_stargazers_days"></a>`plugin_stargazers_days` | Time range<br>If set to `0` the account registration date will be used. | `14` | no | number (0–3650; 0: see description) |
+| <a id="plugin_stargazers_days"></a>`plugin_stargazers_days` | Time range | `14` | no | number (0–3650; 0: since account creation, up to the maximum) |
 | <a id="plugin_stargazers_charts"></a>`plugin_stargazers_charts` | Charts (**not implemented**) | `yes` | no | boolean |
-| <a id="plugin_stargazers_charts_type"></a>`plugin_stargazers_charts_type` | Charts display type | `classic` | no | string |
+| <a id="plugin_stargazers_charts_type"></a>`plugin_stargazers_charts_type` | Charts display type<br><br>- `classic`: `<div>` based charts, simple and lightweight<br>- `graph`: `<svg>` based charts, smooth<br><br>⚠️ `chartist` option has been deprecated and is now equivalent to `graph` | `classic` | no | string (values: `classic`, `graph`, `chartist`) |
 | <a id="plugin_stargazers_worldmap"></a>`plugin_stargazers_worldmap` | Stargazers worldmap | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 

@@ -120,6 +120,7 @@ func TestReadStringDefault(t *testing.T) {
 		{map[string]any{key: "name"}, "name"},
 		{map[string]any{key: 3}, "3"},
 		{map[string]any{key: ""}, "stars"},
+		{map[string]any{key: "  "}, "stars"},
 		{map[string]any{key: nil}, "stars"},
 		{map[string]any{}, "stars"},
 	} {
@@ -176,13 +177,16 @@ func TestDefaults(t *testing.T) {
 	}
 }
 
+// TestReadCSV checks every input shape, and that a declared input
+// splits by its format while an undeclared one splits on commas.
 func TestReadCSV(t *testing.T) {
 	in := map[string]any{
-		"slice": []string{"a", " b ", ""},
-		"any":   []any{"x", 1, 2.5, true},
-		"str":   "p, q ,, r",
-		"empty": "",
-		"bad":   42,
+		"slice":       []string{"a", " b ", ""},
+		"any":         []any{"x", 1, 2.5, true},
+		"str":         "p, q ,, r",
+		"empty":       "",
+		"number":      42,
+		"debug_flags": "--cakeday  --error",
 	}
 	got := pluginutil.ReadCSV(in, "slice")
 	if !reflect.DeepEqual(got, []string{"a", "b"}) {
@@ -202,8 +206,11 @@ func TestReadCSV(t *testing.T) {
 	if got := pluginutil.ReadCSV(in, "missing"); got != nil {
 		t.Errorf("missing: got %v", got)
 	}
-	if got := pluginutil.ReadCSV(in, "bad"); got != nil {
-		t.Errorf("bad type: got %v", got)
+	if got := pluginutil.ReadCSV(in, "number"); !reflect.DeepEqual(got, []string{"42"}) {
+		t.Errorf("number: got %v", got)
+	}
+	if got := pluginutil.ReadCSV(in, "debug_flags"); !reflect.DeepEqual(got, []string{"--cakeday", "--error"}) {
+		t.Errorf("space-separated debug_flags: got %v", got)
 	}
 }
 
@@ -264,7 +271,7 @@ func TestReadRepoSet(t *testing.T) {
 		want pluginutil.RepoSet
 	}{
 		{"absent", nil, pluginutil.RepoSet{}},
-		{"comma-and-newline", " A, owner/B \r\nc\n\n", pluginutil.RepoSet{"a": {}, "owner/b": {}, "c": {}}},
+		{"comma", " A, owner/B ,c,, ", pluginutil.RepoSet{"a": {}, "owner/b": {}, "c": {}}},
 		{"slice", []string{"X", " "}, pluginutil.RepoSet{"x": {}}},
 		{"any-slice", []any{"Owner/Y"}, pluginutil.RepoSet{"owner/y": {}}},
 	}
@@ -272,9 +279,9 @@ func TestReadRepoSet(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			in := map[string]any{}
 			if tc.in != nil {
-				in["k"] = tc.in
+				in["repositories_skipped"] = tc.in
 			}
-			if got := pluginutil.ReadRepoSet(in, "k"); !reflect.DeepEqual(got, tc.want) {
+			if got := pluginutil.ReadRepoSet(in, "repositories_skipped"); !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("ReadRepoSet = %v, want %v", got, tc.want)
 			}
 		})
@@ -304,7 +311,7 @@ func TestRepoSet_Has(t *testing.T) {
 }
 
 func TestReadSkippedRepos(t *testing.T) {
-	in := map[string]any{"k": "alpha", "repositories_skipped": "Owner/Beta\ngamma"}
+	in := map[string]any{"k": "alpha", "repositories_skipped": "Owner/Beta, gamma"}
 	want := pluginutil.RepoSet{"alpha": {}, "owner/beta": {}, "gamma": {}}
 	if got := pluginutil.ReadSkippedRepos(in, "k").RepoSet; !reflect.DeepEqual(got, want) {
 		t.Errorf("ReadSkippedRepos = %v, want %v", got, want)

@@ -4,7 +4,9 @@
 // principle I (upstream input compatibility): every input declared by
 // an adopted upstream plugin or template MUST be reachable from the
 // project's own metadata.yml, and a plugin input MUST keep upstream's
-// type, default, min, max and zero unless allowedDiffs says why not.
+// type, default, min, max and zero unless allowedDiffs says why not. A
+// zero upstream leaves unset may be declared: it documents what 0 does
+// without changing it.
 //
 // Exit codes:
 //
@@ -59,14 +61,23 @@ var allowedDiffs = map[string]map[string]string{
 	"github_api_graphql": {"default": "declares the endpoint used when unset, which upstream leaves to octokit"},
 	"github_api_rest":    {"default": "declares the endpoint used when unset, which upstream leaves to octokit"},
 
-	"plugin_people_limit": {"zero": "0 stops at 1,000 people (10 pages of 100) instead of fetching every page"},
+	"plugin_people_limit": {
+		"max":  "the fetch stops at 10 pages of 100 people per type",
+		"zero": "0 fetches up to the max, 1,000 people per type, instead of every page",
+	},
+
+	"plugin_languages_aliases":           {"type": "it lists name:alias pairs, read as a comma-separated array, so a config file can also give them as a list"},
+	"plugin_starlists_languages_aliases": {"type": "it lists name:alias pairs, as plugin_languages_aliases does"},
 
 	"plugin_activity_limit":        {"max": "the events API serves at most 300 events"},
 	"plugin_activity_load":         {"max": "the events API serves at most 300 events"},
 	"plugin_habits_from":           {"max": "the events API serves at most 300 events"},
 	"plugin_languages_recent_load": {"max": "the events API serves at most 300 events"},
 
-	"plugin_stargazers_days": {"max": "each day adds a bar to both charts, so the window stops at about ten years to keep the card bounded"},
+	"plugin_stargazers_days": {
+		"max":  "each day adds a bar to both charts, so the window stops at about ten years to keep the card bounded",
+		"zero": "0 is named account age instead of deferring to the description",
+	},
 }
 
 // adoptedTemplates lists the upstream template slugs we mirror.
@@ -342,7 +353,7 @@ func load(path string) (metadata.Plugin, map[string]string, error) {
 
 // compareDefault returns a default as compared: a scalar's text as
 // written, a sequence or mapping as JSON after its kind, and "" when
-// unset. A scalar whose text starts like a sequence or mapping value
+// unset or null, so a null default matches upstream's "". A scalar whose text starts like a sequence or mapping value
 // gets a "scalar " prefix, so no scalar equals a sequence or mapping.
 // metadata keeps only scalar defaults, which is all action.yml takes.
 func compareDefault(node *yaml.Node) (string, error) {
@@ -351,6 +362,9 @@ func compareDefault(node *yaml.Node) (string, error) {
 	case 0:
 		return "", nil
 	case yaml.ScalarNode:
+		if node.Tag == "!!null" {
+			return "", nil
+		}
 		if strings.HasPrefix(node.Value, "sequence ") || strings.HasPrefix(node.Value, "mapping ") || strings.HasPrefix(node.Value, "scalar ") {
 			return "scalar " + node.Value, nil
 		}
@@ -389,7 +403,8 @@ type fieldDiff struct {
 }
 
 // diffFields compares the input fields that change behaviour: type,
-// default (given as compareDefault returns it), min, max and zero.
+// default (given as compareDefault returns it), min, max, and zero
+// when upstream declares one.
 func diffFields(up, local metadata.Input, upDefault, localDefault string) []fieldDiff {
 	var out []fieldDiff
 	add := func(name, u, l string) {
@@ -401,7 +416,9 @@ func diffFields(up, local metadata.Input, upDefault, localDefault string) []fiel
 	add("default", upDefault, localDefault)
 	add("min", bound(up.Min), bound(local.Min))
 	add("max", bound(up.Max), bound(local.Max))
-	add("zero", up.Zero, local.Zero)
+	if up.Zero != metadata.ZeroUnset {
+		add("zero", string(up.Zero), string(local.Zero))
+	}
 	return out
 }
 

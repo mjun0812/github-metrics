@@ -229,10 +229,10 @@ type inputs struct {
 
 func parseInputs(raw map[string]any) inputs {
 	return inputs{
-		base:          readString(raw, "plugin_contributors_base", ""),
-		head:          readString(raw, "plugin_contributors_head", pluginutil.DefaultString("plugin_contributors_head")),
+		base:          strings.TrimSpace(pluginutil.ReadStringDefault(raw, "plugin_contributors_base")),
+		head:          strings.TrimSpace(pluginutil.ReadStringDefault(raw, "plugin_contributors_head")),
 		contributions: pluginutil.ReadBool(raw, "plugin_contributors_contributions"),
-		sections:      readStringSlice(raw, "plugin_contributors_sections", pluginutil.DefaultCSV("plugin_contributors_sections")),
+		sections:      readSections(raw),
 		ignored:       pluginutil.ReadIgnoredUsers(raw, "plugin_contributors_ignored"),
 	}
 }
@@ -369,19 +369,6 @@ func ignoredLogin(login string, ignored map[string]struct{}) bool {
 	return ok
 }
 
-func readString(in map[string]any, key, def string) string {
-	if in == nil {
-		return def
-	}
-	if v, ok := in[key]; ok {
-		s := strings.TrimSpace(fmt.Sprint(v))
-		if s != "" {
-			return s
-		}
-	}
-	return def
-}
-
 func defaultString(v, def string) string {
 	if strings.TrimSpace(v) == "" {
 		return def
@@ -389,44 +376,17 @@ func defaultString(v, def string) string {
 	return v
 }
 
-func readStringSlice(in map[string]any, key string, def []string) []string {
-	if in == nil {
-		return append([]string(nil), def...)
-	}
-	switch v := in[key].(type) {
-	case []string:
-		return cleanStrings(v, def)
-	case []any:
-		values := make([]string, 0, len(v))
-		for _, item := range v {
-			values = append(values, fmt.Sprint(item))
-		}
-		return cleanStrings(values, def)
-	case string:
-		return cleanStrings(strings.Split(v, ","), def)
-	default:
-		return append([]string(nil), def...)
-	}
-}
-
-func cleanStrings(values, def []string) []string {
-	out := make([]string, 0, len(values))
-	seen := map[string]struct{}{}
-	for _, v := range values {
-		for _, part := range strings.Split(v, ",") {
-			part = strings.TrimSpace(part)
-			if part == "" {
-				continue
-			}
-			if _, ok := seen[part]; ok {
-				continue
-			}
-			seen[part] = struct{}{}
-			out = append(out, part)
+// readSections reads plugin_contributors_sections without repeats, or
+// its metadata.yml default when it lists none.
+func readSections(in map[string]any) []string {
+	out := []string{}
+	for _, section := range pluginutil.ReadCSV(in, "plugin_contributors_sections") {
+		if !slices.Contains(out, section) {
+			out = append(out, section)
 		}
 	}
-	if len(out) == 0 && def != nil {
-		return append([]string(nil), def...)
+	if len(out) == 0 {
+		return pluginutil.DefaultCSV("plugin_contributors_sections")
 	}
 	return out
 }

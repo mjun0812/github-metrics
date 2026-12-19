@@ -16,13 +16,13 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_people"></a>`plugin_people` | 関係するユーザーの一覧を表示します。 | `no` | no | boolean |
-| <a id="plugin_people_limit"></a>`plugin_people_limit` | 種類ごとの表示人数の上限です。`0`を指定すると、1種類につき最大1,000人（100人ずつ10ページ）を取得します。見出しには実際の総人数を表示します。 | `24` | no | number (≥ 0; 0: 説明を参照) |
+| <a id="plugin_people_limit"></a>`plugin_people_limit` | 種類ごとの表示人数の上限です。見出しには実際の総人数を表示します。 | `24` | no | number (0–1000; 0: 最大値まで) |
 | <a id="plugin_people_identicons"></a>`plugin_people_identicons` | 全員のプロフィール画像を自動生成のアイコンに置き換えます。(**未実装**) | `no` | no | boolean |
 | <a id="plugin_people_identicons_hide"></a>`plugin_people_identicons_hide` | 自動生成のアイコンを使っている人を非表示にします。(**未実装**) | `no` | no | boolean |
 | <a id="plugin_people_size"></a>`plugin_people_size` | プロフィール画像の表示サイズです。 | `28` | no | number (8–64) |
-| <a id="plugin_people_types"></a>`plugin_people_types` | 表示するユーザーの種類を選択します。 | `followers, following` | no | array |
-| <a id="plugin_people_thanks"></a>`plugin_people_thanks` | 特に感謝を伝えたいユーザーを指定します。(**未実装**) | `` | no | array |
-| <a id="plugin_people_sponsors_custom"></a>`plugin_people_sponsors_custom` | GitHub Sponsors以外で支援しているユーザーを追加します。(**未実装**) | `` | no | array |
+| <a id="plugin_people_types"></a>`plugin_people_types` | 表示するユーザーの種類を選択します。 | `followers, following` | no | array (値: `followers`, `following`, `followed`, `members`, `contributors`, `stargazers`, `watchers`) |
+| <a id="plugin_people_thanks"></a>`plugin_people_thanks` | 特に感謝を伝えたいユーザーを指定します。(**未実装**) | — | no | array |
+| <a id="plugin_people_sponsors_custom"></a>`plugin_people_sponsors_custom` | GitHub Sponsors以外で支援しているユーザーを追加します。(**未実装**) | — | no | array |
 | <a id="plugin_people_shuffle"></a>`plugin_people_shuffle` | 表示順をランダムにします。 | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 

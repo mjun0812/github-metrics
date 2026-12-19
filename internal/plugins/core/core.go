@@ -37,16 +37,20 @@ func (p *corePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 	}
 
 	cfg := plugins.ComputedConfig{
-		Display:    pickString(pc.Inputs, "config_display", ""),
+		Display:    pluginutil.ReadStringDefault(pc.Inputs, "config_display"),
 		Animations: pluginutil.ReadBoolDefault(pc.Inputs, "config_animations"),
 		Base64:     pluginutil.ReadBoolDefault(pc.Inputs, "config_base64"),
-		DebugFlags: pickStringList(pc.Inputs, "debug_flags"),
+		DebugFlags: pluginutil.ReadCSV(pc.Inputs, "debug_flags"),
 	}
-	cfg.Timezone = resolveTimezone(pickString(pc.Inputs, "config_timezone", ""))
+	timezoneName := pluginutil.ReadStringDefault(pc.Inputs, "config_timezone")
+	cfg.Timezone = resolveTimezone(timezoneName)
 	dateLocale, err := locale.ResolveDateTime(pluginutil.ReadStringDefault(pc.Inputs, "config_locale_datetime"))
 	cfg.DateTimeLocale = plugins.DateTimeLocaleConfig{Locale: dateLocale, Error: err}
 
 	d.Config = cfg
+	if timezoneName == "" {
+		deferProfileTimezone(pc)
+	}
 
 	// Zero-init Computed.Repositories so downstream plugins can blindly
 	// increment its counters without nil-checking maps.
@@ -57,8 +61,10 @@ func (p *corePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 	return nil, nil
 }
 
-// resolveTimezone parses the user-supplied IANA name and returns the
-// Computed-side TimezoneConfig. Invalid names fall back to UTC and
+// resolveTimezone parses the user-supplied IANA name, or a fixed
+// offset written as the profile timezone warning suggests it, such as
+// "UTC+05:30", and returns the Computed-side TimezoneConfig. Invalid
+// names fall back to UTC and
 // surface the error via TimezoneConfig.Error. Go's special "Local" name
 // is rejected: it is not an IANA zone, and it would make the output
 // depend on (and reveal) the runner's own timezone.
@@ -70,56 +76,12 @@ func resolveTimezone(name string) plugins.TimezoneConfig {
 		err := fmt.Errorf("invalid timezone %q: not an IANA timezone name", name)
 		return plugins.TimezoneConfig{Name: "UTC", Error: err, Location: time.UTC}
 	}
+	if timezone, ok := fixedOffsetTimezone(name); ok {
+		return timezone
+	}
 	location, err := time.LoadLocation(name)
 	if err != nil {
 		return plugins.TimezoneConfig{Name: "UTC", Error: err, Location: time.UTC}
 	}
 	return plugins.TimezoneConfig{Name: name, Location: location}
-}
-
-// --- map readers ------------------------------------------------------
-
-func pickString(m map[string]any, key, fallback string) string {
-	if m == nil {
-		return fallback
-	}
-	v, ok := m[key]
-	if !ok {
-		return fallback
-	}
-	switch s := v.(type) {
-	case string:
-		if s == "" {
-			return fallback
-		}
-		return s
-	default:
-		return fallback
-	}
-}
-
-func pickStringList(m map[string]any, key string) []string {
-	if m == nil {
-		return nil
-	}
-	v, ok := m[key]
-	if !ok {
-		return nil
-	}
-	switch list := v.(type) {
-	case []string:
-		out := make([]string, 0, len(list))
-		out = append(out, list...)
-		return out
-	case []any:
-		out := make([]string, 0, len(list))
-		for _, x := range list {
-			if s, ok := x.(string); ok {
-				out = append(out, s)
-			}
-		}
-		return out
-	default:
-		return nil
-	}
 }
