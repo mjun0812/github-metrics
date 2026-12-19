@@ -10,6 +10,7 @@ import (
 	"io"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/mjun0812/github-metrics/internal/metadata"
@@ -191,17 +192,80 @@ func (res *Result) RenderMarkdown(ctx context.Context) (string, bool, error) {
 	return strings.TrimSpace(out.Markdown), true, nil
 }
 
-// checkWellFormed reports an error unless markup is a well-formed XML
-// fragment.
+// openElement is an element checkWellFormed has opened and not yet
+// closed.
+type openElement struct {
+	name     xml.Name
+	prefixes []string // declared by the element's xmlns:prefix attributes
+}
+
+// checkWellFormed reports an error unless the card can embed markup as
+// it is. Beyond being a well-formed XML fragment, which closes only the
+// elements it opens, it has no XML declaration (a processing instruction
+// whose target is xml in any case) or directive, which are valid only at
+// the start of a document, and it declares every namespace prefix it
+// uses, as the card declares none.
 func checkWellFormed(markup string) error {
-	decoder := xml.NewDecoder(strings.NewReader("<g>" + markup + "</g>"))
+	decoder := xml.NewDecoder(strings.NewReader(markup))
 	decoder.Strict = true
+	// RawToken keeps each name's prefix as written, where Token replaces
+	// a declared prefix with its URI and so cannot tell the two apart.
+	var open []openElement
 	for {
-		if _, err := decoder.Token(); err != nil {
-			if errors.Is(err, io.EOF) {
-				return nil
+		token, err := decoder.RawToken()
+		if errors.Is(err, io.EOF) {
+			if len(open) > 0 {
+				return fmt.Errorf("element <%s> is not closed", open[len(open)-1].name.Local)
 			}
+			return nil
+		}
+		if err != nil {
 			return err
 		}
+		switch token := token.(type) {
+		case xml.ProcInst:
+			if strings.EqualFold(token.Target, "xml") {
+				return fmt.Errorf("XML declaration <?%s?> is not allowed", token.Target)
+			}
+		case xml.Directive:
+			return errors.New("directive <!...> is not allowed")
+		case xml.StartElement:
+			element := openElement{name: token.Name}
+			for _, attr := range token.Attr {
+				if attr.Name.Space == "xmlns" {
+					element.prefixes = append(element.prefixes, attr.Name.Local)
+				}
+			}
+			open = append(open, element)
+			if err := checkPrefix(open, token.Name); err != nil {
+				return err
+			}
+			for _, attr := range token.Attr {
+				if err := checkPrefix(open, attr.Name); err != nil {
+					return err
+				}
+			}
+		case xml.EndElement:
+			if len(open) == 0 || open[len(open)-1].name != token.Name {
+				return fmt.Errorf("unexpected end element </%s>", token.Name.Local)
+			}
+			open = open[:len(open)-1]
+		}
 	}
+}
+
+// checkPrefix reports an error if name has a namespace prefix that none
+// of the open elements declares. The xml and xmlns prefixes are always
+// bound.
+func checkPrefix(open []openElement, name xml.Name) error {
+	prefix := name.Space
+	if prefix == "" || prefix == "xml" || prefix == "xmlns" {
+		return nil
+	}
+	for _, element := range open {
+		if slices.Contains(element.prefixes, prefix) {
+			return nil
+		}
+	}
+	return fmt.Errorf("namespace prefix %q is not declared", prefix)
 }

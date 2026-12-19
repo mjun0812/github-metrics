@@ -63,7 +63,7 @@ func (probe) Build(raw json.RawMessage, inputs guest.Inputs) (any, error) {
 }
 
 // RenderSVG renders the login, or misbehaves as the mode asks.
-func (probe) RenderSVG(raw json.RawMessage, _ guest.Inputs) (string, int, error) {
+func (probe) RenderSVG(raw json.RawMessage, inputs guest.Inputs) (string, int, error) {
 	var res struct {
 		Login string `json:"login"`
 		Mode  string `json:"mode"`
@@ -78,6 +78,8 @@ func (probe) RenderSVG(raw json.RawMessage, _ guest.Inputs) (string, int, error)
 		return "<rect/>", 100000, nil
 	case "panic":
 		panic("probe panic")
+	case "markup":
+		return inputs.String("plugin_probe_markup", ""), 20, nil
 	case "fetch":
 		got := fetch("https://probe.example.test/render")
 		return guest.Text(5, 15, fmt.Sprint(got["error"]), guest.TextOptions{Size: 14, Fill: "#777777"}), 20, nil

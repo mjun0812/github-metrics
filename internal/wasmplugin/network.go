@@ -290,14 +290,14 @@ func (network *Network) fetch(ctx context.Context, session *callSession, target 
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
 	if err != nil {
-		return httpResponse{Error: err.Error()}
+		return httpResponse{Error: requestError(target, err)}
 	}
 	req.Header.Set("User-Agent", userAgent)
 	req.Header.Set("Accept", accept)
 	network.logger.Debug("wasm plugin request", "plugin", slug, "url", logURL(target))
 	resp, err := client.Do(req) // #nosec G107 -- checkTarget limits the URL to the plugin's declared hosts.
 	if err != nil {
-		return httpResponse{Error: err.Error()}
+		return httpResponse{Error: requestError(target, err)}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
@@ -315,6 +315,18 @@ func (network *Network) fetch(ctx context.Context, session *callSession, target 
 	}
 	network.mu.Unlock()
 	return response
+}
+
+// requestError describes err, which building or sending the request for
+// target returned, naming target without its query or fragment. The
+// *url.Error holds a full URL: the request's or, when a redirect is
+// refused, the redirect's, whose query may hold the plugin's API key.
+func requestError(target *url.URL, err error) string {
+	var urlErr *url.Error
+	if !errors.As(err, &urlErr) {
+		return err.Error()
+	}
+	return fmt.Sprintf("%s %q: %s", urlErr.Op, logURL(target), urlErr.Err)
 }
 
 // logURL is target without its query or fragment, which may hold a
