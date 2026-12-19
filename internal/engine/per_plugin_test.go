@@ -2,9 +2,17 @@ package engine_test
 
 import (
 	"context"
+	"errors"
+	"net/http"
+	"sync/atomic"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/engine"
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/httpx"
+	"github.com/mjun0812/github-metrics/internal/render"
 
 	_ "github.com/mjun0812/github-metrics/internal/plugins/core"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/header"
@@ -60,5 +68,60 @@ func TestComputePerPlugin_HonorsTruthyGates(t *testing.T) {
 	}
 	if slugs["stars"] {
 		t.Error("stars=false should have been excluded")
+	}
+}
+
+// requestCounter counts the requests sent through it and answers each
+// with an error.
+type requestCounter struct{ requests atomic.Int64 }
+
+func (counter *requestCounter) RoundTrip(*http.Request) (*http.Response, error) {
+	counter.requests.Add(1)
+	return nil, errors.New("requestCounter: no network")
+}
+
+// TestComputePerPlugin_UnknownTemplateFailsBeforeFetching asserts an
+// unknown template name fails both per-plugin entry points before any
+// GitHub API request is sent.
+func TestComputePerPlugin_UnknownTemplateFailsBeforeFetching(t *testing.T) {
+	t.Parallel()
+	for name, compute := range map[string]func(context.Context, engine.Request, engine.Deps) error{
+		"svg": func(ctx context.Context, req engine.Request, deps engine.Deps) error {
+			_, _, err := engine.ComputePerPlugin(ctx, req, deps)
+			return err
+		},
+		"markdown": func(ctx context.Context, req engine.Request, deps engine.Deps) error {
+			_, _, err := engine.ComputeMarkdownBundle(ctx, req, deps, "")
+			return err
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			counter := &requestCounter{}
+			opts := httpx.Options{Transport: counter, DisableRetries: true}
+			token := config.NewToken("ghp_test")
+			rest, err := githubapi.NewREST(token, "http://api.localhost", opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			gql, err := githubapi.NewGraphQL(token, "http://api.localhost/graphql", opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			deps := engine.Deps{REST: rest, GraphQL: gql, Render: render.NewFakeRenderer()}
+			req := engine.Request{
+				Login:    "octocat",
+				Template: "no-such-template-xyz",
+				Inputs:   map[string]any{"user": "octocat", "plugin_header": true},
+			}
+			err = compute(context.Background(), req, deps)
+			var notFound *xerrors.NotFoundError
+			if !errors.As(err, &notFound) {
+				t.Fatalf("err = %v, want a *xerrors.NotFoundError", err)
+			}
+			if got := counter.requests.Load(); got != 0 {
+				t.Errorf("sent %d API requests before failing, want 0", got)
+			}
+		})
 	}
 }

@@ -19,7 +19,7 @@ func TestAssembleInputs_WarnsDeclaredInputs(t *testing.T) {
 		"INPUT_PLUGIN_PEOPLE_THANKS":     "octocat",
 		"INPUT_PLUGIN_PEOPLE_IDENTICONS": "no",
 	}
-	if _, _, err := assembleInputs(&CLIFlags{Plugins: map[string]string{}}, env); err != nil {
+	if _, _, err := assembleInputs(parseFlags(t), env); err != nil {
 		t.Fatalf("assembleInputs: %v", err)
 	}
 	got := logBuf.String()

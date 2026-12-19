@@ -229,7 +229,7 @@ func TestInputDefaults_MatchActionYML(t *testing.T) {
 
 func TestAssembleInputs_FillsDefaults(t *testing.T) {
 	t.Parallel()
-	cf := &CLIFlags{Plugins: map[string]string{"plugin_people_limit": "5"}}
+	cf := parseFlags(t, "--plugin", "plugin_people_limit=5")
 	inputs, sources, err := assembleInputs(cf, map[string]string{})
 	if err != nil {
 		t.Fatal(err)
@@ -252,7 +252,7 @@ func TestAssembleInputs_FillsDefaults(t *testing.T) {
 // repositories still come out most-starred first.
 func TestAssembleInputs_RepositoriesFeaturedByStars(t *testing.T) {
 	t.Parallel()
-	cf := &CLIFlags{NoEnv: true, User: "octocat", Plugins: map[string]string{"plugin_repositories": "yes"}}
+	cf := parseFlags(t, "--user", "octocat", "--no-env", "--plugin", "plugin_repositories=yes")
 	inputs, _, err := assembleInputs(cf, map[string]string{})
 	if err != nil {
 		t.Fatal(err)
@@ -286,7 +286,7 @@ func TestAssembleInputs_PlaceholderStaysUnset(t *testing.T) {
 		"runner": {"INPUT_PLUGIN_PEOPLE_TYPES": metadata.DefaultPlaceholder},
 		"cli":    {},
 	} {
-		inputs, _, err := assembleInputs(&CLIFlags{}, env)
+		inputs, _, err := assembleInputs(parseFlags(t), env)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -294,7 +294,7 @@ func TestAssembleInputs_PlaceholderStaysUnset(t *testing.T) {
 			t.Errorf("%s: plugin_people_types = %#v, want unset", name, v)
 		}
 	}
-	inputs, _, err := assembleInputs(&CLIFlags{}, map[string]string{"INPUT_PLUGIN_PEOPLE_TYPES": "followers, following"})
+	inputs, _, err := assembleInputs(parseFlags(t), map[string]string{"INPUT_PLUGIN_PEOPLE_TYPES": "followers, following"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -324,7 +324,7 @@ func TestAssembleInputs_ConfigInput(t *testing.T) {
 		"INPUT_CONFIG_TIMEZONE": "UTC",
 	}
 
-	inputs, sources, err := assembleInputs(&CLIFlags{Plugins: map[string]string{"plugin_stars_limit": "9"}}, env)
+	inputs, sources, err := assembleInputs(parseFlags(t, "--plugin", "plugin_stars_limit=9"), env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestAssembleInputs_ConfigInput(t *testing.T) {
 		t.Errorf("plugin_stars_limit = %#v, want the flag's \"9\"", inputs["plugin_stars_limit"])
 	}
 
-	inputs, _, err = assembleInputs(&CLIFlags{Config: flagFile}, env)
+	inputs, _, err = assembleInputs(parseFlags(t, "--config", flagFile), env)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +350,7 @@ func TestAssembleInputs_ConfigInput(t *testing.T) {
 	}
 
 	env["INPUT_CONFIG"] = "missing.yaml"
-	if _, _, err := assembleInputs(&CLIFlags{}, env); err == nil {
+	if _, _, err := assembleInputs(parseFlags(t), env); err == nil {
 		t.Error("missing config input file: want an error")
 	}
 }
@@ -414,13 +414,13 @@ func TestAssembleInputs_ConfigConflictOnlyForInput(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	if _, _, err := assembleInputs(&CLIFlags{Config: file}, map[string]string{"INPUT_CONFIG_TIMEZONE": "UTC"}); err != nil {
+	if _, _, err := assembleInputs(parseFlags(t, "--config", file), map[string]string{"INPUT_CONFIG_TIMEZONE": "UTC"}); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(buf.String(), "config_timezone") {
 		t.Errorf("--config warned about a conflict:\n%s", buf.String())
 	}
-	if _, _, err := assembleInputs(&CLIFlags{}, map[string]string{"GITHUB_WORKSPACE": dir, "INPUT_CONFIG": file, "INPUT_CONFIG_TIMEZONE": "UTC"}); err != nil {
+	if _, _, err := assembleInputs(parseFlags(t), map[string]string{"GITHUB_WORKSPACE": dir, "INPUT_CONFIG": file, "INPUT_CONFIG_TIMEZONE": "UTC"}); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(buf.String(), "input=config_timezone") {
@@ -449,7 +449,7 @@ func TestAssembleInputs_ConfigInputConfinedToWorkspace(t *testing.T) {
 		"../" + filepath.Base(outside):          false,
 		"link.yaml":                             false,
 	} {
-		inputs, _, err := assembleInputs(&CLIFlags{}, map[string]string{"GITHUB_WORKSPACE": workspace, "INPUT_CONFIG": path})
+		inputs, _, err := assembleInputs(parseFlags(t), map[string]string{"GITHUB_WORKSPACE": workspace, "INPUT_CONFIG": path})
 		if wantOK && (err != nil || inputs["config_timezone"] != "Asia/Tokyo") {
 			t.Errorf("%s: config_timezone = %#v, err %v; want it read from the file", path, inputs["config_timezone"], err)
 		}
@@ -458,7 +458,7 @@ func TestAssembleInputs_ConfigInputConfinedToWorkspace(t *testing.T) {
 		}
 	}
 	// --config is the user's own choice and is not confined.
-	if _, _, err := assembleInputs(&CLIFlags{Config: outside}, map[string]string{"GITHUB_WORKSPACE": workspace}); err != nil {
+	if _, _, err := assembleInputs(parseFlags(t, "--config", outside), map[string]string{"GITHUB_WORKSPACE": workspace}); err != nil {
 		t.Errorf("--config outside the workspace: %v", err)
 	}
 }
@@ -537,7 +537,7 @@ func TestAssembleInputs_ConfigInputKeepsWorkflowOutput(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "inputs.yaml"), []byte("output_action: commit\nfilename: /tmp/elsewhere.svg\nconfig:\n  timezone: Asia/Tokyo\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	inputs, _, err := assembleInputs(&CLIFlags{}, map[string]string{
+	inputs, _, err := assembleInputs(parseFlags(t), map[string]string{
 		"GITHUB_WORKSPACE":    dir,
 		"INPUT_CONFIG":        "inputs.yaml",
 		"INPUT_OUTPUT_ACTION": "none",

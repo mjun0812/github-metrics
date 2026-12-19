@@ -138,7 +138,7 @@ func TestAction_OutputAction_FailureWarning_Matrix(t *testing.T) {
 					// single-file mode; per-plugin mode skips commits.
 					"INPUT_COMBINED=yes",
 				},
-				Stdout:    io.Discard,
+				Stderr:    io.Discard,
 				OutputDir: t.TempDir(),
 				BuildDeps: buildFailureMatrixDeps(t, restTransport),
 			})

@@ -19,7 +19,7 @@ type PerPluginResult struct {
 }
 
 // ComputePerPlugin runs the full plugin data-collection stage once (via
-// Compute with template="noop"), then renders each plugin enabled in
+// Compute with no template), then renders each plugin enabled in
 // req.Inputs (plugin_<slug>=truthy) into a standalone SVG file.
 // Plugin-local failures are recorded in PerPluginResult.Error and skip
 // only that plugin's file; other plugins continue. The errors plugins
@@ -103,21 +103,23 @@ func computePerPlugin(ctx context.Context, req Request, deps Deps, fixupFormat s
 		deps.Logger = slog.Default()
 	}
 
-	// Stage 1+2: data collection without rendering (noop template + json format
+	// The template is looked up before any data is fetched, so an
+	// unknown name fails without spending API requests.
+	templateName := perPluginTemplateName(req)
+	tmpl, tmplErr := templates.MustGet(templateName)
+	if tmplErr != nil {
+		return nil, fmt.Errorf("engine: ComputePerPlugin: template %q: %w", templateName, tmplErr)
+	}
+
+	// Stage 1+2: data collection without rendering (no template + json format
 	// skips the dispatchOutput template-render stage but still runs core + RunPlugins).
 	dataReq := req
-	dataReq.Template = "noop"
+	dataReq.Template = ""
 	dataReq.Format = "json"
 	dataReq.fixupFormat = fixupFormat
 	res, err := Compute(ctx, dataReq, deps)
 	if err != nil {
 		return nil, fmt.Errorf("engine: ComputePerPlugin: data collection: %w", err)
-	}
-
-	templateName := perPluginTemplateName(req)
-	tmpl, tmplErr := templates.MustGet(templateName)
-	if tmplErr != nil {
-		return nil, fmt.Errorf("engine: ComputePerPlugin: template %q: %w", templateName, tmplErr)
 	}
 
 	// Determine the set of plugins to render.
@@ -139,7 +141,7 @@ func computePerPlugin(ctx context.Context, req Request, deps Deps, fixupFormat s
 // perPluginTemplateName is the template per-plugin renders use:
 // req.Template, or classic when it names none.
 func perPluginTemplateName(req Request) string {
-	if req.Template == "" || req.Template == "noop" {
+	if req.Template == "" {
 		return "classic"
 	}
 	return req.Template

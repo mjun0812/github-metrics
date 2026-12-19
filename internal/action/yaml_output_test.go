@@ -10,26 +10,22 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// TestRunCLIWith_YAMLOutput verifies that `--output yaml` with the
+// TestRun_YAMLOutput verifies that `--output yaml` with the
 // default filename and no `--combined` writes github-metrics.yaml,
 // holding the data dump as YAML.
-func TestRunCLIWith_YAMLOutput(t *testing.T) {
+func TestRun_YAMLOutput(t *testing.T) {
 	workDir := t.TempDir()
 
-	cf := &CLIFlags{
-		User:     "octocat",
-		Template: "classic",
-		Output:   "yaml",
-	}
-	err := runCLIWith(context.Background(), cf, runOptions{
+	err := runWith(context.Background(), runOptions{
+		Args:       []string{"--user", "octocat", "--template", "classic", "--output", "yaml"},
 		Env:        []string{"GITHUB_TOKEN=ghp_mock_pat_valid", "INPUT_OUTPUT_ACTION=none"},
-		Stdout:     io.Discard,
+		Stderr:     io.Discard,
 		OutputDir:  workDir,
 		WorkingDir: workDir,
 		BuildDeps:  buildTestDeps(t, newFakeREST()),
 	})
 	if err != nil {
-		t.Fatalf("runCLIWith yaml: %v", err)
+		t.Fatalf("runWith yaml: %v", err)
 	}
 	raw, err := os.ReadFile(filepath.Join(workDir, "github-metrics.yaml"))
 	if err != nil {

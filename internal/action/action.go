@@ -81,14 +81,13 @@ type Invocation struct {
 //     outside the GitHub Actions runner).
 func Run(ctx context.Context, args []string) error {
 	cwd, _ := os.Getwd()
-	// Stdout is left nil so the unified pipeline routes the startup
-	// banner to os.Stderr (the safe default — it never collides with
-	// `--filename -`, which streams rendered bytes to stdout). Tests
-	// inject their own opts.Stdout when they need to capture banner
-	// output for assertions.
+	// The startup banner goes to stderr, so it never collides with
+	// `--filename -`, which streams rendered bytes to stdout.
 	return runWith(ctx, runOptions{
 		Args:       args,
 		Env:        os.Environ(),
+		Stderr:     os.Stderr,
+		BuildDeps:  defaultBuildDeps,
 		EventPath:  os.Getenv("GITHUB_EVENT_PATH"),
 		OutputDir:  defaultOutputDir(cwd),
 		WorkingDir: cwd,
@@ -97,17 +96,15 @@ func Run(ctx context.Context, args []string) error {
 
 // runOptions captures everything Run touches in the real world so tests
 // can inject deterministic values. Run fills these from os.Environ /
-// os.Stdout / etc; tests construct them explicitly.
+// os.Stderr / etc; tests construct them explicitly.
 type runOptions struct {
 	Env        []string
-	Stdout     io.Writer
-	Stderr     io.Writer // test seam: when non-nil, banner is written here instead of os.Stderr.
+	Stderr     io.Writer // where the startup banner is written
 	EventPath  string
 	OutputDir  string
 	WorkingDir string
 	Args       []string                                                        // CLI flag args; nil when no CLI invocation
-	Flags      *CLIFlags                                                       // test seam: when non-nil, skips ParseFlags(opts.Args)
-	BuildDeps  func(ctx context.Context, inv *Invocation) (engine.Deps, error) // optional override for tests
+	BuildDeps  func(ctx context.Context, inv *Invocation) (engine.Deps, error) // builds the engine's dependencies
 }
 
 func runWith(ctx context.Context, opts runOptions) error {
@@ -119,14 +116,10 @@ func runWith(ctx context.Context, opts runOptions) error {
 		}
 	}
 
-	// 2. Parse CLI flags (or use the test-injected ones).
-	cf := opts.Flags
-	if cf == nil {
-		parsed, err := ParseFlags(opts.Args)
-		if err != nil {
-			return fmt.Errorf("action: cli flags: %w", err)
-		}
-		cf = parsed
+	// 2. Parse CLI flags.
+	cf, err := ParseFlags(opts.Args)
+	if err != nil {
+		return fmt.Errorf("action: cli flags: %w", err)
 	}
 
 	// 3. Assemble inputs with source attribution.
@@ -198,12 +191,7 @@ func runWith(ctx context.Context, opts runOptions) error {
 	emitBanner(opts, inv, inputs)
 
 	// 8. Build engine deps (real or mocked).
-	var deps engine.Deps
-	if opts.BuildDeps != nil {
-		deps, err = opts.BuildDeps(ctx, inv)
-	} else {
-		deps, err = defaultBuildDeps(ctx, inv)
-	}
+	deps, err := opts.BuildDeps(ctx, inv)
 	if err != nil {
 		return fmt.Errorf("action: build deps: %w", err)
 	}
@@ -333,19 +321,10 @@ func generateWithRetries(ctx context.Context, policy RetryPolicy, compute func(c
 	return policy.Do(ctx, func() error { return compute(ctx) })
 }
 
-// emitBanner writes the startup banner to opts.Stderr (preferred test
-// seam) / opts.Stdout (legacy test seam) / os.Stderr (production).
-// Extracted from runWith so the early-exit paths and the post-deps
-// path can share the same destination logic.
+// emitBanner writes the startup banner to opts.Stderr. Extracted from
+// runWith so the early-exit paths and the post-deps path share it.
 func emitBanner(opts runOptions, inv *Invocation, inputs map[string]any) {
-	bannerOut := io.Writer(os.Stderr)
-	switch {
-	case opts.Stderr != nil:
-		bannerOut = opts.Stderr
-	case opts.Stdout != nil:
-		bannerOut = opts.Stdout
-	}
-	PrintBanner(bannerOut, BannerInfo{
+	PrintBanner(opts.Stderr, BannerInfo{
 		Version:     engine.Version(),
 		Template:    inv.Template,
 		Plugins:     sortedTruthyPluginGates(inputs),
@@ -353,15 +332,6 @@ func emitBanner(opts runOptions, inv *Invocation, inputs map[string]any) {
 		GoVersion:   runtime.Version(),
 		OSArch:      runtime.GOOS + "/" + runtime.GOARCH,
 	})
-}
-
-// runCLIWith is a test-only seam that drives runWith with a pre-built
-// CLIFlags. The unified pipeline normally constructs the flags via
-// ParseFlags(opts.Args); tests skip that step so they can pin
-// invocation shape directly without spelling out CLI arg strings.
-func runCLIWith(ctx context.Context, cf *CLIFlags, opts runOptions) error {
-	opts.Flags = cf
-	return runWith(ctx, opts)
 }
 
 // assembleInputs merges the three input layers — env (INPUT_<UPPER> +

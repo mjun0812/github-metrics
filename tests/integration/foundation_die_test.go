@@ -50,10 +50,9 @@ func TestEngine_DieTrueShortCircuits(t *testing.T) {
 		"UserRepositories": userRepositories250,
 	})
 	_, err := engine.Compute(context.Background(), engine.Request{
-		Login:    "octocat",
-		Template: "noop",
-		Format:   "json",
-		Die:      true,
+		Login:  "octocat",
+		Format: "json",
+		Die:    true,
 	}, deps)
 	if err == nil {
 		t.Fatalf("Die=true should have surfaced the plugin error")
@@ -88,10 +87,9 @@ func TestEngine_BaseProviderFailureSurfaces(t *testing.T) {
 	t.Run("collected", func(t *testing.T) {
 		deps, _ := newEngineDeps(t, failingAggregate)
 		res, err := engine.Compute(context.Background(), engine.Request{
-			Login:    "octocat",
-			Template: "noop",
-			Inputs:   baseInputs,
-			Die:      false,
+			Login:  "octocat",
+			Inputs: baseInputs,
+			Die:    false,
 		}, deps)
 		if err != nil {
 			t.Fatalf("Die=false should not surface plugin errors: %v", err)
@@ -104,10 +102,9 @@ func TestEngine_BaseProviderFailureSurfaces(t *testing.T) {
 	t.Run("fatal", func(t *testing.T) {
 		deps, _ := newEngineDeps(t, failingAggregate)
 		_, err := engine.Compute(context.Background(), engine.Request{
-			Login:    "octocat",
-			Template: "noop",
-			Inputs:   baseInputs,
-			Die:      true,
+			Login:  "octocat",
+			Inputs: baseInputs,
+			Die:    true,
 		}, deps)
 		if err == nil {
 			t.Fatalf("plugins_errors_fatal should abort the run on a base Provider failure")
@@ -127,9 +124,8 @@ func TestEngine_DieFalseCollectsErrors(t *testing.T) {
 		"UserRepositories": userRepositories250,
 	})
 	res, err := engine.Compute(context.Background(), engine.Request{
-		Login:    "octocat",
-		Template: "noop",
-		Die:      false,
+		Login: "octocat",
+		Die:   false,
 	}, deps)
 	if err != nil {
 		t.Fatalf("Die=false should not surface plugin errors as the outer return: %v", err)
