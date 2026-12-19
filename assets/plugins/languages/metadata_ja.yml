@@ -46,8 +46,6 @@ inputs:
     description: |
       表示するセクション。
 
-      `recently-used` は [`plugin_languages_indepth`](languages.ja.md#plugin_languages_indepth) が有効な場合のみ利用できます。
-
   plugin_languages_details:
     description: |
       表示する追加情報。

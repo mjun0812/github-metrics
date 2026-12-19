@@ -45,17 +45,19 @@ func fetchYearlyWeeks(ctx context.Context, pc *plugins.PluginContext, limit int)
 	now := currentNow().UTC()
 	createdYear := user.CreatedAt.UTC().Year()
 	startYear := createdYear
-	if limit > 0 {
-		startYear = now.Year() - limit + 1
-		if startYear < createdYear {
-			startYear = createdYear
-		}
+	switch {
+	case limit > 0:
+		startYear = max(now.Year()-limit+1, createdYear)
+	case limit < 0:
+		// As upstream, a negative limit adds whole years before the
+		// account's creation, for commits dated before it.
+		startYear = createdYear + limit
 	}
 
 	var weeks []plugins.ContributionWeek
 	for year := startYear; year <= now.Year(); year++ {
 		from := time.Date(year, time.January, 1, 0, 0, 0, 0, time.UTC)
-		if year == createdYear && user.CreatedAt.After(from) {
+		if limit >= 0 && year == createdYear && user.CreatedAt.After(from) {
 			from = user.CreatedAt.UTC()
 		}
 		to := time.Date(year, time.December, 31, 23, 59, 59, int(time.Second-time.Nanosecond), time.UTC)

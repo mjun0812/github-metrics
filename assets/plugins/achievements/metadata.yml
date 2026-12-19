@@ -18,8 +18,6 @@ inputs:
       Enable achievements plugin
     type: boolean
     default: no
-    extras:
-      - metrics.run.puppeteer.scrapping
 
   plugin_achievements_threshold:
     description: |
@@ -69,7 +67,7 @@ inputs:
       Use achievements names without their rank adjective (i.e. without "great", "super" or "master")
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: octonaut, automator, explorer
 
   plugin_achievements_only:
@@ -81,5 +79,5 @@ inputs:
       This option is equivalent to [`plugin_achievements_ignored`](achievements.md#plugin_achievements_ignored) with all existing achievements except the ones listed in this option
     type: array
     format: comma-separated
-    default: ""
+    default: null
     example: octonaut, automator, explorer

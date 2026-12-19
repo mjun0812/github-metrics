@@ -16,11 +16,11 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_contributors"></a>`plugin_contributors` | コントリビューターを表示します。 | `no` | no | boolean |
-| <a id="plugin_contributors_base"></a>`plugin_contributors_base` | 比較の起点をコミット、タグ、ブランチなどで指定します。 | `` | no | string |
+| <a id="plugin_contributors_base"></a>`plugin_contributors_base` | 比較の起点をコミット、タグ、ブランチなどで指定します。 | — | no | string |
 | <a id="plugin_contributors_head"></a>`plugin_contributors_head` | 比較の終点をコミット、タグ、ブランチなどで指定します。 | `master` | no | string |
-| <a id="plugin_contributors_ignored"></a>`plugin_contributors_ignored` | 集計から除外するユーザーを指定します。([`users_ignored`](core.ja.md#users_ignored) を継承) | `` | no | array |
+| <a id="plugin_contributors_ignored"></a>`plugin_contributors_ignored` | 集計から除外するユーザーを指定します。([`users_ignored`](core.ja.md#users_ignored) を継承) | — | no | array |
 | <a id="plugin_contributors_contributions"></a>`plugin_contributors_contributions` | 貢献回数を表示します。 | `no` | no | boolean |
-| <a id="plugin_contributors_sections"></a>`plugin_contributors_sections` | 全員の一覧（`contributors`）やカテゴリ別の一覧（`categories`）を選びます。 | `contributors` | no | array |
+| <a id="plugin_contributors_sections"></a>`plugin_contributors_sections` | 全員の一覧（`contributors`）やカテゴリ別の一覧（`categories`）を選びます。 | `contributors` | no | array (値: `contributors`, `categories`) |
 | <a id="plugin_contributors_categories"></a>`plugin_contributors_categories` | カテゴリ名と対象ファイルのパターンをJSONで指定します。`categories`セクションで使います。 | `{ "📚 Documentation": ["README.md", "docs/**"], "💻 Code": ["source/**", "src/**"], "#️⃣ Others": ["*"] }` | no | json |
 <!-- AUTOGEN_END: config-table -->
 

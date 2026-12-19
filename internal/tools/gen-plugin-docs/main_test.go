@@ -422,8 +422,8 @@ func TestFormatInputRow_Inherits(t *testing.T) {
 		in   metadata.Input
 		want string
 	}{
-		{enStrings, in, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped)) | `` | no | array |\n"},
-		{jaStrings, ja, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.ja.md#repositories_skipped) を継承) | `` | no | array |\n"},
+		{enStrings, in, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | Skipped repositories (inherits [`repositories_skipped`](core.md#repositories_skipped))<br><br>More detail. | — | no | array |\n"},
+		{jaStrings, ja, "| <a id=\"plugin_x_skipped\"></a>`plugin_x_skipped` | 集計から除外するリポジトリ。([`repositories_skipped`](core.ja.md#repositories_skipped) を継承) | — | no | array |\n"},
 	}
 	for _, tc := range cases {
 		if got := formatInputRow("plugin_x_skipped", tc.in, tc.ls); got != tc.want {
@@ -442,7 +442,7 @@ func fptr(f float64) *float64 { return &f }
 // locale lists it.
 func TestFormatInputRow_Warning(t *testing.T) {
 	t.Parallel()
-	in := metadata.Input{Description: "Thanks", Type: "array", Warning: "not implemented"}
+	in := metadata.Input{Description: "Thanks\n\nUpstream behaviour.", Type: "array", Warning: "not implemented"}
 	ja := in
 	ja.Description = "感謝"
 	for _, tc := range []struct {
@@ -450,8 +450,8 @@ func TestFormatInputRow_Warning(t *testing.T) {
 		in   metadata.Input
 		want string
 	}{
-		{enStrings, in, "| <a id=\"plugin_x_thanks\"></a>`plugin_x_thanks` | Thanks (**not implemented**) | `` | no | array |\n"},
-		{jaStrings, ja, "| <a id=\"plugin_x_thanks\"></a>`plugin_x_thanks` | 感謝(**未実装**) | `` | no | array |\n"},
+		{enStrings, in, "| <a id=\"plugin_x_thanks\"></a>`plugin_x_thanks` | Thanks (**not implemented**) | — | no | array |\n"},
+		{jaStrings, ja, "| <a id=\"plugin_x_thanks\"></a>`plugin_x_thanks` | 感謝(**未実装**) | — | no | array |\n"},
 	} {
 		if got := formatInputRow("plugin_x_thanks", tc.in, tc.ls); got != tc.want {
 			t.Errorf("%s: got %q, want %q", tc.ls.Code, got, tc.want)
@@ -476,22 +476,6 @@ func TestRenderPluginPage_UsageInputs(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("rendered page missing %q in:\n%s", want, got)
 		}
-	}
-}
-
-// A "see description" zero note keeps the paragraphs it points at; any
-// other input keeps only the first.
-func TestFormatInputRow_ZeroSeeDescription(t *testing.T) {
-	t.Parallel()
-	desc := "Time range\n\nIf set to `0` the account\nregistration date will be used."
-	in := metadata.Input{Description: desc, Type: "number", Min: fptr(0), Zero: "see description"}
-	want := "| <a id=\"plugin_x_days\"></a>`plugin_x_days` | Time range<br>If set to `0` the account registration date will be used. | `` | no | number (≥ 0; 0: see description) |\n"
-	if got := formatInputRow("plugin_x_days", in, enStrings); got != want {
-		t.Errorf("got %q, want %q", got, want)
-	}
-	in.Zero = "disable"
-	if got := formatInputRow("plugin_x_days", in, enStrings); strings.Contains(got, "registration") {
-		t.Errorf("non see-description row kept later paragraphs: %q", got)
 	}
 }
 
@@ -545,5 +529,49 @@ func TestSampleNotRendered(t *testing.T) { //nolint:paralleltest // swaps sample
 	}
 	if !strings.Contains(gallery, "plugin-activity.svg") {
 		t.Errorf("gallery should keep the plugins whose samples exist:\n%s", gallery)
+	}
+}
+
+// A string or array input lists its supported values in its type, and
+// leaves out its deprecated and unsupported ones.
+func TestFormatInputRow_Values(t *testing.T) {
+	t.Parallel()
+	in := metadata.Input{
+		Description: "Mode", Type: "array", Default: "a", Values: []metadata.Scalar{"a", "b|c"},
+		DeprecatedValues: []metadata.Scalar{"old"}, UnsupportedValues: []metadata.Scalar{"pdf"},
+	}
+	want := "| <a id=\"plugin_x_mode\"></a>`plugin_x_mode` | Mode | `a` | no | array (values: `a`, `b\\|c`) |\n"
+	if got := formatInputRow("plugin_x_mode", in, enStrings); got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+	if got := formatInputRow("plugin_x_mode", in, jaStrings); !strings.Contains(got, "array (値: `a`, `b\\|c`)") {
+		t.Errorf("ja row = %q, want the values listed", got)
+	}
+}
+
+// codeCell keeps a value inside one inline code span on one table row.
+func TestCodeCell(t *testing.T) {
+	t.Parallel()
+	for text, want := range map[string]string{
+		"css":  "`css`",
+		"a|b":  "`a\\|b`",
+		"a\nb": "`a b`",
+		"a`b":  "``a`b``",
+		"`x``": "``` `x`` ```",
+	} {
+		if got := codeCell(text); got != want {
+			t.Errorf("codeCell(%q) = %q, want %q", text, got, want)
+		}
+	}
+}
+
+// descriptionCell keeps every paragraph, list item and quote of a
+// description on one table row.
+func TestDescriptionCell(t *testing.T) {
+	t.Parallel()
+	got := descriptionCell("Mode\n\nPicks how a\nchart draws:\n- `a`: one\n  - `a` again\n- `b|c`: two\n\n> ⚠️ `d` is gone\n")
+	want := "Mode<br><br>Picks how a chart draws:<br>- `a`: one<br>&emsp;- `a` again<br>- `b\\|c`: two<br><br>⚠️ `d` is gone"
+	if got != want {
+		t.Errorf("descriptionCell =\n%q, want\n%q", got, want)
 	}
 }

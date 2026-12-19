@@ -1,6 +1,8 @@
 package action
 
 import (
+	"errors"
+	"fmt"
 	"log/slog"
 	"math"
 	"sort"
@@ -66,6 +68,8 @@ func numberValue(inputs map[string]any, key string) (float64, bool) {
 		number = float64(x)
 	case int64:
 		number = float64(x)
+	case uint64:
+		number = float64(x)
 	case float64:
 		number = x
 	case string:
@@ -83,10 +87,11 @@ func numberValue(inputs map[string]any, key string) (float64, bool) {
 	return number, true
 }
 
-// withNumberType returns value in the type of orig.
+// withNumberType returns value in the type of orig, or as an int for a
+// uint64, which YAML gives only an integer too large for an int.
 func withNumberType(orig any, value float64) any {
 	switch orig.(type) {
-	case int:
+	case int, uint64:
 		return int(value)
 	case int64:
 		return int64(value)
@@ -101,4 +106,82 @@ func boundAttr(b *float64) any {
 		return "none"
 	}
 	return *b
+}
+
+// valueHints suggests, per input and lowercased value, what to use
+// instead of a value RestrictValueInputs refuses.
+var valueHints = map[string]map[string]string{
+	"output_action": {
+		"gist":                  "use commit to commit the rendered file to the repository",
+		"gist pull-request":     "use pull-request to open a pull request with the rendered file",
+		"markdown commit":       "use commit with config_output: markdown",
+		"markdown pull-request": "use pull-request with config_output: markdown",
+		"markdown gist":         "use commit or pull-request with config_output: markdown",
+	},
+}
+
+// RestrictValueInputs keeps every input that declares values in its
+// metadata.yml to them, matching values regardless of case and storing
+// each accepted string or item as metadata.yml spells it. A string
+// outside them fails the run, as a *ConfigError naming the layer in
+// sources it came from and whether upstream allows the value but this
+// project does not support it. An array keeps only the items among
+// them, joined in its format, as upstream does when it reads inputs
+// (app/metrics/metadata.mjs), and logs the dropped items at Warn,
+// unsupported ones apart from unknown ones.
+func RestrictValueInputs(inputs map[string]any, sources map[string]string, decl map[string]metadata.Input, logger *slog.Logger) error {
+	keys := make([]string, 0, len(inputs))
+	for k := range inputs {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var errs []error
+	for _, key := range keys {
+		in := decl[key]
+		if !in.Restricted() || inputs[key] == nil {
+			continue
+		}
+		switch in.Type {
+		case "string":
+			given := strings.TrimSpace(fmt.Sprint(inputs[key]))
+			if declared, ok := in.Allows(given); ok {
+				inputs[key] = declared
+				continue
+			}
+			reason := "is not one of its values"
+			if in.Unsupported(given) {
+				reason = "is not supported by this project"
+			}
+			msg := fmt.Sprintf("input %s (from %s): %q %s; use one of %q",
+				key, sourceName(sources[key]), given, reason, in.Values)
+			if hint := valueHints[key][strings.ToLower(given)]; hint != "" {
+				msg += "; " + hint
+			}
+			errs = append(errs, &ConfigError{Key: key, Value: given, Msg: msg})
+		case "array":
+			items := in.Items(inputs[key])
+			kept := make([]string, 0, len(items))
+			var dropped, unsupported []string
+			for _, item := range items {
+				switch declared, ok := in.Allows(item); {
+				case ok:
+					kept = append(kept, declared)
+				case in.Unsupported(item):
+					unsupported = append(unsupported, item)
+				default:
+					dropped = append(dropped, item)
+				}
+			}
+			inputs[key] = strings.Join(kept, in.Separator())
+			if len(unsupported) > 0 {
+				logger.Warn("input items not supported by this project; dropped",
+					"input", key, "dropped", unsupported, "kept", inputs[key], "values", in.Values)
+			}
+			if len(dropped) > 0 {
+				logger.Warn("input items not allowed; dropped",
+					"input", key, "dropped", dropped, "kept", inputs[key], "values", in.Values)
+			}
+		}
+	}
+	return errors.Join(errs...)
 }

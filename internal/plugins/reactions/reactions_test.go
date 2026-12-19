@@ -1,10 +1,12 @@
 package reactions_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"flag"
 	"io"
+	"log/slog"
 	"maps"
 	"net/http"
 	"slices"
@@ -276,6 +278,44 @@ func TestRun_DetailsParsed(t *testing.T) {
 	r := out.(*reactions.Result)
 	if len(r.Details) != 2 || r.Details[0] != "percentage" || r.Details[1] != "count" {
 		t.Errorf("Details = %v, want [percentage count]", r.Details)
+	}
+}
+
+// TestRun_DetailsDeprecatedBoolean checks the deprecated true and
+// false, as a boolean or as text, read as percentage and as nothing,
+// each with a warning.
+func TestRun_DetailsDeprecatedBoolean(t *testing.T) {
+	t.Parallel()
+	body := `{"data":{"user":{"issues":{"totalCount":0,"nodes":[]},"issueComments":{"totalCount":0,"nodes":[]}}}}`
+	for name, tc := range map[string]struct {
+		value any
+		want  []string
+	}{
+		"boolean true":      {true, []string{"percentage"}},
+		"boolean false":     {false, nil},
+		"text true":         {"TRUE", []string{"percentage"}},
+		"text false":        {"false", nil},
+		"true beside count": {"count, true", []string{"count", "percentage"}},
+		"true repeats":      {"percentage, true", []string{"percentage"}},
+		"true after two":    {"count, percentage, true", []string{"count", "percentage"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			var logs bytes.Buffer
+			pc := &plugins.PluginContext{
+				Data:    plugins.NewData(),
+				Inputs:  map[string]any{"user": "octocat", "plugin_reactions": true, "plugin_reactions_details": tc.value},
+				GraphQL: newGQL(t, body),
+				Logger:  slog.New(slog.NewTextHandler(&logs, nil)),
+			}
+			out, _ := reactions.Plugin.Run(context.Background(), pc)
+			if got := out.(*reactions.Result).Details; !slices.Equal(got, tc.want) {
+				t.Errorf("Details = %v, want %v", got, tc.want)
+			}
+			if !strings.Contains(logs.String(), "deprecated") {
+				t.Errorf("no deprecation warning logged:\n%s", logs.String())
+			}
+		})
 	}
 }
 

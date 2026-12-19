@@ -38,13 +38,14 @@ inputs:
       - mastered
 
   plugin_topics_sort:
+    warning: random sorts by stars, as this project does not shuffle topics
     description: |
       Sorting method
 
       - `stars`: sort by most stars
       - `activity`: sort by recent activity
       - `starred`: sort by starred date
-      - `random`: sort randomly
+      - `random`: sort by most stars, as `stars` does
     type: string
     default: stars
     values:

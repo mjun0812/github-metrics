@@ -130,13 +130,13 @@ func ReadFloatDefault(in map[string]any, key string) float64 {
 }
 
 // ReadStringDefault returns in[key] as a string, or key's metadata.yml
-// default (DefaultString) when the key is missing, nil or an empty
-// string. A value of another type is formatted with fmt.Sprint.
+// default (DefaultString) when the key is missing, nil or a string of
+// only spaces. A value of another type is formatted with fmt.Sprint.
 func ReadStringDefault(in map[string]any, key string) string {
 	switch v := in[key].(type) {
 	case nil:
 	case string:
-		if v != "" {
+		if strings.TrimSpace(v) != "" {
 			return v
 		}
 	default:
@@ -193,36 +193,12 @@ func ReadBoolDefault(in map[string]any, key string) bool {
 	return def
 }
 
-// ReadCSV parses in[key] as a comma-separated list. Accepts []string,
-// []any, and string. Empty/whitespace-only entries are dropped.
+// ReadCSV reads in[key] as the items of its array input, split by the
+// format its metadata.yml declares (metadata.Input.Items): text from
+// INPUT_* env, a []string from a YAML config, or a []any from INPUTS
+// JSON. Empty items are dropped; nil when key is absent.
 func ReadCSV(in map[string]any, key string) []string {
-	v, ok := in[key]
-	if !ok {
-		return nil
-	}
-	return ReadCSVValue(v)
-}
-
-// ReadCSVValue is ReadCSV's single-value form, for callers that have
-// already pulled the value out of the map (or get it from elsewhere).
-func ReadCSVValue(v any) []string {
-	switch x := v.(type) {
-	case []string:
-		return TrimEmpty(x)
-	case []any:
-		out := make([]string, 0, len(x))
-		for _, item := range x {
-			if s, ok := item.(string); ok {
-				out = append(out, s)
-				continue
-			}
-			out = append(out, toString(item))
-		}
-		return TrimEmpty(out)
-	case string:
-		return TrimEmpty(strings.Split(x, ","))
-	}
-	return nil
+	return metadata.Inputs()[key].Items(in[key])
 }
 
 // RepoSet is a set of lowercased repository names and "owner/repo"
@@ -230,19 +206,10 @@ func ReadCSVValue(v any) []string {
 type RepoSet map[string]struct{}
 
 // ReadRepoSet reads in[key] as a set of repository names or "owner/repo"
-// handles, separated by commas or newlines. Entries are lowercased.
+// handles, split as ReadCSV splits them. Entries are lowercased.
 func ReadRepoSet(in map[string]any, key string) RepoSet {
 	set := make(RepoSet)
-	v, ok := in[key]
-	if !ok {
-		return set
-	}
-	if s, ok := v.(string); ok {
-		v = strings.FieldsFunc(s, func(r rune) bool {
-			return r == ',' || r == '\n' || r == '\r'
-		})
-	}
-	for _, s := range ReadCSVValue(v) {
+	for _, s := range ReadCSV(in, key) {
 		set[strings.ToLower(s)] = struct{}{}
 	}
 	return set
@@ -496,25 +463,6 @@ func pageQueryParam(u string) int {
 		return n
 	}
 	return 0
-}
-
-func toString(v any) string {
-	switch x := v.(type) {
-	case string:
-		return x
-	case int:
-		return strconv.Itoa(x)
-	case int64:
-		return strconv.FormatInt(x, 10)
-	case float64:
-		return strconv.FormatFloat(x, 'g', -1, 64)
-	case bool:
-		if x {
-			return "true"
-		}
-		return "false"
-	}
-	return ""
 }
 
 // DurationUnits gives the unit of each number input that is a

@@ -16,8 +16,8 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_topics"></a>`plugin_topics` | トピックを表示します。 | `no` | no | boolean |
-| <a id="plugin_topics_mode"></a>`plugin_topics_mode` | トピックの表示形式を指定します。 | `starred` | no | string |
-| <a id="plugin_topics_sort"></a>`plugin_topics_sort` | トピックの並び順を指定します。 | `stars` | no | string |
+| <a id="plugin_topics_mode"></a>`plugin_topics_mode` | トピックの表示形式を指定します。 | `starred` | no | string (値: `labels`, `icons`, `starred`, `mastered`) |
+| <a id="plugin_topics_sort"></a>`plugin_topics_sort` | トピックの並び順を指定します。(**randomを指定するとスター数順に並びます。このプロジェクトはトピックをランダムに並べ替えません**) | `stars` | no | string (値: `stars`, `activity`, `starred`, `random`) |
 | <a id="plugin_topics_limit"></a>`plugin_topics_limit` | 表示するトピック数の上限です。 | `15` | no | number (0–20; 0: 制限なし) |
 <!-- AUTOGEN_END: config-table -->
 
