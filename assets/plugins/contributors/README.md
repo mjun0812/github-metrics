@@ -138,7 +138,8 @@ Each modified file by a contributor matching a file glob will add them in said c
 
 > 💡 Use `|` YAML multiline operator for better readability
 
-*Example: *
+*Example:*
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -167,6 +168,7 @@ with:
   plugin_contributors_contributions: yes
 
 ```
+
 ```yaml
 name: Contributors by categories
 uses: mjun0812/github-metrics@v6

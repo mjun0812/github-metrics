@@ -23,19 +23,19 @@
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.languages.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.svg" width="420"> | <img src="examples/plugin-languages.svg" width="420"> |
 
-**バリエーション: details**
+#### バリエーション: details
 
 | `lowlighter/metrics` (lowlighterのデータ)                                      | `lowlighter/metrics` (mjun0812のデータ)                                         | Go                                                            |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="examples/plugin-languages-details.svg" width="420"> |
 
-**バリエーション: recent**
+#### バリエーション: recent
 
 | `lowlighter/metrics` (lowlighterのデータ)                                     | `lowlighter/metrics` (mjun0812のデータ)                               | Go                                                           |
 | ----------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------ |
 | <img src="original_examples/metrics.plugin.languages.recent.svg" width="420"> | — _`lowlighter/metrics` v3.34の不具合(`recent.mjs`でTypeErrorが発生)_ | <img src="examples/plugin-languages-recent.svg" width="420"> |
 
-**バリエーション: indepth**
+#### バリエーション: indepth
 
 | `lowlighter/metrics` (lowlighterのデータ)                                      | `lowlighter/metrics` (mjun0812のデータ)                                         | Go                                                            |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -53,7 +53,7 @@
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.achievements.svg" width="420"> | — _GitHubがProjects (classic) APIを廃止したため、`lowlighter/metrics`は`NOT_FOUND`を返します_ | <img src="examples/plugin-achievements.svg" width="420"> |
 
-**バリエーション: compact**
+#### バリエーション: compact
 
 | `lowlighter/metrics` (lowlighterのデータ)                                         | `lowlighter/metrics` (mjun0812のデータ)                                                       | Go                                                               |
 | --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -65,7 +65,7 @@
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.repositories.svg" width="420"> | <img src="reference_examples/metrics.plugin.repositories.svg" width="420"> | <img src="examples/plugin-repositories.svg" width="420"> |
 
-**バリエーション: pinned**
+#### バリエーション: pinned
 
 | `lowlighter/metrics` (lowlighterのデータ)                                        | `lowlighter/metrics` (mjun0812のデータ)                                           | Go                                                              |
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -77,7 +77,7 @@
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.isocalendar.svg" width="420"> | <img src="reference_examples/metrics.plugin.isocalendar.svg" width="420"> | <img src="examples/plugin-isocalendar.svg" width="420"> |
 
-**バリエーション: fullyear**
+#### バリエーション: fullyear
 
 | `lowlighter/metrics` (lowlighterのデータ)                                         | `lowlighter/metrics` (mjun0812のデータ)                                            | Go                                                               |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -89,7 +89,7 @@
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.calendar.svg" width="420"> | <img src="reference_examples/metrics.plugin.calendar.svg" width="420"> | <img src="examples/plugin-calendar.svg" width="420"> |
 
-**バリエーション: full**
+#### バリエーション: full
 
 | `lowlighter/metrics` (lowlighterのデータ)                                  | `lowlighter/metrics` (mjun0812のデータ)                                     | Go                                                        |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -101,13 +101,13 @@
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.habits.charts.svg" width="420"> | — _`lowlighter/metrics` v3.34の不具合(`TypeError: Cannot destructure 'author' of undefined`)_ | <img src="examples/plugin-habits.svg" width="420"> |
 
-**バリエーション: facts**
+#### バリエーション: facts
 
 | `lowlighter/metrics` (lowlighterのデータ)                                 | `lowlighter/metrics` (mjun0812のデータ)                                                       | Go                                                       |
 | ------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.habits.facts.svg" width="420"> | — _`lowlighter/metrics` v3.34の不具合(`TypeError: Cannot destructure 'author' of undefined`)_ | <img src="examples/plugin-habits-facts.svg" width="420"> |
 
-**バリエーション: charts**
+#### バリエーション: charts
 
 | `lowlighter/metrics` (lowlighterのデータ)                                  | `lowlighter/metrics` (mjun0812のデータ)                                                       | Go                                                        |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -125,7 +125,7 @@
 | ------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.topics.svg" width="420"> | <img src="reference_examples/metrics.plugin.topics.svg" width="420"> | <img src="examples/plugin-topics.svg" width="420"> |
 
-**バリエーション: icons**
+#### バリエーション: icons
 
 | `lowlighter/metrics` (lowlighterのデータ)                                 | `lowlighter/metrics` (mjun0812のデータ)                                    | Go                                                                     |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -137,7 +137,7 @@
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.starlists.svg" width="420"> | <img src="reference_examples/metrics.plugin.starlists.svg" width="420"> | <img src="examples/plugin-starlists.svg" width="420"> |
 
-**バリエーション: languages**
+#### バリエーション: languages
 
 | `lowlighter/metrics` (lowlighterのデータ)                                        | `lowlighter/metrics` (mjun0812のデータ)          | Go                                               |
 | -------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------ |
@@ -149,7 +149,7 @@
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.people.followers.svg" width="420"> | <img src="reference_examples/metrics.plugin.people.svg" width="420"> | <img src="examples/plugin-people.svg" width="420"> |
 
-**バリエーション: repository**
+#### バリエーション: repository
 
 | `lowlighter/metrics` (lowlighterのデータ)                                      | `lowlighter/metrics` (mjun0812のデータ)                                         | Go                                                            |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -161,7 +161,7 @@
 | -------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.notable.svg" width="420"> | <img src="reference_examples/metrics.plugin.notable.svg" width="420"> | <img src="examples/plugin-notable.svg" width="420"> |
 
-**バリエーション: indepth**
+#### バリエーション: indepth
 
 | `lowlighter/metrics` (lowlighterのデータ)                                    | `lowlighter/metrics` (mjun0812のデータ)                                       | Go                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -173,7 +173,7 @@
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.contributors.categories.svg" width="420"> | <img src="reference_examples/metrics.repository.plugin.contributors.svg" width="420"> | <img src="examples/plugin-contributors-repo-contributions.svg" width="420"> |
 
-**バリエーション: contributions**
+#### バリエーション: contributions
 
 | `lowlighter/metrics` (lowlighterのデータ)                                               | `lowlighter/metrics` (mjun0812のデータ)                                               | Go                                                                          |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -191,7 +191,7 @@
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.sponsors.svg" width="420"> | <img src="reference_examples/metrics.plugin.sponsors.svg" width="420"> | <img src="examples/plugin-sponsors.svg" width="420"> |
 
-**バリエーション: full**
+#### バリエーション: full
 
 | `lowlighter/metrics` (lowlighterのデータ)                                  | `lowlighter/metrics` (mjun0812のデータ)      | Go                                           |
 | -------------------------------------------------------------------------- | -------------------------------------------- | -------------------------------------------- |
@@ -209,13 +209,13 @@
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------ |
 | <img src="original_examples/metrics.plugin.stargazers.svg" width="420"> | <img src="reference_examples/metrics.plugin.stargazers.svg" width="420"> | <img src="examples/plugin-stargazers.svg" width="420"> |
 
-**バリエーション: graph**
+#### バリエーション: graph
 
 | `lowlighter/metrics` (lowlighterのデータ)                                     | `lowlighter/metrics` (mjun0812のデータ)                                        | Go                                                           |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | <img src="original_examples/metrics.plugin.stargazers.graph.svg" width="420"> | <img src="reference_examples/metrics.plugin.stargazers.graph.svg" width="420"> | <img src="examples/plugin-stargazers-graph.svg" width="420"> |
 
-**バリエーション: worldmap**
+#### バリエーション: worldmap
 
 Go版は地図の生成にGeoNamesとNatural Earthを組み込み、オフラインで処理します。上流版はGoogle Maps Geocoding APIを使って実行時に地図を生成するため、中央列の画像は参照用ワークフローで再生成します。
 

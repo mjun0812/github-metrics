@@ -11,6 +11,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/notable"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/testutil/mdlint"
 )
 
 // notableMarkdownNode is one repositoriesContributedTo node of the
@@ -88,6 +89,8 @@ func TestMarkdown_LinksEachRepositoryToTheUsersWork(t *testing.T) {
 	if got != want {
 		t.Errorf("Markdown =\n%s\nwant\n%s", got, want)
 	}
+	// The section passes the Markdown lint as the output format emits it.
+	mdlint.Check(t, mdlint.Output, map[string]string{"output.md": markdown.Assemble([]markdown.Section{{Slug: notable.Name, Body: got}}, "")})
 }
 
 // TestMarkdown_NeverNamesPrivateRepositories verifies that a private

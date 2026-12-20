@@ -29,7 +29,8 @@ To use a repository template, a `repo` handle must be provided.
 
 If the token owner is not the repository owner, then the `user` option must be set to the repository owner (whether it is an user or organization account).
 
-*Example: render `lowlighter/metrics` repository*
+*Example:* render `lowlighter/metrics` repository
+
 ```yml
 - uses: mjun0812/github-metrics@v6
   with:

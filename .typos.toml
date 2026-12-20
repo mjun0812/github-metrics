@@ -41,15 +41,22 @@ extend-ignore-re = ['ISO[23]: "[A-Z]{2,3}"', 'data-iso="[A-Z]{3}"']
 extend-glob = ["achievements.go", "data.go", "render.go", "partial.go"]
 extend-ignore-re = ['pluralY\(v, "repositor"\)', '[Rr]epositor(\[y/ies\]|\(y/ies\)|%s)']
 
-# "PNGs", which typos splits into "PN" and "Gs".
+# "PNGs", which typos splits into "PN" and "Gs", and arbitre, the
+# GitHub Actions linter, in CONTRIBUTING.md, as a file has only one type.
 [type.png-plural]
 extend-glob = ["CONTRIBUTING.md", "rendering.md", "resvg_embedded_test.go"]
-extend-ignore-re = ['\bPNGs\b']
+extend-ignore-re = ['\bPNGs\b', '\barbitre\b']
+
+# arbitre, the GitHub Actions linter, in the files that pin and run it,
+# and its own config file's name.
+[type.arbitre]
+extend-glob = ["mise.toml", "lefthook.yml", "go-ci.yml", "arbitre.yaml"]
+extend-ignore-re = ['\barbitre\b']
 
 # The Makefile is typos' built-in make type, which a custom type naming
 # it does not override.
 [type.make]
-extend-ignore-re = ['\bPNGs\b']
+extend-ignore-re = ['\bPNGs\b', '\barbitre\b']
 
 # The German long date in the locale tests.
 [type.german-date]

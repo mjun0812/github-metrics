@@ -222,26 +222,10 @@ func pluginPagePath(root, slug string, ls localeStrings) string {
 // locale. Existing human-authored zones (outside AUTOGEN markers) are
 // preserved.
 func generatePluginPage(root, slug string, ls localeStrings) error {
-	dir := filepath.Join(root, "assets", "plugins", slug)
-	meta, err := loadMetadata(filepath.Join(dir, "metadata.yml"), false)
+	out, page, existing, err := pluginPage(root, slug, ls)
 	if err != nil {
 		return err
 	}
-	if ls.Code == "ja" {
-		path := filepath.Join(dir, "metadata_ja.yml")
-		overlay, err := loadMetadata(path, true)
-		if err != nil {
-			return err
-		}
-		meta, err = applyTranslation(meta, overlay)
-		if err != nil {
-			return fmt.Errorf("%s: %w", path, err)
-		}
-	}
-	out := pluginPagePath(root, slug, ls)
-	existing, _ := os.ReadFile(out) //nolint:gosec // missing file is fine — first-gen path
-
-	page := renderPluginPageLocale(slug, meta, meta.InputOrder, existing, ls)
 	if page == string(existing) {
 		return nil
 	}
@@ -252,6 +236,30 @@ func generatePluginPage(root, slug string, ls localeStrings) error {
 		return err
 	}
 	return os.WriteFile(out, []byte(page), 0o600)
+}
+
+// pluginPage renders the page generatePluginPage writes to out, and
+// returns the page already there.
+func pluginPage(root, slug string, ls localeStrings) (out, page string, existing []byte, err error) {
+	dir := filepath.Join(root, "assets", "plugins", slug)
+	meta, err := loadMetadata(filepath.Join(dir, "metadata.yml"), false)
+	if err != nil {
+		return "", "", nil, err
+	}
+	if ls.Code == "ja" {
+		path := filepath.Join(dir, "metadata_ja.yml")
+		overlay, err := loadMetadata(path, true)
+		if err != nil {
+			return "", "", nil, err
+		}
+		meta, err = applyTranslation(meta, overlay)
+		if err != nil {
+			return "", "", nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	out = pluginPagePath(root, slug, ls)
+	existing, _ = os.ReadFile(out) //nolint:gosec // missing file is fine — first-gen path
+	return out, renderPluginPageLocale(slug, meta, meta.InputOrder, existing, ls), existing, nil
 }
 
 // renderPluginPage is the English-locale entry point used by tests and
@@ -707,24 +715,17 @@ var (
 	galleryBlockRe     = regexp.MustCompile(`(?s)` + regexp.QuoteMeta(galleryMarkerStart) + `.*?` + regexp.QuoteMeta(galleryMarkerEnd))
 )
 
-func updateReadme(root string) error {
-	for _, name := range []string{"README.md", "README_ja.md"} {
-		suffix := ""
-		if name == "README_ja.md" {
-			suffix = jaStrings.FileSuffix
-		}
-		gallery := renderGallery(suffix)
-		path := filepath.Join(root, name)
-		raw, err := os.ReadFile(path) //nolint:gosec // operator-controlled paths inside the project tree
-		if err != nil {
-			return fmt.Errorf("read %s: %w", name, err)
-		}
+// readmeNames are the root READMEs that carry the plugins gallery.
+var readmeNames = []string{"README.md", "README_ja.md"}
 
-		updated, err := mergeReadme(string(raw), gallery)
+func updateReadme(root string) error {
+	for _, name := range readmeNames {
+		raw, updated, err := renderReadme(root, name)
 		if err != nil {
-			return fmt.Errorf("%s: %w", name, err)
+			return err
 		}
-		if updated == string(raw) {
+		path := filepath.Join(root, name)
+		if updated == raw {
 			continue
 		}
 		if *check {
@@ -735,6 +736,24 @@ func updateReadme(root string) error {
 		}
 	}
 	return nil
+}
+
+// renderReadme returns the root README name as it is and with its
+// plugins gallery regenerated.
+func renderReadme(root, name string) (raw, updated string, err error) {
+	suffix := ""
+	if name == "README_ja.md" {
+		suffix = jaStrings.FileSuffix
+	}
+	content, err := os.ReadFile(filepath.Join(root, name)) //nolint:gosec // operator-controlled paths inside the project tree
+	if err != nil {
+		return "", "", fmt.Errorf("read %s: %w", name, err)
+	}
+	updated, err = mergeReadme(string(content), renderGallery(suffix))
+	if err != nil {
+		return "", "", fmt.Errorf("%s: %w", name, err)
+	}
+	return string(content), updated, nil
 }
 
 func mergeReadme(content, gallery string) (string, error) {

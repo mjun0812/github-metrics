@@ -1,0 +1,6 @@
+# rumdl configuration of the markdown output tests: the repository's,
+# less MD041, as the output fills a profile README below its title.
+extends = "../../../.rumdl.toml"
+
+[global]
+extend-disable = ["MD041"]

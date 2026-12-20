@@ -75,6 +75,7 @@ with:
   plugin_isocalendar: yes
 
 ```
+
 ```yaml
 name: Full-year calendar
 uses: mjun0812/github-metrics@v6

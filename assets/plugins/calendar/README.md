@@ -80,6 +80,7 @@ with:
   plugin_calendar: yes
 
 ```
+
 ```yaml
 name: Full history calendar
 uses: mjun0812/github-metrics@v6

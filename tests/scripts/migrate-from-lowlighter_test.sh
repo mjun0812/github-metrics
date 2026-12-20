@@ -91,9 +91,9 @@ fi
 [[ "${before_mtime}" == "${after_mtime}" ]] ||
 	fail "case3: file mtime changed under --dry-run (${before_mtime} -> ${after_mtime})"
 [[ ! -f "${c3}.bak" ]] || fail "case3: .bak created under --dry-run"
-printf '%s' "${dry_stdout}" | grep -q '^--- a/' ||
+grep -q '^--- a/' <<<"${dry_stdout}" ||
 	fail "case3: --dry-run did not print a unified diff to stdout"
-printf '%s' "${dry_stdout}" | grep -q 'mjun0812/github-metrics@v1' ||
+grep -q 'mjun0812/github-metrics@v1' <<<"${dry_stdout}" ||
 	fail "case3: --dry-run diff missing replacement string"
 
 # --- Case 4: --no-backup skips .bak --------------------------------------

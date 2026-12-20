@@ -169,6 +169,7 @@ with:
   plugin_starlists_only: TC39
 
 ```
+
 ```yaml
 name: Featured star list languages
 uses: mjun0812/github-metrics@v6

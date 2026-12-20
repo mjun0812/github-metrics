@@ -49,19 +49,14 @@ func updateWASMPluginDocs(root string) error {
 		return err
 	}
 	for _, strs := range wasmTables {
-		path := filepath.Join(root, strs.file)
-		raw, err := os.ReadFile(path) //nolint:gosec // operator-controlled paths inside the project tree
+		raw, updated, err := renderWASMDoc(root, infos, strs)
 		if err != nil {
-			return fmt.Errorf("read %s: %w", strs.file, err)
+			return err
 		}
-		if !wasmBlockRe.Match(raw) {
-			return fmt.Errorf("%s: markers %s / %s not found", strs.file, wasmMarkerStart, wasmMarkerEnd)
-		}
-		table := renderWASMTable(infos, strs)
-		updated := wasmBlockRe.ReplaceAllLiteralString(string(raw), table)
-		if updated == string(raw) {
+		if updated == raw {
 			continue
 		}
+		path := filepath.Join(root, strs.file)
 		if *check {
 			return fmt.Errorf("%s WASM plugin table is stale; run make docs", strs.file)
 		}
@@ -70,6 +65,19 @@ func updateWASMPluginDocs(root string) error {
 		}
 	}
 	return nil
+}
+
+// renderWASMDoc returns the WASM plugin guide strs.file as it is and
+// with its table listing infos.
+func renderWASMDoc(root string, infos []wasmplugin.Info, strs wasmTableStrings) (raw, updated string, err error) {
+	content, err := os.ReadFile(filepath.Join(root, strs.file)) //nolint:gosec // operator-controlled paths inside the project tree
+	if err != nil {
+		return "", "", fmt.Errorf("read %s: %w", strs.file, err)
+	}
+	if !wasmBlockRe.Match(content) {
+		return "", "", fmt.Errorf("%s: markers %s / %s not found", strs.file, wasmMarkerStart, wasmMarkerEnd)
+	}
+	return string(content), wasmBlockRe.ReplaceAllLiteralString(string(content), renderWASMTable(infos, strs)), nil
 }
 
 // wasmPluginInfos builds each wasm/plugins/<slug> module into a

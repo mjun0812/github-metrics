@@ -134,6 +134,7 @@ with:
   plugin_achievements_only: sponsor, maintainer, octonaut
 
 ```
+
 ```yaml
 name: Compact display
 uses: mjun0812/github-metrics@v6

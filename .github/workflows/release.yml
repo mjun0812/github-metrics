@@ -255,9 +255,11 @@ jobs:
           if [[ "${LATEST}" == "true" ]]; then
             tags+=(-t "${REGISTRY_IMAGE}:latest")
           fi
-          docker buildx imagetools create \
-            "${tags[@]}" \
-            $(printf "${REGISTRY_IMAGE}@sha256:%s " *)
+          sources=()
+          for digest in *; do
+            sources+=("${REGISTRY_IMAGE}@sha256:${digest}")
+          done
+          docker buildx imagetools create "${tags[@]}" "${sources[@]}"
 
       - name: Inspect multi-arch manifest (informational)
         run: |
@@ -419,10 +421,10 @@ jobs:
           #     resvg and Liberation fonts notices)
           if gh release view "${TAG}" >/dev/null 2>&1; then
             echo "Release ${TAG} already exists — uploading via --clobber"
-            gh release upload "${TAG}" * --clobber
+            gh release upload "${TAG}" ./* --clobber
           else
             echo "Release ${TAG} does not exist yet — creating with assets in one shot"
-            gh release create "${TAG}" * \
+            gh release create "${TAG}" ./* \
               --generate-notes \
               --title "${TAG}"
           fi

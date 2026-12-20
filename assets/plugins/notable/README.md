@@ -143,6 +143,7 @@ Some repositories may not be able to reported advanced stats and in the case the
 ## 🔎 `indepth` mode
 
 The `plugin_notable_indepth` option collects additional stats about your contributions, such as:
+
 - Total number of commits within a repository or organization.
 
 For each of the above, a badge is awarded. Its color and progress depends of the associated value.
@@ -160,6 +161,7 @@ with:
   plugin_notable: yes
 
 ```
+
 ```yaml
 name: Indepth analysis
 uses: mjun0812/github-metrics@v6

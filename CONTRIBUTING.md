@@ -42,7 +42,7 @@ cd github-metrics
 
 # Install the developer tooling pinned in mise.toml, the same versions
 # CI uses (Go, gofumpt, golangci-lint, govulncheck, lefthook, oxfmt,
-# typos).
+# typos, arbitre, shellcheck, rumdl, agnix).
 mise install
 
 # Wire the lefthook git hooks so format + lint + `go mod tidy` run
@@ -84,9 +84,16 @@ so bumping a version there updates local hooks and CI together.
 | lefthook      | the git hooks defined in `lefthook.yml`                             |
 | oxfmt         | formats Markdown, YAML, and JSON in `lefthook.yml` and `go-ci.yml`  |
 | typos         | spell checks in `make lint`, `lefthook.yml` and `go-ci.yml`         |
+| arbitre       | `make lint`, `lefthook.yml`, `go-ci.yml`                            |
+| shellcheck    | `make lint`, `lefthook.yml`, `go-ci.yml`, and arbitre               |
+| rumdl         | `make lint`, `lefthook.yml`, `go-ci.yml`, Markdown lint tests       |
+| agnix         | `make lint`, `lefthook.yml`, `go-ci.yml`                            |
 | Rust          | `make resvg-wasm` (with the `wasm32-wasip1` target), `go-ci.yml`    |
 | wasm-opt      | shrinks the resvg module in `make resvg-wasm` (binaryen)            |
 | cargo-about   | license notices of the crates in the resvg module                   |
+
+agnix has no Intel macOS build, so mise skips it there; run the hooks with
+`LEFTHOOK_EXCLUDE=agnix`, and skip the last step of `make lint`.
 
 oxfmt skips the files listed in `.oxfmtrc.json`: generated output
 (`action.yml`, `docs/plugins/`, and the root `README.md` / `README_ja.md`,
@@ -132,9 +139,8 @@ missing from `accepted` in `about.toml`, or changes a license file that
 
 ## Test categories
 
-A plain `go test ./...` deliberately keeps three categories optional so a
-clean checkout passes on a stock Go toolchain. CI runs all of them in
-parallel jobs.
+A plain `go test ./...` deliberately keeps four categories optional so a
+clean checkout passes on a stock Go toolchain. CI runs all of them.
 
 ### resvg tests
 
@@ -152,6 +158,15 @@ identical PNGs:
 cargo install resvg --version 0.47.0 --locked
 make test-resvg
 ```
+
+### Markdown lint tests
+
+gen-plugin-docs' test lints the plugin pages, READMEs and WASM plugin
+guides it renders, and the markdown tests of the activity, effort,
+notable and repositories plugins lint their sections, with rumdl. Their
+configurations, `docs.rumdl.toml` and `output.rumdl.toml` in
+`internal/testutil/mdlint`, extend `.rumdl.toml`. They skip when rumdl
+is not on `PATH`, unless `METRICS_REQUIRE_RUMDL=1`, as CI sets.
 
 ### heavy tests
 
@@ -275,7 +290,7 @@ gh workflow run regen-doc-samples.yml -f branch=main
 Without `-f branch=...` the workflow uses the published `latest` image.
 `make docs-samples` (below) is the local alternative.
 
-**Prerequisites**
+#### Prerequisites
 
 - `GITHUB_TOKEN` exported (classic PAT with `public_repo` minimum;
   `read:user` / `read:org` / `read:project` if the corresponding
@@ -283,12 +298,10 @@ Without `-f branch=...` the workflow uses the published `latest` image.
   pages for scope notes).
 - No local rasterizer needed: the binaries in the docker image embed
   resvg, so sample rendering rasterizes inside the container.
-- Docker image `github-metrics:local` built from this checkout:
-  ```sh
-  docker build -t github-metrics:local .
-  ```
+- Docker image `github-metrics:local` built from this checkout with
+  `docker build -t github-metrics:local .`.
 
-**Markdown only (cheap, no token needed)**
+#### Markdown only (cheap, no token needed)
 
 ```sh
 make docs
@@ -299,7 +312,7 @@ updates the README plugins-gallery AUTOGEN block. Human-authored
 zones between `<!-- AUTOGEN_START: ... -->` markers are preserved
 byte-identically across re-runs.
 
-**Japanese translations (`docs/plugins/<slug>.ja.md`)**
+#### Japanese translations (`docs/plugins/<slug>.ja.md`)
 
 Every plugin needs a Japanese page. Add the plugin description and a
 description for every input to `assets/plugins/<slug>/metadata_ja.yml`.
@@ -309,7 +322,7 @@ defaults, scopes and other machine-readable fields come from `metadata.yml`.
 Run `make docs` to regenerate both pages and the README galleries. Translate
 any hand-written sections in `docs/plugins/<slug>.ja.md` as well.
 
-**Sample SVGs (needs token + docker)**
+#### Sample SVGs (needs token + docker)
 
 ```sh
 make docs-samples
@@ -320,7 +333,7 @@ Renders the SVG (plus a PNG derived from it) for every entry in
 their sub-mode variants, `plugin-base`, `metrics-classic`, and the
 repository-mode samples.
 
-**One-shot regeneration**
+#### One-shot regeneration
 
 ```sh
 make docs-examples
@@ -329,7 +342,7 @@ make docs-examples
 Convenience target that runs `docs-samples` then `docs` in the correct
 order (SVGs first so the gallery references valid files).
 
-**Lint**
+#### Lint
 
 ```sh
 make docs-lint
@@ -341,7 +354,7 @@ It also builds the site and checks that every guide and plugin page has an
 English and Japanese version, a working language switch and valid local
 links, images and anchors.
 
-**Verification after a regeneration round**
+#### Verification after a regeneration round
 
 ```sh
 git diff --stat docs/plugins/ docs/examples/ README.md
@@ -354,7 +367,7 @@ The compliance test `TestCompliance_DocsPluginPagesMatchAdoptedSet`
 will fail if a generated `docs/plugins/<slug>.md` page is missing or
 if an unadopted slug snuck into the directory.
 
-**End-to-end verify from a clean checkout**
+#### End-to-end verify from a clean checkout
 
 ```sh
 git clean -fdx        # destroys local edits — be careful
@@ -389,7 +402,7 @@ the first deployment.
 
 ## Project layout
 
-```
+```text
 cmd/metrics-cli/   GitHub Action / CLI entry point
 internal/             All non-public packages (logger, errors,
                       format, config, httpx, githubapi, plugins,

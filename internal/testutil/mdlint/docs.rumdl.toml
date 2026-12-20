@@ -1,0 +1,6 @@
+# rumdl configuration of the generated docs tests: the repository's,
+# less MD057, as the docs are linted away from the files they link.
+extends = "../../../.rumdl.toml"
+
+[global]
+extend-disable = ["MD057"]

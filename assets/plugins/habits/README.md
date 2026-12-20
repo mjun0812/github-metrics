@@ -176,7 +176,8 @@ By default, dates use Greenwich meridian (GMT/UTC).
 
 Configure `config_timezone` (see [supported timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)) to avoid time offsets.
 
-*Example: configuring timezone*
+*Example:* configuring timezone
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -199,6 +200,7 @@ with:
   config_timezone: Europe/Paris
 
 ```
+
 ```yaml
 name: Recent activity charts
 uses: mjun0812/github-metrics@v6
