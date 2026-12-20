@@ -3,7 +3,7 @@
 # migrate-from-lowlighter_test.sh -- smoke test for
 # scripts/migrate-from-lowlighter.sh.
 #
-# Standalone bash test (not wired into `make test`). Exercises the
+# Standalone bash test (not wired into `mise run test`). Exercises the
 # script against synthesized workflow files in a scratch directory and
 # asserts each option's contract from issue #759. On any assertion
 # failure the specific case is printed and the process exits 1.

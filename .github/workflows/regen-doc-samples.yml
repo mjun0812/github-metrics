@@ -508,7 +508,7 @@ jobs:
               ? `## Partial run\n\n> ${PR_FAILED_NOTE}\n\n`
               : '';
             const docs = PR_DOCS_OUTCOME === 'failure'
-              ? '## Docs pages not regenerated\n\n> `gen-plugin-docs` failed, so `docs/plugins/` and the README gallery may not link the new samples yet. Check the workflow run, then run `make docs` on this branch.\n\n'
+              ? '## Docs pages not regenerated\n\n> `gen-plugin-docs` failed, so `docs/plugins/` and the README gallery may not link the new samples yet. Check the workflow run, then run `mise run docs` on this branch.\n\n'
               : '';
             const sourceLine = PR_BRANCH
               ? `- Source: branch \`${PR_BRANCH}\` (preview image \`${PR_IMAGE}\`)`

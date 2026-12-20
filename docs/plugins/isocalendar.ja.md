@@ -8,7 +8,7 @@
 
 ![isocalendar sample](../examples/plugin-isocalendar.svg)
 
-> `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`make docs-examples` で再生成できます。
+> `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。
 
 <!-- AUTOGEN_START: config-table -->
 ## 設定 (inputs)

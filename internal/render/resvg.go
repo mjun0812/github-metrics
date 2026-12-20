@@ -94,7 +94,7 @@ func (o ResvgOpts) normalize() (ResvgOpts, error) {
 		if err != nil {
 			return o, xerrors.NewInputError(resvgPathEnv,
 				fmt.Errorf("resvg unavailable: this binary was built without the embedded resvg module "+
-					"(build it with `make`) and no resvg binary was found: set %s or add resvg to PATH: %w",
+					"(build it with `mise run build`) and no resvg binary was found: set %s or add resvg to PATH: %w",
 					resvgPathEnv, err))
 		}
 		o.ExecPath = found

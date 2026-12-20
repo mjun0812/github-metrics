@@ -11,7 +11,7 @@ read aggregated data from the shared `dataprovider.Provider`
 
 ![base sample](../examples/plugin-base.svg)
 
-> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `make docs-examples`.
+> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)

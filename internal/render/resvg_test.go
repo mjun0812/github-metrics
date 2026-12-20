@@ -18,7 +18,7 @@ import (
 const resvgFixtureSVG = `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><rect width="40" height="30" fill="#ff0000"/></svg>`
 
 // withResvg constructs a *Resvg or skips the test when no resvg
-// is available: neither the embedded module (built by `make
+// is available: neither the embedded module (built by `mise run
 // resvg-wasm`) nor a resvg binary (METRICS_RESVG_PATH or PATH). CI
 // builds the module, so these tests run there.
 func withResvg(t *testing.T) *Resvg {

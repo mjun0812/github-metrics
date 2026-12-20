@@ -230,7 +230,7 @@ func generatePluginPage(root, slug string, ls localeStrings) error {
 		return nil
 	}
 	if *check {
-		return fmt.Errorf("%s is missing or stale; run make docs", out)
+		return fmt.Errorf("%s is missing or stale; run `mise run docs`", out)
 	}
 	if err := os.MkdirAll(filepath.Dir(out), 0o750); err != nil {
 		return err
@@ -729,7 +729,7 @@ func updateReadme(root string) error {
 			continue
 		}
 		if *check {
-			return fmt.Errorf("%s gallery is stale; run make docs", name)
+			return fmt.Errorf("%s gallery is stale; run `mise run docs`", name)
 		}
 		if err := os.WriteFile(path, []byte(updated), 0o600); err != nil { //nolint:gosec // operator-controlled README path
 			return fmt.Errorf("write %s: %w", name, err)

@@ -2,7 +2,7 @@
 // (wasm32-wasip1), inside the current process. It needs no resvg binary,
 // no cgo and no Rust toolchain at run time.
 //
-// The module is built by scripts/build-resvg-wasm.sh (`make
+// The module is built by scripts/build-resvg-wasm.sh (`mise run
 // resvg-wasm`) into the gitignored resvg/ directory and embedded from
 // there, together with NOTICES.txt, the license texts of the crates
 // compiled into the module, so the binary carries them too. A binary
@@ -44,7 +44,7 @@ const (
 
 // ErrResvgNotEmbedded is returned by RunResvg when the binary was built
 // without the resvg module.
-var ErrResvgNotEmbedded = errors.New("wasm: resvg.wasm was not embedded at build time (build with `make`, which runs scripts/build-resvg-wasm.sh)")
+var ErrResvgNotEmbedded = errors.New("wasm: resvg.wasm was not embedded at build time (build with `mise run build`, which runs scripts/build-resvg-wasm.sh first)")
 
 // ResvgAvailable reports whether the resvg module is embedded.
 func ResvgAvailable() bool {

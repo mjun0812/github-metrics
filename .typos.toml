@@ -1,5 +1,5 @@
 # typos (crate-ci/typos) configuration: the spell checker the lefthook
-# hooks, `make lint` and the go-ci typos job run.
+# hooks, `mise run lint` and the go-ci typos job run.
 #
 # typos matches a type's extend-glob against file names, not paths, so
 # each allowance below names the files it applies to and matches only
@@ -50,13 +50,8 @@ extend-ignore-re = ['\bPNGs\b', '\barbitre\b']
 # arbitre, the GitHub Actions linter, in the files that pin and run it,
 # and its own config file's name.
 [type.arbitre]
-extend-glob = ["mise.toml", "lefthook.yml", "go-ci.yml", "arbitre.yaml"]
+extend-glob = ["mise.toml", "tasks.toml", "lefthook.yml", "go-ci.yml", "arbitre.yaml"]
 extend-ignore-re = ['\barbitre\b']
-
-# The Makefile is typos' built-in make type, which a custom type naming
-# it does not override.
-[type.make]
-extend-ignore-re = ['\bPNGs\b', '\barbitre\b']
 
 # The German long date in the locale tests.
 [type.german-date]

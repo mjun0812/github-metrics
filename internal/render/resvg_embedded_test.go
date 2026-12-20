@@ -25,7 +25,7 @@ const requireEmbeddedEnv = "METRICS_REQUIRE_EMBEDDED_RESVG"
 func embeddedResvg(t *testing.T) *Resvg {
 	t.Helper()
 	if !wasm.ResvgAvailable() {
-		t.Skip("resvg.wasm not embedded: run `make resvg-wasm`")
+		t.Skip("resvg.wasm not embedded: run `mise run resvg-wasm`")
 	}
 	return &Resvg{opts: ResvgOpts{Logger: slog.Default()}}
 }
@@ -35,7 +35,7 @@ func TestResvgWasm_EmbeddedWhenRequired(t *testing.T) {
 		t.Skipf("%s is not 1", requireEmbeddedEnv)
 	}
 	if !wasm.ResvgAvailable() {
-		t.Fatalf("%s=1 but resvg.wasm is not embedded: run `make resvg-wasm` before `go test`", requireEmbeddedEnv)
+		t.Fatalf("%s=1 but resvg.wasm is not embedded: run `mise run resvg-wasm` before `go test`", requireEmbeddedEnv)
 	}
 	if wasm.ResvgVersion() == "" {
 		t.Error("resvg.wasm is embedded without its VERSION file")

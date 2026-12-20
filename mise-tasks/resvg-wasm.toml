@@ -1,0 +1,25 @@
+# The resvg-wasm task. It has its own file because mise counts the file that
+# defines a task among the task's sources: a task defined in tasks.toml
+# would rebuild resvg whenever any other task there changed.
+#
+# resvg is built to WebAssembly and embedded into the Go binaries (see
+# scripts/build-resvg-wasm.sh, which pins the resvg version), with its
+# version and the license notices of its crates. The files are gitignored;
+# the tasks that build or test the binaries depend on this one, so the files
+# are built when any is missing or an input changes. One run of the script
+# writes all three. mise.toml pins the Rust, wasm-opt and cargo-about
+# versions the build uses.
+[resvg-wasm]
+description = "Build resvg to WebAssembly for embedding (needs the mise.toml Rust toolchain)"
+sources = [
+  "scripts/build-resvg-wasm.sh",
+  "scripts/resvg-wasm/about.toml",
+  "scripts/resvg-wasm/about.hbs",
+  "mise.toml",
+]
+outputs = [
+  "internal/wasm/resvg/resvg.wasm",
+  "internal/wasm/resvg/VERSION",
+  "internal/wasm/resvg/NOTICES.txt",
+]
+run = "./scripts/build-resvg-wasm.sh"

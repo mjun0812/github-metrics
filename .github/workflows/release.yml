@@ -72,8 +72,8 @@ jobs:
           go-version: ${{ env.GO_VERSION }}
 
       - name: Run M10 docker-smoke (build + --help + ≤900MB assertion)
-        # Inlined from the Makefile `docker-smoke` target so the step
-        # does not depend on the runner's preinstalled toolchain.
+        # Inlined from the `docker-smoke` mise task so the step does not
+        # depend on mise.
         run: go test -tags=docker_smoke -v ./tests/integration/...
 
   # Per-arch image build on a NATIVE runner (no QEMU emulation).

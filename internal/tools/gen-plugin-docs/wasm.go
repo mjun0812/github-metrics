@@ -58,7 +58,7 @@ func updateWASMPluginDocs(root string) error {
 		}
 		path := filepath.Join(root, strs.file)
 		if *check {
-			return fmt.Errorf("%s WASM plugin table is stale; run make docs", strs.file)
+			return fmt.Errorf("%s WASM plugin table is stale; run `mise run docs`", strs.file)
 		}
 		if err := os.WriteFile(path, []byte(updated), 0o600); err != nil { //nolint:gosec // operator-controlled docs path
 			return fmt.Errorf("write %s: %w", strs.file, err)
@@ -96,7 +96,7 @@ func wasmPluginInfos(root string) ([]wasmplugin.Info, error) {
 	for _, mainFile := range dirs {
 		slug := filepath.Base(filepath.Dir(mainFile))
 		target := filepath.Join(out, slug+".wasm")
-		build := exec.Command(goTool(), "build", "-trimpath", "-buildmode=c-shared", "-o", target, "./wasm/plugins/"+slug) //nolint:gosec // slug is a directory name in the project tree
+		build := exec.Command("go", "build", "-trimpath", "-buildmode=c-shared", "-o", target, "./wasm/plugins/"+slug) //nolint:gosec // slug is a directory name in the project tree
 		build.Dir = root
 		build.Env = append(os.Environ(), "GOOS=wasip1", "GOARCH=wasm")
 		if output, err := build.CombinedOutput(); err != nil {
@@ -178,13 +178,4 @@ func displayWidth(text string) int {
 		}
 	}
 	return columns
-}
-
-// goTool is the go command to build modules with: the GO environment
-// variable, which make sets to its GO, or go.
-func goTool() string {
-	if tool := os.Getenv("GO"); tool != "" {
-		return tool
-	}
-	return "go"
 }

@@ -104,7 +104,7 @@ The build generates the license text of every crate in the module with [cargo-ab
 
 Upstream: <https://download.geonames.org/export/dump/> · License: <https://creativecommons.org/licenses/by/4.0/>
 
-The stargazers-worldmap variant embeds a trimmed derivative of the GeoNames `cities15000.txt` dataset (populated cities of 15 000+ inhabitants). The file lives at [`internal/geo/cities15000.tsv`](internal/geo/cities15000.tsv) and is loaded via `//go:embed`. [`scripts/build-geonames.sh`](scripts/build-geonames.sh) builds it from the GeoNames dump (`make gen-geonames`; see [CONTRIBUTING.md](CONTRIBUTING.md#geonames-city-table)).
+The stargazers-worldmap variant embeds a trimmed derivative of the GeoNames `cities15000.txt` dataset (populated cities of 15 000+ inhabitants). The file lives at [`internal/geo/cities15000.tsv`](internal/geo/cities15000.tsv) and is loaded via `//go:embed`. [`scripts/build-geonames.sh`](scripts/build-geonames.sh) builds it from the GeoNames dump (`mise run gen-geonames`; see [CONTRIBUTING.md](CONTRIBUTING.md#geonames-city-table)).
 
 Changes made to the data: only the primary UTF-8 name, ASCII name, latitude, longitude, ISO 3166-1 alpha-2 country code and population columns are kept, dropping the multi-language alternate names to reduce the binary footprint, and latitude and longitude are rounded to 4 decimal places (about 11 m).
 

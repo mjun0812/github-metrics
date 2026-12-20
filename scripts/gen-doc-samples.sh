@@ -431,7 +431,7 @@ render_one "metrics-classic" \
 
 # Foundational base chrome sample (mirrors the scripts/samples.json
 # `plugin-base` entry). Counted in TOTAL's `+ 1` for plugin-base; the
-# call was missing (#663), so `make docs-samples` left the committed
+# call was missing (#663), so `mise run docs-samples` left the committed
 # plugin-base.* stale while still reporting OK for its 2 files.
 render_one "plugin-base" \
 	--template classic \

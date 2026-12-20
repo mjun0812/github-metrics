@@ -4,7 +4,7 @@ Go port of a subset of [lowlighter/metrics](https://github.com/lowlighter/metric
 
 ## Rendering
 
-Cards are native SVG, rasterized by resvg; there is no browser. resvg is compiled to WebAssembly and embedded in the binary: the Makefile build and test targets build it into the gitignored `internal/wasm/resvg/` first, and plain `go build` / `go test` work without it (rasterizer tests skip). Details are in [docs/rendering.md](docs/rendering.md).
+Cards are native SVG, rasterized by resvg; there is no browser. resvg is compiled to WebAssembly and embedded in the binary: the build and test tasks (`mise run build`, `mise run test`) build it into the gitignored `internal/wasm/resvg/` first, and plain `go build` / `go test` work without it (rasterizer tests skip). Details are in [docs/rendering.md](docs/rendering.md).
 
 - Reuse the SVG primitives in `internal/templates/chrome/svg.go` in new partials.
 - Measure text with `internal/render/fontmetrics`. Fallback fonts in viewers' browsers run up to ~13.5% wider, so give fixed-width elements ~14% headroom (`chipLabelSafety` / `achValueSafety` are precedents) and center overflow-prone text with `text-anchor="middle"`.
