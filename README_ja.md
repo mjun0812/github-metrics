@@ -22,18 +22,18 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 |:---:|:---:|:---:|
 | [![achievements](docs/examples/plugin-achievements.svg)](docs/plugins/achievements.ja.md) | [![activity](docs/examples/plugin-activity.svg)](docs/plugins/activity.ja.md) | [![calendar](docs/examples/plugin-calendar.svg)](docs/plugins/calendar.ja.md) |
 | [`achievements`](docs/plugins/achievements.ja.md) | [`activity`](docs/plugins/activity.ja.md) | [`calendar`](docs/plugins/calendar.ja.md) |
-| [![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.ja.md) | [![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.ja.md) | [![header](docs/examples/plugin-header.svg)](docs/plugins/header.ja.md) |
-| [`contributors`](docs/plugins/contributors.ja.md) | [`habits`](docs/plugins/habits.ja.md) | [`header`](docs/plugins/header.ja.md) |
-| [![isocalendar](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.ja.md) | [![languages](docs/examples/plugin-languages.svg)](docs/plugins/languages.ja.md) | [![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.ja.md) |
-| [`isocalendar`](docs/plugins/isocalendar.ja.md) | [`languages`](docs/plugins/languages.ja.md) | [`notable`](docs/plugins/notable.ja.md) |
-| [![people](docs/examples/plugin-people.svg)](docs/plugins/people.ja.md) | [![reactions](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.ja.md) | [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.ja.md) |
-| [`people`](docs/plugins/people.ja.md) | [`reactions`](docs/plugins/reactions.ja.md) | [`repositories`](docs/plugins/repositories.ja.md) |
-| [![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.ja.md) | [![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.ja.md) | [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.ja.md) |
-| [`sponsors`](docs/plugins/sponsors.ja.md) | [`sponsorships`](docs/plugins/sponsorships.ja.md) | [`stargazers`](docs/plugins/stargazers.ja.md) |
-| [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.ja.md) | [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.ja.md) | [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.ja.md) |
-| [`starlists`](docs/plugins/starlists.ja.md) | [`stars`](docs/plugins/stars.ja.md) | [`topics`](docs/plugins/topics.ja.md) |
-| [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.ja.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.ja.md) | |
-| [`traffic`](docs/plugins/traffic.ja.md) | [`stargazers` — worldmap](docs/plugins/stargazers.ja.md) | |
+| [![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.ja.md) | [![effort](docs/examples/plugin-effort.svg)](docs/plugins/effort.ja.md) | [![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.ja.md) |
+| [`contributors`](docs/plugins/contributors.ja.md) | [`effort`](docs/plugins/effort.ja.md) | [`habits`](docs/plugins/habits.ja.md) |
+| [![header](docs/examples/plugin-header.svg)](docs/plugins/header.ja.md) | [![isocalendar](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.ja.md) | [![languages](docs/examples/plugin-languages.svg)](docs/plugins/languages.ja.md) |
+| [`header`](docs/plugins/header.ja.md) | [`isocalendar`](docs/plugins/isocalendar.ja.md) | [`languages`](docs/plugins/languages.ja.md) |
+| [![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.ja.md) | [![people](docs/examples/plugin-people.svg)](docs/plugins/people.ja.md) | [![reactions](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.ja.md) |
+| [`notable`](docs/plugins/notable.ja.md) | [`people`](docs/plugins/people.ja.md) | [`reactions`](docs/plugins/reactions.ja.md) |
+| [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.ja.md) | [![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.ja.md) | [![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.ja.md) |
+| [`repositories`](docs/plugins/repositories.ja.md) | [`sponsors`](docs/plugins/sponsors.ja.md) | [`sponsorships`](docs/plugins/sponsorships.ja.md) |
+| [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.ja.md) | [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.ja.md) | [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.ja.md) |
+| [`stargazers`](docs/plugins/stargazers.ja.md) | [`starlists`](docs/plugins/starlists.ja.md) | [`stars`](docs/plugins/stars.ja.md) |
+| [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.ja.md) | [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.ja.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.ja.md) |
+| [`topics`](docs/plugins/topics.ja.md) | [`traffic`](docs/plugins/traffic.ja.md) | [`stargazers` — worldmap](docs/plugins/stargazers.ja.md) |
 <!-- AUTOGEN_END: plugins-gallery -->
 
 すべての入力は [`action.yml`](action.yml) を参考にしてください。対応する `lowlighter/metrics` の入力と同一です。
