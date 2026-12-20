@@ -88,6 +88,14 @@ jobs:
 結合済みの 1 枚のSVGが欲しい場合は、ワークフローで `combined: 'yes'` を渡します。
 完全なワークフロー例は [docs/examples/profile-readme.md](docs/examples/profile-readme.md) を参照してください。
 
+公開リポジトリを一から開発する場合の工数と費用を見積もるには、プロフィール用のステップの`with`に次の設定を追加します。
+[effortプラグイン](docs/plugins/effort.ja.md)は各リポジトリをクローンしてコードの行数を数えるため、リポジトリが多いと時間がかかります。
+
+```yaml
+plugin_effort: "yes"
+repositories_private: exclude
+```
+
 ### CLI
 
 ```sh

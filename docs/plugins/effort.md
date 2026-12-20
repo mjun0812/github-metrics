@@ -43,6 +43,7 @@ No sample has been rendered yet: the regen-doc-samples workflow adds it.
     user: <your-login>
     token: ${{ secrets.METRICS_TOKEN }}
     plugin_effort: yes
+    repositories_private: exclude
 ```
 
 ### CLI
@@ -51,7 +52,8 @@ No sample has been rendered yet: the regen-doc-samples workflow adds it.
 # export GITHUB_TOKEN=$(gh auth token)
 metrics-cli --user <your-login> \
   --output svg --filename - \
-  --plugin plugin_effort=yes
+  --plugin plugin_effort=yes \
+  --plugin repositories_private=exclude
 ```
 <!-- AUTOGEN_END: usage-snippet -->
 

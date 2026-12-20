@@ -88,6 +88,14 @@ jobs:
 Pass `combined: 'yes'` in the workflow to get a single combined SVG.
 See [docs/examples/profile-readme.md](docs/examples/profile-readme.md) for a complete workflow example.
 
+To estimate how much time and money it would take to rebuild your public repositories, add these inputs to the profile step's `with` block.
+The [effort plugin](docs/plugins/effort.md) clones each repository to count lines of code, so large collections can take a while.
+
+```yaml
+plugin_effort: "yes"
+repositories_private: exclude
+```
+
 ### CLI
 
 ```sh
