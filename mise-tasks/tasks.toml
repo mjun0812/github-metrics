@@ -28,6 +28,19 @@ done
 description = "Generate action.yml from assets/plugins/*/metadata.yml and the core inputs"
 run = "go run ./internal/tools/gen-action-yml --output ./action.yml"
 
+# Prints the rendered SVG to stdout. Use it to smoke-test the image without
+# a real GitHub token. Build the image first:
+# `docker build -t ghcr.io/mjun0812/github-metrics:dev .`
+[docker-run-cli]
+description = "Run the metrics-cli Docker image (tagged :dev) in CLI mode against the mocked octocat user"
+run = '''
+docker run --rm \
+  -e GITHUB_ACTIONS=false \
+  ghcr.io/mjun0812/github-metrics:dev \
+  --user octocat --plugin use_mocked_data=true --template classic \
+  --output svg --dryrun --filename -
+'''
+
 # Gated by the `docker_smoke` build tag, so `mise run test` skips it. The
 # test skips by itself when the docker binary is not on PATH.
 [docker-smoke]
@@ -72,6 +85,26 @@ run = [
 description = "Run heavy-tagged tests (languages.recent and languages.indepth)"
 depends = ["resvg-wasm"]
 run = "go test -tags=heavy ./..."
+
+# Regenerates every golden: the integration SVG / JSON goldens, the
+# per-plugin partial goldens (every package that declares -update), and the
+# SVG hash golden. An SVG golden is rewritten only when it differs beyond
+# the footer timestamp, so `git status` afterwards lists exactly the goldens
+# whose content changed.
+[update-golden]
+description = "Regenerate every golden file from the current output"
+run = [
+  "go test ./tests/integration/... -update",
+  '''go test $(git grep -l 'flag.Bool("update"' -- 'internal/*_test.go' | xargs -n1 dirname | sort -u | sed 's|^|./|') -update''',
+  "UPDATE_GOLDEN=1 go test ./internal/render -run TestHash_GoldenOctocat",
+]
+
+# Rasterizes the classic and repository golden SVGs through the same resvg
+# renderer production uses, for visual inspection.
+[golden-png]
+description = "Rasterize the golden SVGs to bin/golden-png/"
+depends = ["resvg-wasm"]
+run = "go run ./internal/tools/svg2png --out bin/golden-png tests/golden/classic/*.svg tests/golden/repository/*.svg"
 
 [lint]
 description = "Run golangci-lint, govulncheck, typos, arbitre, shellcheck, rumdl and agnix"

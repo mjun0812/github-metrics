@@ -191,6 +191,14 @@ requires docker on PATH.
 mise run docker-smoke
 ```
 
+To try the image by hand, build it and render the mocked octocat card,
+which needs no token:
+
+```sh
+docker build -t ghcr.io/mjun0812/github-metrics:dev .
+mise run docker-run-cli
+```
+
 In CI, the [docker-build workflow](.github/workflows/docker-build.yml)
 builds the image and runs similar checks, plus rasterizing a golden
 card inside the image with `svg2png`. It runs on pull requests targeting
@@ -200,6 +208,20 @@ configuration, the docker-build or release workflows, or this smoke
 test. Changes to other Go source alone do not
 trigger it; run it by hand from the Actions tab
 (`gh workflow run docker-build.yml --ref <branch>`) when you need it.
+
+## Golden files
+
+The integration SVG / JSON goldens, the per-plugin partial goldens and
+the SVG hash golden are regenerated together:
+
+```sh
+mise run update-golden
+```
+
+An SVG golden is rewritten only when it differs beyond the footer
+timestamp, so `git status` afterwards lists exactly the goldens whose
+content changed. To look at the result, `mise run golden-png` rasterizes
+the classic and repository goldens to `bin/golden-png/`.
 
 ## Releasing
 
