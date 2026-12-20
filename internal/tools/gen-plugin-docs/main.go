@@ -425,9 +425,9 @@ type usageInput struct {
 }
 
 // usageInputs lists, per plugin slug, the inputs its usage snippet sets
-// besides plugin_<slug>, so the snippet produces the page's sample:
-// habits charts are off by default, and the sample shows them.
+// besides plugin_<slug>, so the snippet produces the page's sample.
 var usageInputs = map[string][]usageInput{
+	"effort": {{key: "repositories_private", value: "exclude"}},
 	"habits": {{key: "plugin_habits_charts", value: "yes"}},
 }
 
