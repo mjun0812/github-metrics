@@ -1,7 +1,6 @@
-# The resvg-wasm task, loaded by mise.toml ([task_config] includes). It has
-# its own file because mise counts the file that defines a task among the
-# task's sources: a task defined in mise-tasks.toml would rebuild resvg
-# whenever any other task there changed.
+# The resvg-wasm task. It has its own file because mise counts the file that
+# defines a task among the task's sources: a task defined in tasks.toml
+# would rebuild resvg whenever any other task there changed.
 #
 # resvg is built to WebAssembly and embedded into the Go binaries (see
 # scripts/build-resvg-wasm.sh, which pins the resvg version), with its

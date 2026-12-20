@@ -50,7 +50,7 @@ extend-ignore-re = ['\bPNGs\b', '\barbitre\b']
 # arbitre, the GitHub Actions linter, in the files that pin and run it,
 # and its own config file's name.
 [type.arbitre]
-extend-glob = ["mise.toml", "mise-tasks.toml", "lefthook.yml", "go-ci.yml", "arbitre.yaml"]
+extend-glob = ["mise.toml", "tasks.toml", "lefthook.yml", "go-ci.yml", "arbitre.yaml"]
 extend-ignore-re = ['\barbitre\b']
 
 # The German long date in the locale tests.

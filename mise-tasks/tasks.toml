@@ -1,7 +1,8 @@
 # Development tasks, listed by `mise tasks` and run with `mise run <task>`.
-# mise.toml includes this file. The tasks live here, not in mise.toml,
-# because resvg-wasm builds from mise.toml and go-ci.yml keys its cache on
-# it. resvg-wasm itself is in mise-resvg-wasm.toml (see the comment there).
+# mise loads every TOML file in mise-tasks/. The tasks live here, not in
+# mise.toml, because resvg-wasm builds from mise.toml and go-ci.yml keys its
+# cache on it. resvg-wasm itself is in resvg-wasm.toml (see the comment
+# there).
 
 [build]
 description = "Build cmd/metrics-cli into bin/"

@@ -36,8 +36,6 @@ rust = { version = "1.100.1", targets = "wasm32-wasip1" }
 "aqua:WebAssembly/binaryen" = "133"
 "github:EmbarkStudios/cargo-about" = "0.9.3"
 
-# The development tasks (`mise tasks`) are defined in these files, not here:
+# The development tasks (`mise tasks`) are defined in mise-tasks/, not here:
 # the resvg-wasm task builds from this file and go-ci.yml keys its cache on
 # it, so a task edit here would rebuild resvg and miss that cache.
-[task_config]
-includes = ["mise-tasks.toml", "mise-resvg-wasm.toml"]

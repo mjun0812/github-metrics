@@ -57,7 +57,7 @@ mise run lint
 ```
 
 `mise tasks` lists every task with a description. They are defined in
-`mise-tasks.toml` and `mise-resvg-wasm.toml`, which `mise.toml` includes.
+`mise-tasks/`, a directory mise reads by default.
 
 To run the full pre-commit pipeline manually (e.g. before pushing a
 branch with stacked commits):

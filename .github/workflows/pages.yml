@@ -14,7 +14,7 @@ on:
       - "go.mod"
       - "go.sum"
       - "mise.toml"
-      - "mise-tasks.toml"
+      - "mise-tasks/tasks.toml"
       - ".github/workflows/pages.yml"
   push:
     branches: [main]

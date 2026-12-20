@@ -75,7 +75,7 @@ COPY . .
 COPY --from=resvg-wasm /out/ internal/wasm/resvg/
 
 # -trimpath strips local paths; ldflags pin the version into
-# main.version (matches the build task's flags in mise-tasks.toml +
+# main.version (matches the build task's flags in mise-tasks/tasks.toml +
 # constitution Technical Constraints). CGO_ENABLED=0 keeps the binary
 # statically linked so the runtime stage does not need glibc-compat
 # headaches when arm64 emulation is in play.
