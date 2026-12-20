@@ -72,8 +72,8 @@ func TestChunkRanges_ContiguousNonOverlapping(t *testing.T) {
 // chunkRecorderTransport serves the same canned UserIsocalendar payload
 // for every request and records the requested from/to variables.
 type chunkRecorderTransport struct {
-	body  string
-	froms []time.Time
+	body      string
+	fromDates []time.Time
 }
 
 func (c *chunkRecorderTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -85,7 +85,7 @@ func (c *chunkRecorderTransport) RoundTrip(req *http.Request) (*http.Response, e
 		} `json:"variables"`
 	}
 	_ = json.Unmarshal(raw, &payload)
-	c.froms = append(c.froms, payload.Variables.From)
+	c.fromDates = append(c.fromDates, payload.Variables.From)
 	h := http.Header{}
 	h.Set("Content-Type", "application/json")
 	return &http.Response{
@@ -134,10 +134,10 @@ func TestFetchWindowedWeeks_ChunkedFetch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("fetchWindowedWeeks: %v", err)
 	}
-	if len(transport.froms) != 7 {
-		t.Fatalf("GraphQL calls = %d, want 7", len(transport.froms))
+	if len(transport.fromDates) != 7 {
+		t.Fatalf("GraphQL calls = %d, want 7", len(transport.fromDates))
 	}
-	first := transport.froms[0]
+	first := transport.fromDates[0]
 	if first.Weekday() != time.Sunday {
 		t.Errorf("first chunk from weekday = %v, want Sunday", first.Weekday())
 	}

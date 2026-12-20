@@ -43,26 +43,26 @@ func Format(n int64, opts Options) string {
 	// at the lower tier is promoted to the next tier. e.g. 999999 rounds to
 	// 1000k under naive bucketing, so we promote it to 1m.
 	const (
-		thrK = 999.5     // promote to "k" once one decimal would carry
-		thrM = 999_500.0 // 999_999 rounds to 1.0m
-		thrB = 999_500_000.0
-		thrT = 999_500_000_000.0
+		thresholdK = 999.5     // promote to "k" once one decimal would carry
+		thresholdM = 999_500.0 // 999_999 rounds to 1.0m
+		thresholdB = 999_500_000.0
+		thresholdT = 999_500_000_000.0
 	)
 	var (
 		out  string
 		unit string
 	)
 	switch {
-	case val >= thrT:
+	case val >= thresholdT:
 		out = trimDecimal(val / 1_000_000_000_000)
 		unit = "t"
-	case val >= thrB:
+	case val >= thresholdB:
 		out = trimDecimal(val / 1_000_000_000)
 		unit = "b"
-	case val >= thrM:
+	case val >= thresholdM:
 		out = trimDecimal(val / 1_000_000)
 		unit = "m"
-	case val >= thrK:
+	case val >= thresholdK:
 		out = trimDecimal(val / 1_000)
 		unit = "k"
 	default:

@@ -47,11 +47,11 @@ func renderType(mode string) string {
 // topics icon-mode geometry: 24px images on a 4px margin, 5px corner
 // radius (`.topics img { border-radius: 5px; margin: 4px }`).
 const (
-	topicInset     = 5.0
-	topicIconSize  = 24.0
-	topicIconGap   = 4.0
-	topicIconRadiu = 5.0
-	topicIconPitch = topicIconSize + 2*topicIconGap
+	topicInset      = 5.0
+	topicIconSize   = 24.0
+	topicIconGap    = 4.0
+	topicIconRadius = 5.0
+	topicIconPitch  = topicIconSize + 2*topicIconGap
 )
 
 // Partial renders the classic SVG fragment for the topics plugin.
@@ -125,14 +125,14 @@ func iconFlow(list []Topic, x, top, maxRight float64) (string, float64) {
 			cx, rowTop = x, rowTop+topicIconPitch
 			rows++
 		}
-		ix, iy := int(cx+topicIconGap), int(rowTop+topicIconGap)
+		iconX, iconY := int(cx+topicIconGap), int(rowTop+topicIconGap)
 		clip := fmt.Sprintf("topic-icon-%d", idx)
 		fmt.Fprintf(
 			&b,
 			`<defs><clipPath id=%q><rect x="%d" y="%d" width="%d" height="%d" rx="%d" ry="%d"/></clipPath></defs>`+
 				`<image href="%s" x="%d" y="%d" width="%d" height="%d" clip-path="url(#%s)"/>`,
-			clip, ix, iy, int(topicIconSize), int(topicIconSize), int(topicIconRadiu), int(topicIconRadiu),
-			partials.EscapeXML(topic.Icon), ix, iy, int(topicIconSize), int(topicIconSize), clip,
+			clip, iconX, iconY, int(topicIconSize), int(topicIconSize), int(topicIconRadius), int(topicIconRadius),
+			partials.EscapeXML(topic.Icon), iconX, iconY, int(topicIconSize), int(topicIconSize), clip,
 		)
 		cx += topicIconPitch
 		idx++

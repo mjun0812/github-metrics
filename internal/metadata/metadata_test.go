@@ -229,8 +229,8 @@ inputs:
 	if _, err := metadata.Parse(raw, true); err == nil {
 		t.Error("Parse strict: want an error for an unread key")
 	}
-	if _, err := metadata.Parse([]byte("inputs:\n  x:\n    descripton: typo\n"), true); err == nil {
-		t.Error("Parse strict: want an error for a misspelled input key")
+	if _, err := metadata.Parse([]byte("inputs:\n  x:\n    summary: unknown\n"), true); err == nil {
+		t.Error("Parse strict: want an error for an unknown input key")
 	}
 	if _, err := metadata.Parse([]byte("# only a comment\n"), true); !errors.Is(err, io.EOF) {
 		t.Errorf("Parse of an empty document: err = %v, want io.EOF", err)

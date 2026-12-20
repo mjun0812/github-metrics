@@ -306,11 +306,11 @@ func writeChip(b *strings.Builder, chipX, chipY float64, idx int, c NotableContr
 		gx := cx + chipGaugeMargin
 		gy := centerY - chipGaugeSize/2
 		writeChipGauge(b, gx, gy, s.fraction, s.value, style.text)
-		ix := gx + chipGaugeSize + chipGaugeMargin + chipIconMargin
-		iy := centerY - chipIconSize/2
+		iconX := gx + chipGaugeSize + chipGaugeMargin + chipIconMargin
+		iconY := centerY - chipIconSize/2
 		fmt.Fprintf(b, `<g transform="translate(%s,%s) scale(%s)" fill="%s">%s</g>`,
-			itoa(ix), itoa(iy), chipIconScale, iconColor, s.icon)
-		cx = ix + chipIconSize
+			itoa(iconX), itoa(iconY), chipIconScale, iconColor, s.icon)
+		cx = iconX + chipIconSize
 	}
 	b.WriteString(`</g>`)
 }

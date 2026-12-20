@@ -49,7 +49,7 @@ func OptimizeCSS(in string) (string, error) {
 	// blocks and never DOM-round-trips the rendered SVG (utils.mjs). A
 	// goquery round-trip here would re-serialize the document as HTML —
 	// injecting an <html>/<body> wrapper and dropping the SVG `xmlns` —
-	// which the downstream FormatXML pass then mis-parses.
+	// which the downstream FormatXML pass then misparses.
 	doc, err := goquery.NewDocumentFromReader(strings.NewReader(in))
 	if err != nil {
 		return in, fmt.Errorf("render: OptimizeCSS parse: %w", err)

@@ -187,7 +187,7 @@ func parseRetryAfter(header string) time.Time {
 //
 // ok is true when resp carries rate-limit headers (Retry-After or
 // X-Ratelimit-Remaining=0); wait is the computed duration to sleep (may be
-// zero if the reset is already in the past or the header is unparseable).
+// zero if the reset is already in the past or the header is unparsable).
 func rateLimitWait(resp *http.Response) (wait time.Duration, ok bool) {
 	if resp == nil {
 		return 0, false
@@ -196,7 +196,7 @@ func rateLimitWait(resp *http.Response) (wait time.Duration, ok bool) {
 	if ra := resp.Header.Get("Retry-After"); ra != "" {
 		retryAt := parseRetryAfter(ra)
 		if retryAt.IsZero() {
-			// Unparseable header: treat as rate-limited but unknown wait.
+			// Unparsable header: treat as rate-limited but unknown wait.
 			// checkRetry will retry with default backoff; backoff returns 0
 			// which retryablehttp clamps to RetryWaitMin.
 			return 0, true

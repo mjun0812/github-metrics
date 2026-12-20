@@ -39,9 +39,9 @@ func (f *fakeGQL) UserListItems(_ context.Context, _ string, _ int, after *strin
 func strPtr(s string) *string { return &s }
 
 func sampleResponse() *githubapi.UserListsResponse {
-	mkRepo := func(nwo string, stars int) *githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository {
+	mkRepo := func(nameWithOwner string, stars int) *githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository {
 		return &githubapi.UserListsUserListsUserListConnectionNodesUserListItemsUserListItemsConnectionNodesRepository{
-			NameWithOwner:  nwo,
+			NameWithOwner:  nameWithOwner,
 			StargazerCount: stars,
 		}
 	}

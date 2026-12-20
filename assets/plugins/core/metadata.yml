@@ -211,7 +211,7 @@ inputs:
     description: |
       Community templates to setup
 
-      See [community templates guide](https://github.com/lowlighter/metrics/blob/master/source/templates/community/README.md) for more informations
+      See [community templates guide](https://github.com/lowlighter/metrics/blob/master/source/templates/community/README.md) for more information
     type: array
     format: comma-separated
     default: null

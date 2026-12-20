@@ -41,7 +41,8 @@ git clone https://github.com/mjun0812/github-metrics.git
 cd github-metrics
 
 # Install the developer tooling pinned in mise.toml, the same versions
-# CI uses (Go, gofumpt, golangci-lint, govulncheck, lefthook, oxfmt).
+# CI uses (Go, gofumpt, golangci-lint, govulncheck, lefthook, oxfmt,
+# typos).
 mise install
 
 # Wire the lefthook git hooks so format + lint + `go mod tidy` run
@@ -82,6 +83,7 @@ so bumping a version there updates local hooks and CI together.
 | govulncheck   | `make lint`, `go-ci.yml`                                            |
 | lefthook      | the git hooks defined in `lefthook.yml`                             |
 | oxfmt         | formats Markdown, YAML, and JSON in `lefthook.yml` and `go-ci.yml`  |
+| typos         | spell checks in `make lint`, `lefthook.yml` and `go-ci.yml`         |
 | Rust          | `make resvg-wasm` (with the `wasm32-wasip1` target), `go-ci.yml`    |
 | wasm-opt      | shrinks the resvg module in `make resvg-wasm` (binaryen)            |
 | cargo-about   | license notices of the crates in the resvg module                   |

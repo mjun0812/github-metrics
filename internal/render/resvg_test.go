@@ -116,7 +116,7 @@ func TestApplyPadding(t *testing.T) {
 		}
 	})
 
-	t.Run("unparseable root dims return input unchanged", func(t *testing.T) {
+	t.Run("unparsable root dims return input unchanged", func(t *testing.T) {
 		const noDims = `<svg xmlns="http://www.w3.org/2000/svg"><rect/></svg>`
 		out, w, h := applyPadding(noDims, parsePadding([]string{"0, 20"}, nil))
 		if out != noDims || w != 0 || h != 0 {

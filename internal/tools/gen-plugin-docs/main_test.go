@@ -265,15 +265,15 @@ func TestApplyTranslation_UnknownInputIsError(t *testing.T) {
 	}
 	overlay := metadata.Plugin{
 		Inputs: map[string]metadata.Input{
-			// Typo — intended `plugin_languages`.
-			"pluin_languages": {Description: "有効化"},
+			// An input the base does not declare, as a typo would give.
+			"plugin_unknown": {Description: "有効化"},
 		},
 	}
 	_, err := applyTranslation(base, overlay)
 	if err == nil {
 		t.Fatalf("expected error for unknown overlay input, got nil")
 	}
-	if !strings.Contains(err.Error(), "pluin_languages") {
+	if !strings.Contains(err.Error(), "plugin_unknown") {
 		t.Errorf("error should name the offending key, got: %v", err)
 	}
 }
@@ -336,10 +336,10 @@ func TestGeneratePluginPage_JAOverlay(t *testing.T) {
 		{name: "missing input", overlay: ptr("description: 説明"), wantErr: []string{"metadata_ja.yml", "plugin_x"}},
 		{name: "empty input", overlay: ptr("description: 説明\ninputs:\n  plugin_x:\n    description: ' '"), wantErr: []string{"metadata_ja.yml", "plugin_x"}},
 		{
-			name:    "typoed top-level key errors",
-			overlay: ptr("descripton: |\n  日本語の説明。\n"),
+			name:    "unknown top-level key errors",
+			overlay: ptr("summary: |\n  日本語の説明。\n"),
 			// The error must name the offending key and the source file.
-			wantErr: []string{"descripton", "metadata_ja.yml"},
+			wantErr: []string{"summary", "metadata_ja.yml"},
 		},
 		{
 			name:    "malformed YAML errors",
