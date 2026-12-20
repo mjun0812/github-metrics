@@ -14,7 +14,7 @@ import (
 func requireModule(t *testing.T) {
 	t.Helper()
 	if !ResvgAvailable() {
-		t.Skip("resvg.wasm not embedded: run `make resvg-wasm`")
+		t.Skip("resvg.wasm not embedded: run `mise run resvg-wasm`")
 	}
 }
 
@@ -99,7 +99,7 @@ func TestResvgNotices_EmbeddedWithModule(t *testing.T) {
 	requireModule(t)
 	notices, err := wasmFS.ReadFile("resvg/NOTICES.txt")
 	if err != nil {
-		t.Fatalf("resvg.wasm is embedded without NOTICES.txt: rebuild with `make resvg-wasm`: %v", err)
+		t.Fatalf("resvg.wasm is embedded without NOTICES.txt: rebuild with `mise run resvg-wasm`: %v", err)
 	}
 	for _, want := range []string{
 		"  - resvg " + ResvgVersion() + "\n",

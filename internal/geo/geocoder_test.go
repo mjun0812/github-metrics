@@ -126,7 +126,7 @@ func TestCityAliases_TargetsExist(t *testing.T) {
 
 // The embedded notice carries the attribution CC BY 4.0 requires and
 // names the export the table was built from. Whether that export is the
-// one the table matches is checked by `make verify-geonames`, which
+// one the table matches is checked by `mise run verify-geonames`, which
 // rebuilds both from the zip.
 func TestNotice(t *testing.T) {
 	t.Parallel()

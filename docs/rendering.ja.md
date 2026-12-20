@@ -1,6 +1,6 @@
 # レンダリング
 
-出力は **SVG / PNG / JPEG / JSON / YAML / Markdown** の 6 形式。v4.0.0 (#409) 以降、レンダリングは完全に browser-free で、Chromium / chromedp への実行時依存を持たない。SVG は Go 側で高さまで確定し、ラスタライズ (PNG / JPEG) だけを `resvg` に委譲する。`make` でビルドしたバイナリでは resvg は WebAssembly モジュールとして埋め込まれ、プロセス内で動く。モジュールなしでビルドしたバイナリ (素の `go build` / `go install`) は外部の `resvg` バイナリを必要とする ([§4.1](#41-埋め込みモジュール外部バイナリとフォント))。
+出力は **SVG / PNG / JPEG / JSON / YAML / Markdown** の 6 形式。v4.0.0 (#409) 以降、レンダリングは完全に browser-free で、Chromium / chromedp への実行時依存を持たない。SVG は Go 側で高さまで確定し、ラスタライズ (PNG / JPEG) だけを `resvg` に委譲する。`mise run build` でビルドしたバイナリでは resvg は WebAssembly モジュールとして埋め込まれ、プロセス内で動く。モジュールなしでビルドしたバイナリ (素の `go build` / `go install`) は外部の `resvg` バイナリを必要とする ([§4.1](#41-埋め込みモジュール外部バイナリとフォント))。
 
 ## 目次
 
@@ -70,13 +70,13 @@ PNG / JPEG は確定済み SVG を resvg でラスタライズする (`internal/
 ### 4.1 埋め込みモジュール・外部バイナリとフォント
 
 - 解決順: `ResvgOpts.ExecPath` → 環境変数 `METRICS_RESVG_PATH` → 埋め込みモジュール → `PATH` 上の `resvg`。外部バイナリは構築時に stat する。モジュールもバイナリもなければ構築時に即エラー (`*InputError`) にして無言劣化を防ぐ。
-- **モジュールのビルド**: モジュールはリポジトリに含まれない。`make resvg-wasm` (`make build` / `make test` の依存) が `scripts/build-resvg-wasm.sh` を実行し、固定した resvg crate を crates.io から取得してチェックサムを検証し、gitignore 済みの `internal/wasm/resvg/` にビルドする。`//go:embed` はそこから取り込む。スクリプトは同じ場所に、モジュールに含まれる crate のライセンス文 `NOTICES.txt` (cargo-about で生成) も書き出す。これも埋め込まれ、リリースと Docker イメージにも同梱される。resvg プログラムは `memmap-fonts` feature を必須とするが、WASI ではファイルを memory-map できないため、スクリプトがこの必須指定を外して feature なしでビルドし、フォントはメモリに読み込む。モジュールなしでビルドしたバイナリ (素の `go build`、`go install`) は外部バイナリを使う。
+- **モジュールのビルド**: モジュールはリポジトリに含まれない。`mise run resvg-wasm` (`mise run build` / `mise run test` の依存) が `scripts/build-resvg-wasm.sh` を実行し、固定した resvg crate を crates.io から取得してチェックサムを検証し、gitignore 済みの `internal/wasm/resvg/` にビルドする。`//go:embed` はそこから取り込む。スクリプトは同じ場所に、モジュールに含まれる crate のライセンス文 `NOTICES.txt` (cargo-about で生成) も書き出す。これも埋め込まれ、リリースと Docker イメージにも同梱される。resvg プログラムは `memmap-fonts` feature を必須とするが、WASI ではファイルを memory-map できないため、スクリプトがこの必須指定を外して feature なしでビルドし、フォントはメモリに読み込む。モジュールなしでビルドしたバイナリ (素の `go build`、`go install`) は外部バイナリを使う。
 - **フォントフラグは必須**。生成 SVG のフォントスタックは CSS 総称ファミリ (`sans-serif` / `monospace`) で終わるため、`--sans-serif-family "Liberation Sans"` 等で Liberation ファミリにマップする。マップしないと resvg は `<text>` を全て無言でスキップする。
 - **埋め込みモジュールのフォント**: WebAssembly からはシステムのフォントデータベースに届かないため、モジュールは `--skip-system-fonts` で動き、読み取り専用のディレクトリマウントからフォントを読む (`internal/render/fontdirs.go`)。まず `internal/render/fontmetrics` に埋め込んだ Liberation Sans / Serif / Mono (計測と同じファイル)、次に SVG に ASCII 以外の文字 (または数値文字参照) が含まれる場合は、ネイティブの resvg が探す OS のフォントディレクトリ (Linux では `/usr/share/fonts`、`/usr/local/share/fonts`、`~/.fonts`、`~/.local/share/fonts`)。CJK と絵文字のグリフはシステム側から供給され、Docker イメージは Noto をインストールする。resvg は実行のたびにマウントされた全フォントを読むため、ASCII のみのカードはシステムのディレクトリを省き、埋め込みフォントだけで描画する。外部バイナリはシステムフォントを自分で読む。
 - 同じフォントなら、モジュールと同じバージョンのネイティブバイナリはバイト単位で同一の PNG を出力する (`TestResvgWasm_MatchesBinary`)。モジュールは遅く、コンパイルにプロセスごと 1 回約 1 秒、その後カード 1 枚あたり約 20-400 ms かかる。
 - resvg は `var()` / `:root` / `:not` 等を解釈しない。色は literal な `fill` / `stroke` 属性で出力する (`@keyframes` は無視され inline 最終値で描かれるので、アニメ CSS は残してよい)。
 
-ローカルでのテストは `make test`、ラスタライズのテストだけなら `make test-resvg`。
+ローカルでのテストは `mise run test`、ラスタライズのテストだけなら `mise run test-resvg`。
 
 ## 5. padding
 

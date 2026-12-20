@@ -8,7 +8,7 @@ This plugin displays several highlights about what an account has achieved on Gi
 
 ![achievements sample](../examples/plugin-achievements.svg)
 
-> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `make docs-examples`.
+> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)

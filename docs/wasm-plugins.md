@@ -39,7 +39,7 @@ A WASM plugin is a WebAssembly module that adds a section to the card without be
 metrics-cli --wasm-info bin/wasm/depsdev.wasm
 ```
 
-The repository has these WASM plugins as demonstrators of the interface. They are not supported plugins, and no release ships their modules. To use one, copy its source into your own repository and build it there (a link back to this repository is appreciated). Here, `make wasm` builds them into `bin/wasm/<slug>.wasm`. The table is generated from their manifests.
+The repository has these WASM plugins as demonstrators of the interface. They are not supported plugins, and no release ships their modules. To use one, copy its source into your own repository and build it there (a link back to this repository is appreciated). Here, `mise run wasm` builds them into `bin/wasm/<slug>.wasm`. The table is generated from their manifests.
 
 <!-- AUTOGEN_START: wasm-plugins -->
 

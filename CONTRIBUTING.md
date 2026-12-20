@@ -29,8 +29,8 @@ issue first.
 ## Development quickstart
 
 The developer tooling is managed with [mise](https://mise.jdx.dev/).
-Activate mise in your shell so the pinned tools are on `PATH` for `make`
-targets and the git hooks. Follow the
+Activate mise in your shell so the pinned tools are on `PATH` for the git
+hooks and for commands such as `go test`. Follow the
 [shell setup guide](https://mise.jdx.dev/shell-setup.html) to add the
 activation line for your shell to its startup file, for example
 `eval "$(mise activate bash)"` for Bash. Running `mise activate` on its own
@@ -48,19 +48,22 @@ mise install
 # Wire the lefthook git hooks so format + lint + `go mod tidy` run
 # automatically on every `git commit`. The hooks run the same binaries
 # CI runs, so a failing commit is the same failure CI would report.
-make hooks-install
+mise run hooks-install
 
 # Build, test, and lint.
-make build
-make test
-make lint
+mise run build
+mise run test
+mise run lint
 ```
+
+`mise tasks` lists every task with a description. They are defined in
+`mise-tasks.toml` and `mise-resvg-wasm.toml`, which `mise.toml` includes.
 
 To run the full pre-commit pipeline manually (e.g. before pushing a
 branch with stacked commits):
 
 ```sh
-make hooks-run
+mise run hooks-run
 ```
 
 To bypass the hooks for a single commit (do not make a habit):
@@ -75,25 +78,25 @@ git commit --no-verify
 `.github/workflows/go-ci.yml` installs from it through `jdx/mise-action`,
 so bumping a version there updates local hooks and CI together.
 
-| Tool          | Used by                                                             |
-| ------------- | ------------------------------------------------------------------- |
-| Go            | builds and tests; `go.mod` sets the minimum language version (1.26) |
-| golangci-lint | `make lint`, `lefthook.yml`, `go-ci.yml`                            |
-| gofumpt       | `lefthook.yml`                                                      |
-| govulncheck   | `make lint`, `go-ci.yml`                                            |
-| lefthook      | the git hooks defined in `lefthook.yml`                             |
-| oxfmt         | formats Markdown, YAML, and JSON in `lefthook.yml` and `go-ci.yml`  |
-| typos         | spell checks in `make lint`, `lefthook.yml` and `go-ci.yml`         |
-| arbitre       | `make lint`, `lefthook.yml`, `go-ci.yml`                            |
-| shellcheck    | `make lint`, `lefthook.yml`, `go-ci.yml`, and arbitre               |
-| rumdl         | `make lint`, `lefthook.yml`, `go-ci.yml`, Markdown lint tests       |
-| agnix         | `make lint`, `lefthook.yml`, `go-ci.yml`                            |
-| Rust          | `make resvg-wasm` (with the `wasm32-wasip1` target), `go-ci.yml`    |
-| wasm-opt      | shrinks the resvg module in `make resvg-wasm` (binaryen)            |
-| cargo-about   | license notices of the crates in the resvg module                   |
+| Tool          | Used by                                                              |
+| ------------- | -------------------------------------------------------------------- |
+| Go            | builds and tests; `go.mod` sets the minimum language version (1.26)  |
+| golangci-lint | `mise run lint`, `lefthook.yml`, `go-ci.yml`                         |
+| gofumpt       | `lefthook.yml`                                                       |
+| govulncheck   | `mise run lint`, `go-ci.yml`                                         |
+| lefthook      | the git hooks defined in `lefthook.yml`                              |
+| oxfmt         | formats Markdown, YAML, and JSON in `lefthook.yml` and `go-ci.yml`   |
+| typos         | spell checks in `mise run lint`, `lefthook.yml` and `go-ci.yml`      |
+| arbitre       | `mise run lint`, `lefthook.yml`, `go-ci.yml`                         |
+| shellcheck    | `mise run lint`, `lefthook.yml`, `go-ci.yml`, and arbitre            |
+| rumdl         | `mise run lint`, `lefthook.yml`, `go-ci.yml`, Markdown lint tests    |
+| agnix         | `mise run lint`, `lefthook.yml`, `go-ci.yml`                         |
+| Rust          | `mise run resvg-wasm` (with the `wasm32-wasip1` target), `go-ci.yml` |
+| wasm-opt      | shrinks the resvg module in `mise run resvg-wasm` (binaryen)         |
+| cargo-about   | license notices of the crates in the resvg module                    |
 
 agnix has no Intel macOS build, so mise skips it there; run the hooks with
-`LEFTHOOK_EXCLUDE=agnix`, and skip the last step of `make lint`.
+`LEFTHOOK_EXCLUDE=agnix`, and skip the last step of `mise run lint`.
 
 oxfmt skips the files listed in `.oxfmtrc.json`: generated output
 (`action.yml`, `docs/plugins/`, and the root `README.md` / `README_ja.md`,
@@ -114,15 +117,15 @@ it with `rust` in `mise.toml`, and cargo-about is pinned there too
 
 PNG / JPEG output runs resvg compiled to WebAssembly and embedded in the
 binary (`internal/wasm`). Neither the module nor resvg's
-source is in the repository: `make resvg-wasm` runs
+source is in the repository: `mise run resvg-wasm` runs
 `scripts/build-resvg-wasm.sh`, which downloads the resvg crate pinned
 there from crates.io, checks its checksum, and builds it into the
 gitignored `internal/wasm/resvg/`, along with `NOTICES.txt`,
 the license texts of the crates compiled into it, which cargo-about
 generates from `scripts/resvg-wasm/about.toml` and `about.hbs`.
-`make build`, `make test`
-and the other targets that build or test the binaries run it first when
-the module is missing or the script has changed.
+`mise run build`, `mise run test`
+and the other tasks that build or test the binaries run it first when
+the module is missing or its build inputs have changed.
 
 A plain `go build` or `go install` without the module still works: the
 binary falls back to a `resvg` executable named by `METRICS_RESVG_PATH`
@@ -146,17 +149,17 @@ clean checkout passes on a stock Go toolchain. CI runs all of them.
 
 The PNG / JPEG rasterization tests and the `tests/visual` golden-SVG
 regression suite need resvg: the embedded module, or a resvg binary.
-They skip when neither is available. `make test` builds the module
+They skip when neither is available. `mise run test` builds the module
 first, so they run there.
 
-`make test-resvg` runs only these tests. With a resvg binary of the
+`mise run test-resvg` runs only these tests. With a resvg binary of the
 same version as the module on `PATH` or in `METRICS_RESVG_PATH`, it also
 checks that the module and the binary render the golden cards to
 identical PNGs:
 
 ```sh
 cargo install resvg --version 0.47.0 --locked
-make test-resvg
+mise run test-resvg
 ```
 
 ### Markdown lint tests
@@ -175,7 +178,7 @@ go-enry and go-git; their fixture-heavy tests are gated behind
 `//go:build heavy`.
 
 ```sh
-make test-heavy
+mise run test-heavy
 ```
 
 ### docker-smoke tests
@@ -185,7 +188,7 @@ image-size assertion) is gated behind `//go:build docker_smoke` and
 requires docker on PATH.
 
 ```sh
-make docker-smoke
+mise run docker-smoke
 ```
 
 In CI, the [docker-build workflow](.github/workflows/docker-build.yml)
@@ -202,7 +205,7 @@ trigger it; run it by hand from the Actions tab
 
 The maintainer release procedure is split into three steps — dry-run
 gate, tag push, and post-release verification. Run
-`make release-dry-run` before pushing a tag to catch issues early; the
+`mise run release-dry-run` before pushing a tag to catch issues early; the
 dry run does not exercise the GHCR push, the GitHub Release, or the
 `action.yml` pinning below.
 
@@ -220,7 +223,7 @@ covers the post-release manifest / signature / checksum checks. Its
 of the released tag (`git fetch --tags --force && git checkout <tag>`).
 
 ```sh
-make release-dry-run
+mise run release-dry-run
 ```
 
 ## Asset regeneration
@@ -233,10 +236,10 @@ version):
 
 ```sh
 npm install --no-save @primer/octicons
-make gen-octicons
+mise run gen-octicons
 ```
 
-`make verify-octicons` re-runs the generator and diffs the result —
+`mise run verify-octicons` re-runs the generator and diffs the result —
 useful as a CI gate when the upstream version pin advances.
 
 ### GeoNames city table
@@ -248,13 +251,13 @@ The stargazers worldmap geocodes locations offline against
 `scripts/build-geonames.sh`. To refresh them:
 
 ```sh
-make gen-geonames
+mise run gen-geonames
 ```
 
 GeoNames publishes a new dump every day and keeps no old ones, so the
 script records the export date and the zip's SHA-256 in `NOTICE.txt`,
 and keeps the zip in `.cache/geonames/` under that checksum.
-`make verify-geonames` rebuilds both files from that zip and fails if
+`mise run verify-geonames` rebuilds both files from that zip and fails if
 they differ; it needs the zip, so it runs only where the refresh was
 made (or with `GEONAMES_ZIP` pointing at a copy). Review the diff
 before committing: `TestCityAliases_TargetsExist` in `internal/geo`
@@ -268,8 +271,8 @@ plus the core inputs by `internal/tools/gen-action-yml`. The lefthook
 fails if the committed file would drift.
 
 ```sh
-make gen-action-yml          # default (image: 'Dockerfile')
-VERSION=v1.0.0 make gen-action-yml   # release pin (image: 'docker://...')
+mise run gen-action-yml          # default (image: 'Dockerfile')
+VERSION=v1.0.0 mise run gen-action-yml   # release pin (image: 'docker://...')
 ```
 
 Commit only the default output. `release.yml` generates the release pin
@@ -288,7 +291,7 @@ gh workflow run regen-doc-samples.yml -f branch=main
 ```
 
 Without `-f branch=...` the workflow uses the published `latest` image.
-`make docs-samples` (below) is the local alternative.
+`mise run docs-samples` (below) is the local alternative.
 
 #### Prerequisites
 
@@ -304,7 +307,7 @@ Without `-f branch=...` the workflow uses the published `latest` image.
 #### Markdown only (cheap, no token needed)
 
 ```sh
-make docs
+mise run docs
 ```
 
 Refreshes `docs/plugins/*.md` from each plugin's `metadata.yml` and
@@ -319,13 +322,13 @@ description for every input to `assets/plugins/<slug>/metadata_ja.yml`.
 Use `assets/plugins/languages/metadata_ja.yml` as an example. Types,
 defaults, scopes and other machine-readable fields come from `metadata.yml`.
 
-Run `make docs` to regenerate both pages and the README galleries. Translate
+Run `mise run docs` to regenerate both pages and the README galleries. Translate
 any hand-written sections in `docs/plugins/<slug>.ja.md` as well.
 
 #### Sample SVGs (needs token + docker)
 
 ```sh
-make docs-samples
+mise run docs-samples
 ```
 
 Renders the SVG (plus a PNG derived from it) for every entry in
@@ -336,16 +339,16 @@ repository-mode samples.
 #### One-shot regeneration
 
 ```sh
-make docs-examples
+mise run docs-examples
 ```
 
-Convenience target that runs `docs-samples` then `docs` in the correct
+Convenience task that runs `docs-samples` then `docs` in the correct
 order (SVGs first so the gallery references valid files).
 
 #### Lint
 
 ```sh
-make docs-lint
+mise run docs-lint
 ```
 
 The Documentation workflow runs this check with Go, Hugo and Python 3.
@@ -358,9 +361,9 @@ links, images and anchors.
 
 ```sh
 git diff --stat docs/plugins/ docs/examples/ README.md
-make test
-make lint
-make hooks-run
+mise run test
+mise run lint
+mise run hooks-run
 ```
 
 The compliance test `TestCompliance_DocsPluginPagesMatchAdoptedSet`
@@ -371,7 +374,7 @@ if an unadopted slug snuck into the directory.
 
 ```sh
 git clean -fdx        # destroys local edits — be careful
-make docs-examples
+mise run docs-examples
 git status            # expect: only docs/examples/, docs/plugins/ and README.md changes
 ```
 

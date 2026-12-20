@@ -8,7 +8,7 @@ This plugin display repositories contributors from a commit range along with add
 
 ![contributors sample](../examples/plugin-contributors-repo-contributions.svg)
 
-> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `make docs-examples`.
+> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)

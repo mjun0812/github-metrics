@@ -8,7 +8,7 @@ This plugin displays overall user reactions on recent issues, comments and discu
 
 ![reactions sample](../examples/plugin-reactions.svg)
 
-> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `make docs-examples`.
+> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)

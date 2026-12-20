@@ -14,7 +14,7 @@ coverage.out
 # M6 cross-compile output
 /dist/
 
-# resvg built to WebAssembly by scripts/build-resvg-wasm.sh (`make
+# resvg built to WebAssembly by scripts/build-resvg-wasm.sh (`mise run
 # resvg-wasm`) and embedded into the Go binaries.
 /internal/wasm/resvg/*
 !/internal/wasm/resvg/.gitkeep

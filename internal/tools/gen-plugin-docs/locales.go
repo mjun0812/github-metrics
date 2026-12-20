@@ -7,7 +7,7 @@ import "github.com/mjun0812/github-metrics/internal/metadata"
 // sample caption, and the References-list labels. The AUTOGEN marker
 // text is intentionally NOT localized — the markers are structural
 // anchors used by the extract/preserve regex and must stay stable
-// across locales so re-runs of `make docs` are idempotent.
+// across locales so re-runs of `mise run docs` are idempotent.
 type localeStrings struct {
 	// Code is the locale identifier used for internal branching
 	// (`en`, `ja`).
@@ -85,7 +85,7 @@ var enStrings = localeStrings{
 	RequirementsHeading:      "Requirements",
 	NotesHeading:             "Notes",
 	ReferencesHeading:        "References",
-	SampleCaption:            "Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `make docs-examples`.",
+	SampleCaption:            "Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.",
 	NoStandaloneSampleNotice: "This plugin emits no standalone SVG; its inputs are documented below.",
 	SamplePendingNotice:      "No sample has been rendered yet: the regen-doc-samples workflow adds it.",
 	InputColName:             "Input",
@@ -125,7 +125,7 @@ var jaStrings = localeStrings{
 	RequirementsHeading:      "前提条件",
 	NotesHeading:             "備考",
 	ReferencesHeading:        "参考",
-	SampleCaption:            "`--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`make docs-examples` で再生成できます。",
+	SampleCaption:            "`--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。",
 	NoStandaloneSampleNotice: "このプラグインは単独の SVG を出力しません。以下の入力設定を参照してください。",
 	SamplePendingNotice:      "サンプルはまだレンダリングされていません。regen-doc-samples ワークフローが追加します。",
 	InputColName:             "入力",

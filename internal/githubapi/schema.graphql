@@ -6,7 +6,7 @@
 # new query is a two-step process:
 #   1. extend this schema with the new type / field definitions
 #   2. write the .graphql operation under internal/githubapi/queries/
-#   3. run `make gen` to regenerate graphql_gen.go
+#   3. run `mise run gen` to regenerate graphql_gen.go
 #
 # Refreshing against a live GitHub schema is left as a follow-up (T035+;
 # `gh api graphql -F query=@introspection.graphql`).

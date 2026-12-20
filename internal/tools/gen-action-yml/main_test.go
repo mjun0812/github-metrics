@@ -11,8 +11,8 @@ import (
 
 // TestGenerate_MatchesCommittedActionYML is the action.yml drift gate:
 // the committed action.yml must equal the generator output under the
-// same conditions as `make gen-action-yml` (no VERSION, so the
-// local-Dockerfile image line). Re-run `make gen-action-yml` when this
+// same conditions as `mise run gen-action-yml` (no VERSION, so the
+// local-Dockerfile image line). Re-run `mise run gen-action-yml` when this
 // fails.
 func TestGenerate_MatchesCommittedActionYML(t *testing.T) {
 	t.Parallel()
@@ -25,7 +25,7 @@ func TestGenerate_MatchesCommittedActionYML(t *testing.T) {
 		t.Fatalf("read action.yml: %v", err)
 	}
 	if body != string(committed) {
-		t.Errorf("action.yml is out of date with the generator; run `make gen-action-yml` and commit the result")
+		t.Errorf("action.yml is out of date with the generator; run `mise run gen-action-yml` and commit the result")
 	}
 }
 

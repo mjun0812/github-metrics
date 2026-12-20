@@ -13,8 +13,8 @@ on:
       - "internal/metadata/**"
       - "go.mod"
       - "go.sum"
-      - "Makefile"
       - "mise.toml"
+      - "mise-tasks.toml"
       - ".github/workflows/pages.yml"
   push:
     branches: [main]
@@ -38,7 +38,11 @@ jobs:
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           install_args: go hugo
-      - run: make docs-lint
+      # install_args installs only the tools docs-lint uses. `mise run`
+      # would otherwise install every other tool in mise.toml as well.
+      - run: mise run docs-lint
+        env:
+          MISE_TASK_RUN_AUTO_INSTALL: "false"
       - uses: actions/upload-pages-artifact@v5
         if: github.ref == 'refs/heads/main'
         with:

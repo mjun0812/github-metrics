@@ -5,10 +5,10 @@
 // invokes `metrics-cli --help` inside a container, and asserts
 // the M10 image-size budget.
 //
-// Gated by the `docker_smoke` build tag so default `make test` skips
+// Gated by the `docker_smoke` build tag so default `mise run test` skips
 // it (the multi-stage build — including compiling resvg to WebAssembly
 // from source — is slow, and not every contributor has docker installed). Invoke via
-// `make docker-smoke` or
+// `mise run docker-smoke` or
 // `go test -tags=docker_smoke ./tests/integration/...`.
 //
 // Skips automatically if the docker binary is not on PATH.

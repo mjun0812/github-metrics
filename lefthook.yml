@@ -1,8 +1,8 @@
 # lefthook configuration for github-metrics.
 #
 # Install once per checkout with:
-#   mise install       # installs every tool pinned in mise.toml
-#   make hooks-install # wires the git hook
+#   mise install            # installs every tool pinned in mise.toml
+#   mise run hooks-install  # wires the git hook
 #
 # After install the hook fires automatically on `git commit` and runs
 # the same format + lint pipeline CI runs, so a contributor never has
@@ -11,7 +11,7 @@
 # Bypass (do NOT make a habit): `git commit --no-verify`.
 #
 # Run every hook manually over the whole tree:
-#   make hooks-run
+#   mise run hooks-run
 
 pre-commit:
   parallel: true

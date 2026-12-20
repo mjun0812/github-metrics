@@ -3,7 +3,7 @@
 // golang.org/x/tools required by Go 1.26+) instead of whatever transient
 // versions `go run github.com/Khan/genqlient` would resolve to.
 //
-// Invoke via `make gen` or `go run ./internal/tools/gen-graphql`.
+// Invoke via `mise run gen` or `go run ./internal/tools/gen-graphql`.
 package main
 
 import (
