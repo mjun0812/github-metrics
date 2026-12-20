@@ -778,11 +778,11 @@ func TestCommitter_TreeCommit_NonUTF8BodyAsBlob(t *testing.T) {
 	t.Parallel()
 	mock := newPRRESTMock()
 	committer := newTreeCommitter(t, mock, "commit", 0)
-	committer.Body = []byte("caf\xe9\n")
+	committer.Body = []byte("Z\xfcrich\n")
 	if err := committer.Run(context.Background()); err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if got, _ := mock.fileOn("main", "README.md"); got != "caf\xe9\n" {
+	if got, _ := mock.fileOn("main", "README.md"); got != "Z\xfcrich\n" {
 		t.Errorf("README.md on main = %q, want the bytes unchanged", got)
 	}
 	if got := mock.callCount("POST /repos/o/r/git/blobs"); got != 1 {

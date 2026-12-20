@@ -13,23 +13,33 @@ extend-exclude = [
   # Natural Earth country shapes, vendored with their LICENSE.md:
   # country names and codes in many languages.
   "assets/plugins/stargazers/worldmap/atlas/50m_countries.geojson",
+  # Cards the regen-doc-samples workflow renders from live GitHub data:
+  # their text is other people's, and nobody edits them by hand.
+  "docs/examples/",
+  # Upstream's own sample cards, and cards upstream rendered from live
+  # GitHub data, which docs/comparison.md shows beside ours.
+  "docs/original_examples/",
+  "docs/reference_examples/",
+  # Upstream's templates, kept as the source the Go partials port.
+  "assets/templates/**/*.ejs",
+  # GitHub's GraphQL schema and the client genqlient writes from it.
+  "internal/githubapi/schema.graphql",
+  "internal/githubapi/graphql_gen.go",
+  # GitHub API responses and pages the tests replay.
+  "tests/fixtures/**/*.json",
+  "tests/fixtures/**/*.html",
 ]
 
-# ISO 3166 country codes, such as SOM and LSO: the country table, the
-# world map drawn from it, and the stargazers sample rendering that map.
+# ISO 3166 country codes, such as SOM and LSO: the country table and
+# the world map drawn from it.
 [type.country-codes]
-extend-glob = ["country_centroids.go", "worldmap.svg", "plugin-stargazers-worldmap.svg"]
+extend-glob = ["country_centroids.go", "worldmap.svg"]
 extend-ignore-re = ['ISO[23]: "[A-Z]{2,3}"', 'data-iso="[A-Z]{3}"']
 
 # "repositor" before its "y" / "ies" suffix, as upstream pluralizes it.
 [type.repository-plural]
-extend-glob = ["achievements.go", "data.go", "render.go", "partial.go", "header.ejs", "starlists.ejs"]
-extend-ignore-re = ['pluralY\(v, "repositor"\)', '[Rr]epositor(\[y/ies\]|\(y/ies\)|%s|<%=)']
-
-# Upstream's release label, which translates its first letter alone.
-[type.release-label]
-extend-glob = ["activity.ejs"]
-extend-ignore-re = ['\$\{_\("R"\)\}eleased']
+extend-glob = ["achievements.go", "data.go", "render.go", "partial.go"]
+extend-ignore-re = ['pluralY\(v, "repositor"\)', '[Rr]epositor(\[y/ies\]|\(y/ies\)|%s)']
 
 # "PNGs", which typos splits into "PN" and "Gs".
 [type.png-plural]
@@ -45,8 +55,3 @@ extend-ignore-re = ['\bPNGs\b']
 [type.german-date]
 extend-glob = ["datetime_test.go"]
 extend-ignore-re = ['"6\. Oktober 2024"']
-
-# A byte-identical copy of an upstream sample.
-[type.upstream-sponsors-sample]
-extend-glob = ["metrics.plugin.sponsors.full.svg"]
-extend-ignore-re = ['minor patchs</a>']
