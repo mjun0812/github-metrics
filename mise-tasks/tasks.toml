@@ -28,6 +28,13 @@ done
 description = "Generate action.yml from assets/plugins/*/metadata.yml and the core inputs"
 run = "go run ./internal/tools/gen-action-yml --output ./action.yml"
 
+# Driven by internal/tools/gen-skill-refs/. Re-run whenever a plugin
+# metadata.yml or markdown.go changes; tests in internal/tools/gen-skill-refs
+# fail on any drift against skills/github-metrics/references/.
+[gen-skill-refs]
+description = "Generate skills/github-metrics/references/ from assets/plugins/*/metadata.yml"
+run = "go run ./internal/tools/gen-skill-refs"
+
 # Prints the rendered SVG to stdout. Use it to smoke-test the image without
 # a real GitHub token. Build the image first:
 # `docker build -t ghcr.io/mjun0812/github-metrics:dev .`

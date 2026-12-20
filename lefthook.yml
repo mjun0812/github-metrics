@@ -63,6 +63,7 @@ pre-commit:
         - "AGENTS.md"
         - "CLAUDE.md"
         - ".claude/**"
+        - "skills/**"
       run: agnix .
 
     - name: go-vet
@@ -99,6 +100,28 @@ pre-commit:
         if ! git diff --quiet -- action.yml; then
           echo "action.yml regenerated; staging the updated copy."
           git add action.yml
+        fi
+      stage_fixed: true
+
+    - name: skill-refs-drift
+      # When plugin metadata.yml, markdown.go or the generator changes,
+      # regenerate skills/github-metrics/references/ and re-stage so the
+      # bundled agent skill references never drift.
+      glob:
+        - "assets/plugins/*/metadata.yml"
+        - "internal/plugins/*/markdown.go"
+        - "internal/tools/gen-skill-refs/*.go"
+      run: |
+        go run ./internal/tools/gen-skill-refs
+        if [ -n "$(git status --porcelain -- \
+          skills/github-metrics/references/catalog.md \
+          skills/github-metrics/references/core-inputs.md \
+          skills/github-metrics/references/plugins)" ]; then
+          echo "Generated skill references updated; staging the updated copy."
+          git add -- \
+            skills/github-metrics/references/catalog.md \
+            skills/github-metrics/references/core-inputs.md \
+            skills/github-metrics/references/plugins
         fi
       stage_fixed: true
 

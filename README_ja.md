@@ -185,6 +185,18 @@ per-plugin モードは複数のファイルを書き出すため、`output_acti
 `combined: yes` では action が markdown ファイルをコミットしますが、埋め込む SVG がないため、markdown 形式を持たないプラグインは省略されます。
 詳しくは[Markdownの出力方法](docs/rendering.ja.md#7-markdown-出力)を参照してください。
 
+### Agent Skill
+
+本リポジトリには、コーディングエージェントが`github-metrics`でできることや使い方の案内、プラグインと出力形式(SVG・PNG・JPEG・Markdown・JSON・YAML)の選定、GitHub Actionsワークフローや`--config` YAMLの作成、CLI / Dockerによるカード生成や数値データの出力までを一貫して支援するための[Agent Skill](https://agentskills.io/)を[`skills/github-metrics`](skills/github-metrics/SKILL.md)として同梱しています。
+
+`skills` CLIで導入するか、[`skills/github-metrics`](skills/github-metrics/SKILL.md)ディレクトリをエージェントのskillsディレクトリへ配置して利用します。
+
+```sh
+npx skills add mjun0812/github-metrics --skill github-metrics
+```
+
+スキルを導入すると、エージェントに要望を伝えるだけで設定作成と生成確認を進められます(例: 「`github-metrics`でheader・languages・activityのプロフィールカードを生成するワークフローを作って」)。
+
 ## `lowlighter/metrics` からの移行
 
 1. `uses:` 行を差し替えます。

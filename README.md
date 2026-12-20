@@ -185,6 +185,18 @@ Per-plugin mode writes several files, so `output_action` must be `none` and a la
 With `combined: yes` the markdown file is committed by the action, but plugins without a markdown form are left out, as there are no SVGs to embed.
 See [`docs/rendering.md`](docs/rendering.md#7-markdown-output).
 
+### Agent Skill
+
+This repository ships an [Agent Skill](https://agentskills.io/) at [`skills/github-metrics`](skills/github-metrics/SKILL.md) that helps coding agents answer questions about `github-metrics` capabilities and usage, choose built-in plugins and output formats (SVG, PNG, JPEG, Markdown, JSON, and YAML), write GitHub Actions workflows or `--config` YAML files, and render cards or export structured metrics locally via `metrics-cli` or Docker.
+
+Install it into your coding agent's skills directory using `skills` CLI or by copying [`skills/github-metrics`](skills/github-metrics/SKILL.md):
+
+```sh
+npx skills add mjun0812/github-metrics --skill github-metrics
+```
+
+Once installed, ask your agent to configure or generate cards (for example: *"Set up a GitHub profile README metrics workflow with header, languages, and recent activity using github-metrics"*).
+
 ## Migrating from `lowlighter/metrics`
 
 1. Swap the `uses:` line.
