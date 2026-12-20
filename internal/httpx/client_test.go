@@ -259,7 +259,7 @@ func TestClient_RateLimited403ExhaustedReturnsRateLimitedError(t *testing.T) {
 }
 
 // TestClient_403RetryAfterBeyondCapNotRetried verifies Must 2:
-// a 403 with a Retry-After far in the future (beyond rateLimitBackoffCap)
+// a 403 with a Retry-After far in the future (beyond RateLimitBackoffCap)
 // is NOT retried — only 1 attempt is made — and the error wraps *RateLimitedError.
 func TestClient_403RetryAfterBeyondCapNotRetried(t *testing.T) {
 	t.Parallel()

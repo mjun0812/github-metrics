@@ -27,7 +27,7 @@
 | <a id="output_dir"></a>`output_dir` | プラグイン別に生成するSVGの保存先ディレクトリです。 | `./metrics-renders/` | no | string |
 | <a id="combined"></a>`combined` | 複数のプラグインの出力を1ファイルにまとめます。 | `no` | no | boolean |
 | <a id="markdown"></a>`markdown` | Markdown出力に使うローカルのテンプレートファイルです。 | `TEMPLATE.md` | no | string |
-| <a id="markdown_cache"></a>`markdown_cache` | Markdownのキャッシュを保存するパスです。(**未実装**) | `.cache` | no | string |
+| <a id="markdown_cache"></a>`markdown_cache` | Markdownのキャッシュを保存するパスです。<br><br>combined モードの [`config_output: markdown`](core.md#config_output) で使います。markdown 形式を持たないプラグインは SVG を `<markdown_cache>/<plugin>.svg` に書き出し、`<img>` で埋め込みます。パスは [`filename`](core.md#filename) のディレクトリ (`filename` が `-` のときは出力ディレクトリ) からの相対パスで、その外や `.git` ディレクトリの中は指定できません。[`markdown`](core.md#markdown) テンプレートを使うと、マーカーのあるセクションだけを埋め込みます。<br><br>[`output_action`](core.md#output_action) がコミットするとき、SVG は markdown ファイルと同じ1つのコミットでコミットされます。`output_action: none` ではワークスペースに書き出すだけです。per-plugin モードでは SVG は [`output_dir`](core.md#output_dir) に書き出します。 | `.cache` | no | string |
 | <a id="output_action"></a>`output_action` | 生成後の処理を指定します。`none`はファイルへの書き出しだけを行います。 | `commit` | no | string (値: `none`, `commit`, `pull-request`, `pull-request-merge`, `pull-request-squash`, `pull-request-rebase`) |
 | <a id="output_condition"></a>`output_condition` | 生成結果を反映する条件を指定します。 | `always` | no | string (値: `always`, `data-changed`) |
 | <a id="optimize"></a>`optimize` | 出力に適用する最適化処理を選びます。 | `css, xml` | no | array (値: `css`, `xml`) |
