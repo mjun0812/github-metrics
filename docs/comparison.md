@@ -23,19 +23,19 @@ The left column uses a different data source, so the numbers will not match. The
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.languages.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.svg" width="420"> | <img src="examples/plugin-languages.svg" width="420"> |
 
-**variant: details**
+#### variant: details
 
 | `lowlighter/metrics` (lowlighter's data)                                       | `lowlighter/metrics` (mjun0812's data)                                          | Go                                                            |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="examples/plugin-languages-details.svg" width="420"> |
 
-**variant: recent**
+#### variant: recent
 
 | `lowlighter/metrics` (lowlighter's data)                                      | `lowlighter/metrics` (mjun0812's data)                         | Go                                                           |
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
 | <img src="original_examples/metrics.plugin.languages.recent.svg" width="420"> | — _`lowlighter/metrics` v3.34 bug (TypeError in `recent.mjs`)_ | <img src="examples/plugin-languages-recent.svg" width="420"> |
 
-**variant: indepth**
+#### variant: indepth
 
 | `lowlighter/metrics` (lowlighter's data)                                       | `lowlighter/metrics` (mjun0812's data)                                          | Go                                                            |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -53,7 +53,7 @@ The left column uses a different data source, so the numbers will not match. The
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.achievements.svg" width="420"> | — _GitHub deprecated the Projects (classic) API; `lowlighter/metrics` returns `NOT_FOUND`_ | <img src="examples/plugin-achievements.svg" width="420"> |
 
-**variant: compact**
+#### variant: compact
 
 | `lowlighter/metrics` (lowlighter's data)                                          | `lowlighter/metrics` (mjun0812's data)                                                     | Go                                                               |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
@@ -65,7 +65,7 @@ The left column uses a different data source, so the numbers will not match. The
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.repositories.svg" width="420"> | <img src="reference_examples/metrics.plugin.repositories.svg" width="420"> | <img src="examples/plugin-repositories.svg" width="420"> |
 
-**variant: pinned**
+#### variant: pinned
 
 | `lowlighter/metrics` (lowlighter's data)                                         | `lowlighter/metrics` (mjun0812's data)                                            | Go                                                              |
 | -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -77,7 +77,7 @@ The left column uses a different data source, so the numbers will not match. The
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.isocalendar.svg" width="420"> | <img src="reference_examples/metrics.plugin.isocalendar.svg" width="420"> | <img src="examples/plugin-isocalendar.svg" width="420"> |
 
-**variant: fullyear**
+#### variant: fullyear
 
 | `lowlighter/metrics` (lowlighter's data)                                          | `lowlighter/metrics` (mjun0812's data)                                             | Go                                                               |
 | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
@@ -89,7 +89,7 @@ The left column uses a different data source, so the numbers will not match. The
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.calendar.svg" width="420"> | <img src="reference_examples/metrics.plugin.calendar.svg" width="420"> | <img src="examples/plugin-calendar.svg" width="420"> |
 
-**variant: full**
+#### variant: full
 
 | `lowlighter/metrics` (lowlighter's data)                                   | `lowlighter/metrics` (mjun0812's data)                                      | Go                                                        |
 | -------------------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------- |
@@ -101,13 +101,13 @@ The left column uses a different data source, so the numbers will not match. The
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.habits.charts.svg" width="420"> | — _`lowlighter/metrics` v3.34 bug (`TypeError: Cannot destructure 'author' of undefined`)_ | <img src="examples/plugin-habits.svg" width="420"> |
 
-**variant: facts**
+#### variant: facts
 
 | `lowlighter/metrics` (lowlighter's data)                                  | `lowlighter/metrics` (mjun0812's data)                                                     | Go                                                       |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.habits.facts.svg" width="420"> | — _`lowlighter/metrics` v3.34 bug (`TypeError: Cannot destructure 'author' of undefined`)_ | <img src="examples/plugin-habits-facts.svg" width="420"> |
 
-**variant: charts**
+#### variant: charts
 
 | `lowlighter/metrics` (lowlighter's data)                                   | `lowlighter/metrics` (mjun0812's data)                                                     | Go                                                        |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------- |
@@ -125,7 +125,7 @@ The left column uses a different data source, so the numbers will not match. The
 | ------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.topics.svg" width="420"> | <img src="reference_examples/metrics.plugin.topics.svg" width="420"> | <img src="examples/plugin-topics.svg" width="420"> |
 
-**variant: icons**
+#### variant: icons
 
 | `lowlighter/metrics` (lowlighter's data)                                  | `lowlighter/metrics` (mjun0812's data)                                     | Go                                                 |
 | ------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -137,7 +137,7 @@ The left column uses a different data source, so the numbers will not match. The
 | ---------------------------------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.starlists.svg" width="420"> | <img src="reference_examples/metrics.plugin.starlists.svg" width="420"> | <img src="examples/plugin-starlists.svg" width="420"> |
 
-**variant: languages**
+#### variant: languages
 
 | `lowlighter/metrics` (lowlighter's data)                                         | `lowlighter/metrics` (mjun0812's data) | Go                                   |
 | -------------------------------------------------------------------------------- | -------------------------------------- | ------------------------------------ |
@@ -149,7 +149,7 @@ The left column uses a different data source, so the numbers will not match. The
 | ----------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.people.followers.svg" width="420"> | <img src="reference_examples/metrics.plugin.people.svg" width="420"> | <img src="examples/plugin-people.svg" width="420"> |
 
-**variant: repository**
+#### variant: repository
 
 | `lowlighter/metrics` (lowlighter's data)                                       | `lowlighter/metrics` (mjun0812's data)                                          | Go                                                            |
 | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -161,7 +161,7 @@ The left column uses a different data source, so the numbers will not match. The
 | -------------------------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.notable.svg" width="420"> | <img src="reference_examples/metrics.plugin.notable.svg" width="420"> | <img src="examples/plugin-notable.svg" width="420"> |
 
-**variant: indepth**
+#### variant: indepth
 
 | `lowlighter/metrics` (lowlighter's data)                                     | `lowlighter/metrics` (mjun0812's data)                                        | Go                                                          |
 | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------- |
@@ -173,7 +173,7 @@ The left column uses a different data source, so the numbers will not match. The
 | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.contributors.categories.svg" width="420"> | <img src="reference_examples/metrics.repository.plugin.contributors.svg" width="420"> | <img src="examples/plugin-contributors-repo-contributions.svg" width="420"> |
 
-**variant: contributions**
+#### variant: contributions
 
 | `lowlighter/metrics` (lowlighter's data)                                                | `lowlighter/metrics` (mjun0812's data)                                                | Go                                                                          |
 | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
@@ -191,7 +191,7 @@ The left column uses a different data source, so the numbers will not match. The
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------- |
 | <img src="original_examples/metrics.plugin.sponsors.svg" width="420"> | <img src="reference_examples/metrics.plugin.sponsors.svg" width="420"> | <img src="examples/plugin-sponsors.svg" width="420"> |
 
-**variant: full**
+#### variant: full
 
 | `lowlighter/metrics` (lowlighter's data)                                   | `lowlighter/metrics` (mjun0812's data) | Go                                  |
 | -------------------------------------------------------------------------- | -------------------------------------- | ----------------------------------- |
@@ -209,13 +209,13 @@ The left column uses a different data source, so the numbers will not match. The
 | ----------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------ |
 | <img src="original_examples/metrics.plugin.stargazers.svg" width="420"> | <img src="reference_examples/metrics.plugin.stargazers.svg" width="420"> | <img src="examples/plugin-stargazers.svg" width="420"> |
 
-**variant: graph**
+#### variant: graph
 
 | `lowlighter/metrics` (lowlighter's data)                                      | `lowlighter/metrics` (mjun0812's data)                                         | Go                                                           |
 | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ |
 | <img src="original_examples/metrics.plugin.stargazers.graph.svg" width="420"> | <img src="reference_examples/metrics.plugin.stargazers.graph.svg" width="420"> | <img src="examples/plugin-stargazers-graph.svg" width="420"> |
 
-**variant: worldmap**
+#### variant: worldmap
 
 The Go port uses an offline pipeline (embedded GeoNames + Natural Earth) instead of upstream's Google Maps Geocoding API; the middle column will be regenerated by the reference workflow (upstream builds its map on demand).
 

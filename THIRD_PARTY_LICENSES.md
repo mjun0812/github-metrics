@@ -10,7 +10,7 @@ This project bundles and redistributes several third-party works. Their licenses
 
 This project is a Go port of a subset of `lowlighter/metrics`. Adopted plugins and templates are DOM-compatible with the corresponding parts of that upstream project, and the JSON output follows its shape.
 
-```
+```text
 MIT License
 
 Copyright (c) lowlighter and contributors
@@ -42,7 +42,7 @@ Version: `19.25.0` — <https://github.com/primer/octicons>
 
 The SVG icons referenced across templates come from Primer/Octicons. The pruned dataset is committed to this repository as [`assets/octicons/data.json`](assets/octicons/data.json) and embedded into the binary at build time.
 
-```
+```text
 MIT License
 
 Copyright (c) GitHub, Inc.

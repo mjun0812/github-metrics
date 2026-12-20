@@ -7,7 +7,7 @@
 
 ## なぜ別ディレクトリなのか
 
-- [`docs/org_examples`](../org_examples) (= `original_examples`) は `lowlighter/metrics` の
+- [`docs/original_examples`](../original_examples) は `lowlighter/metrics` の
   `examples` ブランチをそのまま取り込んだもので、**データ主体が lowlighter 本人**である。
   構造比較には使えるが、データが違うため「同じ入力で `lowlighter/metrics` と Go 実装がどう違うか」
   という apples-to-apples 比較はできない。

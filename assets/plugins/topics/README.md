@@ -114,6 +114,7 @@ with:
   plugin_topics_limit: 12
 
 ```
+
 ```yaml
 name: Icons
 uses: mjun0812/github-metrics@v6

@@ -157,6 +157,7 @@ with:
   plugin_repositories_featured: lowlighter/metrics
 
 ```
+
 ```yaml
 name: Pinned repositories
 uses: mjun0812/github-metrics@v6

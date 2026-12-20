@@ -97,7 +97,7 @@ type Template interface {
 
 ## 5. Package layout
 
-```
+```text
 cmd/metrics-cli/       … single entry point (Action / CLI)
 internal/
 ├── action/            … input parsing (ParseInputs / CLIFlags), commit / PR / data-changed

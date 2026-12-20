@@ -19,8 +19,9 @@ permissions:
 # only tests that rasterize skip.
 #
 # Job placement: every Linux/x86 job (test / vet / lint / format /
-# editorconfig / typos / vuln / test-race / test-resvg / test-heavy /
-# compliance) runs on the GitHub-hosted `ubuntu-latest` runner.
+# editorconfig / typos / arbitre / markdown / vuln / test-race /
+# test-resvg / test-heavy / compliance) runs on the GitHub-hosted
+# `ubuntu-latest` runner.
 # Self-hosted runners must not be used from a `pull_request`-triggered
 # workflow on a public repository — untrusted PR code would execute
 # inside the maintainer's home environment. Only smoke-macos stays on a
@@ -34,7 +35,8 @@ jobs:
       - uses: actions/checkout@v7
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
-          install_args: go
+          # rumdl lints the generated Markdown in tests.
+          install_args: go rumdl
       # resvg compiled to WebAssembly, which the binaries and tests embed
       # (scripts/build-resvg-wasm.sh), with its license notices. The
       # cache key covers the script, which pins the resvg version, its
@@ -61,6 +63,8 @@ jobs:
           # Fail, rather than skip, the rasterizer tests if the module
           # was not embedded.
           METRICS_REQUIRE_EMBEDDED_RESVG: "1"
+          # Likewise the Markdown lint tests without rumdl.
+          METRICS_REQUIRE_RUMDL: "1"
         run: go test ./...
 
   vet:
@@ -125,6 +129,33 @@ jobs:
         # Checks the spelling of every file but those .typos.toml
         # excludes.
         run: typos
+
+  arbitre:
+    name: arbitre
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: github:jdx/arbitre shellcheck
+      - name: arbitre
+        # Also runs shellcheck over each run: script.
+        run: arbitre
+      - name: shellcheck
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck
+
+  markdown:
+    name: markdown
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install_args: rumdl github:agent-sh/agnix
+      - name: rumdl
+        run: rumdl check .
+      - name: agnix
+        run: agnix .
 
   vuln:
     name: vuln

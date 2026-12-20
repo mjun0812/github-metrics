@@ -40,6 +40,6 @@ Paste relevant log output. Redact tokens and private data.
 For CI failures, link the workflow run URL.
 -->
 
-```
+```text
 
 ```

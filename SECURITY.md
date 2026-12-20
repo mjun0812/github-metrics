@@ -12,7 +12,7 @@ Use GitHub's private vulnerability reporting to disclose the issue:
 
 <https://github.com/mjun0812/github-metrics/security/advisories/new>
 
-If the private-reporting flow is unavailable, email the maintainer at **junya.m0812@gmail.com** with a clear subject line (e.g. `[github-metrics] security: <one-line summary>`).
+If the private-reporting flow is unavailable, email the maintainer at **<junya.m0812@gmail.com>** with a clear subject line (e.g. `[github-metrics] security: <one-line summary>`).
 
 Please include:
 

@@ -9,6 +9,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/markdown"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/repositories"
+	"github.com/mjun0812/github-metrics/internal/testutil/mdlint"
 )
 
 func renderMarkdown(t *testing.T, r *repositories.Result) string {
@@ -51,6 +52,8 @@ Fast &#42;rockets&#42; &lt;3<br>
 	if got != want {
 		t.Errorf("Markdown =\n%s\nwant\n%s", got, want)
 	}
+	// The section passes the Markdown lint as the output format emits it.
+	mdlint.Check(t, mdlint.Output, map[string]string{"output.md": markdown.Assemble([]markdown.Section{{Slug: repositories.Name, Body: got}}, "")})
 }
 
 // TestMarkdown_FollowsCardOrderAndDedupes verifies the markdown lists

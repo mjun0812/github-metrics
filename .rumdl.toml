@@ -1,0 +1,27 @@
+# rumdl (Markdown lint) configuration.
+
+[global]
+disable = [
+  # Line length: tables and unwrapped paragraphs run long.
+  "MD013",
+  # Inline HTML: the plugin READMEs' tables, sized images, and the
+  # markdown output's links.
+  "MD033",
+]
+exclude = [
+  # Includes AGENTS.md, which is linted itself.
+  "CLAUDE.md",
+]
+
+[per-file-ignores]
+# A pull request body, whose sections are level 2.
+".github/pull_request_template.md" = ["MD041"]
+# The title is an <h3> in the <!--header--> table.
+"assets/plugins/*/README.md" = ["MD041"]
+"assets/templates/*/README.md" = ["MD041"]
+# Notes in a row, each its own blockquote.
+"assets/plugins/contributors/README.md" = ["MD028"]
+"assets/plugins/core/README.md" = ["MD028"]
+"assets/plugins/languages/README.md" = ["MD028"]
+"docs/reference_examples/README.md" = ["MD028"]
+"docs/reference_examples/README.ja.md" = ["MD028"]

@@ -7,7 +7,7 @@ This directory contains reference cards generated with
 
 ## Why a separate directory
 
-- [`docs/org_examples`](../org_examples) (= `original_examples`) is a straight import of
+- [`docs/original_examples`](../original_examples) is a straight import of
   `lowlighter/metrics`'s `examples` branch, whose **data subject is lowlighter himself**. It can be
   used for structural comparison, but since the data differs, it does not allow an
   apples-to-apples comparison of "how do `lowlighter/metrics` and the Go implementation differ given

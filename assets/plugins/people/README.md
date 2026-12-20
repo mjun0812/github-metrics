@@ -176,6 +176,7 @@ with:
   plugin_people_types: followers
 
 ```
+
 ```yaml
 name: Contributors
 uses: mjun0812/github-metrics@v6

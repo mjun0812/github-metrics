@@ -8,10 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/mjun0812/github-metrics/internal/markdown"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/sourcecode"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
+	"github.com/mjun0812/github-metrics/internal/testutil/mdlint"
 )
 
 // sampleResult is a result of three repositories under two owners.
@@ -161,6 +163,8 @@ func TestMarkdown(t *testing.T) {
 			t.Errorf("markdown lacks %q:\n%s", want, got)
 		}
 	}
+	// The section passes the Markdown lint as the output format emits it.
+	mdlint.Check(t, mdlint.Output, map[string]string{"output.md": markdown.Assemble([]markdown.Section{{Slug: Name, Body: got}}, "")})
 }
 
 // TestFormat asserts the quantity formats.

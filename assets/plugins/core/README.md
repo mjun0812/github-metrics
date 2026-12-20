@@ -22,6 +22,8 @@
 </table>
 <!--/header-->
 
+<!-- GitHub keeps the U+FE0F of "➡️" in the anchor, which rumdl drops. -->
+<!-- rumdl-disable-next-line MD051 -->
 [➡️ Jump to all available options](#%EF%B8%8F-available-options)
 
 ## 🌐 Configure used timezone
@@ -30,7 +32,8 @@ By default, a user's dates use the UTC offset their GitHub profile shows beside 
 
 Configure `config_timezone` (see [supported timezones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), or a fixed offset such as `UTC+05:30`) to choose the timezone yourself, with daylight-saving changes for a named zone. Set it to `UTC` to keep dates in UTC.
 
-*Example: configuring timezone*
+*Example:* configuring timezone
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -41,7 +44,8 @@ Configure `config_timezone` (see [supported timezones](https://en.wikipedia.org/
 
 Content can be manually ordered using `config_order` option.
 
-*Example: display base.header, isocalendar, languages and stars in this specific order*
+*Example:* display base.header, isocalendar, languages and stars in this specific order
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -66,11 +70,13 @@ These options support two different syntaxes:
 ### Basic pattern matching
 
 Skip repositories by:
+
 - using their full handle (e.g. `user/repo`)
 - using only their name (e.g. `repo`)
   - *in this case, the owner may be implicitly set to current `user` option*
 
-*Example: skipping repositories with basic pattern matching*
+*Example:* skipping repositories with basic pattern matching
+
 ```yml
 repositories_skipped: my-repo, user/my-repo
 ```
@@ -82,6 +88,7 @@ repositories_skipped: my-repo, user/my-repo
 To enable advanced pattern matching to skip repositories, include `@use.patterns` at the beginning of the option value.
 
 Skip repositories by writing file-glob patterns, with any of the supported operation:
+
 - `#` to write comments
 - `-` to exclude repositories
   - *the `-` is implicit and may be omitted from excluding patterns*
@@ -89,7 +96,8 @@ Skip repositories by writing file-glob patterns, with any of the supported opera
 
 > ℹ️ *metrics* use [isaacs/minimatch](https://github.com/isaacs/minimatch) as its file-glob matcher
 
-*Example: skipping repositories with basic advanced matching*
+*Example:* skipping repositories with basic advanced matching
+
 ```yml
 repositories_skipped: |
   @use.patterns
@@ -115,7 +123,8 @@ repositories_skipped: |
 
 Additional CSS can be injected using `extras_css` option.
 
-*Example: changing the color of `h2`*
+*Example:* changing the color of `h2`
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -136,7 +145,8 @@ Additional CSS can be injected using `extras_css` option.
 
 Additional JavaScript can be injected using `extras_js` option.
 
-*Example: removing all `h2`*
+*Example:* removing all `h2`
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -161,33 +171,38 @@ It may not look like it, but computing the height of a SVG is not trivial. *metr
 Tweak `config_padding` option to manually adjust padding and solve this issue.
 
 This settings supports the following format:
+
 - 1 value for both width and height
 - 2 values for width first and height second, separated by a comma (`,`)
 
 > 💡 Both negative and positive values are allowed
 
 Each value need to respect the following format:
+
 - {number}
 - {number} + {number}%
 - {number}%
 
 > 💡 Percentage based values are relative to the height computed by puppeteer
 
-*Example: add 10px padding for both width and height*
+*Example:* add 10px padding for both width and height
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
     config_padding: 10
 ```
 
-*Example: add 10px padding to height and increase it by 8%*
+*Example:* add 10px padding to height and increase it by 8%
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
     config_padding: 0, 10 + 8%
 ```
 
-*Example: remove 10% from height*
+*Example:* remove 10% from height
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -202,7 +217,8 @@ A `regular` display size will render a medium-sized image suitable for both desk
 
 The `columns` display will render a full-width image with automatic resizing: two columns for desktop and a single one column for mobiles.
 
-*Example: output a PNG image*
+*Example:* output a PNG image
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -213,7 +229,8 @@ The `columns` display will render a full-width image with automatic resizing: tw
 
 Use `config_output` to change output format.
 
-*Example: output a PNG image*
+*Example:* output a PNG image
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -222,7 +239,8 @@ Use `config_output` to change output format.
 
 A JSON output can be used to retrieved collected data and use it elsewhere.
 
-*Example: output a JSON data dump*
+*Example:* output a JSON data dump
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -246,7 +264,8 @@ A custom commit message can be used through `committer_message`.
 
 > 💡 *metrics* will automatically ignore push events with a commit message containing `[Skip GitHub Action]` or `Auto-generated metrics for run #` to avoid infinite loops. Note that by default, GitHub already ignore events pushed by `${{ github.token }}` or containing `[skip ci]` in commit message
 
-*Example: push output to metrics-renders branch rather than the default branch*
+*Example:* push output to metrics-renders branch rather than the default branch
+
 ```yaml
 metrics:
   permissions:
@@ -267,7 +286,8 @@ The last step should use either `pull-request-merge`, `pull-request-squash` or `
 
 > 💡 When using `pull-request` output action, do not forget to change `filename` too or previous output will be overwritten!
 
-*Example: push two outputs using a merge pull request*
+*Example:* push two outputs using a merge pull request
+
 ```yaml
 metrics:
   permissions:
@@ -292,7 +312,8 @@ It is required to provide a gist id to `committer_gist` option to make it work.
 
 > 💡 This feature will use `token` instead of `committer_token` to push changes, so `gists` scope must be granted to the original `token` first
 
-*Example: push output to a gist*
+*Example:* push output to a gist
+
 ```yaml
 metrics:
   steps:
@@ -307,7 +328,8 @@ metrics:
 Use `output_action: none` to perform custom processing with outputs.
 They are written in the workspace: at `filename` with `combined: yes`, otherwise as `{output_dir}/{plugin}.svg`.
 
-*Example: generate outputs and manually push them*
+*Example:* generate outputs and manually push them
+
 ```yaml
 metrics:
   permissions:
@@ -335,7 +357,8 @@ metrics:
 Rendering is subject to external factors and can fail occasionally.
 Use `retries` and `retries_delay` options to automatically retry rendering.
 
-*Example: retry render up to 3 times (wait 5 minutes between each fail)*
+*Example:* retry render up to 3 times (wait 5 minutes between each fail)
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -348,7 +371,8 @@ Use `retries_output_action` and `retries_delay_output_action` options to automat
 
 > 💡 As output action is a separate step from rendering, render step won't be called again
 
-*Example: retry output action up to 5 times (wait 2 minutes between each fail)*
+*Example:* retry output action up to 5 times (wait 2 minutes between each fail)
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -362,14 +386,16 @@ To reduce filesize and decrease loading time, *metrics* offers several optimizat
 
 > 💡 This option is enabled by default!
 
-*Example: optimize CSS and XML*
+*Example:* optimize CSS and XML
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
     optimize: css, xml
 ```
 
-*Example: optimize SVG (experimental)*
+*Example:* optimize SVG (experimental)
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:
@@ -385,7 +411,8 @@ When using `lowlighter/metrics` official releases as a GitHub Action, a prebuilt
 
 On forks, this feature is disable to take into account any changes you made on it.
 
-*Example: using prebuilt docker image*
+*Example:* using prebuilt docker image
+
 ```yaml
 - uses: mjun0812/github-metrics@v6
   with:

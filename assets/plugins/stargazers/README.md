@@ -159,6 +159,7 @@ with:
   plugin_stargazers: yes
 
 ```
+
 ```yaml
 name: Using graph charts
 uses: mjun0812/github-metrics@v6
@@ -170,6 +171,7 @@ with:
   plugin_stargazers_charts_type: graph
 
 ```
+
 ```yaml
 name: With worldmap
 uses: mjun0812/github-metrics@v6

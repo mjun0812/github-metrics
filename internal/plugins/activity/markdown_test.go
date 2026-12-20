@@ -6,9 +6,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/markdown"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/activity"
 	"github.com/mjun0812/github-metrics/internal/templates"
+	"github.com/mjun0812/github-metrics/internal/testutil/mdlint"
 )
 
 // renderActivityMarkdown renders the markdown section of result for the
@@ -84,6 +86,8 @@ func TestMarkdown_LinksEachEvent(t *testing.T) {
 	if got != want {
 		t.Errorf("Markdown =\n%s\nwant\n%s", got, want)
 	}
+	// The section passes the Markdown lint as the output format emits it.
+	mdlint.Check(t, mdlint.Output, map[string]string{"output.md": markdown.Assemble([]markdown.Section{{Slug: activity.Name, Body: got}}, "")})
 }
 
 // TestMarkdown_PrivateEventsKeepTheCardLine verifies that an event in a

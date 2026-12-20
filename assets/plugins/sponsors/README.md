@@ -116,6 +116,7 @@ with:
   plugin_sponsors_past: yes
 
 ```
+
 ```yaml
 name: Sponsors introduction
 uses: mjun0812/github-metrics@v6

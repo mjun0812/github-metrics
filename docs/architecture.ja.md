@@ -97,7 +97,7 @@ type Template interface {
 
 ## 5. パッケージ構成
 
-```
+```text
 cmd/metrics-cli/       … 単一エントリポイント (Action / CLI)
 internal/
 ├── action/            … 入力パース (ParseInputs / CLIFlags)、commit / PR / data-changed
