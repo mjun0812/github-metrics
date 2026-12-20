@@ -16,12 +16,12 @@ This plugin displays several highlights about what an account has achieved on Gi
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_achievements"></a>`plugin_achievements` | Enable achievements plugin | `no` | no | boolean |
-| <a id="plugin_achievements_threshold"></a>`plugin_achievements_threshold` | Rank threshold filter | `C` | no | string |
+| <a id="plugin_achievements_threshold"></a>`plugin_achievements_threshold` | Rank threshold filter<br><br>Use `X` to display achievements not yet unlocked | `C` | no | string (values: `S`, `A`, `B`, `C`, `X`) |
 | <a id="plugin_achievements_secrets"></a>`plugin_achievements_secrets` | Secrets achievements (**not implemented**) | `yes` | no | boolean |
-| <a id="plugin_achievements_display"></a>`plugin_achievements_display` | Display style | `detailed` | no | string |
+| <a id="plugin_achievements_display"></a>`plugin_achievements_display` | Display style<br><br>- `detailed`: display icon, name, description and ranking<br>- `compact`: display icon, name and value | `detailed` | no | string (values: `detailed`, `compact`) |
 | <a id="plugin_achievements_limit"></a>`plugin_achievements_limit` | Display limit | `0` | no | number (≥ 0; 0: no limit) |
-| <a id="plugin_achievements_ignored"></a>`plugin_achievements_ignored` | Ignored achievements | `` | no | array |
-| <a id="plugin_achievements_only"></a>`plugin_achievements_only` | Showcased achievements | `` | no | array |
+| <a id="plugin_achievements_ignored"></a>`plugin_achievements_ignored` | Ignored achievements<br><br>Use achievements names without their rank adjective (i.e. without "great", "super" or "master") | — | no | array |
+| <a id="plugin_achievements_only"></a>`plugin_achievements_only` | Showcased achievements<br><br>Use achievements names without their rank adjective (i.e. without "great", "super" or "master")<br><br>This option is equivalent to [`plugin_achievements_ignored`](achievements.md#plugin_achievements_ignored) with all existing achievements except the ones listed in this option | — | no | array |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

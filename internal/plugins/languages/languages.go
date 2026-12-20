@@ -318,16 +318,16 @@ func parseInputs(in map[string]any) inputs {
 		}
 		out.colors[from] = to
 	}
-	if v, ok := in["plugin_languages_sections"]; ok {
-		out.sections = pluginutil.ReadCSVValue(v)
+	if _, ok := in["plugin_languages_sections"]; ok {
+		out.sections = pluginutil.ReadCSV(in, "plugin_languages_sections")
 		if len(out.sections) == 0 {
 			out.sections = pluginutil.DefaultCSV("plugin_languages_sections")
 		}
 	}
 	// 011 v2: plugin_languages_details — mjun0812 uses
 	// "bytes-size, percentage, lines".
-	if v, ok := in["plugin_languages_details"]; ok {
-		out.details = pluginutil.ReadCSVValue(v)
+	if _, ok := in["plugin_languages_details"]; ok {
+		out.details = pluginutil.ReadCSV(in, "plugin_languages_details")
 	}
 	return out
 }

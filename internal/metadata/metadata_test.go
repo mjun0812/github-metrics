@@ -28,6 +28,7 @@ inputs:
     max: 60
   plugin_a_min:
     type: number
+    default: 0
     min: 0
     zero: disable
   plugin_a_flag:
@@ -38,6 +39,7 @@ inputs:
     min: 1
   plugin_a_list:
     type: array
+    format: comma-separated
     default:
       - x
 `)},
@@ -45,7 +47,9 @@ inputs:
 inputs:
   plugin_b_max:
     type: number
+    default: 2
     max: 7.5
+    zero: none
 `)},
 	}
 	got, err := metadata.Load(fsys, "plugins")
@@ -54,11 +58,11 @@ inputs:
 	}
 	want := map[string]metadata.Input{
 		"plugin_a_both":   {Plugin: "a", Type: "number", Default: "15", Min: ptr(1), Max: ptr(60)},
-		"plugin_a_min":    {Plugin: "a", Type: "number", Min: ptr(0), Zero: "disable"},
+		"plugin_a_min":    {Plugin: "a", Type: "number", Default: "0", Min: ptr(0), Zero: "disable"},
 		"plugin_a_flag":   {Plugin: "a", Type: "boolean", Default: "no"},
 		"plugin_a_string": {Plugin: "a", Type: "string", Min: ptr(1)},
-		"plugin_a_list":   {Plugin: "a", Type: "array"},
-		"plugin_b_max":    {Plugin: "b", Type: "number", Max: ptr(7.5)},
+		"plugin_a_list":   {Plugin: "a", Type: "array", Format: metadata.Formats{"comma-separated"}},
+		"plugin_b_max":    {Plugin: "b", Type: "number", Default: "2", Max: ptr(7.5), Zero: "none"},
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("Load = %+v\nwant %+v", got, want)
@@ -81,7 +85,88 @@ func TestLoad_DuplicateInput(t *testing.T) {
 	}
 }
 
-// The embedded metadata loads, with upstream's values.
+// TestLoad_InvalidInput checks the rules Load enforces on every input.
+func TestLoad_InvalidInput(t *testing.T) {
+	t.Parallel()
+	for name, input := range map[string]string{
+		"array without format":         "type: array\n    default: x",
+		"array with unknown format":    "type: array\n    format: tab-separated",
+		"number without default":       "type: number\n    zero: none",
+		"number default not a number":  "type: number\n    default: five\n    min: 0\n    zero: none",
+		"number default below min":     "type: number\n    default: 0\n    min: 1",
+		"number default above max":     "type: number\n    default: 11\n    min: 0\n    max: 10\n    zero: none",
+		"boolean without default":      "type: boolean",
+		"boolean default not boolean":  "type: boolean\n    default: maybe",
+		"empty string default":         "type: string\n    default: \"\"",
+		"empty quoted default":         "type: array\n    format: comma-separated\n    default: ''",
+		"unsupported also allowed":     "type: string\n    default: a\n    values: [a, b]\n    unsupported_values: [B]",
+		"default unsupported":          "type: string\n    default: b\n    values: [a]\n    unsupported_values: [b]",
+		"deprecated without values":    "type: array\n    format: comma-separated\n    deprecated_values: [a]",
+		"unsupported on a boolean":     "type: boolean\n    default: no\n    unsupported_values: [x]",
+		"newline-separated array":      "type: array\n    format: [newline-separated, comma-separated]",
+		"space-separated array":        "type: array\n    format: space-separated",
+		"unknown type":                 "type: booleean\n    default: no",
+		"NaN default":                  "type: number\n    default: NaN\n    min: 0\n    max: 10\n    zero: none",
+		"infinite default":             "type: number\n    default: .inf\n    min: 0\n    zero: none",
+		"NaN max":                      "type: number\n    default: 1\n    min: 0\n    max: .nan\n    zero: none",
+		"infinite min":                 "type: number\n    default: 1\n    min: -.inf\n    zero: none",
+		"values on a number":           "type: number\n    default: 1\n    min: 1\n    values: [1, 2]",
+		"string default not in values": "type: string\n    default: c\n    values: [a, b]",
+		"array default not in values":  "type: array\n    format: comma-separated\n    default: a, c\n    values: [a, b]",
+		"number without zero":          "type: number\n    default: 1",
+		"min 0 without zero":           "type: number\n    default: 1\n    min: 0",
+		"min 1 with zero":              "type: number\n    default: 1\n    min: 1\n    zero: none",
+		"zero max without max":         "type: number\n    default: 1\n    min: 0\n    zero: max",
+		"zero see description":         "type: number\n    default: 1\n    min: 0\n    zero: see description",
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			fsys := fstest.MapFS{
+				"plugins/a/metadata.yml": {Data: []byte("inputs:\n  plugin_a_x:\n    " + input + "\n")},
+			}
+			_, err := metadata.Load(fsys, "plugins")
+			if err == nil || !strings.Contains(err.Error(), "input plugin_a_x") {
+				t.Errorf("Load error = %v, want one naming input plugin_a_x", err)
+			}
+		})
+	}
+}
+
+// TestLoad_RestrictedStringWithoutDefault checks a string input may
+// declare values and no default.
+func TestLoad_RestrictedStringWithoutDefault(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{
+		"plugins/a/metadata.yml": {Data: []byte("inputs:\n  plugin_a_x:\n    type: string\n    default: null\n    values: [a, b]\n")},
+	}
+	if _, err := metadata.Load(fsys, "plugins"); err != nil {
+		t.Errorf("Load: %v", err)
+	}
+}
+
+// TestLoad_Anchors checks Load refuses a merge key, which would let an
+// input inherit a default the text checks cannot see.
+func TestLoad_Anchors(t *testing.T) {
+	t.Parallel()
+	fsys := fstest.MapFS{
+		"plugins/a/metadata.yml": {Data: []byte("inputs:\n  plugin_a_x: &base\n    type: string\n    default: \"\"\n  plugin_a_y:\n    <<: *base\n")},
+	}
+	if _, err := metadata.Load(fsys, "plugins"); err == nil || !strings.Contains(err.Error(), "anchor, alias or merge key") {
+		t.Errorf("Load error = %v, want an anchor error", err)
+	}
+}
+
+// TestParse_UnknownZero checks a zero outside the Zero values fails to
+// parse, naming its line.
+func TestParse_UnknownZero(t *testing.T) {
+	t.Parallel()
+	_, err := metadata.Parse([]byte("inputs:\n  plugin_a_x:\n    type: number\n    default: 1\n    zero: off\n"), false)
+	if err == nil || !strings.Contains(err.Error(), `line 5: zero: unknown value "off"`) {
+		t.Errorf("Parse error = %v, want the unknown zero on line 5", err)
+	}
+}
+
+// The embedded metadata loads, with its declared values.
 func TestInputs_Embedded(t *testing.T) {
 	t.Parallel()
 	inputs := metadata.Inputs()
@@ -90,7 +175,12 @@ func TestInputs_Embedded(t *testing.T) {
 		"plugin_languages_analysis_timeout_repositories": {Plugin: "languages", Type: "number", Default: "7.5", Min: ptr(0), Max: ptr(15), Zero: "disable"},
 		"plugin_people_size":                             {Plugin: "people", Type: "number", Default: "28", Min: ptr(8), Max: ptr(64)},
 		"retries":                                        {Plugin: "core", Type: "number", Default: "3", Min: ptr(1), Max: ptr(10)},
-		"chrome_header":                                  {Plugin: "chrome", Type: "boolean", Default: "no"},
+		"plugin_repositories_order": {
+			Plugin: "repositories", Type: "array", Default: "featured, pinned, starred, random",
+			Format: metadata.Formats{"comma-separated"},
+			Values: []metadata.Scalar{"featured", "pinned", "starred", "random"},
+		},
+		"chrome_header": {Plugin: "chrome", Type: "boolean", Default: "no"},
 	} {
 		got := inputs[key]
 		got.Description = ""
@@ -329,12 +419,91 @@ func TestInputs_Format(t *testing.T) {
 	inputs := metadata.Inputs()
 	for key, want := range map[string][]string{
 		"plugin_languages_ignored": {"comma-separated"},
-		"plugin_languages_skipped": {"newline-separated", "comma-separated"},
+		"plugin_languages_skipped": {"comma-separated"},
 		"debug_flags":              {"space-separated"},
 		"config_timezone":          nil,
 	} {
 		if got := []string(inputs[key].Format); !slices.Equal(got, want) {
 			t.Errorf("%s format = %v, want %v", key, got, want)
 		}
+	}
+}
+
+// TestInput_Items checks an array value splits by the input's format.
+func TestInput_Items(t *testing.T) {
+	t.Parallel()
+	comma := metadata.Input{Type: "array", Format: metadata.Formats{"comma-separated"}}
+	space := metadata.Input{Type: "array", Format: metadata.Formats{"space-separated"}}
+	skipped := metadata.Input{Type: "array", Format: metadata.Formats{"newline-separated", "comma-separated"}}
+	for name, tc := range map[string]struct {
+		in    metadata.Input
+		value any
+		want  []string
+	}{
+		"nil":               {comma, nil, nil},
+		"comma text":        {comma, " a, ,b ", []string{"a", "b"}},
+		"comma keeps space": {comma, "a b, c", []string{"a b", "c"}},
+		"space text":        {space, "--a  --b", []string{"--a", "--b"}},
+		"newline and comma": {skipped, "a\nb, c", []string{"a", "b", "c"}},
+		"string list":       {comma, []string{" a ", "", "b"}, []string{"a", "b"}},
+		"any list":          {comma, []any{"a", 1}, []string{"a", "1"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			if got := tc.in.Items(tc.value); !slices.Equal(got, tc.want) {
+				t.Errorf("Items(%#v) = %q, want %q", tc.value, got, tc.want)
+			}
+		})
+	}
+}
+
+// TestInput_Allows checks values match ignoring case, giving the
+// declared spelling, and that an input without values allows anything.
+func TestInput_Allows(t *testing.T) {
+	t.Parallel()
+	in := metadata.Input{Values: []metadata.Scalar{"Commit", "issue"}}
+	if got, ok := in.Allows("COMMIT"); !ok || got != "Commit" {
+		t.Errorf("Allows(COMMIT) = %q, %v, want Commit, true", got, ok)
+	}
+	if _, ok := in.Allows("push"); ok {
+		t.Error("Allows(push) = true, want false")
+	}
+	if got, ok := (metadata.Input{}).Allows("x"); !ok || got != "x" {
+		t.Errorf("Allows without values = %q, %v, want x, true", got, ok)
+	}
+}
+
+// TestParse_NullDefault checks a null default reads as no default, and
+// that Parse records an empty-string default, which Load refuses, so
+// upstream's metadata still parses.
+func TestParse_NullDefault(t *testing.T) {
+	t.Parallel()
+	plugin, err := metadata.Parse([]byte("inputs:\n  plugin_a_x:\n    type: string\n    default: null\n  plugin_a_y:\n    type: string\n    default: ~\n  plugin_a_z:\n    type: string\n    default: \"\"\n"), false)
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	for _, key := range []string{"plugin_a_x", "plugin_a_y", "plugin_a_z"} {
+		if got := plugin.Inputs[key].Default; got != "" {
+			t.Errorf("%s default = %q, want none", key, got)
+		}
+	}
+	if !slices.Equal(plugin.EmptyDefaults, []string{"plugin_a_z"}) {
+		t.Errorf("EmptyDefaults = %q, want [plugin_a_z]", plugin.EmptyDefaults)
+	}
+}
+
+// TestInput_Unsupported checks unsupported values restrict an input
+// without being allowed, matching ignoring case.
+func TestInput_Unsupported(t *testing.T) {
+	t.Parallel()
+	in := metadata.Input{UnsupportedValues: []metadata.Scalar{"--x"}}
+	if !in.Restricted() {
+		t.Error("Restricted() = false, want true with only unsupported values")
+	}
+	if _, ok := in.Allows("--X"); ok {
+		t.Error("Allows(--X) = true, want false")
+	}
+	if !in.Unsupported("--X") || in.Unsupported("--y") {
+		t.Error("Unsupported mismatched")
 	}
 }

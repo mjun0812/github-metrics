@@ -18,6 +18,7 @@ import (
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/metadata"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
@@ -62,11 +63,13 @@ type Result struct {
 }
 
 // peopleMaxPages caps pagination so an account or repository with
-// thousands of people cannot spin an unbounded fetch loop. Repository
-// mode applies it to every limit; followers, following and members
-// apply it when plugin_people_limit is 0. 10 pages * 100 people = 1000
-// people.
-const peopleMaxPages = 10
+// thousands of people cannot spin an unbounded fetch loop: it is the
+// pages of 100 people that plugin_people_limit's metadata.yml max
+// allows, which a plugin_people_limit of 0 fetches. Repository mode
+// applies it to every limit; followers, following and members apply it
+// when plugin_people_limit is 0, as the action clamps a larger limit to
+// the max.
+var peopleMaxPages = int(*metadata.Inputs()["plugin_people_limit"].Max) / 100
 
 // readPeopleSize resolves plugin_people_size, or its metadata.yml
 // default. The action has already clamped it to its metadata.yml
@@ -114,7 +117,10 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	if repo != nil {
 		defaultTypes = []string{"stargazers", "watchers"}
 	}
-	types := readCSVDefault(pc.Inputs, "plugin_people_types", defaultTypes)
+	types := defaultTypes
+	if _, ok := pc.Inputs["plugin_people_types"]; ok {
+		types = pluginutil.ReadCSV(pc.Inputs, "plugin_people_types")
+	}
 	limit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_people_limit")
 	size := readPeopleSize(pc.Inputs)
 	shuffle := pluginutil.ReadBool(pc.Inputs, "plugin_people_shuffle")
@@ -445,11 +451,4 @@ func toPeople[T any, P graphQLPerson[T]](nodes []P) []Person {
 		out = append(out, Person{Login: node.GetLogin(), Name: name, AvatarURL: node.GetAvatarUrl()})
 	}
 	return out
-}
-
-func readCSVDefault(in map[string]any, key string, def []string) []string {
-	if _, ok := in[key]; !ok {
-		return def
-	}
-	return pluginutil.ReadCSV(in, key)
 }

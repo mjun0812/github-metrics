@@ -46,8 +46,6 @@ inputs:
     description: |
       表示するセクション。
 
-      `recently-used` は [`plugin_languages_indepth`](languages.ja.md#plugin_languages_indepth) が有効な場合のみ利用できます。
-
   plugin_languages_details:
     description: |
       表示する追加情報。
@@ -70,6 +68,10 @@ inputs:
       - `owner/repo@branch:commits` (例: `lowlighter/metrics@main:v1.0..v1.1`)
         - `commits` の書式は [`git rev-list`](https://git-scm.com/docs/git-rev-list#_description) を参照してください。
 
+      常にデフォルトブランチが解析されます。アップストリームと同じく `branch` はチェックアウトされないため、`commits` はデフォルトブランチの履歴からコミットを選ぶだけです。
+
+      アカウント自身のリポジトリやコントリビュートしたリポジトリとしてすでに解析対象のリポジトリは、エントリの `commits` を使わずに 1 回だけ解析されます。エントリを適用するには、そのリポジトリを [`plugin_languages_skipped`](languages.ja.md#plugin_languages_skipped) にも追加してください。
+
       `github.com` 以外でホストされているリポジトリを指定する場合は、完全な URL を渡してください。
       その場合、そのリポジトリに直接アクセスできる必要があります。
 
@@ -83,7 +85,7 @@ inputs:
     description: |
       Indepth モード — 解析のタイムアウト (リポジトリ単位)。
 
-      各リポジトリに許す時間 (分) で、クローンの開始から数えます。達すると、まだ解析していないコミットは除かれ、そのリポジトリは partial として記録されます。
+      各リポジトリに許す時間 (分) で、クローンの開始から数えます。コミットの解析中に達すると、まだ解析していないコミットは除かれ、そのリポジトリは partial として記録されます。それより前、クローンやコミットの選択の途中で達すると、そのリポジトリは除かれ、エラーとして報告されます。
       アップストリームではクローンの後、解析の開始から数えます。
 
   plugin_languages_categories:

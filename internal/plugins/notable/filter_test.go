@@ -104,6 +104,8 @@ func TestRun_Filter(t *testing.T) {
 		{"from still applies", map[string]any{"plugin_notable_filter": "user:torvalds"}, "", []string{}},
 		{"with skipped", map[string]any{"plugin_notable_filter": "stars:>5000", "plugin_notable_skipped": "huggingface/transformers"}, "", []string{"huggingface/accelerate"}},
 		{"before limit", map[string]any{"plugin_notable_filter": "forks:>1000", "plugin_notable_from": "all", "plugin_notable_limit": 1}, "", []string{"huggingface/transformers"}},
+		{"limit 2", map[string]any{"plugin_notable_from": "all", "plugin_notable_limit": 2}, "", []string{"huggingface/accelerate", "huggingface/transformers"}},
+		{"limit 0 renders all fetched", map[string]any{"plugin_notable_from": "all", "plugin_notable_limit": 0}, "", []string{"huggingface/accelerate", "huggingface/transformers", "torvalds/linux"}},
 		{"watchers from response", map[string]any{"plugin_notable_filter": "watchers:7"}, withWatchers, []string{"huggingface/accelerate"}},
 		{"watchers missing is 0", map[string]any{"plugin_notable_filter": "watchers:0"}, withWatchers, []string{"huggingface/transformers"}},
 	} {

@@ -117,7 +117,7 @@ func (p *sponsorshipsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 // keeping only the recognized upstream values in input order. Falls back
 // to the upstream default "amount, sponsorships" when unset/empty.
 func readSections(in map[string]any) []string {
-	raw := pluginutil.ReadCSVValue(in["plugin_sponsorships_sections"])
+	raw := pluginutil.ReadCSV(in, "plugin_sponsorships_sections")
 	out := make([]string, 0, len(raw))
 	for _, s := range raw {
 		switch strings.ToLower(s) {

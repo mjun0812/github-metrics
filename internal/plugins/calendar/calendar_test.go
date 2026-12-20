@@ -187,6 +187,13 @@ func TestRun_FetchesLimitedCalendarYears(t *testing.T) {
 			limit:         10,
 			wantFirstFrom: "2024-03-02T09:08:07Z",
 		},
+		{
+			// a negative limit starts whole years before creation.
+			name:          "before-creation",
+			createdAt:     time.Date(2024, 3, 2, 9, 8, 7, 0, time.UTC),
+			limit:         -2,
+			wantFirstFrom: "2022-01-01T00:00:00Z",
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			data := plugins.NewData()

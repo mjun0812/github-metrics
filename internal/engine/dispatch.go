@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/metadata"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/render"
@@ -242,15 +243,12 @@ func buildPipelineStages(ctx context.Context, inputs map[string]any, fetcher ren
 // never queries it. The pass is on when the upstream `optimize` input,
 // a comma-separated list (metadata default "css, xml"), names it.
 func optimizeEnabled(inputs map[string]any, pass string) bool {
-	// The `optimize` input may arrive as a normalized []string
-	// ({"css","xml"}) or as a raw comma-separated string ("css,xml")
-	// when it comes straight from an INPUT_OPTIMIZE env var, so split
-	// each element defensively before matching.
-	for _, p := range stringSliceInput(inputs, "optimize") {
-		for part := range strings.SplitSeq(p, ",") {
-			if strings.EqualFold(strings.TrimSpace(part), pass) {
-				return true
-			}
+	// The `optimize` input arrives as a []string ({"css","xml"}) or as
+	// text ("css,xml") from an INPUT_OPTIMIZE env var; Items reads
+	// either by the input's declared format.
+	for _, item := range metadata.Inputs()["optimize"].Items(inputs["optimize"]) {
+		if strings.EqualFold(item, pass) {
+			return true
 		}
 	}
 	return false

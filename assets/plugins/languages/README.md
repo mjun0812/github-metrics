@@ -64,7 +64,7 @@ All product and company names are trademarks™ or registered® trademarks of th
   <tr>
     <td nowrap="nowrap">⏩ Inherits <code>repositories_skipped</code><br>
 <b>type:</b> <code>array</code>
-<i>(newline-separated)</i>
+<i>(comma-separated)</i>
 <br></td>
   </tr>
   <tr>
@@ -120,7 +120,8 @@ It will be automatically hidden if empty.</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
-    <td nowrap="nowrap"><b>type:</b> <code>string</code>
+    <td nowrap="nowrap"><b>type:</b> <code>array</code>
+<i>(comma-separated)</i>
 <br></td>
   </tr>
   <tr>
@@ -436,7 +437,7 @@ To mitigate this, it is possible to use `plugin_languages_aliases` option and pr
 - uses: mjun0812/github-metrics@v6
   with:
     plugin_languages: yes
-    plugin_languages_aliases: javascript:JS typescript:TS
+    plugin_languages_aliases: javascript:JS, typescript:TS
 ```
 
 ## ℹ️ Examples workflows

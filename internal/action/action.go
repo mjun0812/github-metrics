@@ -409,6 +409,9 @@ func assembleInputs(cf *CLIFlags, env map[string]string) (map[string]any, map[st
 	}
 
 	metadata.WarnInputs(inputs, metadata.Inputs(), slog.Default())
+	if err := CheckInputTypes(inputs, sources, metadata.Inputs()); err != nil {
+		return nil, nil, fmt.Errorf("action: %w", err)
+	}
 
 	// Declared defaults for every input still unset, as the runner
 	// supplies them from action.yml.
@@ -420,6 +423,9 @@ func assembleInputs(cf *CLIFlags, env map[string]string) (map[string]any, map[st
 	}
 
 	ClampNumberInputs(inputs, metadata.Inputs(), slog.Default())
+	if err := RestrictValueInputs(inputs, sources, metadata.Inputs(), slog.Default()); err != nil {
+		return nil, nil, fmt.Errorf("action: %w", err)
+	}
 
 	return inputs, sources, nil
 }

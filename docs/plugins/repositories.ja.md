@@ -16,15 +16,15 @@
 | 入力 | 説明 | 既定値 | 必須 | 型 |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_repositories"></a>`plugin_repositories` | リポジトリの一覧を表示します。 | `no` | no | boolean |
-| <a id="plugin_repositories_featured"></a>`plugin_repositories_featured` | 紹介するリポジトリを指定します。所有者を省略すると`user`の値を使います。 | `` | no | array |
-| <a id="plugin_repositories_pinned"></a>`plugin_repositories_pinned` | ピン留めしたリポジトリから表示する件数です。 | `0` | no | number (0–6) |
-| <a id="plugin_repositories_starred"></a>`plugin_repositories_starred` | スター数が多い順に表示する件数です。 | `0` | no | number (0–100) |
-| <a id="plugin_repositories_random"></a>`plugin_repositories_random` | ランダムに選んで表示する件数です。 | `0` | no | number (0–100) |
-| <a id="plugin_repositories_order"></a>`plugin_repositories_order` | リポジトリの選び方ごとに表示順を指定します。 | `featured, pinned, starred, random` | no | array |
+| <a id="plugin_repositories_featured"></a>`plugin_repositories_featured` | 紹介するリポジトリを指定します。所有者を省略すると`user`の値を使います。 | — | no | array |
+| <a id="plugin_repositories_pinned"></a>`plugin_repositories_pinned` | ピン留めしたリポジトリから表示する件数です。 | `0` | no | number (0–6; 0: なし) |
+| <a id="plugin_repositories_starred"></a>`plugin_repositories_starred` | スター数が多い順に表示する件数です。 | `0` | no | number (0–100; 0: なし) |
+| <a id="plugin_repositories_random"></a>`plugin_repositories_random` | ランダムに選んで表示する件数です。 | `0` | no | number (0–100; 0: なし) |
+| <a id="plugin_repositories_order"></a>`plugin_repositories_order` | リポジトリの選び方ごとに表示順を指定します。 | `featured, pinned, starred, random` | no | array (値: `featured`, `pinned`, `starred`, `random`) |
 | <a id="plugin_repositories_forks"></a>`plugin_repositories_forks` | フォークしたリポジトリを含めます。 | `no` | no | boolean |
 | <a id="plugin_repositories_batch"></a>`plugin_repositories_batch` | 自動選択するリポジトリ数の上限です。`plugin_repositories_featured`で指定したものは含みません。 | `6` | no | number (≥ 0; 0: 制限なし) |
-| <a id="plugin_repositories_skipped"></a>`plugin_repositories_skipped` | 明示指定とランダム選択から除外するリポジトリです。ピン留めやスター数による選択には適用しません。([`repositories_skipped`](core.ja.md#repositories_skipped) を継承) | `` | no | array |
-| <a id="plugin_repositories_affiliations"></a>`plugin_repositories_affiliations` | 所有者や共同開発者など、対象ユーザーとリポジトリの関係を指定します。 | `owner` | no | array |
+| <a id="plugin_repositories_skipped"></a>`plugin_repositories_skipped` | 明示指定とランダム選択から除外するリポジトリです。ピン留めやスター数による選択には適用しません。([`repositories_skipped`](core.ja.md#repositories_skipped) を継承) | — | no | array |
+| <a id="plugin_repositories_affiliations"></a>`plugin_repositories_affiliations` | 所有者や共同開発者など、対象ユーザーとリポジトリの関係を指定します。(**未実装**) | `owner` | no | array (値: `owner`, `collaborator`, `organization_member`) |
 <!-- AUTOGEN_END: config-table -->
 
 <!-- AUTOGEN_START: usage-snippet -->

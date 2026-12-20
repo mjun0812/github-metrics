@@ -24,7 +24,7 @@ inputs:
 
       Can be a commit, tag, branch, etc.
     type: string
-    default: ""
+    default: null
     example: commit, tag or branch
 
   plugin_contributors_head:
@@ -42,7 +42,7 @@ inputs:
       Can be used to ignore bots activity
     type: array
     format: comma-separated
-    default: ""
+    default: null
     inherits: users_ignored
 
   plugin_contributors_contributions:

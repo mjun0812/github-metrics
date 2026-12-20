@@ -46,15 +46,15 @@ All product and company names are trademarks™ or registered® trademarks of th
   </tr>
   <tr>
     <td nowrap="nowrap"><h4><code>plugin_people_limit</code></h4></td>
-    <td rowspan="2"><p>Display limit</p>
+    <td rowspan="2"><p>Display limit for each type</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
     <td nowrap="nowrap"><b>type:</b> <code>number</code>
 <i>(0 ≤
-𝑥)</i>
+𝑥 ≤ 1000)</i>
 <br>
-<b>zero behaviour:</b> disable</br>
+<b>zero behaviour:</b> up to the maximum</br>
 <b>default:</b> 24<br></td>
   </tr>
   <tr>
