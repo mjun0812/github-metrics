@@ -508,6 +508,18 @@ func TestLefthook_AgnixAndSkillRefsDrift(t *testing.T) {
 			if !strings.Contains(job.Run, "git add") || !job.StageFixed {
 				t.Errorf("skill-refs-drift must re-stage generated files (git add + stage_fixed: true)")
 			}
+			for _, generatedPath := range []string{
+				"skills/github-metrics/references/catalog.md",
+				"skills/github-metrics/references/core-inputs.md",
+				"skills/github-metrics/references/plugins",
+			} {
+				if !strings.Contains(job.Run, generatedPath) {
+					t.Errorf("skill-refs-drift should target generated path %q specifically", generatedPath)
+				}
+			}
+			if strings.Contains(job.Run, "git add skills/github-metrics/references/") {
+				t.Errorf("skill-refs-drift must not stage the entire references/ directory (would pick up manual edits to workflows.md)")
+			}
 		}
 	}
 	if !foundAgnix {

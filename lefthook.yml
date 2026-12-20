@@ -113,9 +113,15 @@ pre-commit:
         - "internal/tools/gen-skill-refs/*.go"
       run: |
         go run ./internal/tools/gen-skill-refs
-        if [ -n "$(git status --porcelain -- skills/github-metrics/references/)" ]; then
-          echo "skills/github-metrics/references/ regenerated; staging the updated copy."
-          git add skills/github-metrics/references/
+        if [ -n "$(git status --porcelain -- \
+          skills/github-metrics/references/catalog.md \
+          skills/github-metrics/references/core-inputs.md \
+          skills/github-metrics/references/plugins)" ]; then
+          echo "Generated skill references updated; staging the updated copy."
+          git add -- \
+            skills/github-metrics/references/catalog.md \
+            skills/github-metrics/references/core-inputs.md \
+            skills/github-metrics/references/plugins
         fi
       stage_fixed: true
 

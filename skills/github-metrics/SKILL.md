@@ -38,11 +38,11 @@ description: >-
 
 4. **Author configuration, commands, or README snippets.** Follow the matching pattern in [references/workflows.md](references/workflows.md) (Actions `with:` / `config:` YAML, CLI installation and invocation, Docker, Profile README, Linked Markdown, `repository` template, or JSON/YAML data export).
 
-5. **Validate and render when tools are available.** If `metrics-cli` or Docker is available, verify the configuration before finishing. For live rendering, export `GITHUB_TOKEN` (for example `GITHUB_TOKEN="$(gh auth token)"`); run `metrics-cli --help` to check flags in the installed version. To verify YAML typing, input names, and output without a GitHub token, run with mocked data:
+5. **Validate and render when tools are available.** If `metrics-cli` or Docker is available, verify the configuration before finishing. For live rendering, export `GITHUB_TOKEN` (for example `GITHUB_TOKEN="$(gh auth token)"`); run `metrics-cli --help` to check flags in the installed version. To verify YAML typing, input names, and SVG output without a GitHub token, run with mocked data (add `--user octocat` when the config omits `user`, since mocked runs skip token-owner resolution; adjust `--output` and the preview extension when testing another format):
 
 ```sh
 metrics-cli --no-env --config path/to/metrics.yaml \
-  --plugin use_mocked_data=true --dryrun --filename - > /tmp/metrics-preview.svg
+  --output svg --plugin use_mocked_data=true --dryrun --filename - > /tmp/metrics-preview.svg
 ```
 
 ## Output Formats
@@ -71,7 +71,7 @@ Choose `config_output` (CLI `--output`, YAML `output:`) by use case:
 ### Output Modes: Per-Plugin vs. Combined
 
 - **Per-plugin mode (default):** Writes `<output_dir>/<plugin>.svg` (default `./metrics-renders/`). The built-in committer does **not** commit multiple files, so workflows **must** set `output_action: none` and commit `output_dir` in a subsequent step.
-- **Combined mode (`combined: "yes"`):** Renders all enabled plugins into one file at `filename` (default `github-metrics.*`, where `*` expands to the output format extension). Required for `output_action: commit` or `pull-request*` with `permissions: contents: write`. Setting a non-default `filename` (including `-`) or `config_output: json` / `yaml` also enables combined mode automatically.
+- **Combined mode (`combined: "yes"`):** Renders all enabled plugins into one file at `filename` (default `github-metrics.*`, where `*` expands to the output format extension). Required for `output_action: commit` or `pull-request*` with `permissions: contents: write`. Setting a non-default `filename` (except a non-`-` `filename` with `config_output: markdown`, which stays in per-plugin mode unless `combined: "yes"` is set), `--filename -`, or `config_output: json` / `yaml` also enables combined mode automatically.
 
 ### Structured Numeric Data (`config_output: json` / `yaml`)
 
