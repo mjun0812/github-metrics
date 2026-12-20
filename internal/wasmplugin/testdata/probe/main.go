@@ -49,9 +49,17 @@ func (probe) Build(raw json.RawMessage, inputs guest.Inputs) (any, error) {
 		User struct {
 			Login string `json:"login"`
 		} `json:"user"`
+		Config struct {
+			Timezone struct {
+				Name string `json:"name"`
+			} `json:"timezone"`
+		} `json:"config"`
 	}
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return nil, err
+	}
+	if mode == "timezone" {
+		return map[string]any{"mode": mode, "timezone": env.Config.Timezone.Name}, nil
 	}
 	width := guest.TextWidth("probe", 14, false)
 	keys := make([]string, 0, len(inputs))

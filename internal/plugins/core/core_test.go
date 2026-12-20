@@ -38,9 +38,13 @@ func TestCore_Run_TimezoneFallsBackToUTC(t *testing.T) {
 		inputs  map[string]any
 		wantErr bool
 	}{
-		"missing":      {inputs: map[string]any{}},
-		"invalid IANA": {inputs: map[string]any{"config_timezone": "Not/AZone"}, wantErr: true},
-		"Go Local":     {inputs: map[string]any{"config_timezone": "Local"}, wantErr: true},
+		"missing":        {inputs: map[string]any{}},
+		"invalid IANA":   {inputs: map[string]any{"config_timezone": "Not/AZone"}, wantErr: true},
+		"Go Local":       {inputs: map[string]any{"config_timezone": "Local"}, wantErr: true},
+		"offset hours":   {inputs: map[string]any{"config_timezone": "UTC+15:00"}, wantErr: true},
+		"offset form":    {inputs: map[string]any{"config_timezone": "UTC+5:30"}, wantErr: true},
+		"signed minutes": {inputs: map[string]any{"config_timezone": "UTC+05:-1"}, wantErr: true},
+		"signed hours":   {inputs: map[string]any{"config_timezone": "UTC++5:00"}, wantErr: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -143,5 +147,26 @@ func TestCore_BooleanDefaults(t *testing.T) {
 	}
 	if !pc.Data.Config.Base64 {
 		t.Errorf("Base64 should default to true")
+	}
+}
+
+// A fixed offset in the form the profile timezone warning suggests
+// resolves to that offset.
+func TestCore_Run_ResolvesFixedOffsetTimezone(t *testing.T) {
+	t.Parallel()
+	for name, wantSeconds := range map[string]int{
+		"UTC+05:30": 5*3600 + 1800,
+		"UTC-03:30": -(3*3600 + 1800),
+		"UTC+14:00": 14 * 3600,
+	} {
+		pc := &plugins.PluginContext{Inputs: map[string]any{"config_timezone": name}, Data: plugins.NewData()}
+		if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
+			t.Fatalf("core.Run: %v", err)
+		}
+		timezone := pc.Data.Config.Timezone
+		_, seconds := time.Now().In(timezone.Loc()).Zone()
+		if timezone.Name != name || timezone.Error != nil || seconds != wantSeconds {
+			t.Errorf("%s: Timezone = %q (error %v) at %ds, want %q at %ds", name, timezone.Name, timezone.Error, seconds, name, wantSeconds)
+		}
 	}
 }

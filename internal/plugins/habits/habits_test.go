@@ -131,6 +131,30 @@ func TestRun_HistogramsUseConfiguredTimezone(t *testing.T) {
 	}
 }
 
+// TestApplyTimezone_RegroupsAfterRun checks that a timezone a deferred
+// fixup sets after Run regroups the hour and weekday buckets: 20:00Z
+// Saturday is 04:00 Sunday at UTC+08:00.
+func TestApplyTimezone_RegroupsAfterRun(t *testing.T) {
+	t.Parallel()
+	when := time.Date(2026, 5, 16, 20, 0, 0, 0, time.UTC) // Saturday 20h UTC
+	pc := pcWith(t, eventfeed.Feed(ev("PushEvent", when)), nil)
+	out, _ := habits.Plugin.Run(context.Background(), pc)
+	pc.Data.SetPlugin(habits.Name, out)
+	result := out.(*habits.Result)
+	if result.Charts.Hours[20] != 1 || result.Charts.Days[int(time.Saturday)] != 1 {
+		t.Fatalf("before: Hours = %v, Days = %v, want 20h Saturday", result.Charts.Hours, result.Charts.Days)
+	}
+
+	pc.Data.Config.Timezone = plugins.TimezoneConfig{Name: "UTC+08:00", Location: time.FixedZone("UTC+08:00", 8*3600)}
+	pc.Data.ApplyTimezone()
+	if result.Charts.Hours[4] != 1 || result.Charts.Hours[20] != 0 {
+		t.Errorf("Hours = %v, want only 4h", result.Charts.Hours)
+	}
+	if result.Charts.Days[int(time.Sunday)] != 1 || result.Charts.Days[int(time.Saturday)] != 0 {
+		t.Errorf("Days = %v, want only Sunday", result.Charts.Days)
+	}
+}
+
 func TestRun_NonPushFiltered(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 5, 15, 14, 30, 0, 0, time.UTC)

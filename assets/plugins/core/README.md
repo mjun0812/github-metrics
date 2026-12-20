@@ -26,9 +26,9 @@
 
 ## 🌐 Configure used timezone
 
-By default, dates use Greenwich meridian (GMT/UTC).
+By default, a user's dates use the UTC offset their GitHub profile shows beside their local time, with no daylight-saving changes. Organizations, repositories, profiles that show no timezone, runs against GitHub Enterprise Server, and runs where the profile page cannot be fetched use UTC.
 
-Configure `config_timezone` (see [supported timezone](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones)) to avoid time offsets.
+Configure `config_timezone` (see [supported timezones](https://en.wikipedia.org/wiki/List_of_tz_database_time_zones), or a fixed offset such as `UTC+05:30`) to choose the timezone yourself, with daylight-saving changes for a named zone. Set it to `UTC` to keep dates in UTC.
 
 *Example: configuring timezone*
 ```yaml
@@ -686,7 +686,8 @@ Leave empty to use default endpoint.</p>
   <tr>
     <td nowrap="nowrap"><h4><code>config_timezone</code></h4></td>
     <td rowspan="2"><p>Timezone for dates</p>
-<p>See <a href="https://en.wikipedia.org/wiki/List_of_tz_database_time_zones">list of supported timezone</a></p>
+<p>When unset, a user's dates use the UTC offset shown on their GitHub profile, or UTC.</p>
+<p>Takes a name from the <a href="https://en.wikipedia.org/wiki/List_of_tz_database_time_zones">list of supported timezones</a>, or a fixed offset such as <code>UTC+05:30</code></p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
