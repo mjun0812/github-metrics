@@ -1,0 +1,52 @@
+# typos (crate-ci/typos) configuration: the spell checker the lefthook
+# hooks, `make lint` and the go-ci typos job run.
+#
+# typos matches a type's extend-glob against file names, not paths, so
+# each allowance below names the files it applies to and matches only
+# the text it allows there.
+
+[files]
+extend-exclude = [
+  # The GeoNames cities15000 dump scripts/build-geonames.sh writes:
+  # tens of thousands of place names.
+  "internal/geo/cities15000.tsv",
+  # Natural Earth country shapes, vendored with their LICENSE.md:
+  # country names and codes in many languages.
+  "assets/plugins/stargazers/worldmap/atlas/50m_countries.geojson",
+]
+
+# ISO 3166 country codes, such as SOM and LSO: the country table, the
+# world map drawn from it, and the stargazers sample rendering that map.
+[type.country-codes]
+extend-glob = ["country_centroids.go", "worldmap.svg", "plugin-stargazers-worldmap.svg"]
+extend-ignore-re = ['ISO[23]: "[A-Z]{2,3}"', 'data-iso="[A-Z]{3}"']
+
+# "repositor" before its "y" / "ies" suffix, as upstream pluralizes it.
+[type.repository-plural]
+extend-glob = ["achievements.go", "data.go", "render.go", "partial.go", "header.ejs", "starlists.ejs"]
+extend-ignore-re = ['pluralY\(v, "repositor"\)', '[Rr]epositor(\[y/ies\]|\(y/ies\)|%s|<%=)']
+
+# Upstream's release label, which translates its first letter alone.
+[type.release-label]
+extend-glob = ["activity.ejs"]
+extend-ignore-re = ['\$\{_\("R"\)\}eleased']
+
+# "PNGs", which typos splits into "PN" and "Gs".
+[type.png-plural]
+extend-glob = ["CONTRIBUTING.md", "rendering.md", "resvg_embedded_test.go"]
+extend-ignore-re = ['\bPNGs\b']
+
+# The Makefile is typos' built-in make type, which a custom type naming
+# it does not override.
+[type.make]
+extend-ignore-re = ['\bPNGs\b']
+
+# The German long date in the locale tests.
+[type.german-date]
+extend-glob = ["datetime_test.go"]
+extend-ignore-re = ['"6\. Oktober 2024"']
+
+# A byte-identical copy of an upstream sample.
+[type.upstream-sponsors-sample]
+extend-glob = ["metrics.plugin.sponsors.full.svg"]
+extend-ignore-re = ['minor patchs</a>']

@@ -40,6 +40,11 @@ pre-commit:
       # skip every .svg (the rendered cards and goldens) and go.mod/go.sum.
       run: editorconfig-checker -ignore-defaults {staged_files}
 
+    - name: typos
+      # --force-exclude applies the .typos.toml exclusions to the staged
+      # files, which are otherwise checked because they are named.
+      run: typos --force-exclude {staged_files}
+
     - name: go-vet
       glob: "*.go"
       # go vet operates on packages, not files, so any .go change fans
@@ -94,6 +99,9 @@ pre-push:
       # global excludes file. Check only the files Git tracks, with the
       # extensions the pre-commit oxfmt job formats.
       run: git ls-files -z '*.md' '*.yml' '*.yaml' '*.json' | xargs -0 oxfmt --check
+
+    - name: typos
+      run: typos
 
     - name: go-vet
       run: go vet ./...

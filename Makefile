@@ -46,7 +46,7 @@ help:
 	@echo "  update-golden       Regenerate every golden file from the current output"
 	@echo "  golden-png          Rasterize the golden SVGs to bin/golden-png/"
 	@echo "  vet                 Run go vet ./..."
-	@echo "  lint                Run golangci-lint and govulncheck"
+	@echo "  lint                Run golangci-lint, govulncheck and typos"
 	@echo "  gen                 Run code generation (go generate ./...)"
 	@echo "  gen-octicons        Regenerate assets/octicons/data.json from @primer/octicons"
 	@echo "  verify-octicons     Ensure committed assets/octicons/data.json matches gen-octicons output"
@@ -161,6 +161,7 @@ vet:
 lint:
 	golangci-lint run --timeout=10m
 	govulncheck ./...
+	typos
 
 gen:
 	$(GO) generate ./...

@@ -262,11 +262,11 @@ func selectFeatured(pool []plugins.Repository, ids []string, user *plugins.User)
 	}
 	out := make([]plugins.Repository, 0, len(ids))
 	for _, raw := range ids {
-		nwo := raw
+		nameWithOwner := raw
 		if !strings.Contains(raw, "/") && login != "" {
-			nwo = login + "/" + raw
+			nameWithOwner = login + "/" + raw
 		}
-		if r, ok := index[nwo]; ok {
+		if r, ok := index[nameWithOwner]; ok {
 			out = append(out, r)
 		}
 	}
