@@ -11,6 +11,7 @@ Verified configuration patterns for `mjun0812/github-metrics` across GitHub Acti
 - [5. Profile README (Per-Plugin and Combined)](#5-profile-readme-per-plugin-and-combined)
 - [6. Linked Markdown (`config_output: markdown`)](#6-linked-markdown-config_output-markdown)
 - [7. Repository Template (`template: repository`)](#7-repository-template-template-repository)
+- [8. Structured Numeric Data (`config_output: json` / `yaml`)](#8-structured-numeric-data-config_output-json--yaml)
 
 ## 1. GitHub Actions (`with:` inline, combined SVG)
 
@@ -103,7 +104,23 @@ committer:
 
 ## 3. Local CLI
 
-Download a release binary from `mjun0812/github-metrics` releases (`metrics-cli_<version>_<os>_<arch>`) or build from source. Pass the token via `GITHUB_TOKEN` (there is no `--token` flag).
+Download a release binary from `mjun0812/github-metrics` releases (`metrics-cli_<version>_<os>_<arch>`, supporting `linux`/`darwin` × `amd64`/`arm64`) or run via Docker. Pass the token via `GITHUB_TOKEN` (there is no `--token` flag).
+
+```sh
+# Install with GitHub CLI (example: macOS Apple Silicon; swap asset name for your OS/arch)
+VERSION="$(gh release view -R mjun0812/github-metrics --json tagName -q .tagName)"
+gh release download "$VERSION" -R mjun0812/github-metrics \
+  -p "metrics-cli_${VERSION}_darwin_arm64" -O metrics-cli
+chmod +x metrics-cli
+
+# Or download with curl (example: Linux amd64)
+VERSION="$(curl -fsSL https://api.github.com/repos/mjun0812/github-metrics/releases/latest | grep -oE '"tag_name": "[^"]+"' | cut -d'"' -f4)"
+curl -fsSL -o metrics-cli \
+  "https://github.com/mjun0812/github-metrics/releases/download/${VERSION}/metrics-cli_${VERSION}_linux_amd64"
+chmod +x metrics-cli
+```
+
+Common local CLI invocations:
 
 ```sh
 # Validate a --config YAML without a GitHub token (mocked data -> stdout SVG)
@@ -126,14 +143,14 @@ GITHUB_TOKEN="$(gh auth token)" metrics-cli \
   --plugin plugin_languages=yes \
   --plugin plugin_stars=yes
 
-# Render PNG or JSON
+# Render raster cards (PNG or JPEG; rendered at 2x / 960px wide)
 GITHUB_TOKEN="$(gh auth token)" metrics-cli \
   --user octocat --combined --plugin plugin_header=yes \
   --output png --dryrun --filename - > github-metrics.png
 
 GITHUB_TOKEN="$(gh auth token)" metrics-cli \
-  --user octocat --plugin plugin_languages=yes \
-  --output json --dryrun --filename - > github-metrics.json
+  --user octocat --combined --plugin plugin_header=yes \
+  --output jpeg --dryrun --filename - > github-metrics.jpg
 ```
 
 ## 4. Local Docker
@@ -355,4 +372,64 @@ GITHUB_TOKEN="$(gh auth token)" metrics-cli \
   --template repository --user octocat --repo Hello-World \
   --combined --plugin plugin_contributors=yes --plugin plugin_languages=yes \
   --dryrun --filename - > repo-metrics.svg
+```
+
+## 8. Structured Numeric Data (`config_output: json` / `yaml`)
+
+Export GitHub statistics as machine-readable JSON or YAML without rendering an image card. Both formats automatically enable combined mode and emit the same top-level shape (`account`, `user` or `repository`, `computed`, `plugins.<slug>`, `config`, `errors`).
+
+### Local CLI (`json` with `jq`, and `yaml`)
+
+```sh
+# Export user profile + language + activity metrics as JSON and inspect with jq
+GITHUB_TOKEN="$(gh auth token)" metrics-cli --no-env \
+  --user octocat \
+  --plugin plugin_languages=yes \
+  --plugin plugin_activity=yes \
+  --output json --dryrun --filename - \
+  | jq '{login: .user.login, repos: .computed.repositories.count, stars: .computed.repositories.stargazers, languages: .plugins.languages.favorites}'
+
+# Export the same metrics as YAML (re-encoded JSON dump)
+GITHUB_TOKEN="$(gh auth token)" metrics-cli --no-env \
+  --user octocat \
+  --plugin plugin_languages=yes \
+  --plugin plugin_activity=yes \
+  --output yaml --dryrun --filename - > metrics.yaml
+
+# Export repository metrics as JSON
+GITHUB_TOKEN="$(gh auth token)" metrics-cli --no-env \
+  --template repository --user octocat --repo Hello-World \
+  --plugin plugin_contributors=yes --plugin plugin_languages=yes \
+  --output json --dryrun --filename - > repo-metrics.json
+```
+
+### GitHub Actions (save JSON/YAML for downstream steps)
+
+Use `output_action: none` to keep the generated file in the workspace for subsequent steps or artifact upload (or `output_action: commit` to commit the JSON/YAML file into the repository):
+
+```yaml
+# .github/workflows/metrics-data.yml
+name: Export metrics JSON
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 0 * * *"
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: mjun0812/github-metrics@v6
+        with:
+          user: ${{ github.repository_owner }}
+          token: ${{ github.token }}
+          config_output: json
+          filename: metrics.json
+          output_action: none
+          plugin_languages: "yes"
+          plugin_activity: "yes"
+      - name: Inspect exported numbers
+        run: |
+          jq '{stars: .computed.repositories.stargazers, commits: .computed.commits}' metrics.json
 ```

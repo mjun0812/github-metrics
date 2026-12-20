@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
@@ -384,8 +385,14 @@ func TestWorkflowsMD_CoversRequiredPatterns(t *testing.T) {
 		{"GitHub Actions checkout for config:", "actions/checkout@"},
 		{"GitHub Actions config input", "config:"},
 		{"Local CLI", "metrics-cli"},
+		{"Local CLI install", "gh release download"},
 		{"Local CLI token env", "GITHUB_TOKEN"},
 		{"Local Docker", "ghcr.io/mjun0812/github-metrics"},
+		{"PNG output", "--output png"},
+		{"JPEG output", "--output jpeg"},
+		{"JSON output CLI", "--output json"},
+		{"YAML output CLI", "--output yaml"},
+		{"JSON output Action", "config_output: json"},
 		{"Per-plugin output_dir", "output_dir:"},
 		{"Per-plugin output_action none", "output_action: none"},
 		{"Profile README img embed", "<img src="},
@@ -564,6 +571,64 @@ func TestSampleConfig_RendersValidSVG(t *testing.T) {
 	svg := stdout.String()
 	if !strings.Contains(svg, "<svg") || !strings.Contains(svg, "</svg>") {
 		t.Fatalf("metrics-cli output is not a valid SVG (len=%d)\nstderr:\n%s", len(svg), stderr.String())
+	}
+}
+
+func TestSampleConfig_RendersStructuredOutputs(t *testing.T) {
+	t.Parallel()
+	root := repoRootForTest(t)
+
+	workflowsPath := filepath.Join(root, "skills", "github-metrics", "references", "workflows.md")
+	workflowsRaw, err := os.ReadFile(workflowsPath)
+	if err != nil {
+		t.Fatalf("read workflows.md for sample config: %v", err)
+	}
+	sampleYAML, err := extractConfigYAMLExample(string(workflowsRaw))
+	if err != nil {
+		t.Fatalf("extract config YAML example from workflows.md: %v", err)
+	}
+
+	configPath := filepath.Join(t.TempDir(), "metrics.yaml")
+	if err := os.WriteFile(configPath, []byte(sampleYAML), 0o600); err != nil {
+		t.Fatalf("write sample config: %v", err)
+	}
+
+	for _, format := range []string{"json", "yaml"} {
+		cmd := exec.CommandContext(
+			context.Background(),
+			"go", "run", "./cmd/metrics-cli",
+			"--no-env",
+			"--config", configPath,
+			"--output", format,
+			"--plugin", "use_mocked_data=true",
+			"--dryrun",
+			"--filename", "-",
+		)
+		cmd.Dir = root
+		var stdout, stderr bytes.Buffer
+		cmd.Stdout = &stdout
+		cmd.Stderr = &stderr
+		if err := cmd.Run(); err != nil {
+			t.Fatalf("metrics-cli --output %s failed: %v\nstderr:\n%s", format, err, stderr.String())
+		}
+
+		var payload map[string]any
+		switch format {
+		case "json":
+			if err := json.Unmarshal(stdout.Bytes(), &payload); err != nil {
+				t.Fatalf("metrics-cli --output json produced invalid JSON: %v\noutput:\n%s", err, stdout.String())
+			}
+		case "yaml":
+			if err := yaml.Unmarshal(stdout.Bytes(), &payload); err != nil {
+				t.Fatalf("metrics-cli --output yaml produced invalid YAML: %v\noutput:\n%s", err, stdout.String())
+			}
+		}
+
+		for _, key := range []string{"account", "computed", "config", "errors", "plugins", "user"} {
+			if _, ok := payload[key]; !ok {
+				t.Errorf("--output %s missing top-level key %q", format, key)
+			}
+		}
 	}
 }
 

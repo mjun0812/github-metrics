@@ -187,7 +187,7 @@ per-plugin モードは複数のファイルを書き出すため、`output_acti
 
 ### Agent Skill
 
-本リポジトリには、コーディングエージェントが`github-metrics`のプラグイン選定、GitHub Actionsワークフローや`--config` YAMLの作成、READMEへの埋め込み、CLI / Dockerによるローカル生成までを一貫して進めるための[Agent Skill](https://agentskills.io/)を[`skills/github-metrics`](skills/github-metrics/SKILL.md)として同梱しています。
+本リポジトリには、コーディングエージェントが`github-metrics`でできることや使い方の案内、プラグインと出力形式(SVG・PNG・JPEG・Markdown・JSON・YAML)の選定、GitHub Actionsワークフローや`--config` YAMLの作成、CLI / Dockerによるカード生成や数値データの出力までを一貫して支援するための[Agent Skill](https://agentskills.io/)を[`skills/github-metrics`](skills/github-metrics/SKILL.md)として同梱しています。
 
 `skills` CLIで導入するか、[`skills/github-metrics`](skills/github-metrics/SKILL.md)ディレクトリをエージェントのskillsディレクトリへ配置して利用します。
 

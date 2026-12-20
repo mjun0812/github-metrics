@@ -187,7 +187,7 @@ See [`docs/rendering.md`](docs/rendering.md#7-markdown-output).
 
 ### Agent Skill
 
-This repository ships an [Agent Skill](https://agentskills.io/) at [`skills/github-metrics`](skills/github-metrics/SKILL.md) that guides coding agents through choosing built-in plugins, writing GitHub Actions workflows or `--config` YAML files, embedding cards in a README, and rendering cards locally via `metrics-cli` or Docker.
+This repository ships an [Agent Skill](https://agentskills.io/) at [`skills/github-metrics`](skills/github-metrics/SKILL.md) that helps coding agents answer questions about `github-metrics` capabilities and usage, choose built-in plugins and output formats (SVG, PNG, JPEG, Markdown, JSON, and YAML), write GitHub Actions workflows or `--config` YAML files, and render cards or export structured metrics locally via `metrics-cli` or Docker.
 
 Install it into your coding agent's skills directory using `skills` CLI or by copying [`skills/github-metrics`](skills/github-metrics/SKILL.md):
 
