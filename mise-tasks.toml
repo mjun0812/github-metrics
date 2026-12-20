@@ -146,14 +146,12 @@ run = [
 description = "Regenerate assets/octicons/data.json from @primer/octicons"
 run = "go run ./internal/tools/gen-octicons -in node_modules/@primer/octicons/build/data.json -out assets/octicons/data.json"
 
-# Used in CI to catch a stale asset when @primer/octicons gets bumped. The
-# steps of `run` execute in order; `depends` would run tasks in parallel.
+# Fails when the committed asset differs from what gen-octicons writes,
+# which catches a stale asset after @primer/octicons is bumped.
 [verify-octicons]
 description = "Ensure the committed assets/octicons/data.json matches gen-octicons output"
-run = [
-  { task = "gen-octicons" },
-  "git diff --exit-code assets/octicons/data.json",
-]
+depends = ["gen-octicons"]
+run = "git diff --exit-code assets/octicons/data.json"
 
 # Rebuilds internal/geo/cities15000.tsv and NOTICE.txt from today's GeoNames
 # cities15000 dump (scripts/build-geonames.sh). GeoNames keeps no old dumps,
