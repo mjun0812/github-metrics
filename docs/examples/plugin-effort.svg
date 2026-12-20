@@ -1,0 +1,200 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="278" viewBox="0 0 480 278" class="">
+  <defs>
+    <style/>
+  </defs>
+  <style>
+    svg{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial,sans-serif,Apple Color Emoji,Segoe UI Emoji;font-size:14px;color:#777}.repo-badges .badge.language::before{content:&#34;&#34;;display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:50%;background-color:var(--lang-color,#959da5)}@keyframes animation-gauge{from{stroke-dasharray:0 329}}:root{--color-calendar-graph-day-bg:#ebedf0;--color-calendar-graph-day-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-bg:#9be9a8;--color-calendar-graph-day-L2-bg:#40c463;--color-calendar-graph-day-L3-bg:#30a14e;--color-calendar-graph-day-L4-bg:#216e39;--color-calendar-halloween-graph-day-L1-bg:#ffee4a;--color-calendar-halloween-graph-day-L2-bg:#ffc501;--color-calendar-halloween-graph-day-L3-bg:#fe9600;--color-calendar-halloween-graph-day-L4-bg:#03001c;--color-calendar-winter-graph-day-L1-bg:#0a3069;--color-calendar-winter-graph-day-L2-bg:#0969da;--color-calendar-winter-graph-day-L3-bg:#54aeff;--color-calendar-winter-graph-day-L4-bg:#b6e3ff;--color-calendar-graph-day-L4-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L3-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L2-border:rgba(27,31,35,0.06);--color-calendar-graph-day-L1-border:rgba(27,31,35,0.06)}#metrics-end{width:100%}
+  </style>
+  <style/>
+  <g transform="translate(0,0)" class="plugin-effort" data-plugin="effort">
+    <g data-section="effort">
+      <svg width="100%" height="278" viewBox="0 0 480 278">
+        <g transform="translate(13,9)" fill="#959da5">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+            <path d="M5.75.75A.75.75 0 0 1 6.5 0h3a.75.75 0 0 1 0 1.5h-.75v1l-.001.041a6.724 6.724 0 0 1 3.464 1.435l.007-.006.75-.75a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734l-.75.75-.006.007a6.75 6.75 0 1 1-10.548 0L2.72 5.03l-.75-.75a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018l.75.75.007.006A6.72 6.72 0 0 1 7.25 2.541V1.5H6.5a.75.75 0 0 1-.75-.75ZM8 14.5a5.25 5.25 0 1 0-.001-10.501A5.25 5.25 0 0 0 8 14.5Zm.389-6.7 1.33-1.33a.75.75 0 1 1 1.061 1.06L9.45 8.861A1.503 1.503 0 0 1 8 10.75a1.499 1.499 0 1 1 .389-2.95Z"/>
+          </svg>
+        </g>
+        <text x="37" y="22" font-size="16" fill="#0366d6">
+          Development effort
+        </text>
+        <rect x="5" y="30" width="99" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
+        <text x="15" y="45" font-size="12" fill="#0366D6">
+          35 repositories
+        </text>
+        <rect x="109" y="30" width="127" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
+        <text x="119" y="45" font-size="12" fill="#0366D6">
+          204.5k lines of code
+        </text>
+        <rect x="240" y="30" width="130" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
+        <text x="250" y="45" font-size="12" fill="#0366D6">
+          29.1k comment lines
+        </text>
+        <text x="18" y="72" font-size="12" fill="#959da5">
+          Model
+        </text>
+        <text x="180" y="72" font-size="12" fill="#959da5" text-anchor="middle">
+          Effort
+        </text>
+        <text x="270" y="72" font-size="12" fill="#959da5" text-anchor="middle">
+          Schedule
+        </text>
+        <text x="355" y="72" font-size="12" fill="#959da5" text-anchor="middle">
+          Team
+        </text>
+        <text x="430" y="72" font-size="12" fill="#959da5" text-anchor="middle">
+          Cost
+        </text>
+        <text x="18" y="90" font-size="14" fill="#777777">
+          COCOMO II
+        </text>
+        <text x="180" y="90" font-size="14" fill="#777777" text-anchor="middle">
+          832 pm
+        </text>
+        <text x="270" y="90" font-size="14" fill="#777777" text-anchor="middle">
+          24 months
+        </text>
+        <text x="355" y="90" font-size="14" fill="#777777" text-anchor="middle">
+          56 FTE
+        </text>
+        <text x="430" y="90" font-size="14" fill="#777777" text-anchor="middle">
+          $9.4m
+        </text>
+        <text x="18" y="110" font-size="14" fill="#777777">
+          SEER-SEM
+        </text>
+        <text x="180" y="110" font-size="14" fill="#777777" text-anchor="middle">
+          890 pm
+        </text>
+        <text x="270" y="110" font-size="14" fill="#777777" text-anchor="middle">
+          16 months
+        </text>
+        <text x="355" y="110" font-size="14" fill="#777777" text-anchor="middle">
+          91 FTE
+        </text>
+        <text x="430" y="110" font-size="14" fill="#777777" text-anchor="middle">
+          $10m
+        </text>
+        <text x="18" y="130" font-size="14" fill="#777777">
+          COCOMO 81
+        </text>
+        <text x="180" y="130" font-size="14" fill="#777777" text-anchor="middle">
+          576 pm
+        </text>
+        <text x="270" y="130" font-size="14" fill="#777777" text-anchor="middle">
+          20 months
+        </text>
+        <text x="355" y="130" font-size="14" fill="#777777" text-anchor="middle">
+          53 FTE
+        </text>
+        <text x="430" y="130" font-size="14" fill="#777777" text-anchor="middle">
+          $6.5m
+        </text>
+        <text x="13" y="154" font-size="12" fill="#959da5">
+          Repository
+        </text>
+        <text x="188" y="154" font-size="12" fill="#959da5" text-anchor="middle">
+          Code lines
+        </text>
+        <text x="265" y="154" font-size="12" fill="#959da5" text-anchor="middle">
+          COCOMO II
+        </text>
+        <text x="349" y="154" font-size="12" fill="#959da5" text-anchor="middle">
+          SEER-SEM
+        </text>
+        <text x="433" y="154" font-size="12" fill="#959da5" text-anchor="middle">
+          COCOMO 81
+        </text>
+        <text x="13" y="172" font-size="14" fill="#777777">
+          mjun0812/github-…
+        </text>
+        <text x="188" y="172" font-size="14" fill="#777777" text-anchor="middle">
+          77.3k
+        </text>
+        <text x="265" y="172" font-size="14" fill="#777777" text-anchor="middle">
+          350 pm
+        </text>
+        <text x="349" y="172" font-size="14" fill="#777777" text-anchor="middle">
+          412 pm
+        </text>
+        <text x="433" y="172" font-size="14" fill="#777777" text-anchor="middle">
+          230 pm
+        </text>
+        <text x="13" y="192" font-size="14" fill="#777777">
+          mjun0812/jafix
+        </text>
+        <text x="188" y="192" font-size="14" fill="#777777" text-anchor="middle">
+          43.3k
+        </text>
+        <text x="265" y="192" font-size="14" fill="#777777" text-anchor="middle">
+          185 pm
+        </text>
+        <text x="349" y="192" font-size="14" fill="#777777" text-anchor="middle">
+          206 pm
+        </text>
+        <text x="433" y="192" font-size="14" fill="#777777" text-anchor="middle">
+          125 pm
+        </text>
+        <text x="13" y="212" font-size="14" fill="#777777">
+          mjun0812/Bookm…
+        </text>
+        <text x="188" y="212" font-size="14" fill="#777777" text-anchor="middle">
+          16.1k
+        </text>
+        <text x="265" y="212" font-size="14" fill="#777777" text-anchor="middle">
+          63 pm
+        </text>
+        <text x="349" y="212" font-size="14" fill="#777777" text-anchor="middle">
+          63 pm
+        </text>
+        <text x="433" y="212" font-size="14" fill="#777777" text-anchor="middle">
+          44 pm
+        </text>
+        <text x="13" y="232" font-size="14" fill="#777777">
+          mjun0812/yobirin
+        </text>
+        <text x="188" y="232" font-size="14" fill="#777777" text-anchor="middle">
+          9.7k
+        </text>
+        <text x="265" y="232" font-size="14" fill="#777777" text-anchor="middle">
+          36 pm
+        </text>
+        <text x="349" y="232" font-size="14" fill="#777777" text-anchor="middle">
+          34 pm
+        </text>
+        <text x="433" y="232" font-size="14" fill="#777777" text-anchor="middle">
+          26 pm
+        </text>
+        <text x="13" y="252" font-size="14" fill="#777777">
+          mjun0812/dotfiles
+        </text>
+        <text x="188" y="252" font-size="14" fill="#777777" text-anchor="middle">
+          8.4k
+        </text>
+        <text x="265" y="252" font-size="14" fill="#777777" text-anchor="middle">
+          31 pm
+        </text>
+        <text x="349" y="252" font-size="14" fill="#777777" text-anchor="middle">
+          29 pm
+        </text>
+        <text x="433" y="252" font-size="14" fill="#777777" text-anchor="middle">
+          22 pm
+        </text>
+        <text x="13" y="272" font-size="14" fill="#777777">
+          mjun0812/PyTorc…
+        </text>
+        <text x="188" y="272" font-size="14" fill="#777777" text-anchor="middle">
+          7.1k
+        </text>
+        <text x="265" y="272" font-size="14" fill="#777777" text-anchor="middle">
+          26 pm
+        </text>
+        <text x="349" y="272" font-size="14" fill="#777777" text-anchor="middle">
+          24 pm
+        </text>
+        <text x="433" y="272" font-size="14" fill="#777777" text-anchor="middle">
+          19 pm
+        </text>
+      </svg>
+    </g>
+  </g>
+</svg>

@@ -22,18 +22,18 @@ See [`docs/migration-to-go.md`](docs/migration-to-go.md) for the migration guide
 |:---:|:---:|:---:|
 | [![achievements](docs/examples/plugin-achievements.svg)](docs/plugins/achievements.md) | [![activity](docs/examples/plugin-activity.svg)](docs/plugins/activity.md) | [![calendar](docs/examples/plugin-calendar.svg)](docs/plugins/calendar.md) |
 | [`achievements`](docs/plugins/achievements.md) | [`activity`](docs/plugins/activity.md) | [`calendar`](docs/plugins/calendar.md) |
-| [![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.md) | [![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.md) | [![header](docs/examples/plugin-header.svg)](docs/plugins/header.md) |
-| [`contributors`](docs/plugins/contributors.md) | [`habits`](docs/plugins/habits.md) | [`header`](docs/plugins/header.md) |
-| [![isocalendar](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.md) | [![languages](docs/examples/plugin-languages.svg)](docs/plugins/languages.md) | [![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.md) |
-| [`isocalendar`](docs/plugins/isocalendar.md) | [`languages`](docs/plugins/languages.md) | [`notable`](docs/plugins/notable.md) |
-| [![people](docs/examples/plugin-people.svg)](docs/plugins/people.md) | [![reactions](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.md) | [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.md) |
-| [`people`](docs/plugins/people.md) | [`reactions`](docs/plugins/reactions.md) | [`repositories`](docs/plugins/repositories.md) |
-| [![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.md) | [![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.md) | [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.md) |
-| [`sponsors`](docs/plugins/sponsors.md) | [`sponsorships`](docs/plugins/sponsorships.md) | [`stargazers`](docs/plugins/stargazers.md) |
-| [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.md) | [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.md) | [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.md) |
-| [`starlists`](docs/plugins/starlists.md) | [`stars`](docs/plugins/stars.md) | [`topics`](docs/plugins/topics.md) |
-| [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.md) | |
-| [`traffic`](docs/plugins/traffic.md) | [`stargazers` — worldmap](docs/plugins/stargazers.md) | |
+| [![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.md) | [![effort](docs/examples/plugin-effort.svg)](docs/plugins/effort.md) | [![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.md) |
+| [`contributors`](docs/plugins/contributors.md) | [`effort`](docs/plugins/effort.md) | [`habits`](docs/plugins/habits.md) |
+| [![header](docs/examples/plugin-header.svg)](docs/plugins/header.md) | [![isocalendar](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.md) | [![languages](docs/examples/plugin-languages.svg)](docs/plugins/languages.md) |
+| [`header`](docs/plugins/header.md) | [`isocalendar`](docs/plugins/isocalendar.md) | [`languages`](docs/plugins/languages.md) |
+| [![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.md) | [![people](docs/examples/plugin-people.svg)](docs/plugins/people.md) | [![reactions](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.md) |
+| [`notable`](docs/plugins/notable.md) | [`people`](docs/plugins/people.md) | [`reactions`](docs/plugins/reactions.md) |
+| [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.md) | [![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.md) | [![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.md) |
+| [`repositories`](docs/plugins/repositories.md) | [`sponsors`](docs/plugins/sponsors.md) | [`sponsorships`](docs/plugins/sponsorships.md) |
+| [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.md) | [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.md) | [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.md) |
+| [`stargazers`](docs/plugins/stargazers.md) | [`starlists`](docs/plugins/starlists.md) | [`stars`](docs/plugins/stars.md) |
+| [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.md) | [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.md) |
+| [`topics`](docs/plugins/topics.md) | [`traffic`](docs/plugins/traffic.md) | [`stargazers` — worldmap](docs/plugins/stargazers.md) |
 <!-- AUTOGEN_END: plugins-gallery -->
 
 Refer to [`action.yml`](action.yml) for the full list of inputs. They are identical to the corresponding `lowlighter/metrics` inputs.

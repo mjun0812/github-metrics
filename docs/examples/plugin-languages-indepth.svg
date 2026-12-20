@@ -21,7 +21,7 @@
           Most used languages
         </text>
         <text x="240" y="65" font-size="11" fill="#666666" text-anchor="middle">
-          estimation from 80.6 MB of code in 35 analyzed repositories
+          estimation from 189.8 MB of code in 35 analyzed repositories
         </text>
         <g transform="translate(10,79)">
           <svg class="bar" width="460" height="8" role="img" aria-label="Languages distribution">
@@ -33,67 +33,67 @@
             </mask>
             <rect mask="url(#languages-bar-most)" x="0" y="0" width="0" height="8" fill="#d1d5da"/>
             <g class="languages-progress">
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="0.00" y="0" width="100.61" height="8" fill="#f1e05a" data-language="JavaScript"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="100.61" y="0" width="92.25" height="8" fill="#00ADD8" data-language="Go"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="192.86" y="0" width="75.20" height="8" fill="#a91e50" data-language="EJS"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="268.05" y="0" width="51.80" height="8" fill="#dea584" data-language="Rust"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="319.86" y="0" width="48.25" height="8" fill="#F05138" data-language="Swift"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="368.11" y="0" width="34.29" height="8" fill="#3572A5" data-language="Python"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="402.40" y="0" width="17.93" height="8" fill="#89e051" data-language="Shell"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="420.33" y="0" width="9.76" height="8" fill="#3178c6" data-language="TypeScript"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="0.00" y="0" width="200.54" height="8" fill="#a91e50" data-language="EJS"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="200.54" y="0" width="198.33" height="8" fill="#00ADD8" data-language="Go"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="398.87" y="0" width="26.81" height="8" fill="#89e051" data-language="Shell"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="425.69" y="0" width="15.52" height="8" fill="#F05138" data-language="Swift"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="441.20" y="0" width="10.55" height="8" fill="#3572A5" data-language="Python"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="451.75" y="0" width="3.10" height="8" fill="#663399" data-language="CSS"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="454.85" y="0" width="2.89" height="8" fill="#000080" data-language="Lua"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="457.75" y="0" width="2.25" height="8" fill="#012456" data-language="PowerShell"/>
             </g>
           </svg>
         </g>
-        <g class="language details" data-language="JavaScript">
-          <g transform="translate(8,97)">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="#f1e05a" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
-            </svg>
-          </g>
-          <text x="32" y="109" font-size="14" fill="#777777">
-            JavaScript
-          </text>
-          <text x="232" y="108" font-size="11" fill="#666666" text-anchor="end">
-            3.1 MB  21.9%
-          </text>
-        </g>
         <g class="language details" data-language="EJS">
-          <g transform="translate(8,117)">
+          <g transform="translate(8,97)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill="#a91e50" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
             </svg>
           </g>
-          <text x="32" y="129" font-size="14" fill="#777777">
+          <text x="32" y="109" font-size="14" fill="#777777">
             EJS
           </text>
-          <text x="232" y="128" font-size="11" fill="#666666" text-anchor="end">
-            2.3 MB  16.3%
-          </text>
-        </g>
-        <g class="language details" data-language="Swift">
-          <g transform="translate(8,137)">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="#F05138" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
-            </svg>
-          </g>
-          <text x="32" y="149" font-size="14" fill="#777777">
-            Swift
-          </text>
-          <text x="232" y="148" font-size="11" fill="#666666" text-anchor="end">
-            1.5 MB  10.5%
+          <text x="232" y="108" font-size="11" fill="#666666" text-anchor="end">
+            2.3 MB  43.6%
           </text>
         </g>
         <g class="language details" data-language="Shell">
-          <g transform="translate(8,157)">
+          <g transform="translate(8,117)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill="#89e051" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
             </svg>
           </g>
-          <text x="32" y="169" font-size="14" fill="#777777">
+          <text x="32" y="129" font-size="14" fill="#777777">
             Shell
           </text>
+          <text x="232" y="128" font-size="11" fill="#666666" text-anchor="end">
+            309.1 kB  5.8%
+          </text>
+        </g>
+        <g class="language details" data-language="Python">
+          <g transform="translate(8,137)">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path fill="#3572A5" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+            </svg>
+          </g>
+          <text x="32" y="149" font-size="14" fill="#777777">
+            Python
+          </text>
+          <text x="232" y="148" font-size="11" fill="#666666" text-anchor="end">
+            121.6 kB  2.3%
+          </text>
+        </g>
+        <g class="language details" data-language="Lua">
+          <g transform="translate(8,157)">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path fill="#000080" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+            </svg>
+          </g>
+          <text x="32" y="169" font-size="14" fill="#777777">
+            Lua
+          </text>
           <text x="232" y="168" font-size="11" fill="#666666" text-anchor="end">
-            558.0 kB  3.9%
+            33.3 kB  0.6%
           </text>
         </g>
         <g class="language details" data-language="Go">
@@ -106,190 +106,145 @@
             Go
           </text>
           <text x="472" y="108" font-size="11" fill="#666666" text-anchor="end">
-            2.8 MB  20.1%
+            2.2 MB  43.1%
           </text>
         </g>
-        <g class="language details" data-language="Rust">
+        <g class="language details" data-language="Swift">
           <g transform="translate(248,117)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="#dea584" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+              <path fill="#F05138" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
             </svg>
           </g>
           <text x="272" y="129" font-size="14" fill="#777777">
-            Rust
+            Swift
           </text>
           <text x="472" y="128" font-size="11" fill="#666666" text-anchor="end">
-            1.6 MB  11.3%
+            178.9 kB  3.4%
           </text>
         </g>
-        <g class="language details" data-language="Python">
+        <g class="language details" data-language="CSS">
           <g transform="translate(248,137)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="#3572A5" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+              <path fill="#663399" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
             </svg>
           </g>
           <text x="272" y="149" font-size="14" fill="#777777">
-            Python
+            CSS
           </text>
           <text x="472" y="148" font-size="11" fill="#666666" text-anchor="end">
-            1.0 MB  7.5%
+            35.8 kB  0.7%
           </text>
         </g>
-        <g class="language details" data-language="TypeScript">
+        <g class="language details" data-language="PowerShell">
           <g transform="translate(248,157)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="#3178c6" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+              <path fill="#012456" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
             </svg>
           </g>
           <text x="272" y="169" font-size="14" fill="#777777">
-            TypeScript
+            PowerShell
           </text>
           <text x="472" y="168" font-size="11" fill="#666666" text-anchor="end">
-            303.8 kB  2.1%
+            26.0 kB  0.5%
           </text>
         </g>
         <g visibility="hidden" aria-hidden="true">
           <g class="languages-indepth">
-            <text class="indepth-language" data-language="SVG" data-bytes="45340575">
-              SVG
-            </text>
-            <text class="indepth-language" data-language="JSON" data-bytes="12557131">
-              JSON
-            </text>
-            <text class="indepth-language" data-language="Markdown" data-bytes="5574336">
+            <text class="indepth-language" data-language="Markdown" data-bytes="2967974">
               Markdown
             </text>
-            <text class="indepth-language" data-language="JavaScript" data-bytes="3206496">
-              JavaScript
+            <text class="indepth-language" data-language="JSON" data-bytes="2883865">
+              JSON
             </text>
-            <text class="indepth-language" data-language="Go" data-bytes="2939834">
-              Go
-            </text>
-            <text class="indepth-language" data-language="TSV" data-bytes="2872392">
-              TSV
-            </text>
-            <text class="indepth-language" data-language="EJS" data-bytes="2396454">
+            <text class="indepth-language" data-language="EJS" data-bytes="2367113">
               EJS
             </text>
-            <text class="indepth-language" data-language="TOML" data-bytes="1829795">
-              TOML
+            <text class="indepth-language" data-language="Go" data-bytes="2341083">
+              Go
             </text>
-            <text class="indepth-language" data-language="Rust" data-bytes="1650910">
-              Rust
+            <text class="indepth-language" data-language="TSV" data-bytes="1533892">
+              TSV
             </text>
-            <text class="indepth-language" data-language="Swift" data-bytes="1537702">
-              Swift
+            <text class="indepth-language" data-language="SVG" data-bytes="1065674">
+              SVG
             </text>
-            <text class="indepth-language" data-language="Python" data-bytes="1092948">
-              Python
-            </text>
-            <text class="indepth-language" data-language="YAML" data-bytes="868825">
-              YAML
-            </text>
-            <text class="indepth-language" data-language="Shell" data-bytes="571415">
+            <text class="indepth-language" data-language="Shell" data-bytes="316503">
               Shell
             </text>
-            <text class="indepth-language" data-language="CSV" data-bytes="358874">
-              CSV
+            <text class="indepth-language" data-language="Swift" data-bytes="183153">
+              Swift
             </text>
-            <text class="indepth-language" data-language="TypeScript" data-bytes="311076">
-              TypeScript
+            <text class="indepth-language" data-language="YAML" data-bytes="148201">
+              YAML
             </text>
-            <text class="indepth-language" data-language="Cuda" data-bytes="273611">
-              Cuda
+            <text class="indepth-language" data-language="Python" data-bytes="124478">
+              Python
             </text>
-            <text class="indepth-language" data-language="Text" data-bytes="168132">
-              Text
+            <text class="indepth-language" data-language="TOML" data-bytes="55934">
+              TOML
             </text>
-            <text class="indepth-language" data-language="Astro" data-bytes="141486">
-              Astro
-            </text>
-            <text class="indepth-language" data-language="Lua" data-bytes="110679">
-              Lua
-            </text>
-            <text class="indepth-language" data-language="MDX" data-bytes="105276">
-              MDX
-            </text>
-            <text class="indepth-language" data-language="HTML" data-bytes="104204">
-              HTML
-            </text>
-            <text class="indepth-language" data-language="XML Property List" data-bytes="90422">
-              XML Property List
-            </text>
-            <text class="indepth-language" data-language="Ignore List" data-bytes="90172">
-              Ignore List
-            </text>
-            <text class="indepth-language" data-language="CSS" data-bytes="48438">
+            <text class="indepth-language" data-language="CSS" data-bytes="36626">
               CSS
             </text>
-            <text class="indepth-language" data-language="GraphQL" data-bytes="45739">
+            <text class="indepth-language" data-language="GraphQL" data-bytes="35684">
               GraphQL
             </text>
-            <text class="indepth-language" data-language="C++" data-bytes="36731">
-              C++
+            <text class="indepth-language" data-language="Lua" data-bytes="34142">
+              Lua
             </text>
-            <text class="indepth-language" data-language="Dockerfile" data-bytes="32638">
-              Dockerfile
-            </text>
-            <text class="indepth-language" data-language="TSX" data-bytes="32464">
-              TSX
-            </text>
-            <text class="indepth-language" data-language="PowerShell" data-bytes="20991">
+            <text class="indepth-language" data-language="PowerShell" data-bytes="26616">
               PowerShell
             </text>
-            <text class="indepth-language" data-language="SCSS" data-bytes="17548">
-              SCSS
-            </text>
-            <text class="indepth-language" data-language="JSON with Comments" data-bytes="16329">
-              JSON with Comments
-            </text>
-            <text class="indepth-language" data-language="Makefile" data-bytes="16128">
-              Makefile
-            </text>
-            <text class="indepth-language" data-language="Go Checksums" data-bytes="15351">
+            <text class="indepth-language" data-language="Go Checksums" data-bytes="25793">
               Go Checksums
             </text>
-            <text class="indepth-language" data-language="Ruby" data-bytes="5098">
-              Ruby
+            <text class="indepth-language" data-language="Makefile" data-bytes="13792">
+              Makefile
             </text>
-            <text class="indepth-language" data-language="AppleScript" data-bytes="5050">
-              AppleScript
+            <text class="indepth-language" data-language="Graphviz (DOT)" data-bytes="9860">
+              Graphviz (DOT)
             </text>
-            <text class="indepth-language" data-language="XML" data-bytes="4343">
-              XML
+            <text class="indepth-language" data-language="Dockerfile" data-bytes="7935">
+              Dockerfile
             </text>
-            <text class="indepth-language" data-language="Diff" data-bytes="2807">
-              Diff
+            <text class="indepth-language" data-language="Astro" data-bytes="7041">
+              Astro
             </text>
-            <text class="indepth-language" data-language="Go Module" data-bytes="2144">
+            <text class="indepth-language" data-language="JSON with Comments" data-bytes="6545">
+              JSON with Comments
+            </text>
+            <text class="indepth-language" data-language="TSX" data-bytes="6135">
+              TSX
+            </text>
+            <text class="indepth-language" data-language="JavaScript" data-bytes="5818">
+              JavaScript
+            </text>
+            <text class="indepth-language" data-language="TypeScript" data-bytes="5302">
+              TypeScript
+            </text>
+            <text class="indepth-language" data-language="Go Module" data-bytes="3295">
               Go Module
             </text>
-            <text class="indepth-language" data-language="Handlebars" data-bytes="1729">
-              Handlebars
+            <text class="indepth-language" data-language="Text" data-bytes="3290">
+              Text
             </text>
-            <text class="indepth-language" data-language="JSON5" data-bytes="1474">
-              JSON5
+            <text class="indepth-language" data-language="HTML" data-bytes="2256">
+              HTML
             </text>
-            <text class="indepth-language" data-language="jq" data-bytes="1156">
+            <text class="indepth-language" data-language="SCSS" data-bytes="2092">
+              SCSS
+            </text>
+            <text class="indepth-language" data-language="Diff" data-bytes="1314">
+              Diff
+            </text>
+            <text class="indepth-language" data-language="jq" data-bytes="1063">
               jq
             </text>
-            <text class="indepth-language" data-language="EditorConfig" data-bytes="1064">
-              EditorConfig
+            <text class="indepth-language" data-language="AppleScript" data-bytes="618">
+              AppleScript
             </text>
-            <text class="indepth-language" data-language="INI" data-bytes="633">
-              INI
-            </text>
-            <text class="indepth-language" data-language="Dotenv" data-bytes="187">
-              Dotenv
-            </text>
-            <text class="indepth-language" data-language="Git Config" data-bytes="125">
-              Git Config
-            </text>
-            <text class="indepth-language" data-language="robots.txt" data-bytes="70">
-              robots.txt
-            </text>
-            <text class="indepth-language" data-language="CODEOWNERS" data-bytes="12">
-              CODEOWNERS
+            <text class="indepth-language" data-language="Ignore List" data-bytes="535">
+              Ignore List
             </text>
           </g>
         </g>

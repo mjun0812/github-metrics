@@ -6,7 +6,9 @@ This plugin estimates how much work it would take to write the account's reposit
 
 ## Sample
 
-No sample has been rendered yet: the regen-doc-samples workflow adds it.
+![effort sample](../examples/plugin-effort.svg)
+
+> Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)
