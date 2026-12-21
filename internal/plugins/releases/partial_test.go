@@ -64,7 +64,8 @@ var (
 )
 
 // assertHeightFitsContent asserts the reported height is the section's
-// own and ends within a row of the lowest text.
+// own, covers the lowest text down to the bottom of its glyphs, and
+// ends within a row of it.
 func assertHeightFitsContent(t *testing.T, markup string, height int) {
 	t.Helper()
 	decoder := xml.NewDecoder(strings.NewReader(markup))
@@ -79,16 +80,20 @@ func assertHeightFitsContent(t *testing.T, markup string, height int) {
 	if section == nil || section[1] != strconv.Itoa(height) {
 		t.Errorf("section height = %v, want the reported %d", section, height)
 	}
-	lowest := 0.0
+	lowest, lowestSize := 0.0, 0.0
 	for _, text := range textRe.FindAllStringSubmatch(markup, -1) {
 		baseline, _ := strconv.ParseFloat(text[1], 64)
-		lowest = max(lowest, baseline)
+		if baseline > lowest {
+			lowest = baseline
+			lowestSize, _ = strconv.ParseFloat(text[2], 64)
+		}
 	}
 	if lowest == 0 {
 		t.Fatal("no text found")
 	}
-	if gap := float64(height) - lowest; gap < 0 || gap > 20 {
-		t.Errorf("height %d ends %.1fpx past the lowest text baseline (%.1f), want within a row below it", height, gap, lowest)
+	// Descenders reach about a quarter of the font size below the baseline.
+	if gap := float64(height) - lowest; gap < lowestSize*0.25 || gap > 20 {
+		t.Errorf("height %d ends %.1fpx past the lowest text baseline (%.1f, %.0fpx font), want between its descenders and a row below it", height, gap, lowest, lowestSize)
 	}
 }
 
