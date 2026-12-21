@@ -97,7 +97,7 @@ trap 'rm -rf "$WORKDIR"' EXIT
 # render below.
 PLUGINS=(
 	achievements activity calendar effort habits isocalendar
-	notable people repositories sponsors
+	notable people releases repositories sponsors
 	sponsorships stargazers starlists stars topics traffic
 )
 

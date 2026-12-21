@@ -2,7 +2,7 @@
 
 # Built-in Plugin Catalog
 
-Adopted built-in plugins for `github-metrics` (20 user-visible plugins plus the `base` summary panel plugin). Open only the specific `plugins/<slug>.md` files needed for the user's request.
+Adopted built-in plugins for `github-metrics` (21 user-visible plugins plus the `base` summary panel plugin). Open only the specific `plugins/<slug>.md` files needed for the user's request.
 
 | Plugin | Supports | Scopes | Markdown | Description | Reference |
 | --- | --- | --- | --- | --- | --- |
@@ -19,6 +19,7 @@ Adopted built-in plugins for `github-metrics` (20 user-visible plugins plus the 
 | `notable` | user | public_access | native | This plugin displays badges for notable contributions on repositories. | `references/plugins/notable.md` |
 | `people` | user, organization, repository | public_access | SVG | This plugin can display relationships with users, such as followers, sponsors, contributors, stargazers, watchers, members, etc. | `references/plugins/people.md` |
 | `reactions` | user | public_access | SVG | This plugin displays overall user reactions on recent issues, comments and discussions. | `references/plugins/reactions.md` |
+| `releases` | user, organization, repository | public_access | SVG | This plugin displays how many times the assets attached to the releases of the account's repositories have been downloaded. | `references/plugins/releases.md` |
 | `repositories` | user, organization | public_access | native | This plugin displays a list of chosen featured repositories. | `references/plugins/repositories.md` |
 | `sponsors` | user | public_access | SVG | This plugin displays sponsors and introduction text from [GitHub sponsors](https://github.com/sponsors/). | `references/plugins/sponsors.md` |
 | `sponsorships` | user, organization | read:user, read:org | SVG | This plugin displays sponsorships funded through [GitHub sponsors](https://github.com/sponsors/). | `references/plugins/sponsorships.md` |

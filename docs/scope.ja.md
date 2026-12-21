@@ -26,11 +26,13 @@
 
 > 旧 `base` プラグイン (共有データ取得を兼ねていたもの) は #605 で解体され、データ取得は `dataprovider` に、識別カードは `header` プラグイン (#602) に、サマリーパネルは #625 で再導入された現行 `base` に分離された。
 
-### 2.2 ユーザー可視プラグイン (19)
+### 2.2 ユーザー可視プラグイン (21)
 
-README ギャラリーと `docs/plugins/*.md` に対応する 19 プラグイン:
+README ギャラリーと `docs/plugins/*.md` に対応する 21 プラグイン。うち 19 は upstream のプラグインの移植:
 
 `header`, `languages` (`recent` / `indepth` サブモード付き), `activity`, `achievements`, `repositories`, `isocalendar`, `calendar`, `habits`, `stars`, `people`, `notable`, `contributors`, `reactions`, `sponsors`, `sponsorships`, `stargazers`, `traffic`, `topics`, `starlists`
+
+残る 2 つは upstream に対応のない、このプロジェクト独自のプラグイン: `effort` (アカウントのリポジトリの開発工数の見積もり) と `releases` (リポジトリのリリースに添付されたアセットのダウンロード数)。
 
 `header` は識別情報カード (アバター / 名前 / 統計) を描画する opt-in プラグイン。SVG 埋め込み時に個別に含める / 除外できる (#602)。
 
@@ -109,7 +111,7 @@ HTTP サーバ / OAuth / Insights HTML / rate limiter / control endpoint など�
 - `TestCompliance_M4_AdoptedPlugins`: `internal/plugins/` のディレクトリ集合が採用プラグイン一覧と厳密一致すること。
 - `TestNoUnadoptedPluginReference`: 不採用プラグイン slug が production code (コメントを除く) に混入していないこと。
 - `TestCompliance_M7_TemplateInvariant`: `internal/templates/` が `classic` / `repository` のみであること (Markdown 出力は `classic` の形式であり、テンプレートではない)。
-- `TestCompliance_DocsPluginPagesMatchAdoptedSet`: `docs/plugins/*.md` がユーザー可視 19 プラグインと一致すること。
+- `TestCompliance_DocsPluginPagesMatchAdoptedSet`: `docs/plugins/*.md` がユーザー可視 21 プラグインと一致すること。
 - `TestNoRemovedSentinelComments`: `// removed:` 系の削除履歴コメントを書かないこと。
 
 ## 5. 完了履歴

@@ -176,6 +176,10 @@ var numericOnlyCases = []perPluginCase{
 		fixtures: map[string]string{"UserIsocalendar": p1UserIsocalendar},
 	},
 	{
+		slug:      "releases",
+		restSetup: releasesREST,
+	},
+	{
 		slug: "habits",
 		restSetup: func(m *mocks.RESTMux) {
 			// Push events inside the default 14-day window, so the

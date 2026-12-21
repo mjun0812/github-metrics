@@ -724,6 +724,21 @@ inputs:
     default: '100'
     required: false
 
+  plugin_releases:
+    description: 'Enable releases plugin'
+    default: 'no'
+    required: false
+
+  plugin_releases_display_limit:
+    description: 'Display limit'
+    default: '6'
+    required: false
+
+  plugin_releases_sections:
+    description: 'Displayed sections'
+    default: 'charts, repositories'
+    required: false
+
   plugin_repositories:
     description: 'Enable repositories plugin'
     default: 'no'
