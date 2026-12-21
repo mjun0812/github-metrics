@@ -116,6 +116,29 @@ func TestPartial_DefaultSections(t *testing.T) {
 	assertHeightFitsContent(t, markup, height)
 }
 
+// A chart starting in December has the year under its first two bars,
+// too close for both to fit, so only January's is drawn.
+func TestPartial_ChartStartingInDecemberNamesOneYearPerColumn(t *testing.T) {
+	t.Parallel()
+	result := sampleResult()
+	for idx := range result.Months {
+		result.Months[idx].Month = time.Date(2025, time.December, 1, 0, 0, 0, 0, time.UTC).AddDate(0, idx, 0)
+	}
+	markup, height := render(t, result, map[string]any{})
+	if got := strings.Count(markup, ">2025<"); got != 0 {
+		t.Errorf("%d captions name 2025, want none", got)
+	}
+	if got := strings.Count(markup, ">2026<"); got != 2 {
+		t.Errorf("%d captions name 2026, want one per chart", got)
+	}
+	assertHeightFitsContent(t, markup, height)
+
+	markup, _ = render(t, sampleResult(), map[string]any{})
+	if got := strings.Count(markup, ">2026<"); got != 2 {
+		t.Errorf("chart starting in January: %d captions name 2026, want one per chart", got)
+	}
+}
+
 func TestPartial_SingularChips(t *testing.T) {
 	t.Parallel()
 	result := &releases.Result{

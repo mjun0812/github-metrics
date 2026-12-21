@@ -139,6 +139,14 @@ func writeCharts(b *strings.Builder, top float64, months []MonthDownloads) float
 		}
 	}
 
+	// A chart starting in December has the year under its first two bars,
+	// closer than the two fit. January's names the year most of the chart
+	// shows, so it is the one kept.
+	if len(months) > 1 && totalBars[1].Caption != "" &&
+		innerW/float64(len(months)) < (chrome.VBarTextWidth(totalBars[0].Caption)+chrome.VBarTextWidth(totalBars[1].Caption))/2 {
+		totalBars[0].Caption, monthBars[0].Caption = "", ""
+	}
+
 	totalTitle, subH := chrome.SVGSubHeader(colW*0.5, top, innerW, "Total downloads")
 	monthTitle, _ := chrome.SVGSubHeader(colW*1.5, top, innerW, "Downloads by release month")
 	b.WriteString(totalTitle)

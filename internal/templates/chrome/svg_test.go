@@ -208,6 +208,38 @@ func TestSVGVBars(t *testing.T) {
 	}
 }
 
+// Values wider than a bar's span would run into each other when their
+// bars are about as tall, so only every other one of a level run is drawn.
+func TestSVGVBars_LeavesOutValuesThatWouldOverlap(t *testing.T) {
+	t.Parallel()
+	level := make([]VBar, 12)
+	for idx := range level {
+		level[idx] = VBar{Value: "123.4m", Label: "1", Share: 1, Level: 4}
+	}
+	markup, _ := SVGVBars(8, 0, 224, level)
+	if got := strings.Count(markup, ">123.4m<"); got != 6 {
+		t.Errorf("level bars: %d values drawn, want 6", got)
+	}
+
+	stepped := make([]VBar, 12)
+	for idx := range stepped {
+		stepped[idx] = VBar{Value: "123.4m", Label: "1", Share: float64(idx%2) * 0.5, Level: 4}
+	}
+	markup, _ = SVGVBars(8, 0, 224, stepped)
+	if got := strings.Count(markup, ">123.4m<"); got != 12 {
+		t.Errorf("bars of alternating heights: %d values drawn, want all 12", got)
+	}
+
+	narrow := make([]VBar, 12)
+	for idx := range narrow {
+		narrow[idx] = VBar{Value: "1.2k", Label: "1", Share: 1, Level: 4}
+	}
+	markup, _ = SVGVBars(8, 0, 224, narrow)
+	if got := strings.Count(markup, ">1.2k<"); got != 12 {
+		t.Errorf("values narrower than the span: %d drawn, want all 12", got)
+	}
+}
+
 // TestSVGVBars_DenseTextStaysOnCard packs enough bars that the outermost
 // centers sit within half a caption's width of the card edges, and checks
 // the captions are moved inward instead of drawn off the card.
