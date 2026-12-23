@@ -84,6 +84,9 @@ func (p *Provider) fetchRepo(ctx context.Context) (*plugins.Repo, error) {
 			})
 		}
 	}
+	if r.Releases != nil {
+		out.Releases = r.Releases.TotalCount
+	}
 	if r.Deployments != nil {
 		out.Deployments = r.Deployments.TotalCount
 	}

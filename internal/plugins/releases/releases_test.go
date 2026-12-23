@@ -72,10 +72,11 @@ func enabled() map[string]any {
 	return map[string]any{"user": "octocat", "plugin_releases": true}
 }
 
+// named returns public repositories that GitHub counts a release in.
 func named(names ...string) []plugins.Repository {
 	repos := make([]plugins.Repository, len(names))
 	for idx, name := range names {
-		repos[idx] = plugins.Repository{NameWithOwner: name, Visibility: "public"}
+		repos[idx] = plugins.Repository{NameWithOwner: name, Visibility: "public", Releases: 1}
 	}
 	return repos
 }
@@ -212,6 +213,31 @@ func TestRun_MonthsCoverTheLastTwelve(t *testing.T) {
 	}
 }
 
+func TestRun_RepositoryWithoutReleasesMakesNoRequest(t *testing.T) {
+	t.Parallel()
+	rest := mocks.NewRESTMux(t)
+	rest.OnBody("/repos/octocat/alpha/releases", http.StatusOK, releasesPage(
+		release{tag: "v1", published: "2026-05-01T00:00:00Z", assets: []int{9}},
+	))
+	repos := append(
+		named("octocat/alpha"),
+		plugins.Repository{NameWithOwner: "octocat/empty", Visibility: "public"},
+		plugins.Repository{Visibility: "private", Hidden: &plugins.HiddenRepository{ID: "4242"}},
+	)
+
+	result, data := run(t, rest, repos, enabled())
+
+	if result.Skipped {
+		t.Fatalf("Skipped (%s), errors %v", result.SkippedReason, data.SnapshotErrors())
+	}
+	if calls := rest.TotalCalls(); calls != 1 {
+		t.Errorf("REST requests = %d, want 1, for the repository with a release", calls)
+	}
+	if want := (releases.Totals{Downloads: 9, Releases: 1, Repositories: 1}); result.Total != want {
+		t.Errorf("Total = %+v, want %+v", result.Total, want)
+	}
+}
+
 func TestRun_DisabledMakesNoRequest(t *testing.T) {
 	t.Parallel()
 	for name, inputs := range map[string]map[string]any{
@@ -268,7 +294,7 @@ func TestRun_HiddenRepositoryReadsRESTByID(t *testing.T) {
 		release{tag: "v1", published: "2026-05-01T00:00:00Z", assets: []int{2}},
 	))
 	repos := append(named("octocat/alpha"), plugins.Repository{
-		Visibility: "private", Hidden: &plugins.HiddenRepository{ID: "4242"},
+		Visibility: "private", Releases: 1, Hidden: &plugins.HiddenRepository{ID: "4242"},
 	})
 
 	result, data := run(t, rest, repos, enabled())
@@ -291,7 +317,7 @@ func TestRun_HiddenRepositoryErrorHidesID(t *testing.T) {
 	t.Parallel()
 	rest := mocks.NewRESTMux(t)
 	rest.OnBody("/repositories/4242/releases", http.StatusInternalServerError, `{"message":"boom"}`)
-	repos := []plugins.Repository{{Visibility: "private", Hidden: &plugins.HiddenRepository{ID: "4242"}}}
+	repos := []plugins.Repository{{Visibility: "private", Releases: 1, Hidden: &plugins.HiddenRepository{ID: "4242"}}}
 
 	result, data := run(t, rest, repos, enabled())
 
@@ -328,7 +354,7 @@ func TestRun_PrivateRepositoryRows(t *testing.T) {
 			rest.OnBody("/repos/octocat/secret/releases", http.StatusOK, releasesPage(
 				release{tag: "v1", published: "2026-05-01T00:00:00Z", assets: []int{9}},
 			))
-			repos := append(named("octocat/alpha"), plugins.Repository{NameWithOwner: "octocat/secret", Visibility: "private"})
+			repos := append(named("octocat/alpha"), plugins.Repository{NameWithOwner: "octocat/secret", Visibility: "private", Releases: 1})
 			inputs := enabled()
 			if tc.mode != "" {
 				inputs["repositories_private"] = tc.mode

@@ -172,7 +172,7 @@ The following data can be retrieved via either REST or GraphQL, but the current 
 
 - `repository.releases.releaseAssets.downloadCount` exceeds GitHub's resource limits on a repository with hundreds of assets per release: the response is HTTP 200 with `RESOURCE_LIMITS_EXCEEDED` errors and part of the counts missing, so a sum of it comes out too low
 - A query over several repositories at once is rejected outright for the number of nodes it could return
-- The releases plugin therefore reads `GET /repos/{owner}/{repo}/releases`, which lists every asset of each release, one request per 100 releases
+- The releases plugin therefore reads `GET /repos/{owner}/{repo}/releases`, which lists every asset of each release, one request per 100 releases; a repository whose `releases.totalCount` in the GraphQL repository list is 0 gets no request
 - GitHub keeps only the downloads an asset has had so far, with no history, so the plugin cannot chart when downloads happened
 
 ### HTML scraping: the topics class names have changed

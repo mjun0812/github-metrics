@@ -28,6 +28,9 @@ query Repository($login: String!, $repo: String!) {
         }
       }
     }
+    releases {
+      totalCount
+    }
     deployments {
       totalCount
     }

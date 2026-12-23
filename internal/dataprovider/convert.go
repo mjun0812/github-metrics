@@ -236,6 +236,9 @@ func repositoryFromUserNode(n *userRepoNode) plugins.Repository {
 	if n.PullRequests != nil {
 		r.PullRequests = n.PullRequests.TotalCount
 	}
+	if n.Releases != nil {
+		r.Releases = n.Releases.TotalCount
+	}
 	if n.LicenseInfo != nil {
 		r.License = &plugins.RepositoryLicense{
 			Name:     n.LicenseInfo.Name,
@@ -283,6 +286,9 @@ func repositoryFromOrgNode(n *orgRepoNode) plugins.Repository {
 	}
 	if n.PullRequests != nil {
 		r.PullRequests = n.PullRequests.TotalCount
+	}
+	if n.Releases != nil {
+		r.Releases = n.Releases.TotalCount
 	}
 	if n.LicenseInfo != nil {
 		r.License = &plugins.RepositoryLicense{
