@@ -23,11 +23,11 @@
         </text>
         <rect x="109" y="30" width="127" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
         <text x="119" y="45" font-size="12" fill="#0366D6">
-          204.5k lines of code
+          205.7k lines of code
         </text>
         <rect x="240" y="30" width="130" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
         <text x="250" y="45" font-size="12" fill="#0366D6">
-          29.1k comment lines
+          29.3k comment lines
         </text>
         <text x="18" y="72" font-size="12" fill="#959da5">
           Model
@@ -48,7 +48,7 @@
           COCOMO II
         </text>
         <text x="180" y="90" font-size="14" fill="#777777" text-anchor="middle">
-          832 pm
+          837 pm
         </text>
         <text x="270" y="90" font-size="14" fill="#777777" text-anchor="middle">
           24 months
@@ -63,7 +63,7 @@
           SEER-SEM
         </text>
         <text x="180" y="110" font-size="14" fill="#777777" text-anchor="middle">
-          890 pm
+          897 pm
         </text>
         <text x="270" y="110" font-size="14" fill="#777777" text-anchor="middle">
           16 months
@@ -72,13 +72,13 @@
           91 FTE
         </text>
         <text x="430" y="110" font-size="14" fill="#777777" text-anchor="middle">
-          $10m
+          $10.1m
         </text>
         <text x="18" y="130" font-size="14" fill="#777777">
           COCOMO 81
         </text>
         <text x="180" y="130" font-size="14" fill="#777777" text-anchor="middle">
-          576 pm
+          580 pm
         </text>
         <text x="270" y="130" font-size="14" fill="#777777" text-anchor="middle">
           20 months
@@ -108,16 +108,16 @@
           mjun0812/github-…
         </text>
         <text x="188" y="172" font-size="14" fill="#777777" text-anchor="middle">
-          77.3k
+          78.3k
         </text>
         <text x="265" y="172" font-size="14" fill="#777777" text-anchor="middle">
-          350 pm
+          355 pm
         </text>
         <text x="349" y="172" font-size="14" fill="#777777" text-anchor="middle">
-          412 pm
+          419 pm
         </text>
         <text x="433" y="172" font-size="14" fill="#777777" text-anchor="middle">
-          230 pm
+          234 pm
         </text>
         <text x="13" y="192" font-size="14" fill="#777777">
           mjun0812/jafix

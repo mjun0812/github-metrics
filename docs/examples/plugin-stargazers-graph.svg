@@ -23,87 +23,79 @@
         <svg class="stargazers-graph" width="480" height="180" viewBox="0 0 480 180" x="0" y="54" role="img" aria-label="Total stargazers graph">
           <line x1="32.0" y1="22.0" x2="32.0" y2="126.0" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
           <line x1="32.0" y1="126.0" x2="466.0" y2="126.0" stroke="rgba(127, 127, 127, .8)"/>
-          <line x1="32.0" y1="22.0" x2="466.0" y2="22.0" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
-          <text x="28.0" y="26.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
+          <line x1="32.0" y1="36.9" x2="466.0" y2="36.9" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
+          <text x="28.0" y="40.9" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
             1910
           </text>
-          <line x1="32.0" y1="40.9" x2="466.0" y2="40.9" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
-          <text x="28.0" y="44.9" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
+          <line x1="32.0" y1="66.6" x2="466.0" y2="66.6" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
+          <text x="28.0" y="70.6" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
             1908
           </text>
-          <line x1="32.0" y1="59.8" x2="466.0" y2="59.8" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
-          <text x="28.0" y="63.8" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
+          <line x1="32.0" y1="96.3" x2="466.0" y2="96.3" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
+          <text x="28.0" y="100.3" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
             1906
           </text>
-          <line x1="32.0" y1="78.7" x2="466.0" y2="78.7" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
-          <text x="28.0" y="82.7" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
+          <line x1="32.0" y1="126.0" x2="466.0" y2="126.0" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
+          <text x="28.0" y="130.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
             1904
           </text>
-          <line x1="32.0" y1="97.6" x2="466.0" y2="97.6" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
-          <text x="28.0" y="101.6" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
-            1902
-          </text>
-          <line x1="32.0" y1="116.5" x2="466.0" y2="116.5" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
-          <text x="28.0" y="120.5" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
-            1900
-          </text>
-          <path d="M32.0,126.0L65.4,107.1L98.8,78.7L132.2,69.3L165.5,69.3L198.9,59.8L232.3,59.8L265.7,59.8L299.1,59.8L332.5,50.4L365.8,31.5L399.2,31.5L432.6,22.0L466.0,22.0L466.0,126.0L432.6,126.0L399.2,126.0L365.8,126.0L332.5,126.0L299.1,126.0L265.7,126.0L232.3,126.0L198.9,126.0L165.5,126.0L132.2,126.0L98.8,126.0L65.4,126.0L32.0,126.0Z" fill="rgba(88, 166, 255, .1)"/>
-          <path d="M32.0,126.0L65.4,107.1L98.8,78.7L132.2,69.3L165.5,69.3L198.9,59.8L232.3,59.8L265.7,59.8L299.1,59.8L332.5,50.4L365.8,31.5L399.2,31.5L432.6,22.0L466.0,22.0" fill="transparent" stroke="#87ceeb" stroke-width="2"/>
+          <path d="M32.0,126.0L65.4,126.0L98.8,111.1L132.2,111.1L165.5,111.1L198.9,111.1L232.3,96.3L265.7,66.6L299.1,66.6L332.5,51.7L365.8,51.7L399.2,36.9L432.6,22.0L466.0,22.0L466.0,126.0L432.6,126.0L399.2,126.0L365.8,126.0L332.5,126.0L299.1,126.0L265.7,126.0L232.3,126.0L198.9,126.0L165.5,126.0L132.2,126.0L98.8,126.0L65.4,126.0L32.0,126.0Z" fill="rgba(88, 166, 255, .1)"/>
+          <path d="M32.0,126.0L65.4,126.0L98.8,111.1L132.2,111.1L165.5,111.1L198.9,111.1L232.3,96.3L265.7,66.6L299.1,66.6L332.5,51.7L365.8,51.7L399.2,36.9L432.6,22.0L466.0,22.0" fill="transparent" stroke="#87ceeb" stroke-width="2"/>
           <circle cx="32.0" cy="126.0" r="2" fill="#106cbc"/>
           <text x="32.0" y="120.0" fill="rgba(127, 127, 127, .8)" text-anchor="start" font-size="10">
-            1899
-          </text>
-          <circle cx="65.4" cy="107.1" r="2" fill="#106cbc"/>
-          <circle cx="98.8" cy="78.7" r="2" fill="#106cbc"/>
-          <text x="98.8" y="72.7" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
             1904
           </text>
-          <circle cx="132.2" cy="69.3" r="2" fill="#106cbc"/>
-          <circle cx="165.5" cy="69.3" r="2" fill="#106cbc"/>
-          <text x="165.5" y="63.3" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+          <circle cx="65.4" cy="126.0" r="2" fill="#106cbc"/>
+          <circle cx="98.8" cy="111.1" r="2" fill="#106cbc"/>
+          <text x="98.8" y="105.1" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
             1905
           </text>
-          <circle cx="198.9" cy="59.8" r="2" fill="#106cbc"/>
-          <circle cx="232.3" cy="59.8" r="2" fill="#106cbc"/>
-          <text x="232.3" y="53.8" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+          <circle cx="132.2" cy="111.1" r="2" fill="#106cbc"/>
+          <circle cx="165.5" cy="111.1" r="2" fill="#106cbc"/>
+          <text x="165.5" y="105.1" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+            1905
+          </text>
+          <circle cx="198.9" cy="111.1" r="2" fill="#106cbc"/>
+          <circle cx="232.3" cy="96.3" r="2" fill="#106cbc"/>
+          <text x="232.3" y="90.3" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
             1906
           </text>
-          <circle cx="265.7" cy="59.8" r="2" fill="#106cbc"/>
-          <circle cx="299.1" cy="59.8" r="2" fill="#106cbc"/>
-          <text x="299.1" y="53.8" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
-            1906
+          <circle cx="265.7" cy="66.6" r="2" fill="#106cbc"/>
+          <circle cx="299.1" cy="66.6" r="2" fill="#106cbc"/>
+          <text x="299.1" y="60.6" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+            1908
           </text>
-          <circle cx="332.5" cy="50.4" r="2" fill="#106cbc"/>
-          <circle cx="365.8" cy="31.5" r="2" fill="#106cbc"/>
-          <text x="365.8" y="25.5" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+          <circle cx="332.5" cy="51.7" r="2" fill="#106cbc"/>
+          <circle cx="365.8" cy="51.7" r="2" fill="#106cbc"/>
+          <text x="365.8" y="45.7" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
             1909
           </text>
-          <circle cx="399.2" cy="31.5" r="2" fill="#106cbc"/>
+          <circle cx="399.2" cy="36.9" r="2" fill="#106cbc"/>
           <circle cx="432.6" cy="22.0" r="2" fill="#106cbc"/>
           <text x="432.6" y="16.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
-            1910
+            1911
           </text>
           <circle cx="466.0" cy="22.0" r="2" fill="#106cbc"/>
           <text x="32.0" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 32.0 138.0)">
-            7 Dec
+            10 Dec
           </text>
           <text x="98.8" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 98.8 138.0)">
-            9 Dec
+            12 Dec
           </text>
           <text x="165.5" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 165.5 138.0)">
-            11 Dec
+            14 Dec
           </text>
           <text x="232.3" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 232.3 138.0)">
-            13 Dec
+            16 Dec
           </text>
           <text x="299.1" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 299.1 138.0)">
-            15 Dec
+            18 Dec
           </text>
           <text x="365.8" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 365.8 138.0)">
-            17 Dec
+            20 Dec
           </text>
           <text x="432.6" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 432.6 138.0)">
-            19 Dec
+            22 Dec
           </text>
         </svg>
         <text x="240" y="254" font-size="14" fill="#0366d6" text-anchor="middle">
@@ -114,77 +106,73 @@
           <line x1="32.0" y1="126.0" x2="466.0" y2="126.0" stroke="rgba(127, 127, 127, .8)"/>
           <line x1="32.0" y1="22.0" x2="466.0" y2="22.0" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
           <text x="28.0" y="26.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
-            3
-          </text>
-          <line x1="32.0" y1="56.7" x2="466.0" y2="56.7" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
-          <text x="28.0" y="60.7" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
             2
           </text>
-          <line x1="32.0" y1="91.3" x2="466.0" y2="91.3" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
-          <text x="28.0" y="95.3" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
+          <line x1="32.0" y1="74.0" x2="466.0" y2="74.0" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
+          <text x="28.0" y="78.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
             1
           </text>
           <line x1="32.0" y1="126.0" x2="466.0" y2="126.0" stroke="rgba(127, 127, 127, .4)" stroke-dasharray="2,2"/>
           <text x="28.0" y="130.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10">
             0
           </text>
-          <path d="M32.0,126.0L65.4,56.7L98.8,22.0L132.2,91.3L165.5,126.0L198.9,91.3L232.3,126.0L265.7,126.0L299.1,126.0L332.5,91.3L365.8,56.7L399.2,126.0L432.6,91.3L466.0,126.0L466.0,126.0L432.6,126.0L399.2,126.0L365.8,126.0L332.5,126.0L299.1,126.0L265.7,126.0L232.3,126.0L198.9,126.0L165.5,126.0L132.2,126.0L98.8,126.0L65.4,126.0L32.0,126.0Z" fill="rgba(88, 166, 255, .1)"/>
-          <path d="M32.0,126.0L65.4,56.7L98.8,22.0L132.2,91.3L165.5,126.0L198.9,91.3L232.3,126.0L265.7,126.0L299.1,126.0L332.5,91.3L365.8,56.7L399.2,126.0L432.6,91.3L466.0,126.0" fill="transparent" stroke="#87ceeb" stroke-width="2"/>
-          <circle cx="32.0" cy="126.0" r="2" fill="#106cbc"/>
-          <text x="32.0" y="120.0" fill="rgba(127, 127, 127, .8)" text-anchor="start" font-size="10">
-            0
+          <path d="M32.0,74.0L65.4,126.0L98.8,74.0L132.2,126.0L165.5,126.0L198.9,126.0L232.3,74.0L265.7,22.0L299.1,126.0L332.5,74.0L365.8,126.0L399.2,74.0L432.6,74.0L466.0,126.0L466.0,126.0L432.6,126.0L399.2,126.0L365.8,126.0L332.5,126.0L299.1,126.0L265.7,126.0L232.3,126.0L198.9,126.0L165.5,126.0L132.2,126.0L98.8,126.0L65.4,126.0L32.0,126.0Z" fill="rgba(88, 166, 255, .1)"/>
+          <path d="M32.0,74.0L65.4,126.0L98.8,74.0L132.2,126.0L165.5,126.0L198.9,126.0L232.3,74.0L265.7,22.0L299.1,126.0L332.5,74.0L365.8,126.0L399.2,74.0L432.6,74.0L466.0,126.0" fill="transparent" stroke="#87ceeb" stroke-width="2"/>
+          <circle cx="32.0" cy="74.0" r="2" fill="#106cbc"/>
+          <text x="32.0" y="68.0" fill="rgba(127, 127, 127, .8)" text-anchor="start" font-size="10">
+            1
           </text>
-          <circle cx="65.4" cy="56.7" r="2" fill="#106cbc"/>
-          <circle cx="98.8" cy="22.0" r="2" fill="#106cbc"/>
-          <text x="98.8" y="16.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
-            3
+          <circle cx="65.4" cy="126.0" r="2" fill="#106cbc"/>
+          <circle cx="98.8" cy="74.0" r="2" fill="#106cbc"/>
+          <text x="98.8" y="68.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+            1
           </text>
-          <circle cx="132.2" cy="91.3" r="2" fill="#106cbc"/>
+          <circle cx="132.2" cy="126.0" r="2" fill="#106cbc"/>
           <circle cx="165.5" cy="126.0" r="2" fill="#106cbc"/>
           <text x="165.5" y="120.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
             0
           </text>
-          <circle cx="198.9" cy="91.3" r="2" fill="#106cbc"/>
-          <circle cx="232.3" cy="126.0" r="2" fill="#106cbc"/>
-          <text x="232.3" y="120.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
-            0
+          <circle cx="198.9" cy="126.0" r="2" fill="#106cbc"/>
+          <circle cx="232.3" cy="74.0" r="2" fill="#106cbc"/>
+          <text x="232.3" y="68.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+            1
           </text>
-          <circle cx="265.7" cy="126.0" r="2" fill="#106cbc"/>
+          <circle cx="265.7" cy="22.0" r="2" fill="#106cbc"/>
           <circle cx="299.1" cy="126.0" r="2" fill="#106cbc"/>
           <text x="299.1" y="120.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
             0
           </text>
-          <circle cx="332.5" cy="91.3" r="2" fill="#106cbc"/>
-          <circle cx="365.8" cy="56.7" r="2" fill="#106cbc"/>
-          <text x="365.8" y="50.7" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
-            2
+          <circle cx="332.5" cy="74.0" r="2" fill="#106cbc"/>
+          <circle cx="365.8" cy="126.0" r="2" fill="#106cbc"/>
+          <text x="365.8" y="120.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+            0
           </text>
-          <circle cx="399.2" cy="126.0" r="2" fill="#106cbc"/>
-          <circle cx="432.6" cy="91.3" r="2" fill="#106cbc"/>
-          <text x="432.6" y="85.3" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
+          <circle cx="399.2" cy="74.0" r="2" fill="#106cbc"/>
+          <circle cx="432.6" cy="74.0" r="2" fill="#106cbc"/>
+          <text x="432.6" y="68.0" fill="rgba(127, 127, 127, .8)" text-anchor="middle" font-size="10">
             1
           </text>
           <circle cx="466.0" cy="126.0" r="2" fill="#106cbc"/>
           <text x="32.0" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 32.0 138.0)">
-            7 Dec
+            10 Dec
           </text>
           <text x="98.8" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 98.8 138.0)">
-            9 Dec
+            12 Dec
           </text>
           <text x="165.5" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 165.5 138.0)">
-            11 Dec
+            14 Dec
           </text>
           <text x="232.3" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 232.3 138.0)">
-            13 Dec
+            16 Dec
           </text>
           <text x="299.1" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 299.1 138.0)">
-            15 Dec
+            18 Dec
           </text>
           <text x="365.8" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 365.8 138.0)">
-            17 Dec
+            20 Dec
           </text>
           <text x="432.6" y="138.0" fill="rgba(127, 127, 127, .8)" text-anchor="end" font-size="10" transform="rotate(-45 432.6 138.0)">
-            19 Dec
+            22 Dec
           </text>
         </svg>
       </svg>

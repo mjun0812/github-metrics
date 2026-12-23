@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="480" height="604" viewBox="0 0 480 604" class="">
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="624" viewBox="0 0 480 624" class="">
   <defs>
     <style/>
   </defs>
@@ -31,7 +31,7 @@
           </svg>
         </g>
         <text x="37" y="62" font-size="14" fill="#777777">
-          255 Releases
+          257 Releases
         </text>
         <g transform="translate(13,70)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -79,7 +79,7 @@
           </svg>
         </g>
         <text x="277" y="102" font-size="14" fill="#777777">
-          7 Watchers
+          6 Watchers
         </text>
         <g transform="translate(253,110)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -94,7 +94,7 @@
   </g>
   <g transform="translate(0,128)" class="plugin-traffic" data-plugin="traffic">
     <g data-section="traffic">
-      <svg width="100%" height="476" viewBox="0 0 480 476">
+      <svg width="100%" height="496" viewBox="0 0 480 496">
         <g transform="translate(13,9)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
             <path fill-rule="evenodd" d="M1.5 1.75a.75.75 0 00-1.5 0v12.5c0 .414.336.75.75.75h14.5a.75.75 0 000-1.5H1.5V1.75zm14.28 2.53a.75.75 0 00-1.06-1.06L10 7.94 7.53 5.47a.75.75 0 00-1.06 0L3.22 8.72a.75.75 0 001.06 1.06L7 7.06l2.47 2.47a.75.75 0 001.06 0l5.25-5.25z"/>
@@ -105,25 +105,25 @@
         </text>
         <rect x="5" y="30" width="147" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
         <text x="15" y="45" font-size="12" fill="#0366D6">
-          2.6k views (687 unique)
+          2.6k views (695 unique)
         </text>
         <text x="5" y="70" font-size="14" fill="#777777">
-          mjun0812/flash-attention-prebuild-wheels: 1.2k views (548 unique)
+          mjun0812/flash-attention-prebuild-wheels: 1.2k views (557 unique)
         </text>
         <text x="5" y="90" font-size="14" fill="#777777">
-          mjun0812/github-metrics: 1.2k views (30 unique)
+          mjun0812/github-metrics: 1.2k views (31 unique)
         </text>
         <text x="5" y="110" font-size="14" fill="#777777">
-          mjun0812/dotfiles: 39 views (13 unique)
+          mjun0812/skills: 38 views (25 unique)
         </text>
         <text x="5" y="130" font-size="14" fill="#777777">
-          mjun0812/skills: 37 views (25 unique)
+          mjun0812/dotfiles: 37 views (11 unique)
         </text>
         <text x="5" y="150" font-size="14" fill="#777777">
-          mjun0812/python-project-template: 26 views (13 unique)
+          mjun0812/python-project-template: 26 views (14 unique)
         </text>
         <text x="5" y="170" font-size="14" fill="#777777">
-          mjun0812/RobotoMonoJP: 25 views (10 unique)
+          mjun0812/RobotoMonoJP: 19 views (10 unique)
         </text>
         <text x="5" y="190" font-size="14" fill="#777777">
           mjun0812/jafix: 13 views (5 unique)
@@ -135,19 +135,19 @@
           mjun0812/mjun0812: 10 views (2 unique)
         </text>
         <text x="5" y="250" font-size="14" fill="#777777">
-          mjun0812/PyTorch-Project-Template: 8 views (7 unique)
+          mjun0812/PyTorch-Project-Template: 7 views (6 unique)
         </text>
         <text x="5" y="270" font-size="14" fill="#777777">
           mjun0812/opencode-plugins: 7 views (5 unique)
         </text>
         <text x="5" y="290" font-size="14" fill="#777777">
-          mjun0812/python-copier-template: 5 views (5 unique)
+          mjun0812/llm-wiki-template: 6 views (1 unique)
         </text>
         <text x="5" y="310" font-size="14" fill="#777777">
-          mjun0812/hf-model-cleanup-experiment: 2 views (2 unique)
+          mjun0812/python-copier-template: 5 views (5 unique)
         </text>
         <text x="5" y="330" font-size="14" fill="#777777">
-          mjun0812/setup-cuda: 2 views (2 unique)
+          mjun0812/mjun0812.github.io: 2 views (2 unique)
         </text>
         <text x="5" y="350" font-size="14" fill="#777777">
           mjun0812/torch_cpp: 2 views (2 unique)
@@ -162,13 +162,16 @@
           mjun0812/arxiv-slack-notification: 1 view (1 unique)
         </text>
         <text x="5" y="430" font-size="14" fill="#777777">
-          mjun0812/homebrew-jafix: 1 view (1 unique)
+          mjun0812/hf-model-cleanup-experiment: 1 view (1 unique)
         </text>
         <text x="5" y="450" font-size="14" fill="#777777">
-          mjun0812/raspi: 1 view (1 unique)
+          mjun0812/homebrew-jafix: 1 view (1 unique)
         </text>
         <text x="5" y="470" font-size="14" fill="#777777">
-          mjun0812/zenn-content: 1 view (1 unique)
+          mjun0812/kunai: 1 view (1 unique)
+        </text>
+        <text x="5" y="490" font-size="14" fill="#777777">
+          mjun0812/setup-cuda: 1 view (1 unique)
         </text>
       </svg>
     </g>

@@ -30,10 +30,10 @@
             </mask>
             <rect mask="url(#languages-bar-most)" x="0" y="0" width="0" height="8" fill="#d1d5da"/>
             <g class="languages-progress">
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="0.00" y="0" width="365.23" height="8" fill="#3572A5" data-language="Python"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="365.23" y="0" width="50.89" height="8" fill="#89e051" data-language="Shell"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="416.12" y="0" width="38.56" height="8" fill="#012456" data-language="PowerShell"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="454.68" y="0" width="5.32" height="8" fill="#384d54" data-language="Dockerfile"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="0.00" y="0" width="365.42" height="8" fill="#3572A5" data-language="Python"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="365.42" y="0" width="50.79" height="8" fill="#89e051" data-language="Shell"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="416.21" y="0" width="38.48" height="8" fill="#012456" data-language="PowerShell"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="454.69" y="0" width="5.31" height="8" fill="#384d54" data-language="Dockerfile"/>
             </g>
           </svg>
         </g>
@@ -47,7 +47,7 @@
             Python
           </text>
           <text x="232" y="90" font-size="11" fill="#666666" text-anchor="end">
-            194.2 kB  79.4%
+            194.7 kB  79.4%
           </text>
         </g>
         <g class="language details" data-language="PowerShell">
@@ -73,7 +73,7 @@
             Shell
           </text>
           <text x="472" y="90" font-size="11" fill="#666666" text-anchor="end">
-            27.1 kB  11.1%
+            27.1 kB  11.0%
           </text>
         </g>
         <g class="language details" data-language="Dockerfile">
