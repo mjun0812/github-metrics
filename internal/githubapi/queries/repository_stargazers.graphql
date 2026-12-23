@@ -1,18 +1,36 @@
 # Newest first so charts can stop at the start of the displayed window.
+fragment StargazersPage on StargazerConnection {
+  totalCount
+  pageInfo {
+    hasNextPage
+    endCursor
+  }
+  edges {
+    starredAt
+    node {
+      login
+      location
+    }
+  }
+}
+
 query RepositoryStargazers($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
+    # @genqlient(flatten: true)
     stargazers(first: 100, after: $after, orderBy: { field: STARRED_AT, direction: DESC }) {
-      totalCount
-      pageInfo {
-        hasNextPage
-        endCursor
-      }
-      edges {
-        starredAt
-        node {
-          login
-          location
-        }
+      ...StargazersPage
+    }
+  }
+}
+
+# The first page of several repositories, by node ID.
+query RepositoriesStargazers($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on Repository {
+      id
+      # @genqlient(flatten: true)
+      stargazers(first: 100, orderBy: { field: STARRED_AT, direction: DESC }) {
+        ...StargazersPage
       }
     }
   }

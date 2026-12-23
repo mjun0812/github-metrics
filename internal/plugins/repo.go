@@ -11,6 +11,8 @@ import "time"
 //
 // Field names mirror upstream `template.mjs:13-21` semantics.
 type Repo struct {
+	// NodeID is the GraphQL node ID, `repository.id`.
+	NodeID string
 	// Owner is the repository owner's login (the part before `/` in
 	// `<owner>/<name>`).
 	Owner string

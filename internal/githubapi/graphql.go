@@ -273,6 +273,13 @@ func (g *GraphQL) UserContributedRepositories(ctx context.Context, login string,
 	return UserContributedRepositories(ctx, g.client, login, first)
 }
 
+// RepositoriesStargazers fetches the first page of up to 100 stargazers,
+// newest first, of each repository with one of the given node IDs.
+// Consumed by the "stargazers" plugin.
+func (g *GraphQL) RepositoriesStargazers(ctx context.Context, ids []string) (*RepositoriesStargazersResponse, error) {
+	return RepositoriesStargazers(ctx, g.client, ids)
+}
+
 // RepositoryStargazers fetches one page of up to 100 stargazers of
 // owner/name, newest first, starting after the given cursor (nil for the
 // first page). Consumed by the "stargazers" plugin.

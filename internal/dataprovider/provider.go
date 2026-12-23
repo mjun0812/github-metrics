@@ -147,7 +147,7 @@ func (p *Provider) hidden(nameWithOwner, id string) *plugins.HiddenRepository {
 	return hidden
 }
 
-// hideRepository removes the name, description and URL of repo, a
+// hideRepository removes the node ID, name, description and URL of repo, a
 // private repository of the account-wide list whose GitHub ID
 // (fullDatabaseId) is id, while HidePrivate is set, keeping its clone
 // URL for CloneHidden.
@@ -157,7 +157,7 @@ func (p *Provider) hideRepository(repo plugins.Repository, id *string) plugins.R
 	}
 	repo.Hidden = p.hidden(repo.NameWithOwner, derefString(id))
 	p.hiddenClones.Store(repo.Hidden, hiddenClone{name: repo.NameWithOwner, url: repo.CloneURL()})
-	repo.NameWithOwner, repo.Description, repo.URL = "", "", ""
+	repo.NodeID, repo.NameWithOwner, repo.Description, repo.URL = "", "", "", ""
 	return repo
 }
 

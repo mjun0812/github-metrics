@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -130,6 +131,10 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 	if !worldmap {
 		since = dayStart(now).AddDate(0, 0, 1-days)
 	}
+	firstPages, err := fetchFirstPages(ctx, pc.GraphQL, repos)
+	if err != nil {
+		return skipFetch(pc, base, err), nil
+	}
 	total := 0
 	var stars []Stargazer
 	for _, repo := range repos {
@@ -141,13 +146,10 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 		if repo.Hidden != nil {
 			repoStars, err = fetchHiddenStargazers(ctx, pc.REST, repo.Hidden)
 		} else {
-			repoStars, repoTotal, err = fetchStargazers(ctx, pc.GraphQL, repo, since)
+			repoStars, repoTotal, err = fetchStargazers(ctx, pc.GraphQL, repo, firstPages[repo.NodeID], since)
 		}
 		if err != nil {
-			base.Skipped = true
-			base.SkippedReason = "GraphQL fetch failed"
-			pc.Data.AppendError(xerrors.NewRetryableError(err))
-			return base, nil
+			return skipFetch(pc, base, err), nil
 		}
 		total += repoTotal
 		stars = append(stars, repoStars...)
@@ -165,35 +167,63 @@ func repositoryList(ctx context.Context, pc *plugins.PluginContext) ([]plugins.R
 	return pc.Provider.Repositories(ctx)
 }
 
-// stargazersClient is the GraphQL call fetchStargazers pages through.
-type stargazersClient interface {
-	RepositoryStargazers(ctx context.Context, owner, name string, after *string) (*githubapi.RepositoryStargazersResponse, error)
+// skipFetch marks result skipped for err, a failed stargazers request,
+// and records err as retryable.
+func skipFetch(pc *plugins.PluginContext, result *Result, err error) *Result {
+	result.Skipped = true
+	result.SkippedReason = "GraphQL fetch failed"
+	pc.Data.AppendError(xerrors.NewRetryableError(err))
+	return result
 }
 
-// fetchStargazers reads newest first. A zero since includes all dates.
-func fetchStargazers(ctx context.Context, client stargazersClient, repo plugins.Repository, since time.Time) ([]Stargazer, int, error) {
-	owner, name, ok := strings.Cut(repo.NameWithOwner, "/")
-	if !ok || owner == "" || name == "" {
+// firstPagesBatch is how many repositories one query reads the first
+// stargazers page of. Each page holds up to 100 stargazers, and GitHub
+// ends a query that takes longer than 10 seconds.
+const firstPagesBatch = 10
+
+// fetchFirstPages returns the newest page of stargazers of every starred
+// repository in repos that is not hidden, by node ID.
+func fetchFirstPages(ctx context.Context, client *githubapi.GraphQL, repos []plugins.Repository) (map[string]*githubapi.StargazersPage, error) {
+	var ids []string
+	for _, repo := range repos {
+		if repo.Stars > 0 && repo.Hidden == nil {
+			ids = append(ids, repo.NodeID)
+		}
+	}
+	pages := make(map[string]*githubapi.StargazersPage, len(ids))
+	for batch := range slices.Chunk(ids, firstPagesBatch) {
+		resp, err := client.RepositoriesStargazers(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		for _, node := range resp.Nodes {
+			if node == nil {
+				continue
+			}
+			if repo, ok := (*node).(*githubapi.RepositoriesStargazersNodesRepository); ok {
+				pages[repo.Id] = repo.Stargazers
+			}
+		}
+	}
+	return pages, nil
+}
+
+// fetchStargazers returns the stargazers of repo since the given time and
+// its total, following the pages after page, its newest one. A zero since
+// includes all dates.
+func fetchStargazers(
+	ctx context.Context, client *githubapi.GraphQL, repo plugins.Repository, page *githubapi.StargazersPage, since time.Time,
+) ([]Stargazer, int, error) {
+	if page == nil {
 		return nil, repo.Stars, nil
 	}
-	total := repo.Stars
+	// Use the total from the same page as the newest stars. Later
+	// additions are outside the history covered by its cursor.
+	total := page.TotalCount
+	owner, name, _ := strings.Cut(repo.NameWithOwner, "/")
 	var out []Stargazer
-	var cursor *string
 	for {
-		resp, err := client.RepositoryStargazers(ctx, owner, name, cursor)
-		if err != nil {
-			return nil, 0, err
-		}
-		if resp == nil || resp.Repository == nil || resp.Repository.Stargazers == nil {
-			return out, total, nil
-		}
-		conn := resp.Repository.Stargazers
-		// Use the total from the same page as the newest stars. Later
-		// additions are outside the history covered by this cursor.
-		if cursor == nil {
-			total = conn.TotalCount
-		}
-		for _, edge := range conn.Edges {
+		for _, edge := range page.Edges {
 			if edge == nil {
 				continue
 			}
@@ -209,11 +239,18 @@ func fetchStargazers(ctx context.Context, client stargazersClient, repo plugins.
 			}
 			out = append(out, star)
 		}
-		page := conn.PageInfo
-		if page == nil || !page.HasNextPage || page.EndCursor == nil || len(conn.Edges) == 0 {
+		info := page.PageInfo
+		if info == nil || !info.HasNextPage || info.EndCursor == nil || len(page.Edges) == 0 {
 			return out, total, nil
 		}
-		cursor = page.EndCursor
+		resp, err := client.RepositoryStargazers(ctx, owner, name, info.EndCursor)
+		if err != nil {
+			return nil, 0, err
+		}
+		if resp.Repository == nil || resp.Repository.Stargazers == nil {
+			return out, total, nil
+		}
+		page = resp.Repository.Stargazers
 	}
 }
 

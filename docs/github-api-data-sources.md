@@ -75,10 +75,12 @@ GraphQL is used because no equivalent REST endpoint exists.
 | `user.issueComments.reactions.user.login`                      | Reaction authors, for `plugin_reactions_ignored`                           | reactions                       |
 | `viewer.sponsorshipsAsMaintainer(first: limit)`                | List of sponsors (tier, start date)                                        | sponsors                        |
 | `viewer.sponsorshipsAsSponsor(first: limit)`                   | List of maintainers the user sponsors (tier, total amount)                 | sponsorships                    |
-| `repositoryOwner.repositories.stargazers(orderBy: STARRED_AT)` | Time series of a repository's stargazers                                   | stargazers                      |
+| `nodes(ids).stargazers` / `repository.stargazers`              | Time series of a repository's stargazers                                   | stargazers                      |
 | `user.lists` / `list.items.repository`                         | List of Star Lists plus the repositories in each list — no REST equivalent | starlists                       |
 | `user.starredRepositories(orderBy: STARRED_AT_DESC)`           | List of starred repositories (with language, license, stats)               | stars                           |
 | `user.pinnedItems` / `organization.pinnedItems`                | List of repositories pinned on the profile                                 | repositories(pinned)            |
+
+The stargazers plugin reads the first 100 stargazers of ten repositories in one `nodes(ids)` query, and pages with `repository.stargazers` only through the repositories whose chart window, or worldmap, needs older ones.
 
 ### 2.3 HTML Scraping
 

@@ -113,6 +113,7 @@ const repositorySecret = `{
   "data": {
     "repository": {
       "databaseId": 9001,
+      "id": "R_secret",
       "name": "secret",
       "nameWithOwner": "octocat/secret",
       "isPrivate": true,

@@ -23,6 +23,7 @@ type Query {
   rateLimit: RateLimit
   viewer: User
   node(id: ID!): Node
+  nodes(ids: [ID!]!): [Node]!
 }
 
 interface Node {
@@ -250,7 +251,7 @@ type RepositoryConnection {
   nodes: [Repository!]
 }
 
-type Repository {
+type Repository implements Node {
   databaseId: Int
   fullDatabaseId: BigInt
   id: ID!

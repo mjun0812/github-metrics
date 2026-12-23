@@ -218,6 +218,7 @@ func weeksFromIsocalendar(weeks []*githubapi.UserIsocalendarUserContributionsCol
 // plugins.Repository the per-node accumulator carries.
 func repositoryFromUserNode(n *userRepoNode) plugins.Repository {
 	r := plugins.Repository{
+		NodeID:        n.Id,
 		NameWithOwner: n.NameWithOwner,
 		Description:   derefString(n.Description),
 		URL:           n.Url,
@@ -266,6 +267,7 @@ func repositoryFromUserNode(n *userRepoNode) plugins.Repository {
 
 func repositoryFromOrgNode(n *orgRepoNode) plugins.Repository {
 	r := plugins.Repository{
+		NodeID:        n.Id,
 		NameWithOwner: n.NameWithOwner,
 		Description:   derefString(n.Description),
 		URL:           n.Url,

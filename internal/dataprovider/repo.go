@@ -54,6 +54,7 @@ func (p *Provider) fetchRepo(ctx context.Context) (*plugins.Repo, error) {
 	}
 
 	out := &plugins.Repo{
+		NodeID:        r.Id,
 		Owner:         owner,
 		Name:          r.Name,
 		Description:   derefString(r.Description),

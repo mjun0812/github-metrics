@@ -167,8 +167,10 @@ var perPluginCases = []perPluginCase{
 		name: "stargazers",
 		slug: "stargazers",
 		fixtures: map[string]string{
-			// Both repositories share this response for a combined total of 150.
-			"RepositoryStargazers": `{"data":{"repository":{"stargazers":{"totalCount":75,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[]}}}}`,
+			"RepositoriesStargazers": `{"data":{"nodes":[
+				{"__typename":"Repository","id":"R_kgDOA","stargazers":{"totalCount":75,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[]}},
+				{"__typename":"Repository","id":"R_kgDOB","stargazers":{"totalCount":75,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[]}}
+			]}}`,
 		},
 		goldenPath: "classic/plugin-stargazers.svg",
 	},
