@@ -3,6 +3,8 @@ package languages
 import (
 	"errors"
 	"testing"
+
+	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
 // TestCategoryAllowed covers the "no filter ⇒ accept everything" guard
@@ -56,8 +58,8 @@ func TestIsTransientFetchError(t *testing.T) {
 		err  error
 		want bool
 	}{
-		{"500 is the lower bound of transient", &recentFetchStatusError{status: 500}, true},
-		{"499 is permanent", &recentFetchStatusError{status: 499}, false},
+		{"500 is the lower bound of transient", &plugins.EventsStatusError{Status: 500}, true},
+		{"499 is permanent", &plugins.EventsStatusError{Status: 499}, false},
 		{"net.Error with Timeout is transient", &fakeNetError{timeout: true}, true},
 		{"net.Error without Timeout is not", &fakeNetError{timeout: false}, false},
 		{"retryablehttp giving-up string is transient", errors.New("GET /x: giving up after 4 attempts"), true},

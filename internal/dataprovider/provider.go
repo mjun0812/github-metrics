@@ -34,6 +34,8 @@ const (
 	keyRepositories = "repositories"
 	keyCommits      = "commits"
 	keyRepo         = "repo"
+	// keyChanges prefixes the REST path of a commit or a comparison.
+	keyChanges = "changes:"
 )
 
 // Provider concretely implements the plugins.Provider interface. It is

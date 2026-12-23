@@ -38,6 +38,8 @@ type CountingMock struct {
 	RepoFn                    func(ctx context.Context) (*plugins.Repo, error)
 	EventsFn                  func(ctx context.Context, limit int) ([]plugins.Event, error)
 	CachedEventsFn            func() ([]plugins.Event, bool)
+	CommitFilesFn             func(ctx context.Context, repo plugins.EventRepo, sha string) ([]plugins.ChangedFile, error)
+	PushFilesFn               func(ctx context.Context, push plugins.Event) ([]plugins.ChangedFile, int, error)
 	ContributedRepositoriesFn func(ctx context.Context, limit int) ([]plugins.Repository, error)
 	CloneHiddenFn             func(ctx context.Context, hidden *plugins.HiddenRepository, dst string, clone plugins.CloneFunc) (string, error)
 
@@ -190,6 +192,22 @@ func (m *CountingMock) Events(ctx context.Context, limit int) ([]plugins.Event, 
 		return m.EventsFn(ctx, limit)
 	}
 	return []plugins.Event{}, nil
+}
+
+// CommitFiles implements plugins.Provider.
+func (m *CountingMock) CommitFiles(ctx context.Context, repo plugins.EventRepo, sha string) ([]plugins.ChangedFile, error) {
+	if m.CommitFilesFn != nil {
+		return m.CommitFilesFn(ctx, repo, sha)
+	}
+	return nil, nil
+}
+
+// PushFiles implements plugins.Provider.
+func (m *CountingMock) PushFiles(ctx context.Context, push plugins.Event) ([]plugins.ChangedFile, int, error) {
+	if m.PushFilesFn != nil {
+		return m.PushFilesFn(ctx, push)
+	}
+	return nil, 0, nil
 }
 
 // ContributedRepositories implements plugins.Provider.

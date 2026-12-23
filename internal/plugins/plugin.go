@@ -108,6 +108,14 @@ type Provider interface {
 	// feed order, without fetching. It reports false when no page was
 	// fetched.
 	CachedEvents() ([]Event, bool)
+	// CommitFiles returns the files the commit sha of repo, the
+	// repository of an event, changed. PushFiles returns those a
+	// PushEvent without CommitSHAs changed and how many commits it
+	// pushed. Each commit and each push is fetched once. The errors can
+	// name a hidden repository's ID and commits, so callers word them
+	// with Event.FetchError.
+	CommitFiles(ctx context.Context, repo EventRepo, sha string) ([]ChangedFile, error)
+	PushFiles(ctx context.Context, push Event) (files []ChangedFile, commits int, err error)
 	// Repo returns the single repository payload for the M7 repository
 	// template, or (nil, nil) when the Provider is not in repository mode.
 	Repo(ctx context.Context) (*Repo, error)

@@ -8,7 +8,6 @@ package habits
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"slices"
 	"sort"
@@ -86,12 +85,6 @@ type HabitLinguist struct {
 type LanguageShare struct {
 	Name  string  `json:"name"`
 	Share float64 `json:"share"`
-}
-
-type rawCommitFile struct {
-	Filename  string `json:"filename"`
-	Additions int    `json:"additions"`
-	Deletions int    `json:"deletions"`
 }
 
 // Run pages the account's events feed looking for PushEvent activity, then
@@ -216,7 +209,7 @@ func (r *Result) ApplyTimezone(location *time.Location) {
 // Data.Errors and skipped rather than aborting the whole walk.
 func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []plugins.Event, limit int, threshold float64) HabitLinguist {
 	totals := map[string]int{}
-	accumulate := func(files []rawCommitFile) {
+	accumulate := func(files []plugins.ChangedFile) {
 		for _, f := range files {
 			lang := enry.GetLanguage(f.Filename, nil)
 			if lang == "" {
@@ -234,15 +227,11 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 		if e.Repo.Name == "" && e.Repo.Hidden == nil {
 			continue
 		}
-		// A hidden repository is fetched by ID, and e.FetchError words
-		// its fetch errors without its name, its ID or its commits.
-		repoPath := "/repos/" + e.Repo.Name
-		if hidden := e.Repo.Hidden; hidden != nil {
-			repoPath = hidden.RESTPath()
-		}
+		// e.FetchError words the fetch errors of a hidden repository
+		// without its name, its ID or its commits.
 		if shas := e.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
-				files, err := fetchCommitFiles(ctx, pc, repoPath, sha)
+				files, err := pc.Provider.CommitFiles(ctx, e.Repo, sha)
 				if err != nil {
 					pc.Data.AppendError(e.FetchError(fmt.Errorf("habits: commit %s/%s: %w", e.Repo.Label(), sha, err)))
 					continue
@@ -251,7 +240,7 @@ func computeLinguist(ctx context.Context, pc *plugins.PluginContext, events []pl
 			}
 			continue
 		}
-		files, err := fetchPushFiles(ctx, pc, repoPath, e.BeforeSHA, e.HeadSHA)
+		files, _, err := pc.Provider.PushFiles(ctx, e)
 		if err != nil {
 			pc.Data.AppendError(e.FetchError(fmt.Errorf("habits: push %s: %w", e.Repo.Label(), err)))
 			continue
@@ -314,68 +303,6 @@ func pushEvents(ctx context.Context, pc *plugins.PluginContext, limit int) ([]pl
 	return slices.DeleteFunc(slices.Clone(events), func(e plugins.Event) bool {
 		return e.Type != plugins.EventTypePush
 	}), nil
-}
-
-// rawCommit is the subset of {repoPath}/commits/{sha} we consume.
-type rawCommit struct {
-	Files []rawCommitFile `json:"files"`
-}
-
-// rawCompare is the subset of the /compare response we consume.
-type rawCompare struct {
-	Files []rawCommitFile `json:"files"`
-}
-
-// fetchCommitFiles loads the per-file change list for a single commit
-// of the repository at the REST path repoPath.
-func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repoPath, sha string) ([]rawCommitFile, error) {
-	path := repoPath + "/commits/" + sha
-	body, resp, err := pc.REST.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	if resp == nil {
-		return nil, fmt.Errorf("habits: nil response")
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("habits: status %d", resp.StatusCode)
-	}
-	var c rawCommit
-	if err := json.Unmarshal(body, &c); err != nil {
-		return nil, fmt.Errorf("habits: decode commit: %w", err)
-	}
-	return c.Files, nil
-}
-
-// fetchPushFiles resolves the files changed by a push via the compare API
-// ({repoPath}/compare/{before}...{head}), which aggregates the
-// additions/deletions across the pushed range without depending on
-// payload.commits (which GitHub frequently omits from the events feed).
-// New-branch pushes carry an all-zero `before`, so fall back to the head
-// commit alone. Mirrors languages.recent's fetchPushFiles.
-func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, repoPath, before, head string) ([]rawCommitFile, error) {
-	if head == "" {
-		return nil, nil
-	}
-	if pluginutil.IsZeroSHA(before) {
-		return fetchCommitFiles(ctx, pc, repoPath, head)
-	}
-	path := fmt.Sprintf("%s/compare/%s...%s", repoPath, before, head)
-	body, resp, err := pc.REST.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	if resp == nil {
-		return nil, fmt.Errorf("habits: nil response")
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("habits: status %d", resp.StatusCode)
-	}
-	var c rawCompare
-	if err := json.Unmarshal(body, &c); err != nil {
-		return nil, fmt.Errorf("habits: decode compare: %w", err)
-	}
-	return c.Files, nil
 }
 
 // readPercent parses a "N%" string input into a 0..1 fraction, mirroring

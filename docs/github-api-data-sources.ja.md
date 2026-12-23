@@ -167,6 +167,7 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 - 「This API is not built to serve real-time use cases」と GitHub ドキュメントに明記
 - activity / habits / languages(recent) プラグインで影響を受ける可能性がある
 - データプロバイダーはフィードを実行ごとに 1 回だけ取得し、これらのプラグインで共有する。GitHub が返すイベントは最大 300 件 (4 ページ目は HTTP 422)
+- コミットやプッシュごとの変更ファイルも同様に 1 回だけ取得し、habits と languages(recent) で共有する
 
 ### GraphQL: リリースアセットのダウンロード数がリソース制限で欠ける
 
