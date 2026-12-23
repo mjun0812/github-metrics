@@ -12,7 +12,7 @@ require (
 	github.com/go-git/go-git/v5 v5.19.5
 	github.com/go-playground/locales v0.14.2
 	github.com/hashicorp/go-retryablehttp v0.7.8
-	github.com/sergi/go-diff v1.3.2-0.20230802210424-5b0b94c5c0d3
+	github.com/sergi/go-diff v1.4.5
 	github.com/tdewolff/minify/v2 v2.25.0
 	github.com/tdewolff/parse/v2 v2.25.0
 	github.com/tetratelabs/wazero v1.12.0
