@@ -9,7 +9,7 @@ require (
 	github.com/bmatcuk/doublestar/v4 v4.10.7
 	github.com/boyter/scc/v3 v3.7.0
 	github.com/go-enry/go-enry/v2 v2.9.6
-	github.com/go-git/go-git/v5 v5.19.4
+	github.com/go-git/go-git/v5 v5.19.5
 	github.com/go-playground/locales v0.14.2
 	github.com/hashicorp/go-retryablehttp v0.7.8
 	github.com/sergi/go-diff v1.3.2-0.20230802210424-5b0b94c5c0d3
