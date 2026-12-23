@@ -564,8 +564,8 @@ func TestRun_PrivateFetchErrorCommits(t *testing.T) {
 			payload: commits,
 			status:  http.StatusNotFound,
 			path:    "/commits/" + commitSHA,
-			hidden:  "habits: commit private repository/private commit: habits: status 404",
-			visible: "habits: commit octocat/secret/" + commitSHA + ": habits: status 404",
+			hidden:  "habits: commit private repository/private commit: status 404",
+			visible: "habits: commit octocat/secret/" + commitSHA + ": status 404",
 		},
 		{
 			name:    "commit, 500",
@@ -582,8 +582,8 @@ func TestRun_PrivateFetchErrorCommits(t *testing.T) {
 			payload: compare,
 			status:  http.StatusNotFound,
 			path:    "/compare/" + beforeSHA + "..." + headSHA,
-			hidden:  "habits: push private repository: habits: status 404",
-			visible: "habits: push octocat/secret: habits: status 404",
+			hidden:  "habits: push private repository: status 404",
+			visible: "habits: push octocat/secret: status 404",
 		},
 		{
 			name:    "push, 500",

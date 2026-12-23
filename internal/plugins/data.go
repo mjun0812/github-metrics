@@ -609,6 +609,14 @@ type Event struct {
 	Details EventDetails
 }
 
+// ChangedFile is a file a commit or a push changed, with its added and
+// deleted lines.
+type ChangedFile struct {
+	Filename  string `json:"filename"`
+	Additions int    `json:"additions"`
+	Deletions int    `json:"deletions"`
+}
+
 // EventDetails holds the payload fields that name what an Event acted
 // on: the issue, review, ref, release or fork.
 type EventDetails struct {

@@ -77,6 +77,14 @@ func (p *providerStub) Repo(context.Context) (*plugins.Repo, error) { return nil
 
 func (p *providerStub) Events(context.Context, int) ([]plugins.Event, error) { return nil, nil }
 
+func (p *providerStub) CommitFiles(context.Context, plugins.EventRepo, string) ([]plugins.ChangedFile, error) {
+	return nil, nil
+}
+
+func (p *providerStub) PushFiles(context.Context, plugins.Event) ([]plugins.ChangedFile, int, error) {
+	return nil, 0, nil
+}
+
 func (p *providerStub) ContributedRepositories(context.Context, int) ([]plugins.Repository, error) {
 	return nil, nil
 }

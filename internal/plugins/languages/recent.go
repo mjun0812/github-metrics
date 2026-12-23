@@ -1,9 +1,9 @@
 // Package languages — recent.go implements the "languages.recent"
 // sub-mode of the M4 languages plugin. It walks PushEvents from the
-// account's events feed (plugins.Provider.Events), fetches the changed file lists from
-// /repos/<owner>/<name>/commits/<sha> (or the compare API for pushes
-// without payload.commits), runs each filename through
-// go-enry, and aggregates byte counts per language using the same
+// account's events feed (plugins.Provider.Events), reads the files each
+// one changed (plugins.Provider.CommitFiles, or PushFiles for pushes
+// without payload.commits), runs each filename through go-enry, and
+// aggregates byte counts per language using the same
 // favorites/other split as standard mode.
 //
 // The runtime is unconditionally compiled (no build tag) so the plugin
@@ -13,7 +13,6 @@ package languages
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -157,7 +156,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	// accumulate folds a commit/push file list into the per-language byte
 	// totals, applying the standard-mode alias / ignored / category
 	// filters so recent mode stays consistent with most-used mode.
-	accumulate := func(files []rawCommitFile) {
+	accumulate := func(files []plugins.ChangedFile) {
 		editedFiles += len(files)
 		for _, f := range files {
 			if n := f.Additions + f.Deletions; n > 0 {
@@ -199,10 +198,6 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		if pe.CreatedAt.Before(cutoff) || in.standard.skipped.HasEvent(pe.Repo) {
 			continue
 		}
-		repoPath := "/repos/" + pe.Repo.Name
-		if hidden := pe.Repo.Hidden; hidden != nil {
-			repoPath = hidden.RESTPath()
-		}
 		if _, seen := seenRepos[pe.Repo.Name]; !seen && pe.Repo.Hidden == nil {
 			seenRepos[pe.Repo.Name] = struct{}{}
 			repos = append(repos, pe.Repo.Name)
@@ -215,7 +210,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		// of upstream metrics.
 		if shas := pe.CommitSHAs; len(shas) > 0 {
 			for _, sha := range shas {
-				files, err := fetchCommitFiles(ctx, pc, repoPath, sha)
+				files, err := pc.Provider.CommitFiles(ctx, pe.Repo, sha)
 				if err != nil {
 					// Best-effort: a single commit miss should not abort
 					// the whole walk. Record once on Data.Errors so
@@ -228,7 +223,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			}
 			continue
 		}
-		files, pushCommits, err := fetchPushFiles(ctx, pc, repoPath, pe.BeforeSHA, pe.HeadSHA)
+		files, pushCommits, err := pc.Provider.PushFiles(ctx, pe)
 		if err != nil {
 			// Best-effort: a single push miss should not abort the walk.
 			pc.Data.AppendError(pe.FetchError(fmt.Errorf("languages.recent: push %s (%s..%s): %w",
@@ -302,18 +297,6 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}, nil
 }
 
-// --- REST plumbing ---------------------------------------------------
-
-type rawCommitFile struct {
-	Filename  string `json:"filename"`
-	Additions int    `json:"additions"`
-	Deletions int    `json:"deletions"`
-}
-
-type rawCommit struct {
-	Files []rawCommitFile `json:"files"`
-}
-
 // pushEvents returns the PushEvents among the first load events of the
 // account's events feed (plugins.Provider.Events), as upstream. A feed
 // that failed part way still serves when it reaches back past cutoff.
@@ -325,67 +308,6 @@ func pushEvents(ctx context.Context, pc *plugins.PluginContext, load int, cutoff
 	return slices.DeleteFunc(slices.Clone(events), func(e plugins.Event) bool {
 		return e.Type != plugins.EventTypePush
 	}), nil
-}
-
-// fetchCommitFiles loads the files a commit changed in the repository
-// at the REST path repoPath.
-func fetchCommitFiles(ctx context.Context, pc *plugins.PluginContext, repoPath, sha string) ([]rawCommitFile, error) {
-	path := repoPath + "/commits/" + sha
-	body, resp, err := pc.REST.Get(ctx, path, nil)
-	if err != nil {
-		return nil, err
-	}
-	if resp == nil {
-		return nil, errors.New("languages.recent: nil response")
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, &recentFetchStatusError{status: resp.StatusCode}
-	}
-	var c rawCommit
-	if err := json.Unmarshal(body, &c); err != nil {
-		return nil, fmt.Errorf("languages.recent: decode commit: %w", err)
-	}
-	return c.Files, nil
-}
-
-// rawCompare is the subset of the /compare response we consume: the
-// aggregated file list across the pushed range.
-type rawCompare struct {
-	TotalCommits int             `json:"total_commits"`
-	Files        []rawCommitFile `json:"files"`
-}
-
-// fetchPushFiles resolves the files changed by a push via the compare API
-// ({repoPath}/compare/{before}...{head}), which aggregates
-// additions/deletions across every commit in the pushed range. This
-// avoids depending on payload.commits, which GitHub frequently omits from
-// the events feed. New-branch pushes carry an all-zero `before` with
-// nothing to diff from, so fall back to the head commit alone. The int
-// result is the number of commits the push covers.
-func fetchPushFiles(ctx context.Context, pc *plugins.PluginContext, repoPath, before, head string) ([]rawCommitFile, int, error) {
-	if head == "" {
-		return nil, 0, nil
-	}
-	if pluginutil.IsZeroSHA(before) {
-		files, err := fetchCommitFiles(ctx, pc, repoPath, head)
-		return files, 1, err
-	}
-	path := fmt.Sprintf("%s/compare/%s...%s", repoPath, before, head)
-	body, resp, err := pc.REST.Get(ctx, path, nil)
-	if err != nil {
-		return nil, 0, err
-	}
-	if resp == nil {
-		return nil, 0, errors.New("languages.recent: nil response")
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, 0, &recentFetchStatusError{status: resp.StatusCode}
-	}
-	var c rawCompare
-	if err := json.Unmarshal(body, &c); err != nil {
-		return nil, 0, fmt.Errorf("languages.recent: decode compare: %w", err)
-	}
-	return c.Files, c.TotalCommits, nil
 }
 
 // --- input parsing ---------------------------------------------------
@@ -451,19 +373,7 @@ func colorFor(lang string, overrides map[string]string) string {
 
 // --- error classification --------------------------------------------
 
-type recentFetchStatusError struct {
-	status int
-}
-
-func (e *recentFetchStatusError) Error() string {
-	return fmt.Sprintf("languages.recent: status %d", e.status)
-}
-
 func isTransientFetchError(err error) bool {
-	var statusErr *recentFetchStatusError
-	if errors.As(err, &statusErr) {
-		return statusErr.status >= 500
-	}
 	var eventsErr *plugins.EventsStatusError
 	if errors.As(err, &eventsErr) {
 		return eventsErr.Status >= 500

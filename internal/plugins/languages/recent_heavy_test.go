@@ -532,12 +532,11 @@ func TestRecentRun_DaysZero(t *testing.T) {
 func TestRecentRun_UsesProviderEvents(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
-	mux := newRESTMux()
-	mux.on("/repos/octo-org/tool/commits/sha1", http.StatusOK,
-		commitBody(file("main.go", 100, 0)))
-
-	pc := newPC(t, mux, map[string]any{"user": "octo-org"})
+	pc := newPC(t, newRESTMux(), map[string]any{"user": "octo-org"})
 	provider := dataprovidertest.NewCountingMock()
+	provider.CommitFilesFn = func(context.Context, plugins.EventRepo, string) ([]plugins.ChangedFile, error) {
+		return []plugins.ChangedFile{{Filename: "main.go", Additions: 100}}, nil
+	}
 	provider.EventsFn = func(context.Context, int) ([]plugins.Event, error) {
 		return []plugins.Event{
 			{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octo-org/tool"}, CreatedAt: now.Add(-1 * time.Hour), Public: true, CommitSHAs: []string{"sha1"}},
@@ -564,10 +563,11 @@ func TestRecentRun_PartialEvents(t *testing.T) {
 		days int
 		ok   bool
 	}{{1, true}, {30, false}, {0, false}} {
-		mux := newRESTMux()
-		mux.on("/repos/octocat/a/commits/sha1", http.StatusOK, commitBody(file("main.go", 100, 0)))
-		pc := newPC(t, mux, map[string]any{"plugin_languages_recent_days": tc.days})
+		pc := newPC(t, newRESTMux(), map[string]any{"plugin_languages_recent_days": tc.days})
 		provider := dataprovidertest.NewCountingMock()
+		provider.CommitFilesFn = func(context.Context, plugins.EventRepo, string) ([]plugins.ChangedFile, error) {
+			return []plugins.ChangedFile{{Filename: "main.go", Additions: 100}}, nil
+		}
 		provider.EventsFn = func(context.Context, int) ([]plugins.Event, error) {
 			return []plugins.Event{
 				{Type: "PushEvent", Repo: plugins.EventRepo{Name: "octocat/a"}, CreatedAt: now.Add(-time.Hour), CommitSHAs: []string{"sha1"}},
@@ -690,8 +690,8 @@ func TestRecentRun_PrivateFetchErrorCommits(t *testing.T) {
 		{
 			name:    "commit, status",
 			payload: fmt.Sprintf(`{"commits":[{"sha":%q}]}`, commitSHA),
-			hidden:  "languages.recent: commit private repository/private commit: languages.recent: status 404",
-			visible: "languages.recent: commit octocat/secret/" + commitSHA + ": languages.recent: status 404",
+			hidden:  "languages.recent: commit private repository/private commit: status 404",
+			visible: "languages.recent: commit octocat/secret/" + commitSHA + ": status 404",
 		},
 		{
 			name:    "commit, transport",
@@ -706,8 +706,8 @@ func TestRecentRun_PrivateFetchErrorCommits(t *testing.T) {
 		{
 			name:    "push, status",
 			payload: fmt.Sprintf(`{"before":%q,"head":%q}`, beforeSHA, headSHA),
-			hidden:  "languages.recent: push private repository (private commit..private commit): languages.recent: status 404",
-			visible: "languages.recent: push octocat/secret (bad1dea..decade5): languages.recent: status 404",
+			hidden:  "languages.recent: push private repository (private commit..private commit): status 404",
+			visible: "languages.recent: push octocat/secret (bad1dea..decade5): status 404",
 		},
 		{
 			name:    "push, transport",

@@ -167,6 +167,7 @@ The following data can be retrieved via either REST or GraphQL, but the current 
 - The GitHub documentation explicitly states "This API is not built to serve real-time use cases"
 - The activity / habits / languages(recent) plugins may be affected
 - The data provider fetches the feed once per run and shares it between these plugins; GitHub serves at most 300 events (page 4 returns HTTP 422)
+- The changed files of each commit or push are likewise fetched once and shared between habits and languages(recent)
 
 ### GraphQL: release asset counts are cut off by resource limits
 
