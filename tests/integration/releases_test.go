@@ -11,9 +11,16 @@ import (
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
-// releasesREST answers the releases of the fixture repositories: two
-// releases with assets for octocat/alpha and octocat/hello-world, none
-// for octocat/beta.
+// withReleases returns the GraphQL fixture body with the repository name
+// counting two releases.
+func withReleases(body, name string) string {
+	nameField := `"nameWithOwner": "` + name + `",`
+	return strings.Replace(body, nameField, nameField+` "releases": {"totalCount": 2},`, 1)
+}
+
+// releasesREST answers the two releases of octocat/alpha and
+// octocat/hello-world. octocat/beta counts none, so a request for its
+// releases gets a 404, which fails the section.
 func releasesREST(mux *mocks.RESTMux) {
 	const withAssets = `[
 		{"tag_name":"v1.1.0","draft":false,"published_at":"2026-03-01T00:00:00Z","assets":[{"name":"cli","download_count":1200}]},
@@ -21,7 +28,6 @@ func releasesREST(mux *mocks.RESTMux) {
 	]`
 	mux.OnBody("/repos/octocat/alpha/releases", 200, withAssets)
 	mux.OnBody("/repos/octocat/hello-world/releases", 200, withAssets)
-	mux.OnBody("/repos/octocat/beta/releases", 200, "[]")
 }
 
 // TestRepositoryTemplate_Releases asserts the repository template draws
@@ -35,7 +41,7 @@ func TestRepositoryTemplate_Releases(t *testing.T) {
 			deps, _ := newEngineDepsWithREST(t, "octocat", map[string]string{
 				"User":             userOctocat,
 				"UserRepositories": userRepositories250,
-				"Repository":       repositoryHelloWorld,
+				"Repository":       withReleases(repositoryHelloWorld, "octocat/hello-world"),
 			}, releasesREST)
 			res, err := engine.Compute(context.Background(), engine.Request{
 				Login:    "octocat",
@@ -72,7 +78,7 @@ func TestComputeReleases(t *testing.T) {
 	t.Parallel()
 	deps, _ := newEngineDepsWithREST(t, "octocat", map[string]string{
 		"User":             userOctocat,
-		"UserRepositories": userRepositories250,
+		"UserRepositories": withReleases(userRepositories250, "octocat/alpha"),
 	}, releasesREST)
 	res, err := engine.Compute(context.Background(), engine.Request{
 		Login:    "octocat",

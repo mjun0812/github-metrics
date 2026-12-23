@@ -88,9 +88,9 @@ const (
 	fetchConcurrency = 8
 )
 
-// Run reads the releases of every repository and adds up their asset
-// downloads. One failed repository skips the whole section, as a total
-// missing a repository would read as the account's.
+// Run reads the releases of every repository GitHub counts one in and
+// adds up their asset downloads. One failed repository skips the whole
+// section, as a total missing a repository would read as the account's.
 func (p *releasesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, error) {
 	result := &Result{
 		Mode:         plugins.AggregationMode(pc.Data),
@@ -115,6 +115,9 @@ func (p *releasesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	group, groupCtx := errgroup.WithContext(ctx)
 	group.SetLimit(fetchConcurrency)
 	for idx, repo := range repos {
+		if repo.Releases == 0 {
+			continue
+		}
 		group.Go(func() error {
 			var fetchErr error
 			fetched[idx], fetchErr = fetchReleases(groupCtx, pc.REST, repo)

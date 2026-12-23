@@ -27,6 +27,8 @@ type Repo struct {
 	// DiskUsageKB is `repository.diskUsage` (KiB, GitHub GraphQL
 	// convention) — backs the base.header "N MB used" field (#464).
 	DiskUsageKB int
+	// Releases is `repository.releases.totalCount`.
+	Releases int
 	// Deployments is `repository.deployments.totalCount` — backs the
 	// base.header "Deployed N times" field (#464).
 	Deployments int

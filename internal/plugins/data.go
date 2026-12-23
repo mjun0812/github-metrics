@@ -487,6 +487,8 @@ type Repository struct {
 	// `repository.pullRequests.totalCount`.
 	Issues       int
 	PullRequests int
+	// Releases is how many releases GitHub counts in the repository.
+	Releases int `json:"-"`
 	// License is the per-repository license summary (#466). nil when the
 	// repository reports no LICENSE file.
 	License  *RepositoryLicense

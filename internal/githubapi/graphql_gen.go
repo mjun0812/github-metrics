@@ -1070,6 +1070,7 @@ type RepositoryRepository struct {
 	IsPrivate        bool                                                   `json:"isPrivate"`
 	Watchers         *RepositoryRepositoryWatchersWatcherConnection         `json:"watchers"`
 	Languages        *RepositoryRepositoryLanguagesLanguageConnection       `json:"languages"`
+	Releases         *RepositoryRepositoryReleasesReleaseConnection         `json:"releases"`
 	Deployments      *RepositoryRepositoryDeploymentsDeploymentConnection   `json:"deployments"`
 	Environments     *RepositoryRepositoryEnvironmentsEnvironmentConnection `json:"environments"`
 	PrimaryLanguage  *RepositoryRepositoryPrimaryLanguage                   `json:"primaryLanguage"`
@@ -1118,6 +1119,11 @@ func (v *RepositoryRepository) GetWatchers() *RepositoryRepositoryWatchersWatche
 // GetLanguages returns RepositoryRepository.Languages, and is useful for accessing the field via an interface.
 func (v *RepositoryRepository) GetLanguages() *RepositoryRepositoryLanguagesLanguageConnection {
 	return v.Languages
+}
+
+// GetReleases returns RepositoryRepository.Releases, and is useful for accessing the field via an interface.
+func (v *RepositoryRepository) GetReleases() *RepositoryRepositoryReleasesReleaseConnection {
+	return v.Releases
 }
 
 // GetDeployments returns RepositoryRepository.Deployments, and is useful for accessing the field via an interface.
@@ -1216,6 +1222,8 @@ type __premarshalRepositoryRepository struct {
 
 	Languages *RepositoryRepositoryLanguagesLanguageConnection `json:"languages"`
 
+	Releases *RepositoryRepositoryReleasesReleaseConnection `json:"releases"`
+
 	Deployments *RepositoryRepositoryDeploymentsDeploymentConnection `json:"deployments"`
 
 	Environments *RepositoryRepositoryEnvironmentsEnvironmentConnection `json:"environments"`
@@ -1256,6 +1264,7 @@ func (v *RepositoryRepository) __premarshalJSON() (*__premarshalRepositoryReposi
 	retval.IsPrivate = v.IsPrivate
 	retval.Watchers = v.Watchers
 	retval.Languages = v.Languages
+	retval.Releases = v.Releases
 	retval.Deployments = v.Deployments
 	retval.Environments = v.Environments
 	retval.PrimaryLanguage = v.PrimaryLanguage
@@ -1497,6 +1506,14 @@ type RepositoryRepositoryPullRequestsPullRequestConnection struct {
 func (v *RepositoryRepositoryPullRequestsPullRequestConnection) GetTotalCount() int {
 	return v.TotalCount
 }
+
+// RepositoryRepositoryReleasesReleaseConnection includes the requested fields of the GraphQL type ReleaseConnection.
+type RepositoryRepositoryReleasesReleaseConnection struct {
+	TotalCount int `json:"totalCount"`
+}
+
+// GetTotalCount returns RepositoryRepositoryReleasesReleaseConnection.TotalCount, and is useful for accessing the field via an interface.
+func (v *RepositoryRepositoryReleasesReleaseConnection) GetTotalCount() int { return v.TotalCount }
 
 // RepositoryRepositoryWatchersWatcherConnection includes the requested fields of the GraphQL type WatcherConnection.
 type RepositoryRepositoryWatchersWatcherConnection struct {
@@ -6340,6 +6357,9 @@ query Repository ($login: String!, $repo: String!) {
 					color
 				}
 			}
+		}
+		releases {
+			totalCount
 		}
 		deployments {
 			totalCount

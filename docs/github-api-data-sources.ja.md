@@ -172,7 +172,7 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 
 - `repository.releases.releaseAssets.downloadCount` は、1 リリースに数百のアセットがあるリポジトリで GitHub のリソース制限を超える。応答は HTTP 200 のまま `RESOURCE_LIMITS_EXCEEDED` エラーを含み、一部の値が欠けるため、合計が実際より小さくなる
 - 複数のリポジトリをまとめて問い合わせるクエリは、返しうるノード数の上限を超えるため拒否される
-- そのため releases プラグインは、各リリースの全アセットを返す `GET /repos/{owner}/{repo}/releases` を、100 リリースにつき 1 リクエストで読む
+- そのため releases プラグインは、各リリースの全アセットを返す `GET /repos/{owner}/{repo}/releases` を、100 リリースにつき 1 リクエストで読む。GraphQL のリポジトリ一覧で `releases.totalCount` が 0 のリポジトリには問い合わせない
 - GitHub が持つのはアセットごとの累計ダウンロード数だけで履歴はないため、いつダウンロードされたかをグラフにはできない
 
 ### HTML スクレイピング: topics のクラス名が変化している

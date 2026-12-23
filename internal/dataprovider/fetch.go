@@ -332,6 +332,7 @@ func (p *Provider) synthesizeRepoResult(ctx context.Context) (*repoResult, error
 		Stars:         r.Stargazers,
 		Forks:         r.Forks,
 		Watchers:      r.Watchers,
+		Releases:      r.Releases,
 		Languages:     append([]plugins.LanguageStat(nil), r.Languages...),
 	}
 	if r.PrimaryLanguage != "" {
