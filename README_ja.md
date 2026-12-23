@@ -28,12 +28,14 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 | [`header`](docs/plugins/header.ja.md) | [`isocalendar`](docs/plugins/isocalendar.ja.md) | [`languages`](docs/plugins/languages.ja.md) |
 | [![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.ja.md) | [![people](docs/examples/plugin-people.svg)](docs/plugins/people.ja.md) | [![reactions](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.ja.md) |
 | [`notable`](docs/plugins/notable.ja.md) | [`people`](docs/plugins/people.ja.md) | [`reactions`](docs/plugins/reactions.ja.md) |
-| [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.ja.md) | [![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.ja.md) | [![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.ja.md) |
-| [`repositories`](docs/plugins/repositories.ja.md) | [`sponsors`](docs/plugins/sponsors.ja.md) | [`sponsorships`](docs/plugins/sponsorships.ja.md) |
-| [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.ja.md) | [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.ja.md) | [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.ja.md) |
-| [`stargazers`](docs/plugins/stargazers.ja.md) | [`starlists`](docs/plugins/starlists.ja.md) | [`stars`](docs/plugins/stars.ja.md) |
-| [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.ja.md) | [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.ja.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.ja.md) |
-| [`topics`](docs/plugins/topics.ja.md) | [`traffic`](docs/plugins/traffic.ja.md) | [`stargazers` — worldmap](docs/plugins/stargazers.ja.md) |
+| [![releases](docs/examples/plugin-releases.svg)](docs/plugins/releases.ja.md) | [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.ja.md) | [![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.ja.md) |
+| [`releases`](docs/plugins/releases.ja.md) | [`repositories`](docs/plugins/repositories.ja.md) | [`sponsors`](docs/plugins/sponsors.ja.md) |
+| [![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.ja.md) | [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.ja.md) | [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.ja.md) |
+| [`sponsorships`](docs/plugins/sponsorships.ja.md) | [`stargazers`](docs/plugins/stargazers.ja.md) | [`starlists`](docs/plugins/starlists.ja.md) |
+| [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.ja.md) | [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.ja.md) | [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.ja.md) |
+| [`stars`](docs/plugins/stars.ja.md) | [`topics`](docs/plugins/topics.ja.md) | [`traffic`](docs/plugins/traffic.ja.md) |
+| [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.ja.md) | | |
+| [`stargazers` — worldmap](docs/plugins/stargazers.ja.md) | | |
 <!-- AUTOGEN_END: plugins-gallery -->
 
 すべての入力は [`action.yml`](action.yml) を参考にしてください。対応する `lowlighter/metrics` の入力と同一です。
