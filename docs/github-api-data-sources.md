@@ -80,7 +80,7 @@ GraphQL is used because no equivalent REST endpoint exists.
 | `user.starredRepositories(orderBy: STARRED_AT_DESC)`       | List of starred repositories (with language, license, stats)               | stars                           |
 | `user.pinnedItems` / `organization.pinnedItems`            | List of repositories pinned on the profile                                 | repositories(pinned)            |
 
-The stargazers plugin reads the first 100 stargazers of ten repositories in one `nodes(ids)` query, and pages with `repository.stargazers` only through the repositories whose chart window, or worldmap, needs older ones. A private repository whose name is hidden is read through REST instead, with `GET /repositories/{id}/stargazers`.
+The stargazers plugin reads the first 100 stargazers of up to ten repositories in one `nodes(ids)` query, and pages with `repository.stargazers` only through the repositories whose chart window, or worldmap, needs older ones. A private repository whose name is hidden is read through REST instead, with `GET /repositories/{id}/stargazers`.
 
 ### 2.3 HTML Scraping
 

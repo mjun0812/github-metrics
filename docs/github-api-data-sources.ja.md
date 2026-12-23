@@ -80,7 +80,7 @@ REST に相当するエンドポイントが存在しないため GraphQL を使
 | `user.starredRepositories(orderBy: STARRED_AT_DESC)`       | スターしたリポジトリ一覧 (言語 / ライセンス / 統計付き)               | stars                           |
 | `user.pinnedItems` / `organization.pinnedItems`            | プロフィールにピン留めされたリポジトリ一覧                            | repositories(pinned)            |
 
-stargazers プラグインは、10 リポジトリ分の最初の 100 件のスターガザーを 1 回の `nodes(ids)` クエリで読む。グラフの期間や worldmap のためにさらに古いものが必要なリポジトリだけ、`repository.stargazers` で続きのページを読む。名前を隠す private リポジトリは、代わりに REST の `GET /repositories/{id}/stargazers` で読む。
+stargazers プラグインは、最大 10 リポジトリ分の最初の 100 件のスターガザーを 1 回の `nodes(ids)` クエリで読む。グラフの期間や worldmap のためにさらに古いものが必要なリポジトリだけ、`repository.stargazers` で続きのページを読む。名前を隠す private リポジトリは、代わりに REST の `GET /repositories/{id}/stargazers` で読む。
 
 ### 2.3 HTML スクレイピング
 
