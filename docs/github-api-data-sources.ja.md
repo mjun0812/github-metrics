@@ -48,6 +48,7 @@ GraphQL に相当するエンドポイントが存在しないため REST を使
 | `GET /repos/{owner}/{repo}/subscribers?per_page={n}`                  | リポジトリウォッチャー一覧                                                                                       | people(repo)                                     |
 | `GET /users/{login}/starred?per_page=100&sort=created&direction=desc` | ユーザーがスターしたリポジトリ一覧                                                                               | repositories(starred)                            |
 | `GET /repos/{owner}/{repo}/traffic/views`                             | リポジトリの PV / ユニーク訪問者数 (`repo` スコープ必須)                                                         | traffic                                          |
+| `GET /repos/{owner}/{repo}/releases?per_page=100&page={n}`            | リポジトリのリリース一覧 (各リリースの全アセットとダウンロード数を含む)                                          | releases                                         |
 | `GET /repos/{owner}/{repo}/contributors?per_page=1&anon=true`         | リポジトリのコントリビューター数 (`Link` ヘッダーの `rel="last"` のページ番号から取得し、本文はページングしない) | repository モード (contributors, people)         |
 | `GET /repos/{owner}/{repo}/commits?per_page=100&since={30日前}`       | 直近 30 日のコミット数 (ページ長、上限 100。409 / 404 は 0 扱い)                                                 | repository モード (contributors, people)         |
 | `HEAD /` (`X-OAuth-Scopes` ヘッダー)                                  | トークンのスコープ確認                                                                                           | トークン検証 (action), traffic                   |
@@ -129,6 +130,7 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 | リポジトリのスターガザー一覧                  | GraphQL    | `GET /repos/{owner}/{repo}/stargazers`   | `repository.stargazers`                      |
 | リポジトリのコントリビューター一覧 (名前のみ) | REST       | `GET /repos/{owner}/{repo}/contributors` | `repository.defaultBranchRef.target.history` |
 | リポジトリのウォッチャー一覧                  | REST       | `GET /repos/{owner}/{repo}/subscribers`  | `repository.watchers`                        |
+| リリースアセットのダウンロード数              | REST       | `GET /repos/{owner}/{repo}/releases`     | `repository.releases.releaseAssets`          |
 
 ---
 
@@ -165,6 +167,13 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 - 「This API is not built to serve real-time use cases」と GitHub ドキュメントに明記
 - activity / habits / languages(recent) プラグインで影響を受ける可能性がある
 - データプロバイダーはフィードを実行ごとに 1 回だけ取得し、これらのプラグインで共有する。GitHub が返すイベントは最大 300 件 (4 ページ目は HTTP 422)
+
+### GraphQL: リリースアセットのダウンロード数がリソース制限で欠ける
+
+- `repository.releases.releaseAssets.downloadCount` は、1 リリースに数百のアセットがあるリポジトリで GitHub のリソース制限を超える。応答は HTTP 200 のまま `RESOURCE_LIMITS_EXCEEDED` エラーを含み、一部の値が欠けるため、合計が実際より小さくなる
+- 複数のリポジトリをまとめて問い合わせるクエリは、返しうるノード数の上限を超えるため拒否される
+- そのため releases プラグインは、各リリースの全アセットを返す `GET /repos/{owner}/{repo}/releases` を、100 リリースにつき 1 リクエストで読む
+- GitHub が持つのはアセットごとの累計ダウンロード数だけで履歴はないため、いつダウンロードされたかをグラフにはできない
 
 ### HTML スクレイピング: topics のクラス名が変化している
 

@@ -89,7 +89,7 @@ func newRepositoryTemplate() (*repositoryTemplate, error) {
 // projectPartials are the plugin partials of this project's own
 // plugins, which upstream's partials/_.json, copied as is by
 // scripts/sync-assets.sh, cannot list. They render after its entries.
-var projectPartials = []string{"effort"}
+var projectPartials = []string{"effort", "releases"}
 
 func (t *repositoryTemplate) Name() string                          { return Name }
 func (t *repositoryTemplate) Metadata() *templates.TemplateMetadata { return t.meta }

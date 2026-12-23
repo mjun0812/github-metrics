@@ -20,6 +20,7 @@ import (
 	_ "github.com/mjun0812/github-metrics/internal/plugins/notable"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/people"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/reactions"
+	_ "github.com/mjun0812/github-metrics/internal/plugins/releases"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/repositories"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/sponsors"
 	_ "github.com/mjun0812/github-metrics/internal/plugins/sponsorships"

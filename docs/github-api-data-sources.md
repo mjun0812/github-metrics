@@ -48,6 +48,7 @@ REST is used because no equivalent GraphQL endpoint exists.
 | `GET /repos/{owner}/{repo}/subscribers?per_page={n}`                  | List of repository watchers                                                                                           | people(repo)                                        |
 | `GET /users/{login}/starred?per_page=100&sort=created&direction=desc` | List of repositories starred by the user                                                                              | repositories(starred)                               |
 | `GET /repos/{owner}/{repo}/traffic/views`                             | Repository page view and unique visitor counts (requires `repo` scope)                                                | traffic                                             |
+| `GET /repos/{owner}/{repo}/releases?per_page=100&page={n}`            | List of a repository's releases, each with all its assets and their download counts                                   | releases                                            |
 | `GET /repos/{owner}/{repo}/contributors?per_page=1&anon=true`         | Contributor count of the repository (read from the `Link` header `rel="last"` page number; the body is not paginated) | repository mode (contributors, people)              |
 | `GET /repos/{owner}/{repo}/commits?per_page=100&since={30 days ago}`  | Commit count of the last 30 days (page length, capped at 100; 409 / 404 treated as 0)                                 | repository mode (contributors, people)              |
 | `HEAD /` (`X-OAuth-Scopes` header)                                    | Token scope check                                                                                                     | token validation (action), traffic                  |
@@ -129,6 +130,7 @@ The following data can be retrieved via either REST or GraphQL, but the current 
 | List of a repository's stargazers               | GraphQL                | `GET /repos/{owner}/{repo}/stargazers`   | `repository.stargazers`                      |
 | List of a repository's contributors (name only) | REST                   | `GET /repos/{owner}/{repo}/contributors` | `repository.defaultBranchRef.target.history` |
 | List of a repository's watchers                 | REST                   | `GET /repos/{owner}/{repo}/subscribers`  | `repository.watchers`                        |
+| Download counts of release assets               | REST                   | `GET /repos/{owner}/{repo}/releases`     | `repository.releases.releaseAssets`          |
 
 ---
 
@@ -165,6 +167,13 @@ The following data can be retrieved via either REST or GraphQL, but the current 
 - The GitHub documentation explicitly states "This API is not built to serve real-time use cases"
 - The activity / habits / languages(recent) plugins may be affected
 - The data provider fetches the feed once per run and shares it between these plugins; GitHub serves at most 300 events (page 4 returns HTTP 422)
+
+### GraphQL: release asset counts are cut off by resource limits
+
+- `repository.releases.releaseAssets.downloadCount` exceeds GitHub's resource limits on a repository with hundreds of assets per release: the response is HTTP 200 with `RESOURCE_LIMITS_EXCEEDED` errors and part of the counts missing, so a sum of it comes out too low
+- A query over several repositories at once is rejected outright for the number of nodes it could return
+- The releases plugin therefore reads `GET /repos/{owner}/{repo}/releases`, which lists every asset of each release, one request per 100 releases
+- GitHub keeps only the downloads an asset has had so far, with no history, so the plugin cannot chart when downloads happened
 
 ### HTML scraping: the topics class names have changed
 

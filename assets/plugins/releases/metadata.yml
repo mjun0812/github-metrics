@@ -1,0 +1,45 @@
+name: 📦 Release downloads
+category: github
+description: |
+  This plugin displays how many times the assets attached to the releases of the account's repositories have been downloaded.
+index: 24
+supports:
+  - user
+  - organization
+  - repository
+scopes:
+  - public_access
+inputs:
+
+  plugin_releases:
+    description: |
+      Enable releases plugin
+
+      Every repository's releases are read, one request per 100 releases. Draft releases are left out, and so are the source code archives GitHub adds to each release, which it does not count.
+    type: boolean
+    default: no
+
+  plugin_releases_sections:
+    description: |
+      Displayed sections
+
+      The totals are always shown.
+      - `charts`: the last 12 months, by the month each release was published in: the downloads of the releases published up to that month, and of those published in it. GitHub keeps no history of downloads, so the charts cannot show when a download happened.
+      - `repositories`: one row per repository with downloads, most downloaded first
+    type: array
+    format: comma-separated
+    default: charts, repositories
+    values:
+      - charts
+      - repositories
+
+  plugin_releases_display_limit:
+    description: |
+      Display limit
+
+      The most rows the repositories section shows, most downloaded first.
+      Repositories past the limit are not listed, but still count toward the totals and the charts.
+    type: number
+    default: 6
+    min: 1
+    max: 30

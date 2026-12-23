@@ -48,6 +48,7 @@ var adoptedSlugs = []string{
 	"notable",
 	"people",
 	"reactions",
+	"releases",
 	"repositories",
 	"sponsors",
 	"sponsorships",

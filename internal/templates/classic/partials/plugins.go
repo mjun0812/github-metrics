@@ -65,6 +65,7 @@ var PluginPartialOrder = []string{
 	"starlists",
 	// Project-specific plugins without an upstream counterpart.
 	"effort",
+	"releases",
 	// Note: languages.recent / languages.indepth are sub-modes of the
 	// `languages` slug, not separate dispatch entries.
 }

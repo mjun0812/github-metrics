@@ -266,6 +266,9 @@ var adoptedM4Plugins = []string{
 	// effort: this project's COCOMO II / SEER-SEM estimates of the
 	// account's repositories, with no upstream counterpart.
 	"effort",
+	// releases: the downloads of the account's release assets, with no
+	// upstream counterpart.
+	"releases",
 }
 
 // nonPluginInternalDirs are internal/plugins/ children that are

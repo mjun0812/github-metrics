@@ -85,6 +85,11 @@
     "extra": "--template classic --plugin plugin_effort=yes --plugin repositories_private=exclude"
   },
   {
+    "name": "plugin-releases",
+    "mode": "user",
+    "extra": "--template classic --plugin plugin_releases=yes"
+  },
+  {
     "name": "plugin-traffic",
     "mode": "user",
     "extra": "--template classic --plugin chrome_repositories=yes --plugin plugin_traffic=yes --plugin repositories_private=exclude"

@@ -26,11 +26,13 @@ Shared data fetching is consolidated in the lazy / memoized Provider in `interna
 
 > The former `base` plugin (which also handled shared data fetching) was dismantled in #605; data fetching was split out to `dataprovider`, the identity card to the `header` plugin (#602), and the summary panel to the current `base`, reintroduced in #625.
 
-### 2.2 User-visible plugins (19)
+### 2.2 User-visible plugins (21)
 
-The 19 plugins corresponding to the README gallery and `docs/plugins/*.md`:
+The 21 plugins corresponding to the README gallery and `docs/plugins/*.md`. 19 are ports of upstream plugins:
 
 `header`, `languages` (with `recent` / `indepth` submodes), `activity`, `achievements`, `repositories`, `isocalendar`, `calendar`, `habits`, `stars`, `people`, `notable`, `contributors`, `reactions`, `sponsors`, `sponsorships`, `stargazers`, `traffic`, `topics`, `starlists`
+
+Two are this project's own, with no upstream counterpart: `effort` (estimates of the development effort behind the account's repositories) and `releases` (downloads of the assets attached to the repositories' releases).
 
 `header` is an opt-in plugin that renders the identity card (avatar / name / stats). It can be individually included / excluded when embedding the SVG (#602).
 
@@ -109,7 +111,7 @@ The following automated tests enforce the adopted scope in CI. A failure signals
 - `TestCompliance_M4_AdoptedPlugins`: the set of directories under `internal/plugins/` exactly matches the list of adopted plugins.
 - `TestNoUnadoptedPluginReference`: no unadopted plugin slug is present in production code (excluding comments).
 - `TestCompliance_M7_TemplateInvariant`: `internal/templates/` contains only `classic` / `repository` (Markdown output is a format of `classic`, not a template).
-- `TestCompliance_DocsPluginPagesMatchAdoptedSet`: `docs/plugins/*.md` matches the set of 19 user-visible plugins.
+- `TestCompliance_DocsPluginPagesMatchAdoptedSet`: `docs/plugins/*.md` matches the set of 21 user-visible plugins.
 - `TestNoRemovedSentinelComments`: `// removed:` style removal-history comments must not be written.
 
 ## 5. Completion history

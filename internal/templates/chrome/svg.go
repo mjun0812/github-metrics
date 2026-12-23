@@ -634,7 +634,8 @@ type VBar struct {
 // block top at y=top. Bar fills use the literal contribution-graph ramp
 // (resvg does not resolve the CSS variables). Returns the markup and the
 // height the block consumes. A caption row is reserved only when some bar
-// carries one.
+// carries one. Upright values too wide to sit side by side are thinned:
+// one that would overlap the value drawn before it is not drawn.
 func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 	if len(bars) == 0 {
 		return "", 0
@@ -655,6 +656,8 @@ func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 	captionBaseline := labelBaseline + svgBarLabelFont
 
 	hasCaption := false
+	// Where the value drawn last ends, and its baseline.
+	valueRight, valueBaseline := math.Inf(-1), 0.0
 
 	var b strings.Builder
 	b.WriteString(`<g data-block="chart-bars">`)
@@ -670,9 +673,16 @@ func SVGVBars(x, top, width float64, bars []VBar) (string, float64) {
 			fmt.Fprintf(&b, `<text x="%s" y="%s" transform="rotate(-90 %s %s)" font-size="%d" fill="%s">%s</text>`,
 				baselineX, baselineY, baselineX, baselineY, int(svgBarValueFont), svgBarLabelFill, escapeXML(bar.Value))
 		} else if bar.Value != "" {
-			b.WriteString(SVGText(barTextCenter(center, bar.Value, svgBarValueFont), barTop-svgBarValueGap, bar.Value, SVGTextOpts{
-				Size: svgBarValueFont, Fill: svgBarLabelFill, Anchor: "middle",
-			}))
+			valueCenter := barTextCenter(center, bar.Value, svgBarValueFont)
+			half := fontmetrics.Width(bar.Value, svgBarValueFont) * svgBarTextSafety / 2
+			// A value that would run into the one drawn before it, on a
+			// bar about as tall, is left out.
+			if valueCenter-half >= valueRight || math.Abs(barTop-svgBarValueGap-valueBaseline) >= svgBarValueFont {
+				b.WriteString(SVGText(valueCenter, barTop-svgBarValueGap, bar.Value, SVGTextOpts{
+					Size: svgBarValueFont, Fill: svgBarLabelFill, Anchor: "middle",
+				}))
+				valueRight, valueBaseline = valueCenter+half, barTop-svgBarValueGap
+			}
 		}
 		fmt.Fprintf(&b,
 			`<rect x="%s" y="%s" width="%d" height="%s" rx="%d" ry="%d" fill=%q/>`,
