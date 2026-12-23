@@ -74,7 +74,7 @@ func TestCompute_PushFilesFetchedOnce(t *testing.T) {
 	if err := json.Unmarshal(res.Output, &output); err != nil {
 		t.Fatalf("decode output: %v", err)
 	}
-	if languages := output.Plugins.Habits.Linguist.Ordered; len(languages) != 2 {
+	if languages := output.Plugins.Habits.Linguist.Ordered; len(languages) != 2 || languages[0].Name != "Go" || languages[1].Name != "Python" {
 		t.Errorf("habits languages = %+v, want Go and Python", languages)
 	}
 	if recent := output.Plugins.Recent; recent.Commits != 3 || recent.Total != 100 {
