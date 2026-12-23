@@ -469,6 +469,9 @@ type LicenseShare struct {
 // Repository is the per-node entry produced by the base plugin's
 // paging loop. Field set mirrors the M4 plugin data model.
 type Repository struct {
+	// NodeID is the repository's GraphQL node ID, empty for a hidden
+	// repository.
+	NodeID        string `json:"-"`
 	NameWithOwner string
 	Description   string
 	URL           string

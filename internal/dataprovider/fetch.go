@@ -327,6 +327,7 @@ func (p *Provider) synthesizeRepoResult(ctx context.Context) (*repoResult, error
 		return &repoResult{repos: nil, summary: &plugins.ComputedRepositories{}}, nil
 	}
 	syntheticRepo := plugins.Repository{
+		NodeID:        r.NodeID,
 		NameWithOwner: r.Owner + "/" + r.Name,
 		Description:   r.Description,
 		Stars:         r.Stargazers,
