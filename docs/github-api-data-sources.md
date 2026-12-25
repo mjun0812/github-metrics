@@ -65,7 +65,7 @@ GraphQL is used because no equivalent REST endpoint exists.
 | `Repository(owner, repo)`                                  | Details of a single repository                                             | base                            |
 | `UserRepositories(login, first, after)`                    | List of the user's repositories (with pagination)                          | base                            |
 | `user.contributionsCollection.contributionCalendar`        | Contribution calendar (counts by week and day) — not exposed via REST      | calendar / isocalendar / header |
-| `user.contributionsCollection.*`                           | Yearly statistics for commits / issues / PRs / reviews                     | base                            |
+| `user.contributionsCollection.*`                           | Commits / issues / PRs / reviews: past year, or lifetime (`base_indepth`)  | base                            |
 | `user.repositoriesContributedTo(orderBy: STARGAZERS_DESC)` | List of other people's repositories the user has contributed to            | notable                         |
 | `user.followers(first: limit)`                             | List of followers                                                          | people                          |
 | `user.following(first: limit)`                             | List of accounts the user is following                                     | people                          |

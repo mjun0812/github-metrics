@@ -2,6 +2,7 @@ package achievements_test
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"slices"
 	"sort"
@@ -560,5 +561,71 @@ func TestPartial_OrganizationIcons(t *testing.T) {
 		if !strings.Contains(got, path) {
 			t.Errorf("%s: missing upstream icon path %q", id, path)
 		}
+	}
+}
+
+// TestRun_ContributionsErrorKeepsBadges checks a failed contribution query
+// leaves out only the badges that rank its totals, even at threshold X,
+// and is recorded on Data.
+func TestRun_ContributionsErrorKeepsBadges(t *testing.T) {
+	t.Parallel()
+	sentinel := errors.New("RESOURCE_LIMITS_EXCEEDED")
+	data := octocatData()
+	provider := dataprovidertest.FromData(data)
+	provider.UserContributionsFn = func(context.Context) (*plugins.User, error) { return nil, sentinel }
+	pc := &plugins.PluginContext{
+		Inputs:   map[string]any{"plugin_achievements": true, "plugin_achievements_threshold": "X"},
+		Data:     data,
+		Provider: provider,
+		Now:      time.Now,
+	}
+	out, err := achievements.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	ranks := out.(*achievements.Result).Ranks
+	for _, id := range []string{"contributor", "reviewer"} {
+		if rank, ok := ranks[id]; ok {
+			t.Errorf("%s ranked %s without contribution totals", id, rank)
+		}
+	}
+	if len(ranks) != 16 || ranks["gister"] != "B" || ranks["influencer"] != "S" {
+		t.Errorf("ranks = %v, want the other 16 badges unchanged", ranks)
+	}
+	if errs := data.SnapshotErrors(); len(errs) != 1 || !errors.Is(errs[0], sentinel) {
+		t.Errorf("Data.SnapshotErrors() = %v, want one entry wrapping sentinel", errs)
+	}
+}
+
+// TestRun_ProfileErrorLeavesContributionBadgesOut checks a failed profile
+// lookup is recorded and does not rank the contribution badges as 0 while
+// the repository badges still render.
+func TestRun_ProfileErrorLeavesContributionBadgesOut(t *testing.T) {
+	t.Parallel()
+	sentinel := errors.New("profile failed")
+	data := octocatData()
+	provider := dataprovidertest.FromData(data)
+	provider.ProfileFn = func(context.Context) (*plugins.Profile, error) { return nil, sentinel }
+	pc := &plugins.PluginContext{
+		Inputs:   map[string]any{"plugin_achievements": true, "plugin_achievements_threshold": "X"},
+		Data:     data,
+		Provider: provider,
+		Now:      time.Now,
+	}
+	out, err := achievements.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	ranks := out.(*achievements.Result).Ranks
+	for _, id := range []string{"contributor", "reviewer"} {
+		if rank, ok := ranks[id]; ok {
+			t.Errorf("%s ranked %s without a profile", id, rank)
+		}
+	}
+	if ranks["maintainer"] != "B" {
+		t.Errorf("ranks = %v, want the repository badges kept", ranks)
+	}
+	if errs := data.SnapshotErrors(); len(errs) != 1 || !errors.Is(errs[0], sentinel) {
+		t.Errorf("Data.SnapshotErrors() = %v, want one entry wrapping sentinel", errs)
 	}
 }

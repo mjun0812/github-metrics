@@ -69,6 +69,7 @@
       }
     },
     "contributionsCollection": {
+      "restrictedContributionsCount": 0,
       "totalCommitContributions": 7293,
       "totalIssueContributions": 443,
       "totalPullRequestContributions": 290,

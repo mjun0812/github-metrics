@@ -173,8 +173,8 @@ func TestRunnerDefaults_MatchActionYML(t *testing.T) {
 		t.Fatal(err)
 	}
 	defaults := runnerDefaults()
-	if len(defaults) != 8 {
-		t.Errorf("got %d runner defaults, want plugin_base, repositories_forks and the six chrome_* inputs: %v", len(defaults), defaults)
+	if len(defaults) != 9 {
+		t.Errorf("got %d runner defaults, want plugin_base, base_indepth, repositories_forks and the six chrome_* inputs: %v", len(defaults), defaults)
 	}
 	for key, def := range defaults {
 		in, ok := action.Inputs[key]

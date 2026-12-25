@@ -1,0 +1,13 @@
+{
+  "data": {
+    "user": {
+      "contributionsCollection": {
+        "totalCommitContributions": 7293,
+        "totalPullRequestReviewContributions": 68,
+        "totalPullRequestContributions": 290,
+        "totalIssueContributions": 443,
+        "restrictedContributionsCount": 12
+      }
+    }
+  }
+}
