@@ -1,0 +1,233 @@
+id: return-context-error
+valid:
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctxErr := ctx.Err(); ctxErr != nil {
+            return ctxErr
+        }
+        return err
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if err := ctx.Err(); err != nil {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            return ctx.Err()
+        }
+        return err
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctxErr := ctx.Err(); ctxErr != nil {
+            return fmt.Errorf("%w: %w", ctxErr, err)
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            err = ctx.Err()
+            return err
+        }
+        return err
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            log()
+        } else {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            return ErrPending
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if scanner.Err() != nil {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        select {
+        case <-ctx.Done():
+            return ctx.Err()
+        case err := <-done:
+            return err
+        }
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        switch {
+        case ctx.Err() != nil:
+            return ctx.Err()
+        case err != nil:
+            return err
+        }
+        return nil
+    }
+invalid:
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if !optional || ctx.Err() != nil {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if err != nil && ctx.Err() != nil {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            return 0, err
+        }
+        return 1, nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            return fmt.Errorf("fetch: %w", err)
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctxErr := ctx.Err(); ctxErr != nil {
+            return fetchErr
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        ctxErr := ctx.Err()
+        if ctxErr != nil {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            if verbose {
+                return err
+            }
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if req.Context().Err() != nil {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if ctx.Err() != nil {
+            return result.err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        if errors.Is(ctx.Err(), context.Canceled) {
+            return err
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        select {
+        case <-ctx.Done():
+            return err
+        case <-done:
+            return nil
+        }
+    }
+  - |
+    package fixture
+
+    func fetch(ctx context.Context) error {
+        switch {
+        case ctx.Err() != nil:
+            return err
+        }
+        return nil
+    }

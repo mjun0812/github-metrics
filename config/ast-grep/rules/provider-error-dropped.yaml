@@ -1,0 +1,34 @@
+id: provider-error-dropped
+language: Go
+severity: error
+# Check-only: what to leave out when the data is missing is the plugin's choice.
+message: |
+  This drops the error of a `Provider` fetch, so the card shows missing data as zero and neither the log nor
+  `plugins_errors_fatal` learns of the failure. Handle `err != nil`: record it with
+  `pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))` and leave out what needs the data. For a fallback that needs no
+  report, put `// ast-grep-ignore: provider-error-dropped` above the statement.
+rule:
+  any:
+    # if value, err := pc.Provider.Fetch(ctx); err == nil { ... } without an else.
+    - kind: if_statement
+      all:
+        - has:
+            field: initializer
+            kind: short_var_declaration
+            regex: '\b[pP]rovider\.(Profile|User|UserContributions|ContributedTo|Organization|Repositories|AllRepositories|ContributedRepositories|RepositorySummary|CommitCalendar|Events|Repo)\('
+        - has:
+            field: condition
+            regex: '\b\w*[eE]rr == nil\b'
+        - not:
+            has:
+              field: alternative
+              regex: "."
+    # value, _ := pc.Provider.Fetch(ctx)
+    - any:
+        - kind: short_var_declaration
+        - kind: assignment_statement
+      regex: '^[^=]*, _ :?= [\w.]*\b[pP]rovider\.(Profile|User|UserContributions|ContributedTo|Organization|Repositories|AllRepositories|ContributedRepositories|RepositorySummary|CommitCalendar|Events|Repo)\('
+files:
+  - "**/internal/plugins/**"
+ignores:
+  - "**/*_test.go"

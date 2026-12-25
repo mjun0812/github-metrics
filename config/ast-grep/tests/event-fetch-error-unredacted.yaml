@@ -1,0 +1,212 @@
+id: event-fetch-error-unredacted
+valid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if err != nil {
+            pc.Data.AppendError(event.FetchError(fmt.Errorf("demo: %w", err)))
+        }
+        use(files)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, _, err := pc.Provider.PushFiles(ctx, event)
+        if err != nil {
+            return event.Repo.Hidden.Error(fmt.Errorf("demo: %w", err))
+        }
+        use(files)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        events, err := pc.Provider.Events(ctx, 0)
+        if err != nil {
+            return fmt.Errorf("demo: %w", err)
+        }
+        for _, event := range events {
+            files, fetchErr := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+            use(files, fetchErr)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pages, err := listPages(ctx)
+        if err != nil {
+            return fmt.Errorf("demo: %w", err)
+        }
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        use(pages, files, err)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        use(files, err)
+        pages, err := listPages(ctx)
+        if err != nil {
+            return fmt.Errorf("demo: %w", err)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        use(files, err)
+        if err := save(files); err != nil {
+            return fmt.Errorf("demo: %w", err)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if err != nil {
+            return fmt.Errorf("demo: %w", event.FetchError(fmt.Errorf("commit: %w", err)))
+        }
+        use(files)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        use(files, err)
+        err, pages := listPages(ctx)
+        if err != nil {
+            return fmt.Errorf("demo: %w", err)
+        }
+        use(pages)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if len(files) == 0 {
+            err = listPages(ctx)
+            return fmt.Errorf("demo: %w", err)
+        }
+        return event.FetchError(err)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if len(files) == 0 {
+            if err := save(files); err != nil {
+                return fmt.Errorf("demo: %w", err)
+            }
+        }
+        return event.FetchError(err)
+    }
+invalid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if err != nil {
+            pc.Data.AppendError(fmt.Errorf("demo: %w", err))
+        }
+        use(files)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, _, err := pc.Provider.PushFiles(ctx, event)
+        if err != nil {
+            return fmt.Errorf("demo: %s: %w", event.Repo.Label(), err)
+        }
+        use(files)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        if _, fetchErr := pc.Provider.CommitFiles(ctx, event.Repo, sha); fetchErr != nil {
+            return fmt.Errorf("demo: %w", fetchErr)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        var err error
+        files, err = pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if err != nil {
+            return fmt.Errorf("demo: %w", err)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pages, err := listPages(ctx)
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        count := len(files) + len(pages)
+        if err != nil {
+            return fmt.Errorf("demo: %d: %w", count, err)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if len(files) == 0 {
+            err = listPages(ctx)
+        } else {
+            return fmt.Errorf("demo: %w", err)
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if err != nil {
+            if len(files) == 0 {
+                err = listPages(ctx)
+            }
+            return fmt.Errorf("demo: %w", err)
+        }
+        return nil
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        if err != nil {
+            log(fmt.Errorf("demo: %w", err))
+            err = listPages(ctx)
+        }
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        files, err := pc.Provider.CommitFiles(ctx, event.Repo, sha)
+        use(files, err)
+        pages, err := listPages(ctx)
+        use(pages, err)
+        pushed, _, err := pc.Provider.PushFiles(ctx, event)
+        if err != nil {
+            return fmt.Errorf("demo: %w", err)
+        }
+        use(pushed)
+    }

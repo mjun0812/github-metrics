@@ -1,0 +1,76 @@
+id: nil-error-on-missing-result
+valid:
+  - |
+    package fixture
+
+    func count(ctx context.Context) (int, error) {
+        resp, err := query(ctx)
+        if err != nil {
+            return 0, err
+        }
+        if resp == nil {
+            return 0, errors.New("no response")
+        }
+        return resp.Count, nil
+    }
+  - |
+    package fixture
+
+    func count(ctx context.Context) (int, error) {
+        resp, err := query(ctx)
+        if err != nil || resp == nil {
+            return 0, missingError(err)
+        }
+        return resp.Count, nil
+    }
+  - |
+    package fixture
+
+    func count(ctx context.Context) (int, error) {
+        prof, err := query(ctx)
+        if err != nil || prof == nil {
+            return prof, err
+        }
+        return prof.Count, nil
+    }
+  - |
+    package fixture
+
+    func count(ctx context.Context) (int, error) {
+        found, err := query(ctx)
+        if err != nil || !found {
+            return 0, err
+        }
+        return 1, nil
+    }
+invalid:
+  - |
+    package fixture
+
+    func count(ctx context.Context) (int, error) {
+        resp, err := query(ctx)
+        if err != nil || resp == nil {
+            return 0, err
+        }
+        return resp.Count, nil
+    }
+  - |
+    package fixture
+
+    func count(ctx context.Context) (int, error) {
+        resp, err := query(ctx)
+        if err != nil || resp == nil || resp.User == nil {
+            return 0, err
+        }
+        return resp.User.Count, nil
+    }
+  - |
+    package fixture
+
+    func count(ctx context.Context) (int, error) {
+        resp, queryErr := query(ctx)
+        if resp == nil || queryErr != nil {
+            return nil, queryErr
+        }
+        return resp, nil
+    }

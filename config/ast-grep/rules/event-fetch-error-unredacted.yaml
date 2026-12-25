@@ -1,0 +1,129 @@
+id: event-fetch-error-unredacted
+language: Go
+severity: error
+# Check-only: the event the error belongs to is not known from the call.
+message: |
+  An error from `CommitFiles` or `PushFiles` can name the ID and the commits of a private repository whose name
+  `repositories_private` hides. Word it with the event's `FetchError`:
+  `event.FetchError(fmt.Errorf("habits: push %s: %w", event.Repo.Label(), $ERR))`.
+rule:
+  all:
+    - pattern: $ERR
+    - kind: identifier
+    - inside:
+        kind: argument_list
+        stopBy: end
+        inside:
+          kind: call_expression
+          has:
+            field: function
+            regex: '^fmt\.Errorf$'
+    - not:
+        inside:
+          kind: call_expression
+          stopBy: end
+          has:
+            field: function
+            regex: '\.(FetchError|Hidden\.Error)$'
+    # $ERR was set by the fetch.
+    - inside:
+        stopBy: end
+        any:
+          - matches: if-fetch-sets-error
+          - matches: after-fetch
+    # And not by another call since, on the way to the message. A call in a
+    # branch the message is not in does not count.
+    - not:
+        inside:
+          stopBy: end
+          all:
+            - any:
+                - matches: if-other-call-sets-error
+                - matches: after-other-call
+            - any:
+                - follows:
+                    stopBy: end
+                    matches: fetch-sets-error
+                - inside:
+                    stopBy: end
+                    any:
+                      - matches: if-fetch-sets-error
+                      - follows:
+                          stopBy: end
+                          matches: fetch-sets-error
+utils:
+  fetch-sets-error:
+    any:
+      - kind: short_var_declaration
+      - kind: assignment_statement
+    all:
+      - has:
+          field: left
+          has:
+            pattern: $ERR
+            nthChild:
+              position: 1
+              reverse: true
+      - has:
+          field: right
+          regex: '\.(CommitFiles|PushFiles)\('
+  other-call-sets-error:
+    any:
+      - kind: short_var_declaration
+      - kind: assignment_statement
+    all:
+      - has:
+          field: left
+          has:
+            pattern: $ERR
+      - not:
+          has:
+            field: right
+            regex: '\.(CommitFiles|PushFiles)\('
+  # if _, err := call(); err != nil { ... }
+  if-fetch-sets-error:
+    kind: if_statement
+    has:
+      field: initializer
+      matches: fetch-sets-error
+  if-other-call-sets-error:
+    kind: if_statement
+    has:
+      field: initializer
+      matches: other-call-sets-error
+  # A statement below one that sets $ERR, with none of the other kind
+  # between the two.
+  after-fetch:
+    all:
+      - pattern: $AFTER_FETCH
+      - follows:
+          stopBy: end
+          all:
+            - matches: fetch-sets-error
+            - not:
+                precedes:
+                  stopBy: end
+                  all:
+                    - matches: other-call-sets-error
+                    - precedes:
+                        stopBy: end
+                        pattern: $AFTER_FETCH
+  after-other-call:
+    all:
+      - pattern: $AFTER_OTHER
+      - follows:
+          stopBy: end
+          all:
+            - matches: other-call-sets-error
+            - not:
+                precedes:
+                  stopBy: end
+                  all:
+                    - matches: fetch-sets-error
+                    - precedes:
+                        stopBy: end
+                        pattern: $AFTER_OTHER
+files:
+  - "**/internal/plugins/**"
+ignores:
+  - "**/*_test.go"

@@ -95,6 +95,7 @@ func fetchWindowedWeeks(ctx context.Context, pc *plugins.PluginContext, duration
 // resolveLogin returns the page user's login, preferring the shared
 // dataprovider's resolved User payload (#603) over the raw inputs.
 func resolveLogin(ctx context.Context, pc *plugins.PluginContext) string {
+	// ast-grep-ignore: provider-error-dropped
 	if u, err := pc.Provider.User(ctx); err == nil && u != nil && u.Login != "" {
 		return u.Login
 	}
