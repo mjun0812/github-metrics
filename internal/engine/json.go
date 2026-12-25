@@ -272,6 +272,7 @@ func userToMap(u *plugins.User, withTotals bool, recent []plugins.ContributionDa
 	if withTotals {
 		m["contributionsCollection"] = map[string]any{
 			"totalCommitContributions":            u.Commits,
+			"restrictedContributionsCount":        u.RestrictedContributions,
 			"totalIssueContributions":             u.IssuesOpened,
 			"totalPullRequestContributions":       u.PullRequestsOpened,
 			"totalPullRequestReviewContributions": u.PullRequestsReviewed,
