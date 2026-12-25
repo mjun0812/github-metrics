@@ -318,6 +318,7 @@ func avatarURL(login string) string {
 // dataprovider (#603). Falls back to "this user" when it has no
 // non-empty Login.
 func userLogin(ctx context.Context, pc *templates.PartialContext) string {
+	// ast-grep-ignore: provider-error-dropped
 	if u, err := pc.Provider.User(ctx); err == nil && u != nil && u.Login != "" {
 		return u.Login
 	}

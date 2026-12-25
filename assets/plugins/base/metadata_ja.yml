@@ -5,6 +5,13 @@ inputs:
   plugin_base:
     description: |
       概要パネルをまとめて有効にします。個別に選ぶ場合は`chrome_*`を使います。
+  base_indepth:
+    description: |
+      コミット、作成したプルリクエスト、レビューしたプルリクエスト、作成したIssueを、過去1年ではなくアカウント作成時からの累計で数えます。
+
+      実績のContributorとReviewer、JSON・YAML出力にも適用されます。
+      組織にはこれらの合計がないため、組織アカウントでは効果がありません。
+      これらの合計を取得するGraphQLクエリ (5回、`repositories_private: exclude`では4回) を、アカウントの年数1年ごとに繰り返します。
   repositories_forks:
     description: |
       集計にフォークを含めます。

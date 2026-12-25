@@ -1,0 +1,68 @@
+id: provider-error-dropped
+valid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        summary, err := pc.Provider.RepositorySummary(ctx)
+        if err != nil {
+            return err
+        }
+        use(summary)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        if summary, err := pc.Provider.RepositorySummary(ctx); err == nil {
+            use(summary)
+        } else {
+            pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        if calendar, ok := pc.Provider.CachedCommitCalendar(); ok {
+            use(calendar)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        if value, err := strconv.Atoi(text); err == nil {
+            use(value)
+        }
+    }
+invalid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        if summary, err := pc.Provider.RepositorySummary(ctx); err == nil && summary != nil {
+            use(summary)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        if calendar, calendarErr := provider.CommitCalendar(ctx); calendarErr == nil {
+            use(calendar)
+        }
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        user, _ := pc.Provider.User(ctx)
+        use(user)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        repos, _ = pc.Provider.Repositories(ctx)
+    }

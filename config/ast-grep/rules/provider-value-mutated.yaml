@@ -1,0 +1,67 @@
+id: provider-value-mutated
+language: Go
+severity: error
+# Check-only: a copy is `slices.Clone(shared)` for a slice and `copied := *shared` for a struct. A value handed to
+# another function and changed there is not found.
+message: |
+  `$SHARED` comes from the `Provider`, which hands the same value to every plugin, and plugins run concurrently. Changing
+  or reordering it is a data race and changes what the others show. Copy it first: `slices.Clone($SHARED)`, or
+  `copied := *$SHARED` for a struct.
+rule:
+  any:
+    # shared.Field = value, shared[i].Field = value
+    - kind: assignment_statement
+      has:
+        field: left
+        has:
+          any:
+            - kind: selector_expression
+            - kind: index_expression
+          has:
+            pattern: $SHARED
+            kind: identifier
+            stopBy: end
+    # shared[i].Field++
+    - any:
+        - kind: inc_statement
+        - kind: dec_statement
+      has:
+        kind: selector_expression
+        has:
+          pattern: $SHARED
+          kind: identifier
+          stopBy: end
+    # slices.SortFunc(shared, ...)
+    - kind: call_expression
+      all:
+        - has:
+            field: function
+            regex: '^(slices\.(Sort\w*|Reverse|Delete\w*|Insert|Compact\w*)|sort\.(Slice\w*|Sort|Stable))$'
+        - has:
+            field: arguments
+            has:
+              pattern: $SHARED
+              kind: identifier
+              nthChild: 1
+  inside:
+    stopBy: end
+    any:
+      - kind: function_declaration
+      - kind: method_declaration
+      - kind: func_literal
+    has:
+      stopBy: end
+      kind: short_var_declaration
+      all:
+        - has:
+            field: left
+            has:
+              pattern: $SHARED
+              nthChild: 1
+        - has:
+            field: right
+            regex: '^[\w.]*\b[pP]rovider\.(Profile|User|UserContributions|ContributedTo|Organization|Repositories|AllRepositories|ContributedRepositories|RepositorySummary|CommitCalendar|Events|Repo|CommitFiles|PushFiles)\('
+files:
+  - "**/internal/plugins/**"
+ignores:
+  - "**/*_test.go"

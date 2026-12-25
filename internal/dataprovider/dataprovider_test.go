@@ -3,6 +3,7 @@ package dataprovider_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -1173,6 +1174,271 @@ func TestProvider_UserContributions_AggregateFailureErrors(t *testing.T) {
 	}
 	if _, err := p.User(context.Background()); err != nil {
 		t.Fatalf("User: %v", err)
+	}
+}
+
+// TestProvider_UserContributions_MissingPayload checks a response without
+// a contributionsCollection is an error for a total, but only leaves the
+// private contributions and the recent days out when theirs is missing or
+// fails.
+func TestProvider_UserContributions_MissingPayload(t *testing.T) {
+	t.Parallel()
+	const (
+		noUser = `{"data":{"user":null}}`
+		failed = `{"errors":[{"message":"RESOURCE_LIMITS_EXCEEDED"}]}`
+	)
+	for op, tc := range map[string]struct {
+		body        string
+		wantErr     bool
+		wantPrivate int
+		wantRecent  bool
+	}{
+		"UserContributionIssues":     {body: noUser, wantErr: true},
+		"UserContributionRestricted": {body: noUser, wantRecent: true},
+		"UserIsocalendar":            {body: failed, wantPrivate: 5},
+	} {
+		t.Run(op, func(t *testing.T) {
+			t.Parallel()
+			tr := newCountingTransport()
+			tr.setResponse("User", userResponseBody)
+			tr.setResponse("UserIsocalendar", oneDayWindowBody)
+			for name, field := range map[string]string{
+				"UserContributionCommits":            "totalCommitContributions",
+				"UserContributionPullRequestReviews": "totalPullRequestReviewContributions",
+				"UserContributionPullRequests":       "totalPullRequestContributions",
+				"UserContributionIssues":             "totalIssueContributions",
+				"UserContributionRestricted":         "restrictedContributionsCount",
+			} {
+				tr.setResponse(name, fmt.Sprintf(`{"data":{"user":{"contributionsCollection":{%q:5}}}}`, field))
+			}
+			tr.setResponse(op, tc.body)
+			user, err := newProviderWith(t, tr).UserContributions(context.Background())
+			if tc.wantErr {
+				if err == nil {
+					t.Fatalf("UserContributions = %+v, want an error", user)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("UserContributions: %v", err)
+			}
+			if user.Commits != 5 || user.IssuesOpened != 5 {
+				t.Errorf("Commits = %d, IssuesOpened = %d; want 5 each", user.Commits, user.IssuesOpened)
+			}
+			if user.RestrictedContributions != tc.wantPrivate {
+				t.Errorf("RestrictedContributions = %d, want %d", user.RestrictedContributions, tc.wantPrivate)
+			}
+			if got := len(user.RecentContributions) > 0; got != tc.wantRecent {
+				t.Errorf("RecentContributions = %v, want any: %v", user.RecentContributions, tc.wantRecent)
+			}
+		})
+	}
+}
+
+// cancelOnTransport calls cancel instead of answering the first request
+// for the operation op, or with afterFailure once the client has read a
+// GraphQL error in answer to it.
+type cancelOnTransport struct {
+	inner        http.RoundTripper
+	op           string
+	cancel       context.CancelFunc
+	afterFailure bool
+	// canceled records that cancel was called.
+	canceled atomic.Bool
+}
+
+func (c *cancelOnTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	body, _ := io.ReadAll(req.Body)
+	_ = req.Body.Close()
+	req.Body = io.NopCloser(bytes.NewReader(body))
+	if operationName(string(body)) == c.op && !c.canceled.Swap(true) {
+		if c.afterFailure {
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"Content-Type": {"application/json"}},
+				Body: &cancelOnClose{
+					Reader: strings.NewReader(`{"errors":[{"message":"RESOURCE_LIMITS_EXCEEDED"}]}`),
+					cancel: c.cancel,
+				},
+				Request: req,
+			}, nil
+		}
+		c.cancel()
+		return nil, context.Canceled
+	}
+	return c.inner.RoundTrip(req)
+}
+
+// cancelOnClose is a response body that calls cancel when closed.
+type cancelOnClose struct {
+	io.Reader
+	cancel context.CancelFunc
+}
+
+func (c *cancelOnClose) Close() error {
+	c.cancel()
+	return nil
+}
+
+// TestProvider_UserContributions_CanceledNotCached checks a context
+// canceled during an optional query, or right after it failed, is an
+// error, and that a later call
+// with a live context fetches the optional data.
+func TestProvider_UserContributions_CanceledNotCached(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		op           string
+		afterFailure bool
+		// wantRecent is false when the calendar's own failure, which
+		// CommitCalendar keeps, came before the cancellation.
+		wantRecent bool
+	}{
+		"private canceled":              {op: "UserContributionRestricted", wantRecent: true},
+		"private failed then canceled":  {op: "UserContributionRestricted", afterFailure: true, wantRecent: true},
+		"calendar canceled":             {op: "UserIsocalendar", wantRecent: true},
+		"calendar failed then canceled": {op: "UserIsocalendar", afterFailure: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inner := newCountingTransport()
+			inner.setResponse("User", userResponseBody)
+			inner.setResponse("UserIsocalendar", oneDayWindowBody)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			p := newProviderWith(t, &cancelOnTransport{inner: &contributionWindowTransport{inner: inner}, op: tc.op, afterFailure: tc.afterFailure, cancel: cancel})
+			if user, err := p.UserContributions(ctx); !errors.Is(err, context.Canceled) {
+				t.Fatalf("UserContributions = %+v, %v; want context.Canceled", user, err)
+			}
+			user, err := p.UserContributions(context.Background())
+			if err != nil {
+				t.Fatalf("UserContributions after the canceled call: %v", err)
+			}
+			if user.RestrictedContributions != 1 || (len(user.RecentContributions) > 0) != tc.wantRecent {
+				t.Errorf("RestrictedContributions = %d, RecentContributions = %v; want 1 and any days: %v",
+					user.RestrictedContributions, user.RecentContributions, tc.wantRecent)
+			}
+		})
+	}
+}
+
+// contributionWindowTransport answers each contribution total with 1 for
+// the trailing year and 10 for an explicit window, failing request number
+// failAt of the operation failOp.
+type contributionWindowTransport struct {
+	inner  *countingTransport
+	failOp string
+	failAt int64
+}
+
+func (c *contributionWindowTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	body, _ := io.ReadAll(req.Body)
+	_ = req.Body.Close()
+	req.Body = io.NopCloser(bytes.NewReader(body))
+	field, ok := map[string]string{
+		"UserContributionCommits":            "totalCommitContributions",
+		"UserContributionPullRequestReviews": "totalPullRequestReviewContributions",
+		"UserContributionPullRequests":       "totalPullRequestContributions",
+		"UserContributionIssues":             "totalIssueContributions",
+		"UserContributionRestricted":         "restrictedContributionsCount",
+	}[operationName(string(body))]
+	if !ok {
+		return c.inner.RoundTrip(req)
+	}
+	var query struct {
+		Variables struct {
+			From, To *time.Time
+		} `json:"variables"`
+	}
+	if err := json.Unmarshal(body, &query); err != nil {
+		return nil, err
+	}
+	total := 1
+	if query.Variables.From != nil && query.Variables.To != nil {
+		total = 10
+	}
+	op := operationName(string(body))
+	response := fmt.Sprintf(`{"data":{"user":{"contributionsCollection":{%q:%d}}}}`, field, total)
+	if op == c.failOp && c.inner.count(op)+1 == c.failAt {
+		response = `{"errors":[{"message":"RESOURCE_LIMITS_EXCEEDED"}]}`
+	}
+	c.inner.setResponse(op, response)
+	return c.inner.RoundTrip(req)
+}
+
+// TestProvider_UserContributions_Indepth checks Options.Indepth sums each
+// total over the windows of the account's lifetime, that the default asks
+// for the trailing year once, that private contributions are counted
+// over the same windows unless SkipPrivate is set, that a failed window
+// is an error, not a partial sum, and that a failed private window only
+// leaves the private contributions out.
+func TestProvider_UserContributions_Indepth(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		indepth     bool
+		skipPrivate bool
+		failOp      string
+	}{
+		"trailing year":                 {},
+		"trailing year without private": {skipPrivate: true},
+		"lifetime":                      {indepth: true},
+		"lifetime without private":      {indepth: true, skipPrivate: true},
+		"failed window":                 {indepth: true, failOp: "UserContributionIssues"},
+		"failed private window":         {indepth: true, failOp: "UserContributionRestricted"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inner := newCountingTransport()
+			inner.setResponse("User", userResponseBody) // created 2010-01-01
+			inner.setResponse("UserIsocalendar", oneDayWindowBody)
+			p := newProviderWithOpts(t, &contributionWindowTransport{inner: inner, failOp: tc.failOp, failAt: 3},
+				dataprovider.Options{Indepth: tc.indepth, SkipPrivate: tc.skipPrivate})
+
+			user, err := p.UserContributions(context.Background())
+			failPrivate := tc.failOp == "UserContributionRestricted"
+			if tc.failOp != "" && !failPrivate {
+				if err == nil {
+					t.Fatalf("UserContributions = %+v, want an error", user)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("UserContributions: %v", err)
+			}
+			requests := int(inner.count("UserContributionCommits"))
+			want := 1
+			if tc.indepth {
+				if requests < 16 {
+					t.Errorf("%d commit queries, want one per year since 2010", requests)
+				}
+				want = 10 * requests
+			} else if requests != 1 {
+				t.Errorf("%d commit queries, want 1", requests)
+			}
+			wantPrivate, wantPrivateRequests := want, requests
+			if tc.skipPrivate {
+				wantPrivate, wantPrivateRequests = 0, 0
+			}
+			if failPrivate {
+				// The third window fails and ends the walk.
+				wantPrivate, wantPrivateRequests = 0, 3
+			}
+			if user.RestrictedContributions != wantPrivate {
+				t.Errorf("RestrictedContributions = %d, want %d", user.RestrictedContributions, wantPrivate)
+			}
+			if got := int(inner.count("UserContributionRestricted")); got != wantPrivateRequests {
+				t.Errorf("%d private contribution queries, want %d", got, wantPrivateRequests)
+			}
+			for total, got := range map[string]int{
+				"Commits":              user.Commits,
+				"PullRequestsReviewed": user.PullRequestsReviewed,
+				"PullRequestsOpened":   user.PullRequestsOpened,
+				"IssuesOpened":         user.IssuesOpened,
+			} {
+				if got != want {
+					t.Errorf("%s = %d, want %d", total, got, want)
+				}
+			}
+		})
 	}
 }
 

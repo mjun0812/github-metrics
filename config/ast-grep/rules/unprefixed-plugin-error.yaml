@@ -1,0 +1,15 @@
+id: unprefixed-plugin-error
+language: Go
+severity: error
+# Check-only: the fix may need an import of fmt.
+message: |
+  Every plugin records its errors in the same list, so an error recorded as it came does not say which section of the
+  card failed. Name the plugin: `pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))`, inside
+  `xerrors.NewRetryableError` for a transient failure.
+rule:
+  kind: call_expression
+  regex: '^\w+\.Data\.AppendError\((xerrors\.NewRetryableError\()?\w*[eE]rr\)+$'
+files:
+  - "**/internal/plugins/**"
+ignores:
+  - "**/*_test.go"

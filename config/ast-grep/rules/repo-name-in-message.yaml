@@ -1,0 +1,24 @@
+id: repo-name-in-message
+language: Go
+severity: error
+# Check-only: not every type with a NameWithOwner has a Label method.
+message: |
+  A repository's name in an error or a log line bypasses `repositories_private`, which hides the names of private
+  repositories. Use `repo.Label()`, which gives "private repository" for a hidden one.
+rule:
+  kind: selector_expression
+  any:
+    - has:
+        field: field
+        regex: "^NameWithOwner$"
+    - regex: '\.Repo\.Name$'
+  inside:
+    stopBy: end
+    kind: call_expression
+    has:
+      field: function
+      regex: '^(fmt\.Errorf|errors\.New|slog\.\w+|(\w+\.)*(log|\w*[lL]ogger)\.(Debug|Info|Warn|Error))$'
+files:
+  - "**/internal/**"
+ignores:
+  - "**/*_test.go"
