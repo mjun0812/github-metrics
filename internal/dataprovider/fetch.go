@@ -116,6 +116,8 @@ func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 		Location:                 derefString(u.Location),
 		WebsiteURL:               derefString(u.WebsiteUrl),
 		TwitterUsername:          u.TwitterUsername,
+		Company:                  derefString(u.Company),
+		SocialAccounts:           socialAccounts(u),
 		Packages:                 totalCount(u.Packages),
 		Followers:                connTotalFollowers(u),
 		Following:                connTotalFollowing(u),
@@ -143,49 +145,162 @@ func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 // GitHub's secondary rate limit (observed deterministically on Actions
 // runners), and GitHub's guidance is to keep GraphQL calls serial.
 //
-// The four aggregates and the calendar are load-bearing: any failure
-// fails UserContributions so the caller surfaces a real error rather
-// than silently zeroed counters.
+// The aggregates cover the trailing year, or with Options.Indepth the
+// account's lifetime, summed over lifetimeWindows.
+//
+// The aggregates are load-bearing: any failure fails UserContributions so
+// the caller surfaces a real error rather than silently zeroed or partial
+// counters. The private contributions and the calendar are optional: a
+// failure logs a warning and leaves them out, unless ctx is done, which
+// is an error so that a later call fetches everything again.
 func (p *Provider) hydrateContributions(ctx context.Context, user *plugins.User) error {
 	if user == nil {
 		return nil
 	}
-	commits, err := p.gql.UserContributionCommits(ctx, p.login)
-	if err != nil {
-		return err
+	windows := []contributionWindow{{}}
+	if p.indepth && !user.CreatedAt.IsZero() {
+		windows = lifetimeWindows(user.CreatedAt, time.Now())
 	}
-	if commits != nil && commits.User != nil && commits.User.ContributionsCollection != nil {
-		user.Commits = commits.User.ContributionsCollection.TotalCommitContributions
-	}
-	reviews, err := p.gql.UserContributionPullRequestReviews(ctx, p.login)
-	if err != nil {
-		return err
-	}
-	if reviews != nil && reviews.User != nil && reviews.User.ContributionsCollection != nil {
-		user.PullRequestsReviewed = reviews.User.ContributionsCollection.TotalPullRequestReviewContributions
-	}
-	prs, err := p.gql.UserContributionPullRequests(ctx, p.login)
-	if err != nil {
-		return err
-	}
-	if prs != nil && prs.User != nil && prs.User.ContributionsCollection != nil {
-		user.PullRequestsOpened = prs.User.ContributionsCollection.TotalPullRequestContributions
-	}
-	issues, err := p.gql.UserContributionIssues(ctx, p.login)
-	if err != nil {
-		return err
-	}
-	if issues != nil && issues.User != nil && issues.User.ContributionsCollection != nil {
-		user.IssuesOpened = issues.User.ContributionsCollection.TotalIssueContributions
+	for _, total := range p.contributionTotals(user) {
+		sum, err := total.sum(ctx, windows)
+		if err != nil {
+			if !total.optional {
+				return err
+			}
+			// err itself may not be a context error, and memoize keeps
+			// every other error for good.
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
+			}
+			p.logger.Warn("dataprovider: private contributions unavailable; leaving them out of the commit total",
+				"login", p.login, "err", err)
+		}
+		*total.dst = sum
 	}
 	cal, err := p.CommitCalendar(ctx)
 	if err != nil {
-		return err
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return ctxErr
+		}
+		p.logger.Warn("dataprovider: commit calendar unavailable; leaving the recent days out",
+			"login", p.login, "err", err)
 	}
 	if cal != nil {
 		user.RecentContributions = recentDaysFromWeeks(cal.Weeks, recentContributionDays)
 	}
 	return nil
+}
+
+// contributionWindow is the from..to range of a contributionsCollection
+// query. The zero value selects GitHub's default, the trailing year.
+type contributionWindow struct {
+	from, to *time.Time
+}
+
+// contributionTotal is one contributionsCollection aggregate: fetch reads
+// it for a window and dst is the user counter it fills.
+type contributionTotal struct {
+	fetch func(ctx context.Context, from, to *time.Time) (int, error)
+	dst   *int
+	// optional totals stay 0 when a query fails instead of failing
+	// UserContributions.
+	optional bool
+}
+
+// sum adds the aggregate up over windows. It returns 0 with the error of
+// the first window that fails, never a partial sum.
+func (t contributionTotal) sum(ctx context.Context, windows []contributionWindow) (int, error) {
+	sum := 0
+	for _, window := range windows {
+		count, err := t.fetch(ctx, window.from, window.to)
+		if err != nil {
+			return 0, err
+		}
+		sum += count
+	}
+	return sum, nil
+}
+
+// contributionsError returns err, or an error for a response without a
+// contributionsCollection when err is nil, so that a missing total never
+// reads as 0.
+func contributionsError(err error) error {
+	if err != nil {
+		return err
+	}
+	return errors.New("GitHub returned no contributionsCollection")
+}
+
+// contributionTotals lists the aggregates hydrateContributions fills on
+// user. repositories_private: exclude leaves out RestrictedContributions,
+// the contributions in private repositories the token cannot read.
+func (p *Provider) contributionTotals(user *plugins.User) []contributionTotal {
+	totals := []contributionTotal{
+		{dst: &user.Commits, fetch: func(ctx context.Context, from, to *time.Time) (int, error) {
+			resp, err := p.gql.UserContributionCommits(ctx, p.login, from, to)
+			if err != nil || resp == nil || resp.User == nil || resp.User.ContributionsCollection == nil {
+				return 0, contributionsError(err)
+			}
+			return resp.User.ContributionsCollection.TotalCommitContributions, nil
+		}},
+		{dst: &user.PullRequestsReviewed, fetch: func(ctx context.Context, from, to *time.Time) (int, error) {
+			resp, err := p.gql.UserContributionPullRequestReviews(ctx, p.login, from, to)
+			if err != nil || resp == nil || resp.User == nil || resp.User.ContributionsCollection == nil {
+				return 0, contributionsError(err)
+			}
+			return resp.User.ContributionsCollection.TotalPullRequestReviewContributions, nil
+		}},
+		{dst: &user.PullRequestsOpened, fetch: func(ctx context.Context, from, to *time.Time) (int, error) {
+			resp, err := p.gql.UserContributionPullRequests(ctx, p.login, from, to)
+			if err != nil || resp == nil || resp.User == nil || resp.User.ContributionsCollection == nil {
+				return 0, contributionsError(err)
+			}
+			return resp.User.ContributionsCollection.TotalPullRequestContributions, nil
+		}},
+		{dst: &user.IssuesOpened, fetch: func(ctx context.Context, from, to *time.Time) (int, error) {
+			resp, err := p.gql.UserContributionIssues(ctx, p.login, from, to)
+			if err != nil || resp == nil || resp.User == nil || resp.User.ContributionsCollection == nil {
+				return 0, contributionsError(err)
+			}
+			return resp.User.ContributionsCollection.TotalIssueContributions, nil
+		}},
+	}
+	if !p.skipPrivate {
+		totals = append(totals, contributionTotal{dst: &user.RestrictedContributions, optional: true, fetch: func(ctx context.Context, from, to *time.Time) (int, error) {
+			resp, err := p.gql.UserContributionRestricted(ctx, p.login, from, to)
+			if err != nil || resp == nil || resp.User == nil || resp.User.ContributionsCollection == nil {
+				return 0, contributionsError(err)
+			}
+			return resp.User.ContributionsCollection.RestrictedContributionsCount, nil
+		}})
+	}
+	return totals
+}
+
+// lifetimeWindowDays is the width of a lifetimeWindows window. GitHub
+// rejects a contributionsCollection window longer than a year.
+const lifetimeWindowDays = 365
+
+// lifetimeWindows splits the time from createdAt to now into consecutive
+// windows of lifetimeWindowDays. GitHub counts every contribution of a UTC
+// day a window touches (observed 2026-12-25), so the start is snapped back
+// to midnight and each window ends a millisecond before the next begins:
+// no day is counted twice. When a window would begin at now, it is only
+// that instant, which still counts the day.
+func lifetimeWindows(createdAt, now time.Time) []contributionWindow {
+	createdAt, now = createdAt.UTC(), now.UTC()
+	var windows []contributionWindow
+	from := time.Date(createdAt.Year(), createdAt.Month(), createdAt.Day(), 0, 0, 0, 0, time.UTC)
+	for !from.After(now) {
+		start, next := from, from.AddDate(0, 0, lifetimeWindowDays)
+		end := next.Add(-time.Millisecond)
+		if end.After(now) {
+			end = now
+		}
+		windows = append(windows, contributionWindow{from: &start, to: &end})
+		from = next
+	}
+	return windows
 }
 
 // organizationFromGraphQL converts the org payload into plugins.Organization.

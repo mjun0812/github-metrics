@@ -165,15 +165,20 @@ type User struct {
 	// GitHub gives about the token's owner (viewerHasStarred,
 	// viewerSubscription, ...) describe the rendered user. Read it with
 	// RendersTokenOwner.
-	OwnsToken                bool
-	Name                     string
-	Bio                      string
-	AvatarURL                string
-	CreatedAt                time.Time
-	DatabaseID               int
-	Location                 string
-	WebsiteURL               string
-	TwitterUsername          *string
+	OwnsToken       bool
+	Name            string
+	Bio             string
+	AvatarURL       string
+	CreatedAt       time.Time
+	DatabaseID      int
+	Location        string
+	WebsiteURL      string
+	TwitterUsername *string
+	// Company is the free-text company or institution of the profile.
+	Company string
+	// SocialAccounts are the accounts linked on the profile, in the
+	// order the user put them.
+	SocialAccounts           []SocialAccount
 	Packages                 int
 	Followers                int
 	Following                int
@@ -193,6 +198,10 @@ type User struct {
 	PullRequestsOpened   int
 	IssuesOpened         int
 	IssueComments        int
+	// RestrictedContributions counts contributions of every kind in
+	// private repositories the token cannot read. Commits leaves them
+	// out; the Activity column adds them to it.
+	RestrictedContributions int
 
 	// 442: Community-stats counters surfaced by the same upstream
 	// partial. Organizations / Sponsoring / Starred come from the
@@ -213,6 +222,16 @@ type User struct {
 	DiscussionsStarted  int
 	DiscussionsComments int
 	DiscussionAnswers   int
+}
+
+// SocialAccount is an account on another site linked on a user's
+// profile.
+type SocialAccount struct {
+	// Provider is GitHub's SocialAccountProvider value, such as
+	// MASTODON, or GENERIC for a site GitHub does not recognize.
+	Provider    string
+	DisplayName string
+	URL         string
 }
 
 // Organization is the organization-account payload populated by the

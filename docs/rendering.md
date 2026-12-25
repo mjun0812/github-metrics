@@ -88,6 +88,13 @@ Local testing uses `mise run test` or, for the rasterizer tests alone, `mise run
 
 Serializes and returns `data` (MIME `application/json`). The JSON keys of plugin results are fixed via each plugin's struct tags to match `lowlighter/metrics` (`data.plugins.<name>`).
 
+These fields have no upstream counterpart:
+
+- `user.company` and `user.socialAccounts`: the company and the linked accounts of the profile.
+- `user.orcid`: the URL of the ORCID iD the profile shows. It is left out when the profile shows none or the profile page could not be read.
+- `user.organizations.nodes`: the logins of the organizations the user is publicly a member of, in alphabetical order. `user.organizations.totalCount` can be higher, as it counts the private memberships the token can see; those are not listed. The list is left out when it could not be fetched.
+- `plugins.achievements.securityAdvisories`: the advisories behind the Defender achievement, each with its `ghsaId`, its `cveId` if it has one, `summary`, `severity`, `publishedAt` and `url`.
+
 ## 7. Markdown output
 
 `config_output: markdown` (classic template only; [`scope.md` §2.3](scope.md#23-markdown-output)) writes GitHub-flavored markdown whose links stay clickable in a README. It needs no rasterizer.

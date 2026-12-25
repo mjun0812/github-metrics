@@ -12,6 +12,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/mjun0812/github-metrics/internal/githubhtml"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
@@ -22,14 +23,19 @@ import (
 // branch on the returned data.
 type CountingMock struct {
 	// Optional overrides. nil means return a zero-value non-error result.
-	ProfileFn           func(ctx context.Context) (*plugins.Profile, error)
-	UserFn              func(ctx context.Context) (*plugins.User, error)
-	UserContributionsFn func(ctx context.Context) (*plugins.User, error)
-	CachedUserContribFn func() (*plugins.User, bool)
-	ContributedToFn     func(ctx context.Context) (int, error)
-	CachedContribToFn   func() (int, bool)
-	OrganizationFn      func(ctx context.Context) (*plugins.Organization, error)
-	RepositoriesFn      func(ctx context.Context) ([]plugins.Repository, error)
+	ProfileFn             func(ctx context.Context) (*plugins.Profile, error)
+	UserFn                func(ctx context.Context) (*plugins.User, error)
+	UserContributionsFn   func(ctx context.Context) (*plugins.User, error)
+	CachedUserContribFn   func() (*plugins.User, bool)
+	ContributedToFn       func(ctx context.Context) (int, error)
+	CachedContribToFn     func() (int, bool)
+	PublicOrganizationsFn func(ctx context.Context) ([]string, error)
+	OrganizationFn        func(ctx context.Context) (*plugins.Organization, error)
+	RepositoriesFn        func(ctx context.Context) ([]plugins.Repository, error)
+	ProfilePageFn         func(ctx context.Context) (*githubhtml.ProfilePage, error)
+	CachedProfilePageFn   func() (*githubhtml.ProfilePage, bool)
+	AdvisoryCreditsFn     func(ctx context.Context) (*githubhtml.AdvisoryCredits, error)
+	StarredTopicsFn       func(ctx context.Context, sort string) ([]githubhtml.Topic, error)
 	// AllRepositoriesFn defaults to Repositories.
 	AllRepositoriesFn         func(ctx context.Context) ([]plugins.Repository, error)
 	RepositorySummaryFn       func(ctx context.Context) (*plugins.ComputedRepositories, error)
@@ -114,6 +120,49 @@ func (m *CountingMock) CachedContributedTo() (int, bool) {
 		return m.CachedContribToFn()
 	}
 	return 0, false
+}
+
+// ProfilePage implements plugins.Provider. Unless overridden it returns
+// a page that shows nothing.
+func (m *CountingMock) ProfilePage(ctx context.Context) (*githubhtml.ProfilePage, error) {
+	if m.ProfilePageFn != nil {
+		return m.ProfilePageFn(ctx)
+	}
+	return &githubhtml.ProfilePage{}, nil
+}
+
+// AdvisoryCredits implements plugins.Provider. Unless overridden it
+// returns no credits.
+func (m *CountingMock) AdvisoryCredits(ctx context.Context) (*githubhtml.AdvisoryCredits, error) {
+	if m.AdvisoryCreditsFn != nil {
+		return m.AdvisoryCreditsFn(ctx)
+	}
+	return &githubhtml.AdvisoryCredits{}, nil
+}
+
+// StarredTopics implements plugins.Provider.
+func (m *CountingMock) StarredTopics(ctx context.Context, sort string) ([]githubhtml.Topic, error) {
+	if m.StarredTopicsFn != nil {
+		return m.StarredTopicsFn(ctx, sort)
+	}
+	return []githubhtml.Topic{}, nil
+}
+
+// CachedProfilePage implements plugins.Provider. Unless overridden it
+// reports nothing cached.
+func (m *CountingMock) CachedProfilePage() (*githubhtml.ProfilePage, bool) {
+	if m.CachedProfilePageFn != nil {
+		return m.CachedProfilePageFn()
+	}
+	return nil, false
+}
+
+// PublicOrganizations implements plugins.Provider.
+func (m *CountingMock) PublicOrganizations(ctx context.Context) ([]string, error) {
+	if m.PublicOrganizationsFn != nil {
+		return m.PublicOrganizationsFn(ctx)
+	}
+	return []string{}, nil
 }
 
 // Organization implements plugins.Provider.

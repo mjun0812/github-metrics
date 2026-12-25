@@ -44,6 +44,10 @@ metrics-cli --user <your-login> \
 ```
 <!-- AUTOGEN_END: usage-snippet -->
 
+## 備考
+
+スター付き topic がないユーザーでは、空のセクションではなくプラグインエラーになる。
+
 ## 参考
 
 - [`action.yml`](../../action.yml) — 入力スキーマのリファレンス

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/topics"
@@ -18,22 +19,25 @@ import (
 // The -update flag is read by golden.Compare via flag.Lookup.
 var _ = flag.Bool("update", false, "update golden files in tests/golden/...")
 
-// fakeNavigator returns a canned topic list, optionally with an error.
-// It records the last fetched URL so tests can assert the sort mapping.
-type fakeNavigator struct {
-	list   []topics.Topic
-	err    error
-	gotURL string
+// fakeTopics is a provider whose StarredTopics returns list or err. It
+// records the sort order requested.
+type fakeTopics struct {
+	list    []topics.Topic
+	err     error
+	gotSort string
 }
 
-func (f *fakeNavigator) Fetch(_ context.Context, url string) ([]topics.Topic, error) {
-	f.gotURL = url
-	if f.err != nil {
-		return nil, f.err
+// run runs the plugin with inputs added to newPC's.
+func (f *fakeTopics) run(t *testing.T, inputs map[string]any) (any, error) {
+	t.Helper()
+	provider := dataprovidertest.NewCountingMock()
+	provider.StarredTopicsFn = func(_ context.Context, sort string) ([]topics.Topic, error) {
+		f.gotSort = sort
+		return f.list, f.err
 	}
-	out := make([]topics.Topic, len(f.list))
-	copy(out, f.list)
-	return out, nil
+	pc := newPC(t, inputs)
+	pc.Provider = provider
+	return topics.Plugin.Run(context.Background(), pc)
 }
 
 func newPC(_ *testing.T, inputs map[string]any) *plugins.PluginContext {
@@ -53,14 +57,13 @@ func newPC(_ *testing.T, inputs map[string]any) *plugins.PluginContext {
 }
 
 // TestRun_Skipped_PuppeteerDisabled — extras toggle short-circuits
-// before any navigator interaction.
+// before any fetch.
 func TestRun_Skipped_PuppeteerDisabled(t *testing.T) {
 	t.Parallel()
-	nav := &fakeNavigator{list: []topics.Topic{{Name: "go"}}}
-	pc := newPC(t, map[string]any{
+	source := &fakeTopics{list: []topics.Topic{{Name: "go"}}}
+	out, err := source.run(t, map[string]any{
 		"extras.metrics.run.puppeteer.scrapping": false,
 	})
-	out, err := topics.NewPluginWithNavigator(nav).Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -70,17 +73,16 @@ func TestRun_Skipped_PuppeteerDisabled(t *testing.T) {
 	}
 }
 
-// TestRun_Normal_FakeNavigator — happy path: 3 topics, limit not hit.
+// TestRun_Normal — happy path: 3 topics, limit not hit.
 // Asserts the plugin preserves the page's own order (#672).
-func TestRun_Normal_FakeNavigator(t *testing.T) {
+func TestRun_Normal(t *testing.T) {
 	t.Parallel()
-	nav := &fakeNavigator{list: []topics.Topic{
+	source := &fakeTopics{list: []topics.Topic{
 		{Name: "rust", URL: "/topics/rust", Icon: "/img/rust.png"},
 		{Name: "Go", URL: "/topics/go", Icon: "/img/go.png"},
 		{Name: "python", URL: "/topics/python", Icon: "/img/py.png"},
 	}}
-	pc := newPC(t, nil)
-	out, err := topics.NewPluginWithNavigator(nav).Run(context.Background(), pc)
+	out, err := source.run(t, nil)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -115,23 +117,21 @@ func TestRun_SortMapsToPageParameter(t *testing.T) {
 		sort  any // absent when nil
 		param string
 	}{
-		{nil, "sort=stars"},          // declared default
-		{"activity", "sort=updated"}, // Recently active
-		{"starred", "sort=created"},  // Recently starred
+		{nil, "stars"},          // declared default
+		{"activity", "updated"}, // Recently active
+		{"starred", "created"},  // Recently starred
 	}
 	for _, tc := range cases {
-		nav := &fakeNavigator{}
+		source := &fakeTopics{}
 		inputs := map[string]any{}
 		if tc.sort != nil {
 			inputs["plugin_topics_sort"] = tc.sort
 		}
-		pc := newPC(t, inputs)
-		if _, err := topics.NewPluginWithNavigator(nav).Run(context.Background(), pc); err != nil {
+		if _, err := source.run(t, inputs); err != nil {
 			t.Fatalf("Run(sort=%v): %v", tc.sort, err)
 		}
-		if !strings.Contains(nav.gotURL, tc.param) || !strings.Contains(nav.gotURL, "direction=desc") {
-			t.Errorf("sort=%v: fetched %q, want it to contain %q and direction=desc",
-				tc.sort, nav.gotURL, tc.param)
+		if source.gotSort != tc.param {
+			t.Errorf("sort=%v: requested %q, want %q", tc.sort, source.gotSort, tc.param)
 		}
 	}
 }
@@ -146,9 +146,8 @@ func TestRun_TruncationAppendsMoreLabel(t *testing.T) {
 		{Name: "a"}, {Name: "b"}, {Name: "c"}, {Name: "d"}, {Name: "e"},
 	}
 	// labels (default starred) mode: trailer appended.
-	nav := &fakeNavigator{list: five}
-	pc := newPC(t, map[string]any{"plugin_topics_limit": "2"})
-	out, err := topics.NewPluginWithNavigator(nav).Run(context.Background(), pc)
+	source := &fakeTopics{list: five}
+	out, err := source.run(t, map[string]any{"plugin_topics_limit": "2"})
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
@@ -160,9 +159,8 @@ func TestRun_TruncationAppendsMoreLabel(t *testing.T) {
 		t.Errorf("trailer = %q, want 'and 3 more...'", r.List[2].Name)
 	}
 	// icons mode: plain truncation, no trailer.
-	nav = &fakeNavigator{list: five}
-	pc = newPC(t, map[string]any{"plugin_topics_limit": "2", "plugin_topics_mode": "icons"})
-	out, err = topics.NewPluginWithNavigator(nav).Run(context.Background(), pc)
+	source = &fakeTopics{list: five}
+	out, err = source.run(t, map[string]any{"plugin_topics_limit": "2", "plugin_topics_mode": "icons"})
 	if err != nil {
 		t.Fatalf("Run(icons): %v", err)
 	}
@@ -227,13 +225,12 @@ func TestPartial_IconsMode_AllIconsEmpty(t *testing.T) {
 	}
 }
 
-// TestRun_TimeoutWrapped — Navigator returning an error wraps it as
+// TestRun_TimeoutWrapped — a failed fetch is wrapped as
 // *RetryableError so the engine surfaces it on Result.Errors.
 func TestRun_TimeoutWrapped(t *testing.T) {
 	t.Parallel()
-	nav := &fakeNavigator{err: errors.New("navigator: navigate timeout")}
-	pc := newPC(t, nil)
-	_, err := topics.NewPluginWithNavigator(nav).Run(context.Background(), pc)
+	source := &fakeTopics{err: errors.New("timeout")}
+	_, err := source.run(t, nil)
 	if err == nil {
 		t.Fatalf("expected error")
 	}
@@ -266,18 +263,4 @@ func TestPartial_Topics_Golden(t *testing.T) {
 		t.Fatalf("Partial: %v", err)
 	}
 	golden.Compare(t, []byte(got), "classic/m4/topics.svg")
-}
-
-// TestRun_EscapesLoginInPageURL verifies a login holding URL
-// metacharacters stays one path segment of the topics page URL.
-func TestRun_EscapesLoginInPageURL(t *testing.T) {
-	t.Parallel()
-	nav := &fakeNavigator{}
-	pc := newPC(t, map[string]any{"user": "a b/c?d#e"})
-	if _, err := topics.NewPluginWithNavigator(nav).Run(context.Background(), pc); err != nil {
-		t.Fatalf("Run: %v", err)
-	}
-	if want := "https://github.com/stars/a%20b%2Fc%3Fd%23e/topics?"; !strings.HasPrefix(nav.gotURL, want) {
-		t.Errorf("fetched %q, want it to start with %q", nav.gotURL, want)
-	}
 }

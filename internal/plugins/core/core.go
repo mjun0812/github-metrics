@@ -51,6 +51,7 @@ func (p *corePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any, e
 	if timezoneName == "" {
 		deferProfileTimezone(pc)
 	}
+	deferProfileORCID(pc)
 
 	// Zero-init Computed.Repositories so downstream plugins can blindly
 	// increment its counters without nil-checking maps.

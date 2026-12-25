@@ -74,17 +74,17 @@ func (g *graphQLFixture) opCalls(op string) int {
 func (g *graphQLFixture) On(op, body string) { g.responses[op] = body }
 
 // onContributionDefaults registers canned responses for the split
-// contributionsCollection queries (four single-field aggregates + the
+// contributionsCollection queries (five single-field aggregates + the
 // windowed mini calendar) so UserContributions succeeds. Each op is only
 // filled when a test has not already registered its own response, so
 // callers keep full control over the values they assert on.
 func (g *graphQLFixture) onContributionDefaults() {
 	for op, body := range map[string]string{
-		"UserCommitContributions":            userCommitContributionsZero,
 		"UserContributionCommits":            userContributionCommitsOctocat,
 		"UserContributionPullRequestReviews": userContributionPullRequestReviewsOcto,
 		"UserContributionPullRequests":       userContributionPullRequestsOctocat,
 		"UserContributionIssues":             userContributionIssuesOctocat,
+		"UserContributionRestricted":         userContributionRestrictedZero,
 		"UserIsocalendar":                    userIsocalendarEmpty,
 	} {
 		if _, ok := g.responses[op]; !ok {
@@ -200,16 +200,6 @@ const (
 		}
 	}`
 
-	userCommitContributionsZero = `{
-		"data": {
-			"user": {
-				"contributionsCollection": {
-					"totalCommitContributions": 0
-				}
-			}
-		}
-	}`
-
 	// The activity aggregates now travel in their own single-field
 	// queries (GitHub rejects two or more under one contributionsCollection
 	// request). These reproduce the octocat totals that used to live inline
@@ -218,6 +208,7 @@ const (
 	userContributionPullRequestReviewsOcto = `{"data":{"user":{"contributionsCollection":{"totalPullRequestReviewContributions":68}}}}`
 	userContributionPullRequestsOctocat    = `{"data":{"user":{"contributionsCollection":{"totalPullRequestContributions":290}}}}`
 	userContributionIssuesOctocat          = `{"data":{"user":{"contributionsCollection":{"totalIssueContributions":443}}}}`
+	userContributionRestrictedZero         = `{"data":{"user":{"contributionsCollection":{"restrictedContributionsCount":0}}}}`
 	userRepositoriesContributedToOcto      = `{"data":{"user":{"repositoriesContributedTo":{"totalCount":42}}}}`
 
 	// The trailing mini calendar is reconstructed from windowed

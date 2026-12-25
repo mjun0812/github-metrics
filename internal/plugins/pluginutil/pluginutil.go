@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -516,4 +517,21 @@ func ReadDuration(in map[string]any, key string) (time.Duration, bool) {
 		return 0, false
 	}
 	return time.Duration(number * float64(unit)), true
+}
+
+// UsesGitHubDotCom reports whether github_api_rest and
+// github_api_graphql both name github.com's API, or are left empty for
+// it.
+func UsesGitHubDotCom(inputs map[string]any) bool {
+	for _, key := range []string{"github_api_rest", "github_api_graphql"} {
+		endpoint := ReadStringDefault(inputs, key)
+		if endpoint == "" {
+			continue
+		}
+		parsed, err := url.Parse(endpoint)
+		if err != nil || !strings.EqualFold(parsed.Hostname(), "api.github.com") {
+			return false
+		}
+	}
+	return true
 }

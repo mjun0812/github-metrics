@@ -65,7 +65,9 @@
         "weeks": []
       }
     },
+    "company": "@github",
     "contributionsCollection": {
+      "restrictedContributionsCount": 0,
       "totalCommitContributions": 7293,
       "totalIssueContributions": 443,
       "totalPullRequestContributions": 290,
@@ -94,6 +96,10 @@
     "repositories": {
       "totalCount": 1,
       "totalDiskUsage": 0
+    },
+    "socialAccounts": {
+      "nodes": [],
+      "totalCount": 0
     },
     "sponsorshipsAsMaintainer": {
       "totalCount": 4

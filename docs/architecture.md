@@ -105,6 +105,7 @@ internal/
 ├── dataprovider/      … lazy, memoized fetching of shared data (#603)
 ├── config/            … settings / metadata / input normalization
 ├── githubapi/         … REST (httpx) + GraphQL (genqlient) clients + scope detection
+├── githubhtml/        … parsers of github.com pages, for data the APIs lack
 ├── plugins/           … individual plugins (core / base / 19 user-visible plugins including header)
 ├── templates/         … classic / repository + shared chrome package
 ├── render/            … SVG decoration pipeline + resvg rasterization + fontmetrics

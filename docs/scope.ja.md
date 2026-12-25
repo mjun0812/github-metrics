@@ -34,6 +34,8 @@ README ギャラリーと `docs/plugins/*.md` に対応する 21 プラグイン
 
 残る 2 つは upstream に対応のない、このプロジェクト独自のプラグイン: `effort` (アカウントのリポジトリの開発工数の見積もり) と `releases` (リポジトリのリリースに添付されたアセットのダウンロード数)。
 
+`achievements` には upstream にないアチーブメントが 1 つある: ユーザーがクレジットされたセキュリティアドバイザリを数える Defender。
+
 `header` は識別情報カード (アバター / 名前 / 統計) を描画する opt-in プラグイン。SVG 埋め込み時に個別に含める / 除外できる (#602)。
 
 各プラグインの入出力 / 必要スコープは [`docs/plugins/`](plugins/) の自動生成ページを参照。データ取得方法 (REST / GraphQL / HTML スクレイピング / ローカル計算) の一覧は [`github-api-data-sources.md`](github-api-data-sources.ja.md) を参照。

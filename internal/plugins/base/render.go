@@ -146,17 +146,23 @@ func ActivityPartial(_ context.Context, pc *templates.PartialContext) (string, i
 	}
 	u := r.Profile.User
 
-	// Activity column. Counters render unconditionally to mirror the
-	// upstream EJS (which has no zero guard on these rows).
+	// Activity column. Counters render even at zero to mirror the
+	// upstream EJS (which has no zero guard on these rows); the
+	// contribution totals are left out when they could not be fetched, as
+	// a 0 would read as a real count.
 	left := chrome.NewSVGColumn(0, chrome.CardWidth/2, 0)
 	left.Header(octChart, "Activity")
-	left.Field(octCommit, countLabel(u.Commits, "Commit", "Commits"))
-	left.Field(octPRReview, countLabel(u.PullRequestsReviewed,
-		"Pull request reviewed", "Pull requests reviewed"))
-	left.Field(octPullRequest, countLabel(u.PullRequestsOpened,
-		"Pull request opened", "Pull requests opened"))
-	left.Field(octIssue, countLabel(u.IssuesOpened,
-		"Issue opened", "Issues opened"))
+	if !r.ContributionsMissing {
+		// As upstream's computed.commits, private contributions the token
+		// cannot read count as commits.
+		left.Field(octCommit, countLabel(u.Commits+u.RestrictedContributions, "Commit", "Commits"))
+		left.Field(octPRReview, countLabel(u.PullRequestsReviewed,
+			"Pull request reviewed", "Pull requests reviewed"))
+		left.Field(octPullRequest, countLabel(u.PullRequestsOpened,
+			"Pull request opened", "Pull requests opened"))
+		left.Field(octIssue, countLabel(u.IssuesOpened,
+			"Issue opened", "Issues opened"))
+	}
 	left.Field(octComment, countLabel(u.IssueComments,
 		"issue comment", "issue comments"))
 

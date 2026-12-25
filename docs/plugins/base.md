@@ -19,6 +19,7 @@ read aggregated data from the shared `dataprovider.Provider`
 | Input | Description | Default | Required | Type |
 | ----- | ----------- | ------- | -------- | ---- |
 | <a id="plugin_base"></a>`plugin_base` | Enable base plugin (compat master switch; prefer the per-section `chrome_*` booleans). | `no` | no | boolean |
+| <a id="base_indepth"></a>`base_indepth` | Indepth mode<br><br>Count commits, pull requests opened, pull requests reviewed and issues opened over the account's lifetime instead of the past year. This also applies to the Contributor and Reviewer achievements and to the JSON and YAML output. It has no effect for organizations, which have no such totals. It repeats the queries for these totals (five, or four with `repositories_private: exclude`) for every year of account age. | `no` | no | boolean |
 | <a id="repositories_forks"></a>`repositories_forks` | Include forks | `no` | no | boolean |
 <!-- AUTOGEN_END: config-table -->
 
@@ -48,6 +49,16 @@ metrics-cli --user <your-login> \
 ## Requirements
 
 Base reads `Provider.Profile(ctx)`, the user's contribution totals via `Provider.UserContributions(ctx)`, and `Provider.RepositorySummary(ctx)` from the shared `internal/dataprovider`. All are populated lazily by the standard GraphQL user/organization, `contributionsCollection` and repositories paging queries — no extra API scopes beyond `public_access` are required. The plugin emits no standalone card on its own; its two panels (gated by `chrome_activity` / `chrome_community` and `chrome_repositories` from `assets/plugins/chrome/metadata.yml`, #640) compose with any other plugin selection to restore the legacy `base` chrome look.
+
+## Private contributions
+
+As upstream, the Commits row adds the contributions GitHub counts in private repositories the token cannot read. GitHub gives only their number, so it includes pull requests, reviews and issues as well as commits, and reports them only when the user [shows private contributions](https://docs.github.com/en/account-and-profile/how-tos/contribution-settings/manage-visibility-settings-for-private-contributions-and-achievements) on their profile. With `base_indepth` they cover the account's lifetime like the other totals. `repositories_private: exclude` leaves them out.
+
+The JSON `user.contributionsCollection` keeps the two apart, as GitHub does: `totalCommitContributions` and `restrictedContributionsCount`, which is 0 under `repositories_private: exclude`. The Commits row is their sum. When GitHub does not return the private contributions, a warning is logged and they are left out.
+
+## When a contribution query fails
+
+When the commit, pull request, review or issue totals cannot be fetched, the card leaves their four rows out rather than showing 0, and the JSON leaves out `user.contributionsCollection`. The other rows and panels still render. The run lists the error, and `plugins_errors_fatal` makes it fail.
 
 ## The owner's own watches and stars
 
