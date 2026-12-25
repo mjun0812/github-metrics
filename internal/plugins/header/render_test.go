@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
+	"github.com/mjun0812/github-metrics/internal/githubhtml"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/header"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -46,6 +47,24 @@ func (p *providerStub) UserContributions(context.Context) (*plugins.User, error)
 func (p *providerStub) CachedUserContributions() (*plugins.User, bool) { return nil, false }
 
 func (p *providerStub) CachedContributedTo() (int, bool) { return 0, false }
+
+func (p *providerStub) ProfilePage(context.Context) (*githubhtml.ProfilePage, error) {
+	return &githubhtml.ProfilePage{}, nil
+}
+
+func (p *providerStub) AdvisoryCredits(context.Context) (*githubhtml.AdvisoryCredits, error) {
+	return &githubhtml.AdvisoryCredits{}, nil
+}
+
+func (p *providerStub) StarredTopics(context.Context, string) ([]githubhtml.Topic, error) {
+	return nil, nil
+}
+
+func (p *providerStub) CachedProfilePage() (*githubhtml.ProfilePage, bool) { return nil, false }
+
+func (p *providerStub) PublicOrganizations(context.Context) ([]string, error) {
+	return nil, nil
+}
 
 func (p *providerStub) CachedEvents() ([]plugins.Event, bool) { return nil, false }
 

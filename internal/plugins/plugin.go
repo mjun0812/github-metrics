@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/githubhtml"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/render"
 )
@@ -77,6 +78,26 @@ type Provider interface {
 	// already fetched it, without fetching. A total GitHub could not
 	// count, which ContributedTo reports as 0, is not returned.
 	CachedContributedTo() (int, bool)
+	// PublicOrganizations returns the logins of the organizations the
+	// user is publicly a member of, sorted ignoring case. Private
+	// memberships, which User.Organizations can count, are left out.
+	PublicOrganizations(ctx context.Context) ([]string, error)
+	// ProfilePage, AdvisoryCredits and StarredTopics return what
+	// github.com pages of the user show and GitHub's APIs do not. Call
+	// the first two, which are optional data, from a deferred fixup, and
+	// only when pluginutil.UsesGitHubDotCom.
+	ProfilePage(ctx context.Context) (*githubhtml.ProfilePage, error)
+	// AdvisoryCredits returns the security advisories that credit the
+	// user. When only part of them could be read, it returns the error
+	// with that part.
+	AdvisoryCredits(ctx context.Context) (*githubhtml.AdvisoryCredits, error)
+	// StarredTopics returns the first page of the user's starred topics,
+	// ordered by the page's sort parameter: stars, updated or created. It
+	// fails when the page lists none.
+	StarredTopics(ctx context.Context, sort string) ([]githubhtml.Topic, error)
+	// CachedProfilePage returns the ProfilePage payload when a call
+	// already fetched it, without fetching.
+	CachedProfilePage() (*githubhtml.ProfilePage, bool)
 	Organization(ctx context.Context) (*Organization, error)
 	Repositories(ctx context.Context) ([]Repository, error)
 	// ContributedRepositories returns the first limit repositories on

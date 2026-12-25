@@ -65,6 +65,7 @@ type User implements RepositoryOwner {
   # 442: "Member of N organizations" community-stats counter rendered by
   # upstream base.activity+community.ejs. Only totalCount is read.
   organizations(first: Int): OrganizationConnection
+  socialAccounts(first: Int): SocialAccountConnection
   # 013: sponsors / sponsorships / projects / pinned items (viewer-mode)
   sponsorsListing: SponsorsListing
   sponsorshipsAsMaintainer(
@@ -473,6 +474,33 @@ type ContributionsCollection {
 # by the base Community-stats section ("Member of N organizations").
 type OrganizationConnection {
   totalCount: Int!
+}
+
+type SocialAccountConnection {
+  totalCount: Int!
+  nodes: [SocialAccount]
+}
+
+type SocialAccount {
+  provider: SocialAccountProvider!
+  displayName: String!
+  url: URI!
+}
+
+enum SocialAccountProvider {
+  GENERIC
+  FACEBOOK
+  HOMETOWN
+  INSTAGRAM
+  LINKEDIN
+  MASTODON
+  REDDIT
+  THREADS
+  TWITCH
+  TWITTER
+  YOUTUBE
+  BLUESKY
+  NPM
 }
 
 # achievements: minimal connection types backing the Gister / Chatter /

@@ -203,6 +203,7 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 		deps.REST,
 		deps.Logger,
 		dataprovider.Options{
+			HTTPClient: deps.HTTPClient,
 			// Only exclude drops private repositories from the totals;
 			// hide counts them too. Both keep their names from plugins,
 			// which leave out the rows of private repositories.

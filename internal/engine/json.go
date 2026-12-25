@@ -124,10 +124,16 @@ func buildEnvelope(
 		recent = recentDays(cal)
 	}
 	account := userToMap(user, withTotals, recent)
-	if m, ok := account.(map[string]any); ok {
-		m["repositories"] = accountRepositories(repoSummary)
+	if fields, ok := account.(map[string]any); ok {
+		fields["repositories"] = accountRepositories(repoSummary)
 		if n, ok := provider.CachedContributedTo(); ok {
-			m["repositoriesContributedTo"] = map[string]any{"totalCount": n}
+			fields["repositoriesContributedTo"] = map[string]any{"totalCount": n}
+		}
+		if page, ok := provider.CachedProfilePage(); ok && page.ORCID != "" {
+			fields["orcid"] = page.ORCID
+		}
+		if logins, err := provider.PublicOrganizations(ctx); err == nil {
+			fields["organizations"] = organizationsToMap(user.Organizations, logins)
 		}
 	}
 	if account == nil {
@@ -259,6 +265,8 @@ func userToMap(u *plugins.User, withTotals bool, recent []plugins.ContributionDa
 		"avatarUrl":                u.AvatarURL,
 		"websiteUrl":               u.WebsiteURL,
 		"twitterUsername":          u.TwitterUsername,
+		"company":                  u.Company,
+		"socialAccounts":           socialAccountsToMap(u.SocialAccounts),
 		"packages":                 totalCount(u.Packages),
 		"starredRepositories":      totalCount(u.Starred),
 		"watching":                 totalCount(u.Watching),
@@ -282,6 +290,31 @@ func userToMap(u *plugins.User, withTotals bool, recent []plugins.ContributionDa
 		"contributionCalendar": map[string]any{"weeks": calendarWeeks(recent)},
 	}
 	return m
+}
+
+// socialAccountsToMap renders the accounts linked on the profile as the
+// GraphQL connection they come from.
+func socialAccountsToMap(accounts []plugins.SocialAccount) map[string]any {
+	nodes := make([]any, 0, len(accounts))
+	for _, account := range accounts {
+		nodes = append(nodes, map[string]any{
+			"provider":    account.Provider,
+			"displayName": account.DisplayName,
+			"url":         account.URL,
+		})
+	}
+	return map[string]any{"totalCount": len(nodes), "nodes": nodes}
+}
+
+// organizationsToMap renders the user's organizations: total is
+// GitHub's count, which includes the private memberships the token can
+// see, while nodes lists only the public ones, given by login.
+func organizationsToMap(total int, logins []string) map[string]any {
+	nodes := make([]any, 0, len(logins))
+	for _, login := range logins {
+		nodes = append(nodes, map[string]any{"login": login})
+	}
+	return map[string]any{"totalCount": total, "nodes": nodes}
 }
 
 // recentDays returns the last 15 days of cal: upstream's

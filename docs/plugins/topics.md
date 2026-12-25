@@ -44,6 +44,10 @@ metrics-cli --user <your-login> \
 ```
 <!-- AUTOGEN_END: usage-snippet -->
 
+## Notes
+
+A user without starred topics gets a plugin error, not an empty section.
+
 ## References
 
 - [`action.yml`](../../action.yml) — canonical input schema

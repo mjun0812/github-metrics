@@ -23,14 +23,21 @@ import (
 	"golang.org/x/sync/singleflight"
 
 	"github.com/mjun0812/github-metrics/internal/githubapi"
+	"github.com/mjun0812/github-metrics/internal/githubhtml"
+	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
 // Cache keys used internally by the singleflight + sync.Map memoizer.
 const (
-	keyProfile      = "profile"
-	keyUserContrib  = "userContributions"
-	keyContribTo    = "contributedTo"
+	keyProfile     = "profile"
+	keyUserContrib = "userContributions"
+	keyContribTo   = "contributedTo"
+	keyPublicOrgs  = "publicOrganizations"
+	keyProfilePage = "profilePage"
+	keyAdvisories  = "advisoryCredits"
+	// keyTopics prefixes the sort order of the starred topics.
+	keyTopics       = "topics:"
 	keyRepositories = "repositories"
 	keyCommits      = "commits"
 	keyRepo         = "repo"
@@ -54,6 +61,8 @@ type Provider struct {
 	gql    *githubapi.GraphQL
 	rest   *githubapi.REST
 	logger *slog.Logger
+	// html reads github.com pages; see Options.HTTPClient.
+	html *githubhtml.Client
 
 	// skipPrivate (repositories_private: exclude), when true, instructs
 	// the repository paging fetch (fetchOneRepoPage) to drop nodes with
@@ -92,6 +101,9 @@ type Provider struct {
 // Options carries optional Provider configuration. Use the zero value
 // when no overrides are needed.
 type Options struct {
+	// HTTPClient reads github.com pages, without the token; what is read
+	// from them fails when it is nil.
+	HTTPClient *httpx.Client
 	// SkipPrivate, when true, drops isPrivate repositories during the
 	// account-wide paging fetch so every consumer plugin sees only the
 	// public subset, and leaves the private contributions the token
@@ -140,6 +152,7 @@ func New(login, repo string, gql *githubapi.GraphQL, rest *githubapi.REST, logge
 		gql:          gql,
 		rest:         rest,
 		logger:       logger,
+		html:         githubhtml.New(opts.HTTPClient, logger),
 		skipPrivate:  opts.SkipPrivate,
 		includeForks: opts.IncludeForks,
 		indepth:      opts.Indepth,
@@ -305,6 +318,24 @@ func (p *Provider) ContributedTo(ctx context.Context) (int, error) {
 		return 0, err
 	}
 	return v.(contributedTo).n, nil
+}
+
+// PublicOrganizations implements plugins.Provider. A failed fetch logs
+// a warning.
+func (p *Provider) PublicOrganizations(ctx context.Context) ([]string, error) {
+	v, err := p.memoize(ctx, keyPublicOrgs, func(ctx context.Context) (any, error) {
+		logins, err := p.fetchPublicOrganizations(ctx)
+		if err != nil {
+			p.logger.Warn("dataprovider: public organizations unavailable; leaving their list out",
+				"login", p.login, "err", err)
+			return nil, err
+		}
+		return logins, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.([]string), nil
 }
 
 // ContributedRepositories implements plugins.Provider. As in

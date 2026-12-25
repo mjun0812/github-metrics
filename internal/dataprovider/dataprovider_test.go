@@ -167,7 +167,13 @@ const userResponseBody = `{
       "twitterUsername": null,
       "email": "",
       "bio": "",
-      "company": ""
+      "company": "Octo University",
+      "socialAccounts": {
+        "nodes": [
+          {"provider": "GENERIC", "displayName": "https://example.invalid/octo", "url": "https://example.invalid/octo"},
+          {"provider": "MASTODON", "displayName": "@octo@example.invalid", "url": "https://example.invalid/@octo"}
+        ]
+      }
     }
   }
 }`

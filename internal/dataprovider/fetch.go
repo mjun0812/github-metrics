@@ -116,6 +116,8 @@ func userFromGraphQL(u *githubapi.UserUser) *plugins.User {
 		Location:                 derefString(u.Location),
 		WebsiteURL:               derefString(u.WebsiteUrl),
 		TwitterUsername:          u.TwitterUsername,
+		Company:                  derefString(u.Company),
+		SocialAccounts:           socialAccounts(u),
 		Packages:                 totalCount(u.Packages),
 		Followers:                connTotalFollowers(u),
 		Following:                connTotalFollowing(u),

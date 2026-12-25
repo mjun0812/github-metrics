@@ -40,6 +40,7 @@ GraphQL に相当するエンドポイントが存在しないため REST を使
 | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
 | `GET /users/{login}/events?per_page=100&page={n}`                     | ユーザーの公開イベント一覧 (PushEvent / IssueEvent 等)                                                           | activity, habits, languages(recent)              |
 | `GET /orgs/{org}/events?per_page=100&page={n}`                        | 組織の公開イベント一覧 (組織アカウントではユーザーのフィードの代わりに使用)                                      | activity, habits, languages(recent)              |
+| `GET /users/{login}/orgs?per_page=100&page={n}`                       | ユーザーが公開メンバーとして所属する組織一覧                                                                     | JSON / YAML 出力, WASM プラグイン                |
 | `GET /repos/{owner}/{repo}/commits/{sha}`                             | 単一コミットの変更ファイル一覧                                                                                   | habits, languages(recent)                        |
 | `GET /repos/{owner}/{repo}/compare/{before}...{head}`                 | コミット範囲の差分ファイル一覧                                                                                   | habits, languages(recent)                        |
 | `GET /repos/{owner}/{repo}/stats/contributors`                        | コントリビューター別コミット数、追加/削除行数 (202 ポーリング)                                                   | contributors                                     |
@@ -58,27 +59,27 @@ GraphQL に相当するエンドポイントが存在しないため REST を使
 
 REST に相当するエンドポイントが存在しないため GraphQL を使用。
 
-| フィールド / クエリ                                        | 取得情報                                                              | 使用プラグイン                  |
-| ---------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------- |
-| `User(login)`                                              | ユーザー基本情報 (名前 / bio / アバター / フォロワー数等)             | base                            |
-| `Organization(login)`                                      | 組織基本情報                                                          | base                            |
-| `Repository(owner, repo)`                                  | 単一リポジトリ詳細                                                    | base                            |
-| `UserRepositories(login, first, after)`                    | ユーザーのリポジトリ一覧 (ページネーション付き)                       | base                            |
-| `user.contributionsCollection.contributionCalendar`        | コントリビューションカレンダー (週別 / 日別カウント、REST では非公開) | calendar / isocalendar / header |
-| `user.contributionsCollection.*`                           | コミット / Issue / PR / Review: 過去1年または累計 (`base_indepth`)    | base                            |
-| `user.repositoriesContributedTo(orderBy: STARGAZERS_DESC)` | コントリビュートした他者リポジトリ一覧                                | notable                         |
-| `user.followers(first: limit)`                             | フォロワー一覧                                                        | people                          |
-| `user.following(first: limit)`                             | フォロー中一覧                                                        | people                          |
-| `user.issues.reactions.content`                            | Issue のリアクション集計                                              | reactions                       |
-| `user.issueComments.reactions.content`                     | Issue コメントのリアクション集計                                      | reactions                       |
-| `user.issues.reactions.user.login`                         | リアクションしたユーザー (`plugin_reactions_ignored` 用)              | reactions                       |
-| `user.issueComments.reactions.user.login`                  | リアクションしたユーザー (`plugin_reactions_ignored` 用)              | reactions                       |
-| `viewer.sponsorshipsAsMaintainer(first: limit)`            | スポンサー一覧 (tier / 開始日)                                        | sponsors                        |
-| `viewer.sponsorshipsAsSponsor(first: limit)`               | スポンサーしている維持者一覧 (tier / 総額)                            | sponsorships                    |
-| `nodes(ids).stargazers` / `repository.stargazers`          | リポジトリのスターガザー時系列                                        | stargazers                      |
-| `user.lists` / `list.items.repository`                     | Star Lists 一覧＋各リスト内リポジトリ (REST に対応エンドポイントなし) | starlists                       |
-| `user.starredRepositories(orderBy: STARRED_AT_DESC)`       | スターしたリポジトリ一覧 (言語 / ライセンス / 統計付き)               | stars                           |
-| `user.pinnedItems` / `organization.pinnedItems`            | プロフィールにピン留めされたリポジトリ一覧                            | repositories(pinned)            |
+| フィールド / クエリ                                        | 取得情報                                                                                | 使用プラグイン                  |
+| ---------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------- |
+| `User(login)`                                              | ユーザー基本情報 (名前 / bio / アバター / 所属 / ソーシャルアカウント / フォロワー数等) | base                            |
+| `Organization(login)`                                      | 組織基本情報                                                                            | base                            |
+| `Repository(owner, repo)`                                  | 単一リポジトリ詳細                                                                      | base                            |
+| `UserRepositories(login, first, after)`                    | ユーザーのリポジトリ一覧 (ページネーション付き)                                         | base                            |
+| `user.contributionsCollection.contributionCalendar`        | コントリビューションカレンダー (週別 / 日別カウント、REST では非公開)                   | calendar / isocalendar / header |
+| `user.contributionsCollection.*`                           | コミット / Issue / PR / Review: 過去1年または累計 (`base_indepth`)                      | base                            |
+| `user.repositoriesContributedTo(orderBy: STARGAZERS_DESC)` | コントリビュートした他者リポジトリ一覧                                                  | notable                         |
+| `user.followers(first: limit)`                             | フォロワー一覧                                                                          | people                          |
+| `user.following(first: limit)`                             | フォロー中一覧                                                                          | people                          |
+| `user.issues.reactions.content`                            | Issue のリアクション集計                                                                | reactions                       |
+| `user.issueComments.reactions.content`                     | Issue コメントのリアクション集計                                                        | reactions                       |
+| `user.issues.reactions.user.login`                         | リアクションしたユーザー (`plugin_reactions_ignored` 用)                                | reactions                       |
+| `user.issueComments.reactions.user.login`                  | リアクションしたユーザー (`plugin_reactions_ignored` 用)                                | reactions                       |
+| `viewer.sponsorshipsAsMaintainer(first: limit)`            | スポンサー一覧 (tier / 開始日)                                                          | sponsors                        |
+| `viewer.sponsorshipsAsSponsor(first: limit)`               | スポンサーしている維持者一覧 (tier / 総額)                                              | sponsorships                    |
+| `nodes(ids).stargazers` / `repository.stargazers`          | リポジトリのスターガザー時系列                                                          | stargazers                      |
+| `user.lists` / `list.items.repository`                     | Star Lists 一覧＋各リスト内リポジトリ (REST に対応エンドポイントなし)                   | starlists                       |
+| `user.starredRepositories(orderBy: STARRED_AT_DESC)`       | スターしたリポジトリ一覧 (言語 / ライセンス / 統計付き)                                 | stars                           |
+| `user.pinnedItems` / `organization.pinnedItems`            | プロフィールにピン留めされたリポジトリ一覧                                              | repositories(pinned)            |
 
 stargazers プラグインは、最大 10 リポジトリ分の最初の 100 件のスターガザーを 1 回の `nodes(ids)` クエリで読む。グラフの期間や worldmap のためにさらに古いものが必要なリポジトリだけ、`repository.stargazers` で続きのページを読む。名前を隠す private リポジトリは、代わりに REST の `GET /repositories/{id}/stargazers` で読む。
 
@@ -86,14 +87,21 @@ stargazers プラグインは、最大 10 リポジトリ分の最初の 100 件
 
 GitHub API が対応していないため HTML を直接パース。
 
-| URL                                      | 取得情報                                                  | 使用プラグイン                    |
-| ---------------------------------------- | --------------------------------------------------------- | --------------------------------- |
-| `https://github.com/stars/{user}/topics` | スターした topics (topic 名 / 説明 / アイコン URL)        | topics                            |
-| `https://github.com/{user}`              | プロフィールのローカル時刻の横に表示される UTC オフセット | core (`config_timezone` の既定値) |
+| URL                                                 | 取得情報                                                                                 | 使用プラグイン                                                       |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| `https://github.com/stars/{user}/topics`            | スターした topics (topic 名 / 説明 / アイコン URL)                                       | topics                                                               |
+| `https://github.com/{user}`                         | プロフィールのローカル時刻の横に表示される UTC オフセットと ORCID iD                     | core (`config_timezone` の既定値), JSON / YAML 出力, WASM プラグイン |
+| `https://github.com/advisories?query=credit:{user}` | ユーザーがクレジットされたセキュリティアドバイザリ (GHSA / CVE ID、概要、深刻度、公開日) | achievements                                                         |
 
-実装: `goquery` で `a[href^="/topics/"]` セレクターにマッチするアンカーを収集し、プロフィールの `itemprop="localTime"` 項目にある `profile-timezone` 要素から `data-hours-ahead-of-utc` を読み取る。
+これらのページの取得とパースはすべて `internal/githubhtml` にあり、プラグインは `plugins.Provider` 経由で使う。`TestLive` テストが各パーサーを実際のページで検証する。
 
-プロフィールページは、全プラグインのデータ取得後に deferred fixup として、`config_timezone` が空のユーザーアカウントに限り取得する。`github_api_rest` か `github_api_graphql` が GitHub Enterprise Server を指す場合は、同じログイン名の github.com のプロフィールは別のアカウントのものなので取得しない。
+実装: `goquery` で `a[href^="/topics/"]` セレクターにマッチするアンカーを収集し、プロフィールの `itemprop="localTime"` 項目にある `profile-timezone` 要素から `data-hours-ahead-of-utc` を、`itemprop="social"` 項目から `https://orcid.org/` へのリンクを読み取る。
+
+topic が 1 件もない topics ページは `topics` プラグインのエラーとする。GitHub が HTML を変えたか、プラグインに表示するものがないかのどちらかだからである。
+
+プロフィールページは、全プラグインのデータ取得後に deferred fixup として、1 回の実行につき最大 1 回だけ取得する (`Provider.ProfilePage`)。対象はユーザーアカウントで、`config_timezone` が空、出力が JSON / YAML、または `plugins_wasm` に有効なプラグインがある場合に限る。`github_api_rest` か `github_api_graphql` が GitHub Enterprise Server を指す場合は、同じログイン名の github.com のプロフィールは別のアカウントのものなので取得しない。
+
+アドバイザリ検索は、`achievements` が有効で Defender がフィルターで除外されていないユーザーアカウントに限り、25 件ずつ最大 20 ページ読む。プロフィールページと同じく deferred fixup で取得し、集計済みのアチーブメントに Defender を加える。GitHub Enterprise Server では取得しない。最初のページの取得に失敗した場合は警告をログに出し、このアチーブメントを省く。途中のページで失敗した場合やページ数の上限に達した場合も、Defender は GitHub が表示する総数でランク付けし、アドバイザリの一覧が不完全であると警告する。
 
 #### `metrics.run.puppeteer.scrapping` extra
 
@@ -104,7 +112,7 @@ GitHub API が対応していないため HTML を直接パース。
 | topics     | `https://github.com/stars/{user}/topics` ページ             |
 | starlists  | スターリスト (HTML ではなく GraphQL の `user.lists` で取得) |
 
-`config_timezone` の既定値のためのプロフィールページ取得や、その他の取得は制御しない。モックデータでの実行 (`use_mocked_data`) では無効になる。
+`config_timezone` の既定値と ORCID iD のためのプロフィールページ取得、アドバイザリ検索、その他の取得は制御しない。モックデータでの実行 (`use_mocked_data`) では無効になる。
 
 ### 2.4 ローカル計算 (API呼び出しなし)
 
@@ -178,22 +186,10 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 - そのため releases プラグインは、各リリースの全アセットを返す `GET /repos/{owner}/{repo}/releases` を、100 リリースにつき 1 リクエストで読む。GraphQL のリポジトリ一覧で `releases.totalCount` が 0 のリポジトリには問い合わせない
 - GitHub が持つのはアセットごとの累計ダウンロード数だけで履歴はないため、いつダウンロードされたかをグラフにはできない
 
-### HTML スクレイピング: topics のクラス名が変化している
+### スター付き topic は HTML ページにしかない
 
-- 現在の GitHub HTML では `.topic-name` / `h3` / `p.f3` / `p.f4` クラスが存在しない
-- topic 名はアンカー直下のテキストノードとして存在する
-- 現在のコードはスラッグへのフォールバックで動作するが、表示名の取得には `a.Text()` を中間フォールバックに追加するべき (`http_navigator.go:109` 付近)
-
-```go
-// 推奨修正
-name := firstNonEmptyText(a, "h3", ".topic-name", "p.f3", "p.f4", "p.lh-condensed", "p")
-if name == "" {
-    name = strings.TrimSpace(a.Text()) // アンカー直下テキストから取得
-}
-if name == "" {
-    name = slug
-}
-```
+- ユーザーがスターを付けた topic を一覧する REST エンドポイントも GraphQL の `User` フィールドもない。`starredRepositories` と `/users/{username}/starred` が返すのはリポジトリだけである
+- GraphQL で分かるのは topic 側からのみで、トークン所有者についての `Topic.viewerHasStarred` と、`Topic.stargazers` がある (後者は 2026 年 12 月の確認時にサーバーエラーを返した)。どちらも対象の topic が事前に分かっている必要がある
 
 ### Fine-grained PAT: スコープ検出が機能しない
 

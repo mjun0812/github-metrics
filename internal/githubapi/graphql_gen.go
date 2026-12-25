@@ -1809,6 +1809,40 @@ func (v *RepositoryWatchersResponse) GetRepository() *RepositoryWatchersReposito
 	return v.Repository
 }
 
+type SocialAccountProvider string
+
+const (
+	SocialAccountProviderGeneric   SocialAccountProvider = "GENERIC"
+	SocialAccountProviderFacebook  SocialAccountProvider = "FACEBOOK"
+	SocialAccountProviderHometown  SocialAccountProvider = "HOMETOWN"
+	SocialAccountProviderInstagram SocialAccountProvider = "INSTAGRAM"
+	SocialAccountProviderLinkedin  SocialAccountProvider = "LINKEDIN"
+	SocialAccountProviderMastodon  SocialAccountProvider = "MASTODON"
+	SocialAccountProviderReddit    SocialAccountProvider = "REDDIT"
+	SocialAccountProviderThreads   SocialAccountProvider = "THREADS"
+	SocialAccountProviderTwitch    SocialAccountProvider = "TWITCH"
+	SocialAccountProviderTwitter   SocialAccountProvider = "TWITTER"
+	SocialAccountProviderYoutube   SocialAccountProvider = "YOUTUBE"
+	SocialAccountProviderBluesky   SocialAccountProvider = "BLUESKY"
+	SocialAccountProviderNpm       SocialAccountProvider = "NPM"
+)
+
+var AllSocialAccountProvider = []SocialAccountProvider{
+	SocialAccountProviderGeneric,
+	SocialAccountProviderFacebook,
+	SocialAccountProviderHometown,
+	SocialAccountProviderInstagram,
+	SocialAccountProviderLinkedin,
+	SocialAccountProviderMastodon,
+	SocialAccountProviderReddit,
+	SocialAccountProviderThreads,
+	SocialAccountProviderTwitch,
+	SocialAccountProviderTwitter,
+	SocialAccountProviderYoutube,
+	SocialAccountProviderBluesky,
+	SocialAccountProviderNpm,
+}
+
 type SponsorsGoalKind string
 
 const (
@@ -4792,6 +4826,7 @@ type UserUser struct {
 	Email                    *string                                                           `json:"email"`
 	Bio                      *string                                                           `json:"bio"`
 	Company                  *string                                                           `json:"company"`
+	SocialAccounts           *UserUserSocialAccountsSocialAccountConnection                    `json:"socialAccounts"`
 	Followers                *UserUserFollowersUserConnection                                  `json:"followers"`
 	Following                *UserUserFollowingUserConnection                                  `json:"following"`
 	Watching                 *UserUserWatchingRepositoryConnection                             `json:"watching"`
@@ -4845,6 +4880,11 @@ func (v *UserUser) GetBio() *string { return v.Bio }
 
 // GetCompany returns UserUser.Company, and is useful for accessing the field via an interface.
 func (v *UserUser) GetCompany() *string { return v.Company }
+
+// GetSocialAccounts returns UserUser.SocialAccounts, and is useful for accessing the field via an interface.
+func (v *UserUser) GetSocialAccounts() *UserUserSocialAccountsSocialAccountConnection {
+	return v.SocialAccounts
+}
 
 // GetFollowers returns UserUser.Followers, and is useful for accessing the field via an interface.
 func (v *UserUser) GetFollowers() *UserUserFollowersUserConnection { return v.Followers }
@@ -4978,6 +5018,38 @@ type UserUserPackagesPackageConnection struct {
 
 // GetTotalCount returns UserUserPackagesPackageConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *UserUserPackagesPackageConnection) GetTotalCount() int { return v.TotalCount }
+
+// UserUserSocialAccountsSocialAccountConnection includes the requested fields of the GraphQL type SocialAccountConnection.
+type UserUserSocialAccountsSocialAccountConnection struct {
+	Nodes []*UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount `json:"nodes"`
+}
+
+// GetNodes returns UserUserSocialAccountsSocialAccountConnection.Nodes, and is useful for accessing the field via an interface.
+func (v *UserUserSocialAccountsSocialAccountConnection) GetNodes() []*UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount {
+	return v.Nodes
+}
+
+// UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount includes the requested fields of the GraphQL type SocialAccount.
+type UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount struct {
+	Provider    SocialAccountProvider `json:"provider"`
+	DisplayName string                `json:"displayName"`
+	Url         string                `json:"url"`
+}
+
+// GetProvider returns UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount.Provider, and is useful for accessing the field via an interface.
+func (v *UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount) GetProvider() SocialAccountProvider {
+	return v.Provider
+}
+
+// GetDisplayName returns UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount.DisplayName, and is useful for accessing the field via an interface.
+func (v *UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount) GetDisplayName() string {
+	return v.DisplayName
+}
+
+// GetUrl returns UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount.Url, and is useful for accessing the field via an interface.
+func (v *UserUserSocialAccountsSocialAccountConnectionNodesSocialAccount) GetUrl() string {
+	return v.Url
+}
 
 // UserUserSponsorshipsAsMaintainerSponsorshipConnection includes the requested fields of the GraphQL type SponsorshipConnection.
 type UserUserSponsorshipsAsMaintainerSponsorshipConnection struct {
@@ -6839,6 +6911,13 @@ query User ($login: String!) {
 		email
 		bio
 		company
+		socialAccounts(first: 100) {
+			nodes {
+				provider
+				displayName
+				url
+			}
+		}
 		followers(first: 0) {
 			totalCount
 		}
