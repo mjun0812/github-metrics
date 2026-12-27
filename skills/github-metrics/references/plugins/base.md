@@ -15,4 +15,5 @@ Visibility is controlled by the per-section `chrome_*` booleans (`chrome_activit
 | Input | Type | Default | Description |
 | --- | --- | --- | --- |
 | `plugin_base` | boolean | `no` | Enable base plugin (compat master switch; prefer the per-section `chrome_*` booleans). |
+| `base_indepth` | boolean | `no` | Indepth mode<br><br>Count commits, pull requests opened, pull requests reviewed and issues opened over the account's lifetime instead of the past year. This also applies to the Contributor and Reviewer achievements and to the JSON and YAML output. It has no effect for organizations, which have no such totals. It repeats the queries for these totals (five, or four with `repositories_private: exclude`) for every year of account age. |
 | `repositories_forks` | boolean | `no` | Include forks |

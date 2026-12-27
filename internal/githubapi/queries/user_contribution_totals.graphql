@@ -3,37 +3,50 @@
 # subtree: selecting two or more aggregate fields under a single
 # contributionsCollection (even via aliases) makes the whole `user` node
 # resolve to null. Firing one aggregate per request keeps each query
-# under the limit. All four omit from/to so they report the trailing
-# year, matching the profile figures GitHub shows.
+# under the limit. A null from/to reports the trailing year, matching the
+# profile figures GitHub shows; base_indepth passes windows of at most a
+# year, the longest GitHub accepts.
 
-query UserContributionCommits($login: String!) {
+query UserContributionCommits($login: String!, $from: DateTime, $to: DateTime) {
   user(login: $login) {
-    contributionsCollection {
+    contributionsCollection(from: $from, to: $to) {
       totalCommitContributions
     }
   }
 }
 
-query UserContributionPullRequestReviews($login: String!) {
+query UserContributionPullRequestReviews($login: String!, $from: DateTime, $to: DateTime) {
   user(login: $login) {
-    contributionsCollection {
+    contributionsCollection(from: $from, to: $to) {
       totalPullRequestReviewContributions
     }
   }
 }
 
-query UserContributionPullRequests($login: String!) {
+query UserContributionPullRequests($login: String!, $from: DateTime, $to: DateTime) {
   user(login: $login) {
-    contributionsCollection {
+    contributionsCollection(from: $from, to: $to) {
       totalPullRequestContributions
     }
   }
 }
 
-query UserContributionIssues($login: String!) {
+query UserContributionIssues($login: String!, $from: DateTime, $to: DateTime) {
   user(login: $login) {
-    contributionsCollection {
+    contributionsCollection(from: $from, to: $to) {
       totalIssueContributions
+    }
+  }
+}
+
+# Contributions of every kind in private repositories the token cannot
+# read. GitHub counts them only when the user shows private contributions
+# on their profile. Upstream adds them to the commit total
+# (core/index.mjs computed.commits).
+query UserContributionRestricted($login: String!, $from: DateTime, $to: DateTime) {
+  user(login: $login) {
+    contributionsCollection(from: $from, to: $to) {
+      restrictedContributionsCount
     }
   }
 }

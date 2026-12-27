@@ -165,33 +165,43 @@ func (g *GraphQL) OrganizationMembers(ctx context.Context, login string, first, 
 	return OrganizationMembers(ctx, g.client, login, first, size, after)
 }
 
-// UserContributionCommits fetches the trailing-year commit-contribution
-// total. Split into its own query operation because GitHub's per-request
-// resource limit on the contributionsCollection subtree rejects two or
-// more aggregate fields in a single request.
-func (g *GraphQL) UserContributionCommits(ctx context.Context, login string) (*UserContributionCommitsResponse, error) {
-	return UserContributionCommits(ctx, g.client, login)
+// UserContributionCommits fetches the commit-contribution total of the
+// window from..to, at most a year long, or of the trailing year when both
+// are nil. GitHub counts whole UTC days, so windows that meet within a
+// day both count that day. Split into its own query operation because
+// GitHub's per-request resource limit on the contributionsCollection
+// subtree rejects two or more aggregate fields in a single request.
+func (g *GraphQL) UserContributionCommits(ctx context.Context, login string, from, to *time.Time) (*UserContributionCommitsResponse, error) {
+	return UserContributionCommits(ctx, g.client, login, from, to)
 }
 
-// UserContributionPullRequestReviews fetches the trailing-year
-// pull-request-review-contribution total. Isolated for the same reason
+// UserContributionPullRequestReviews fetches the
+// pull-request-review-contribution total. It takes the same window, and
+// is isolated for the same reason, as [GraphQL.UserContributionCommits].
+func (g *GraphQL) UserContributionPullRequestReviews(ctx context.Context, login string, from, to *time.Time) (*UserContributionPullRequestReviewsResponse, error) {
+	return UserContributionPullRequestReviews(ctx, g.client, login, from, to)
+}
+
+// UserContributionPullRequests fetches the pull-request-contribution
+// total. It takes the same window, and is isolated for the same reason,
 // as [GraphQL.UserContributionCommits].
-func (g *GraphQL) UserContributionPullRequestReviews(ctx context.Context, login string) (*UserContributionPullRequestReviewsResponse, error) {
-	return UserContributionPullRequestReviews(ctx, g.client, login)
+func (g *GraphQL) UserContributionPullRequests(ctx context.Context, login string, from, to *time.Time) (*UserContributionPullRequestsResponse, error) {
+	return UserContributionPullRequests(ctx, g.client, login, from, to)
 }
 
-// UserContributionPullRequests fetches the trailing-year
-// pull-request-contribution total. Isolated for the same reason as
+// UserContributionIssues fetches the issue-contribution total.
+// It takes the same window, and is isolated for the same reason, as
 // [GraphQL.UserContributionCommits].
-func (g *GraphQL) UserContributionPullRequests(ctx context.Context, login string) (*UserContributionPullRequestsResponse, error) {
-	return UserContributionPullRequests(ctx, g.client, login)
+func (g *GraphQL) UserContributionIssues(ctx context.Context, login string, from, to *time.Time) (*UserContributionIssuesResponse, error) {
+	return UserContributionIssues(ctx, g.client, login, from, to)
 }
 
-// UserContributionIssues fetches the trailing-year issue-contribution
-// total. Isolated for the same reason as
+// UserContributionRestricted fetches the number of contributions, of every
+// kind, in private repositories the token cannot read. It takes the same
+// window, and is isolated for the same reason, as
 // [GraphQL.UserContributionCommits].
-func (g *GraphQL) UserContributionIssues(ctx context.Context, login string) (*UserContributionIssuesResponse, error) {
-	return UserContributionIssues(ctx, g.client, login)
+func (g *GraphQL) UserContributionRestricted(ctx context.Context, login string, from, to *time.Time) (*UserContributionRestrictedResponse, error) {
+	return UserContributionRestricted(ctx, g.client, login, from, to)
 }
 
 // UserRepositoriesContributedTo fetches the "contributed to N
@@ -210,13 +220,6 @@ func (g *GraphQL) UserRepositoriesContributedTo(ctx context.Context, login strin
 // (see #467).
 func (g *GraphQL) UserIsocalendar(ctx context.Context, login string, from, to time.Time) (*UserIsocalendarResponse, error) {
 	return UserIsocalendar(ctx, g.client, login, from, to)
-}
-
-// UserCommitContributions fetches the commit-contribution total for an
-// explicit from/to window. The base plugin calls it once per account
-// year to reproduce upstream's lifetime Activity commit total.
-func (g *GraphQL) UserCommitContributions(ctx context.Context, login string, from, to time.Time) (*UserCommitContributionsResponse, error) {
-	return UserCommitContributions(ctx, g.client, login, from, to)
 }
 
 // UserStarredRepositories fetches the user's most-recently starred

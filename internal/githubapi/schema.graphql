@@ -462,6 +462,7 @@ type OrganizationMemberConnection {
 type ContributionsCollection {
   # 442: lifetime aggregate counters for the base Activity section.
   totalCommitContributions: Int!
+  restrictedContributionsCount: Int!
   totalPullRequestReviewContributions: Int!
   totalPullRequestContributions: Int!
   totalIssueContributions: Int!

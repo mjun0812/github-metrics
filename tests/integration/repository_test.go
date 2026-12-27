@@ -103,6 +103,7 @@ func TestRepositoryTemplate_HeaderCalendarOnly(t *testing.T) {
 		"UserContributionPullRequestReviews",
 		"UserContributionPullRequests",
 		"UserContributionIssues",
+		"UserContributionRestricted",
 	} {
 		if n := fixture.opCalls(op); n != 0 {
 			t.Errorf("%s called %d times, want 0", op, n)

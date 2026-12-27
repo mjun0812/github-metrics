@@ -1889,34 +1889,6 @@ var AllSubscriptionState = []SubscriptionState{
 	SubscriptionStateIgnored,
 }
 
-// UserCommitContributionsResponse is returned by UserCommitContributions on success.
-type UserCommitContributionsResponse struct {
-	User *UserCommitContributionsUser `json:"user"`
-}
-
-// GetUser returns UserCommitContributionsResponse.User, and is useful for accessing the field via an interface.
-func (v *UserCommitContributionsResponse) GetUser() *UserCommitContributionsUser { return v.User }
-
-// UserCommitContributionsUser includes the requested fields of the GraphQL type User.
-type UserCommitContributionsUser struct {
-	ContributionsCollection *UserCommitContributionsUserContributionsCollection `json:"contributionsCollection"`
-}
-
-// GetContributionsCollection returns UserCommitContributionsUser.ContributionsCollection, and is useful for accessing the field via an interface.
-func (v *UserCommitContributionsUser) GetContributionsCollection() *UserCommitContributionsUserContributionsCollection {
-	return v.ContributionsCollection
-}
-
-// UserCommitContributionsUserContributionsCollection includes the requested fields of the GraphQL type ContributionsCollection.
-type UserCommitContributionsUserContributionsCollection struct {
-	TotalCommitContributions int `json:"totalCommitContributions"`
-}
-
-// GetTotalCommitContributions returns UserCommitContributionsUserContributionsCollection.TotalCommitContributions, and is useful for accessing the field via an interface.
-func (v *UserCommitContributionsUserContributionsCollection) GetTotalCommitContributions() int {
-	return v.TotalCommitContributions
-}
-
 // UserContributedRepositoriesResponse is returned by UserContributedRepositories on success.
 type UserContributedRepositoriesResponse struct {
 	User *UserContributedRepositoriesUser `json:"user"`
@@ -2137,6 +2109,34 @@ type UserContributionPullRequestsUserContributionsCollection struct {
 // GetTotalPullRequestContributions returns UserContributionPullRequestsUserContributionsCollection.TotalPullRequestContributions, and is useful for accessing the field via an interface.
 func (v *UserContributionPullRequestsUserContributionsCollection) GetTotalPullRequestContributions() int {
 	return v.TotalPullRequestContributions
+}
+
+// UserContributionRestrictedResponse is returned by UserContributionRestricted on success.
+type UserContributionRestrictedResponse struct {
+	User *UserContributionRestrictedUser `json:"user"`
+}
+
+// GetUser returns UserContributionRestrictedResponse.User, and is useful for accessing the field via an interface.
+func (v *UserContributionRestrictedResponse) GetUser() *UserContributionRestrictedUser { return v.User }
+
+// UserContributionRestrictedUser includes the requested fields of the GraphQL type User.
+type UserContributionRestrictedUser struct {
+	ContributionsCollection *UserContributionRestrictedUserContributionsCollection `json:"contributionsCollection"`
+}
+
+// GetContributionsCollection returns UserContributionRestrictedUser.ContributionsCollection, and is useful for accessing the field via an interface.
+func (v *UserContributionRestrictedUser) GetContributionsCollection() *UserContributionRestrictedUserContributionsCollection {
+	return v.ContributionsCollection
+}
+
+// UserContributionRestrictedUserContributionsCollection includes the requested fields of the GraphQL type ContributionsCollection.
+type UserContributionRestrictedUserContributionsCollection struct {
+	RestrictedContributionsCount int `json:"restrictedContributionsCount"`
+}
+
+// GetRestrictedContributionsCount returns UserContributionRestrictedUserContributionsCollection.RestrictedContributionsCount, and is useful for accessing the field via an interface.
+func (v *UserContributionRestrictedUserContributionsCollection) GetRestrictedContributionsCount() int {
+	return v.RestrictedContributionsCount
 }
 
 // UserFollowersResponse is returned by UserFollowers on success.
@@ -5970,22 +5970,6 @@ func (v *__RepositoryWatchersInput) GetFirst() int { return v.First }
 // GetAfter returns __RepositoryWatchersInput.After, and is useful for accessing the field via an interface.
 func (v *__RepositoryWatchersInput) GetAfter() *string { return v.After }
 
-// __UserCommitContributionsInput is used internally by genqlient
-type __UserCommitContributionsInput struct {
-	Login string    `json:"login"`
-	From  time.Time `json:"from"`
-	To    time.Time `json:"to"`
-}
-
-// GetLogin returns __UserCommitContributionsInput.Login, and is useful for accessing the field via an interface.
-func (v *__UserCommitContributionsInput) GetLogin() string { return v.Login }
-
-// GetFrom returns __UserCommitContributionsInput.From, and is useful for accessing the field via an interface.
-func (v *__UserCommitContributionsInput) GetFrom() time.Time { return v.From }
-
-// GetTo returns __UserCommitContributionsInput.To, and is useful for accessing the field via an interface.
-func (v *__UserCommitContributionsInput) GetTo() time.Time { return v.To }
-
 // __UserContributedRepositoriesInput is used internally by genqlient
 type __UserContributedRepositoriesInput struct {
 	Login string `json:"login"`
@@ -6000,35 +5984,83 @@ func (v *__UserContributedRepositoriesInput) GetFirst() int { return v.First }
 
 // __UserContributionCommitsInput is used internally by genqlient
 type __UserContributionCommitsInput struct {
-	Login string `json:"login"`
+	Login string     `json:"login"`
+	From  *time.Time `json:"from"`
+	To    *time.Time `json:"to"`
 }
 
 // GetLogin returns __UserContributionCommitsInput.Login, and is useful for accessing the field via an interface.
 func (v *__UserContributionCommitsInput) GetLogin() string { return v.Login }
 
+// GetFrom returns __UserContributionCommitsInput.From, and is useful for accessing the field via an interface.
+func (v *__UserContributionCommitsInput) GetFrom() *time.Time { return v.From }
+
+// GetTo returns __UserContributionCommitsInput.To, and is useful for accessing the field via an interface.
+func (v *__UserContributionCommitsInput) GetTo() *time.Time { return v.To }
+
 // __UserContributionIssuesInput is used internally by genqlient
 type __UserContributionIssuesInput struct {
-	Login string `json:"login"`
+	Login string     `json:"login"`
+	From  *time.Time `json:"from"`
+	To    *time.Time `json:"to"`
 }
 
 // GetLogin returns __UserContributionIssuesInput.Login, and is useful for accessing the field via an interface.
 func (v *__UserContributionIssuesInput) GetLogin() string { return v.Login }
 
+// GetFrom returns __UserContributionIssuesInput.From, and is useful for accessing the field via an interface.
+func (v *__UserContributionIssuesInput) GetFrom() *time.Time { return v.From }
+
+// GetTo returns __UserContributionIssuesInput.To, and is useful for accessing the field via an interface.
+func (v *__UserContributionIssuesInput) GetTo() *time.Time { return v.To }
+
 // __UserContributionPullRequestReviewsInput is used internally by genqlient
 type __UserContributionPullRequestReviewsInput struct {
-	Login string `json:"login"`
+	Login string     `json:"login"`
+	From  *time.Time `json:"from"`
+	To    *time.Time `json:"to"`
 }
 
 // GetLogin returns __UserContributionPullRequestReviewsInput.Login, and is useful for accessing the field via an interface.
 func (v *__UserContributionPullRequestReviewsInput) GetLogin() string { return v.Login }
 
+// GetFrom returns __UserContributionPullRequestReviewsInput.From, and is useful for accessing the field via an interface.
+func (v *__UserContributionPullRequestReviewsInput) GetFrom() *time.Time { return v.From }
+
+// GetTo returns __UserContributionPullRequestReviewsInput.To, and is useful for accessing the field via an interface.
+func (v *__UserContributionPullRequestReviewsInput) GetTo() *time.Time { return v.To }
+
 // __UserContributionPullRequestsInput is used internally by genqlient
 type __UserContributionPullRequestsInput struct {
-	Login string `json:"login"`
+	Login string     `json:"login"`
+	From  *time.Time `json:"from"`
+	To    *time.Time `json:"to"`
 }
 
 // GetLogin returns __UserContributionPullRequestsInput.Login, and is useful for accessing the field via an interface.
 func (v *__UserContributionPullRequestsInput) GetLogin() string { return v.Login }
+
+// GetFrom returns __UserContributionPullRequestsInput.From, and is useful for accessing the field via an interface.
+func (v *__UserContributionPullRequestsInput) GetFrom() *time.Time { return v.From }
+
+// GetTo returns __UserContributionPullRequestsInput.To, and is useful for accessing the field via an interface.
+func (v *__UserContributionPullRequestsInput) GetTo() *time.Time { return v.To }
+
+// __UserContributionRestrictedInput is used internally by genqlient
+type __UserContributionRestrictedInput struct {
+	Login string     `json:"login"`
+	From  *time.Time `json:"from"`
+	To    *time.Time `json:"to"`
+}
+
+// GetLogin returns __UserContributionRestrictedInput.Login, and is useful for accessing the field via an interface.
+func (v *__UserContributionRestrictedInput) GetLogin() string { return v.Login }
+
+// GetFrom returns __UserContributionRestrictedInput.From, and is useful for accessing the field via an interface.
+func (v *__UserContributionRestrictedInput) GetFrom() *time.Time { return v.From }
+
+// GetTo returns __UserContributionRestrictedInput.To, and is useful for accessing the field via an interface.
+func (v *__UserContributionRestrictedInput) GetTo() *time.Time { return v.To }
 
 // __UserFollowersInput is used internally by genqlient
 type __UserFollowersInput struct {
@@ -6875,46 +6907,6 @@ func User(
 	return data_, err_
 }
 
-// The query executed by UserCommitContributions.
-const UserCommitContributions_Operation = `
-query UserCommitContributions ($login: String!, $from: DateTime!, $to: DateTime!) {
-	user(login: $login) {
-		contributionsCollection(from: $from, to: $to) {
-			totalCommitContributions
-		}
-	}
-}
-`
-
-func UserCommitContributions(
-	ctx_ context.Context,
-	client_ graphql.Client,
-	login string,
-	from time.Time,
-	to time.Time,
-) (data_ *UserCommitContributionsResponse, err_ error) {
-	req_ := &graphql.Request{
-		OpName: "UserCommitContributions",
-		Query:  UserCommitContributions_Operation,
-		Variables: &__UserCommitContributionsInput{
-			Login: login,
-			From:  from,
-			To:    to,
-		},
-	}
-
-	data_ = &UserCommitContributionsResponse{}
-	resp_ := &graphql.Response{Data: data_}
-
-	err_ = client_.MakeRequest(
-		ctx_,
-		req_,
-		resp_,
-	)
-
-	return data_, err_
-}
-
 // The query executed by UserContributedRepositories.
 const UserContributedRepositories_Operation = `
 query UserContributedRepositories ($login: String!, $first: Int!) {
@@ -6974,9 +6966,9 @@ func UserContributedRepositories(
 
 // The query executed by UserContributionCommits.
 const UserContributionCommits_Operation = `
-query UserContributionCommits ($login: String!) {
+query UserContributionCommits ($login: String!, $from: DateTime, $to: DateTime) {
 	user(login: $login) {
-		contributionsCollection {
+		contributionsCollection(from: $from, to: $to) {
 			totalCommitContributions
 		}
 	}
@@ -6987,12 +6979,16 @@ func UserContributionCommits(
 	ctx_ context.Context,
 	client_ graphql.Client,
 	login string,
+	from *time.Time,
+	to *time.Time,
 ) (data_ *UserContributionCommitsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "UserContributionCommits",
 		Query:  UserContributionCommits_Operation,
 		Variables: &__UserContributionCommitsInput{
 			Login: login,
+			From:  from,
+			To:    to,
 		},
 	}
 
@@ -7010,9 +7006,9 @@ func UserContributionCommits(
 
 // The query executed by UserContributionIssues.
 const UserContributionIssues_Operation = `
-query UserContributionIssues ($login: String!) {
+query UserContributionIssues ($login: String!, $from: DateTime, $to: DateTime) {
 	user(login: $login) {
-		contributionsCollection {
+		contributionsCollection(from: $from, to: $to) {
 			totalIssueContributions
 		}
 	}
@@ -7023,12 +7019,16 @@ func UserContributionIssues(
 	ctx_ context.Context,
 	client_ graphql.Client,
 	login string,
+	from *time.Time,
+	to *time.Time,
 ) (data_ *UserContributionIssuesResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "UserContributionIssues",
 		Query:  UserContributionIssues_Operation,
 		Variables: &__UserContributionIssuesInput{
 			Login: login,
+			From:  from,
+			To:    to,
 		},
 	}
 
@@ -7046,9 +7046,9 @@ func UserContributionIssues(
 
 // The query executed by UserContributionPullRequestReviews.
 const UserContributionPullRequestReviews_Operation = `
-query UserContributionPullRequestReviews ($login: String!) {
+query UserContributionPullRequestReviews ($login: String!, $from: DateTime, $to: DateTime) {
 	user(login: $login) {
-		contributionsCollection {
+		contributionsCollection(from: $from, to: $to) {
 			totalPullRequestReviewContributions
 		}
 	}
@@ -7059,12 +7059,16 @@ func UserContributionPullRequestReviews(
 	ctx_ context.Context,
 	client_ graphql.Client,
 	login string,
+	from *time.Time,
+	to *time.Time,
 ) (data_ *UserContributionPullRequestReviewsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "UserContributionPullRequestReviews",
 		Query:  UserContributionPullRequestReviews_Operation,
 		Variables: &__UserContributionPullRequestReviewsInput{
 			Login: login,
+			From:  from,
+			To:    to,
 		},
 	}
 
@@ -7082,9 +7086,9 @@ func UserContributionPullRequestReviews(
 
 // The query executed by UserContributionPullRequests.
 const UserContributionPullRequests_Operation = `
-query UserContributionPullRequests ($login: String!) {
+query UserContributionPullRequests ($login: String!, $from: DateTime, $to: DateTime) {
 	user(login: $login) {
-		contributionsCollection {
+		contributionsCollection(from: $from, to: $to) {
 			totalPullRequestContributions
 		}
 	}
@@ -7095,16 +7099,64 @@ func UserContributionPullRequests(
 	ctx_ context.Context,
 	client_ graphql.Client,
 	login string,
+	from *time.Time,
+	to *time.Time,
 ) (data_ *UserContributionPullRequestsResponse, err_ error) {
 	req_ := &graphql.Request{
 		OpName: "UserContributionPullRequests",
 		Query:  UserContributionPullRequests_Operation,
 		Variables: &__UserContributionPullRequestsInput{
 			Login: login,
+			From:  from,
+			To:    to,
 		},
 	}
 
 	data_ = &UserContributionPullRequestsResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by UserContributionRestricted.
+const UserContributionRestricted_Operation = `
+query UserContributionRestricted ($login: String!, $from: DateTime, $to: DateTime) {
+	user(login: $login) {
+		contributionsCollection(from: $from, to: $to) {
+			restrictedContributionsCount
+		}
+	}
+}
+`
+
+// Contributions of every kind in private repositories the token cannot
+// read. GitHub counts them only when the user shows private contributions
+// on their profile. Upstream adds them to the commit total
+// (core/index.mjs computed.commits).
+func UserContributionRestricted(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	login string,
+	from *time.Time,
+	to *time.Time,
+) (data_ *UserContributionRestrictedResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "UserContributionRestricted",
+		Query:  UserContributionRestricted_Operation,
+		Variables: &__UserContributionRestrictedInput{
+			Login: login,
+			From:  from,
+			To:    to,
+		},
+	}
+
+	data_ = &UserContributionRestrictedResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

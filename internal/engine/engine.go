@@ -210,6 +210,7 @@ func Compute(ctx context.Context, req Request, deps Deps) (*Result, error) {
 			HidePrivate:  privateMode != pluginutil.PrivateShow,
 			SkippedBy:    func(nameWithOwner string) []string { return pluginutil.SkippedBy(inputs, nameWithOwner) },
 			IncludeForks: pluginutil.TruthyInput(inputs, "repositories_forks"),
+			Indepth:      pluginutil.TruthyInput(inputs, "base_indepth"),
 		},
 	)
 

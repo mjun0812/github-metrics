@@ -14,6 +14,11 @@ branding:
   color: 'blue'
 
 inputs:
+  base_indepth:
+    description: 'Indepth mode'
+    default: 'no'
+    required: false
+
   chrome_activity:
     description: 'Render the activity panel (commits / pull requests reviewed / pull requests opened / issues opened / issue comments).'
     default: 'no'

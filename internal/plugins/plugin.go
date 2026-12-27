@@ -188,7 +188,8 @@ type Profile struct {
 }
 
 // ProfileWithContributions returns p.Profile, with the user's
-// contribution totals filled in when the account is a user.
+// contribution totals filled in when the account is a user. When only the
+// totals fail, it returns their error with the profile without them.
 func ProfileWithContributions(ctx context.Context, p Provider) (*Profile, error) {
 	prof, err := p.Profile(ctx)
 	if err != nil || prof == nil || prof.Kind != ProfileKindUser {
@@ -196,7 +197,7 @@ func ProfileWithContributions(ctx context.Context, p Provider) (*Profile, error)
 	}
 	u, err := p.UserContributions(ctx)
 	if err != nil {
-		return nil, err
+		return prof, err
 	}
 	return &Profile{Kind: ProfileKindUser, User: u}, nil
 }

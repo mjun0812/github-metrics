@@ -65,7 +65,7 @@ REST に相当するエンドポイントが存在しないため GraphQL を使
 | `Repository(owner, repo)`                                  | 単一リポジトリ詳細                                                    | base                            |
 | `UserRepositories(login, first, after)`                    | ユーザーのリポジトリ一覧 (ページネーション付き)                       | base                            |
 | `user.contributionsCollection.contributionCalendar`        | コントリビューションカレンダー (週別 / 日別カウント、REST では非公開) | calendar / isocalendar / header |
-| `user.contributionsCollection.*`                           | コミット / Issue / PR / Review の年別統計                             | base                            |
+| `user.contributionsCollection.*`                           | コミット / Issue / PR / Review: 過去1年または累計 (`base_indepth`)    | base                            |
 | `user.repositoriesContributedTo(orderBy: STARGAZERS_DESC)` | コントリビュートした他者リポジトリ一覧                                | notable                         |
 | `user.followers(first: limit)`                             | フォロワー一覧                                                        | people                          |
 | `user.following(first: limit)`                             | フォロー中一覧                                                        | people                          |

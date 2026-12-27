@@ -193,6 +193,10 @@ type User struct {
 	PullRequestsOpened   int
 	IssuesOpened         int
 	IssueComments        int
+	// RestrictedContributions counts contributions of every kind in
+	// private repositories the token cannot read. Commits leaves them
+	// out; the Activity column adds them to it.
+	RestrictedContributions int
 
 	// 442: Community-stats counters surfaced by the same upstream
 	// partial. Organizations / Sponsoring / Starred come from the

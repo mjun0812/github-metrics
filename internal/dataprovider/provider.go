@@ -63,6 +63,8 @@ type Provider struct {
 	skipPrivate bool
 	// includeForks keeps forks in Repositories and RepositorySummary.
 	includeForks bool
+	// indepth makes UserContributions count the account's lifetime.
+	indepth bool
 	// hidePrivate removes the names of private repositories; see
 	// Options.HidePrivate.
 	hidePrivate bool
@@ -92,11 +94,17 @@ type Provider struct {
 type Options struct {
 	// SkipPrivate, when true, drops isPrivate repositories during the
 	// account-wide paging fetch so every consumer plugin sees only the
-	// public subset. Has no effect in repository-template mode.
+	// public subset, and leaves the private contributions the token
+	// cannot read uncounted. Has no effect on the
+	// repository of the repository template.
 	SkipPrivate bool
 	// IncludeForks keeps forks in the account-wide repository list and
 	// totals (repositories_forks); AllRepositories has them either way.
 	IncludeForks bool
+	// Indepth (base_indepth) makes UserContributions total commits, pull
+	// requests, reviews and issues over the account's lifetime instead of
+	// the trailing year, at up to five queries per year of account age.
+	Indepth bool
 	// HidePrivate (repositories_private: hide or exclude) removes the
 	// name, owner, description and URL of every private repository in
 	// the account-wide list and the events feed, which then carry a
@@ -134,6 +142,7 @@ func New(login, repo string, gql *githubapi.GraphQL, rest *githubapi.REST, logge
 		logger:       logger,
 		skipPrivate:  opts.SkipPrivate,
 		includeForks: opts.IncludeForks,
+		indepth:      opts.Indepth,
 		hidePrivate:  opts.HidePrivate,
 		skippedBy:    opts.SkippedBy,
 	}

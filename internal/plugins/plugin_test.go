@@ -75,7 +75,8 @@ func TestEach_IteratesInSortedOrder(t *testing.T) {
 
 // TestProfileWithContributions verifies a user profile carries the
 // UserContributions user, while an organization profile and a Profile
-// error pass through without fetching contributions.
+// error pass through without fetching contributions, and that a
+// contributions error comes with the profile without them.
 func TestProfileWithContributions(t *testing.T) {
 	t.Parallel()
 	withTotals := &plugins.User{Login: "octocat", Commits: 7}
@@ -96,7 +97,7 @@ func TestProfileWithContributions(t *testing.T) {
 		{"user", &plugins.Profile{Kind: plugins.ProfileKindUser, User: &plugins.User{Login: "octocat"}}, nil, nil, 7, plugins.ProfileKindUser, nil, 1},
 		{"organization", org, nil, nil, 0, plugins.ProfileKindOrganization, nil, 0},
 		{"profile error", nil, errProfile, nil, 0, "", errProfile, 0},
-		{"contributions error", &plugins.Profile{Kind: plugins.ProfileKindUser, User: &plugins.User{Login: "octocat"}}, nil, errContrib, 0, "", errContrib, 1},
+		{"contributions error", &plugins.Profile{Kind: plugins.ProfileKindUser, User: &plugins.User{Login: "octocat"}}, nil, errContrib, 0, plugins.ProfileKindUser, errContrib, 1},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,7 +119,10 @@ func TestProfileWithContributions(t *testing.T) {
 			if contribCalls != tc.wantContrib {
 				t.Errorf("UserContributions calls = %d, want %d", contribCalls, tc.wantContrib)
 			}
-			if tc.wantErr != nil {
+			if tc.profileErr != nil {
+				if got != nil {
+					t.Errorf("profile = %+v, want nil", got)
+				}
 				return
 			}
 			if got.Kind != tc.wantKind {

@@ -96,6 +96,9 @@ type rankSpec struct {
 	thresholds  [4]int // C, B, A, S minimums
 	value       func(subject) int
 	description func(value int) string
+	// contributions marks a value read from the contribution totals, which
+	// is left out when they could not be fetched.
+	contributions bool
 }
 
 // userRankTable enumerates the 18 adopted user achievements in
@@ -131,6 +134,7 @@ var userRankTable = []rankSpec{
 		description: func(v int) string {
 			return fmt.Sprintf("Opened %d pull %s", v, plural(v, "request"))
 		},
+		contributions: true,
 	},
 	{
 		id:         "reviewer",
@@ -146,6 +150,7 @@ var userRankTable = []rankSpec{
 		description: func(v int) string {
 			return fmt.Sprintf("Reviewed %d pull %s", v, plural(v, "request"))
 		},
+		contributions: true,
 	},
 	{
 		id:         "packager",
@@ -568,7 +573,7 @@ func (p *achievementsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	// dependency on base having populated pc.Data.Computed.* and
 	// pc.Data.User). Value functions then read this synthetic
 	// *plugins.Data so the rank table signatures stay untouched.
-	eff := effectiveData(ctx, pc)
+	eff, haveContributions := effectiveData(ctx, pc)
 	if eff.User == nil && eff.Organization == nil && eff.Computed.Repositories.Count == 0 &&
 		eff.Computed.TotalCommits == 0 && len(eff.Computed.RepositoryList) == 0 {
 		return &Result{
@@ -587,7 +592,7 @@ func (p *achievementsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	list := make([]Achievement, 0, len(table))
 	ranks := make(map[string]string, len(table))
 	for _, spec := range table {
-		if !shouldInclude(spec, in) {
+		if !shouldInclude(spec, in) || (spec.contributions && !haveContributions) {
 			continue
 		}
 		val := spec.value(subject{Data: eff, now: pc.Now()})
@@ -736,8 +741,12 @@ func normalizeDisplay(display string) string {
 // The rank tables' func(*plugins.Data) signatures are preserved so the
 // per-achievement specs stay readable; the helper only changes WHERE
 // the fields come from.
-func effectiveData(ctx context.Context, pc *plugins.PluginContext) *plugins.Data {
-	eff := plugins.NewData()
+//
+// haveContributions is false when a user's contribution totals could not
+// be fetched: the failure is recorded on pc.Data, and User is the profile
+// without them, or nil when the profile failed too.
+func effectiveData(ctx context.Context, pc *plugins.PluginContext) (eff *plugins.Data, haveContributions bool) {
+	eff, haveContributions = plugins.NewData(), true
 	eff.Account = pc.Data.Account
 	eff.Computed = pc.Data.Computed
 	if plugins.IsOrganization(ctx, pc.Provider, pc.Logger) {
@@ -745,8 +754,15 @@ func effectiveData(ctx context.Context, pc *plugins.PluginContext) *plugins.Data
 		if org, err := pc.Provider.Organization(ctx); err == nil && org != nil {
 			eff.Organization = org
 		}
-	} else if u, err := pc.Provider.UserContributions(ctx); err == nil && u != nil {
-		eff.User = u
+	} else {
+		prof, err := plugins.ProfileWithContributions(ctx, pc.Provider)
+		if err != nil {
+			haveContributions = false
+			pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))
+		}
+		if prof != nil {
+			eff.User = prof.User
+		}
 	}
 	if summary, err := pc.Provider.RepositorySummary(ctx); err == nil && summary != nil {
 		eff.Computed.Repositories = *summary
@@ -757,5 +773,5 @@ func effectiveData(ctx context.Context, pc *plugins.PluginContext) *plugins.Data
 	if repos, err := pc.Provider.AllRepositories(ctx); err == nil && repos != nil {
 		eff.Computed.AllRepositoryList = repos
 	}
-	return eff
+	return eff, haveContributions
 }

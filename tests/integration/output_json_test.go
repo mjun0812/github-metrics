@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"flag"
+	"fmt"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -92,6 +95,7 @@ func TestComputeJSON_NoContributionQueries(t *testing.T) {
 		"UserContributionPullRequestReviews",
 		"UserContributionPullRequests",
 		"UserContributionIssues",
+		"UserContributionRestricted",
 		"UserIsocalendar",
 		"UserRepositoriesContributedTo",
 	} {
@@ -244,6 +248,66 @@ func TestComputeJSON_RepositoriesForks(t *testing.T) {
 		if r["count"] != tc.count || r["stargazers"] != tc.stargazers || r["forked"] != tc.forked {
 			t.Errorf("repositories_forks=%v: computed.repositories = %v, want count %v, stargazers %v, forked %v",
 				tc.forks, r, tc.count, tc.stargazers, tc.forked)
+		}
+	}
+}
+
+// TestComputeJSON_BaseIndepth checks base_indepth reaches the contribution
+// totals: they are queried once unless it is set, and then once per year
+// of account age.
+func TestComputeJSON_BaseIndepth(t *testing.T) {
+	t.Parallel()
+	totals := map[string]struct {
+		field string
+		count int
+	}{
+		"UserContributionCommits":            {"totalCommitContributions", 7},
+		"UserContributionPullRequestReviews": {"totalPullRequestReviewContributions", 2},
+		"UserContributionPullRequests":       {"totalPullRequestContributions", 5},
+		"UserContributionIssues":             {"totalIssueContributions", 4},
+		"UserContributionRestricted":         {"restrictedContributionsCount", 3},
+	}
+	// An account in the middle of its third 365-day window.
+	const wantWindows = 3
+	createdAt := time.Now().UTC().AddDate(0, 0, -(2*365 + 180)).Format(time.RFC3339)
+	user := strings.Replace(userOctocat, "2008-01-14T04:33:35Z", createdAt, 1)
+	for _, indepth := range []string{"no", "yes"} {
+		responses := map[string]string{"User": user, "UserRepositories": userRepositories250}
+		for op, total := range totals {
+			responses[op] = fmt.Sprintf(`{"data":{"user":{"contributionsCollection":{%q:%d}}}}`, total.field, total.count)
+		}
+		deps, fixture := newEngineDeps(t, responses)
+		wantQueries := 1
+		if indepth == "yes" {
+			wantQueries = wantWindows
+		}
+		res, err := engine.Compute(context.Background(), engine.Request{
+			Login:   "octocat",
+			Format:  "json",
+			Account: plugins.AccountUser,
+			Inputs:  map[string]any{"chrome_activity": "yes", "base_indepth": indepth},
+		}, deps)
+		if err != nil {
+			t.Fatalf("Compute: %v", err)
+		}
+		if len(res.Errors) != 0 {
+			t.Errorf("base_indepth=%s: errors = %v, want none", indepth, res.Errors)
+		}
+		var out struct {
+			User struct {
+				ContributionsCollection map[string]any `json:"contributionsCollection"`
+			} `json:"user"`
+		}
+		if err := json.Unmarshal(res.Output, &out); err != nil {
+			t.Fatalf("Unmarshal: %v", err)
+		}
+		for op, total := range totals {
+			if queries := fixture.opCalls(op); queries != wantQueries {
+				t.Errorf("base_indepth=%s: %s queried %d times, want %d", indepth, op, queries, wantQueries)
+			}
+			if got := out.User.ContributionsCollection[total.field]; got != float64(total.count*wantQueries) {
+				t.Errorf("base_indepth=%s: %s = %v, want %d", indepth, total.field, got, total.count*wantQueries)
+			}
 		}
 	}
 }

@@ -42,7 +42,8 @@ func activitySample() *base.Result {
 			Kind: plugins.ProfileKindUser,
 			User: &plugins.User{
 				Login:                    "octocat",
-				Commits:                  1500,
+				Commits:                  1300,
+				RestrictedContributions:  200,
 				PullRequestsReviewed:     12,
 				PullRequestsOpened:       30,
 				IssuesOpened:             5,
@@ -162,6 +163,30 @@ func TestActivityPartial_EmptyWithoutUserProfile(t *testing.T) {
 		got, _, err := base.ActivityPartial(context.Background(), newPC(d, gates()))
 		if err != nil || got != "" {
 			t.Errorf("%s: ActivityPartial = %q, %v; want \"\", nil", name, got, err)
+		}
+	}
+}
+
+// TestActivityPartial_ContributionsMissing checks totals that could not be
+// fetched lose their rows instead of reading 0, and the other rows stay.
+func TestActivityPartial_ContributionsMissing(t *testing.T) {
+	t.Parallel()
+	result := activitySample()
+	result.ContributionsMissing = true
+	d := plugins.NewData()
+	putResult(d, result)
+	got, _, err := base.ActivityPartial(context.Background(), newPC(d, gates()))
+	if err != nil {
+		t.Fatalf("ActivityPartial: %v", err)
+	}
+	for _, unwanted := range []string{"Commit", "reviewed", "requests opened", "Issues opened"} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("%q rendered without contribution totals:\n%s", unwanted, got)
+		}
+	}
+	for _, want := range []string{"200 issue comments", "Member of 3 organizations"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in activity output:\n%s", want, got)
 		}
 	}
 }
