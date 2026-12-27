@@ -272,7 +272,7 @@ func TestComputeJSON_BaseIndepth(t *testing.T) {
 	createdAt := time.Now().UTC().AddDate(0, 0, -(2*365 + 180)).Format(time.RFC3339)
 	user := strings.Replace(userOctocat, "2008-01-14T04:33:35Z", createdAt, 1)
 	for _, indepth := range []string{"no", "yes"} {
-		responses := map[string]string{"User": user}
+		responses := map[string]string{"User": user, "UserRepositories": userRepositories250}
 		for op, total := range totals {
 			responses[op] = fmt.Sprintf(`{"data":{"user":{"contributionsCollection":{%q:%d}}}}`, total.field, total.count)
 		}
@@ -289,6 +289,9 @@ func TestComputeJSON_BaseIndepth(t *testing.T) {
 		}, deps)
 		if err != nil {
 			t.Fatalf("Compute: %v", err)
+		}
+		if len(res.Errors) != 0 {
+			t.Errorf("base_indepth=%s: errors = %v, want none", indepth, res.Errors)
 		}
 		var out struct {
 			User struct {

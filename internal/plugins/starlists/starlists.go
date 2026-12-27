@@ -3,7 +3,7 @@
 // starlists + their items in one round trip. No headless browser
 // required.
 //
-// Same Navigator-based test seam as the topics plugin: production code
+// The Navigator interface is a test seam: production code
 // uses graphqlNavigator from graphql_navigator.go; non-network tests
 // substitute a fake.
 package starlists

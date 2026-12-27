@@ -1,41 +1,18 @@
 package core
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"math"
-	"net/http"
-	"net/url"
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/PuerkitoBio/goquery"
 
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
-
-// profileTimezoneSelector finds the UTC offset GitHub shows beside the
-// local time on a user's profile page, when the user chose to show it.
-const profileTimezoneSelector = `[itemprop="localTime"] profile-timezone[data-hours-ahead-of-utc]`
-
-// profileFetchTimeout bounds the profile page fetch, retries included,
-// as UTC is an acceptable fallback for a slow page.
-const profileFetchTimeout = 15 * time.Second
-
-// profileFetchNoRetry lists the statuses the profile page fetch fails at
-// once on instead of retrying.
-var profileFetchNoRetry = []int{
-	http.StatusTooManyRequests,
-	http.StatusInternalServerError,
-	http.StatusBadGateway,
-	http.StatusServiceUnavailable,
-	http.StatusGatewayTimeout,
-}
 
 // errNoProfileTimezone reports a profile page that shows no timezone.
 var errNoProfileTimezone = errors.New("the profile shows no timezone")
@@ -56,18 +33,15 @@ var errNoProfileTimezone = errors.New("the profile shows no timezone")
 // Using the profile offset logs a warning that advises setting
 // config_timezone, as a later failed fetch would change the output.
 func deferProfileTimezone(pc *plugins.PluginContext) {
-	if pc.Provider == nil || pc.Data.Account != plugins.AccountUser || !usesGitHubDotCom(pc.Inputs) {
+	if !hasProfilePage(pc) {
 		return
 	}
 	login := pluginutil.LoginFromInputs(pc.Inputs)
-	if login == "" {
-		return
-	}
 	pc.Provider.Defer(plugins.Fixup{
 		Name:  "profile timezone",
 		Stage: plugins.FixupMissingData,
 		Run: func(ctx context.Context) {
-			timezone, err := fetchProfileTimezone(ctx, pc.HTTPClient, login)
+			timezone, err := profileTimezone(ctx, pc.Provider)
 			logger := pc.Logger
 			switch {
 			case logger == nil:
@@ -90,53 +64,16 @@ func deferProfileTimezone(pc *plugins.PluginContext) {
 	})
 }
 
-// usesGitHubDotCom reports whether github_api_rest and
-// github_api_graphql both name github.com's API, or are left empty for
-// it.
-func usesGitHubDotCom(inputs map[string]any) bool {
-	for _, key := range []string{"github_api_rest", "github_api_graphql"} {
-		endpoint := pluginutil.ReadStringDefault(inputs, key)
-		if endpoint == "" {
-			continue
-		}
-		parsed, err := url.Parse(endpoint)
-		if err != nil || !strings.EqualFold(parsed.Hostname(), "api.github.com") {
-			return false
-		}
-	}
-	return true
-}
-
-// fetchProfileTimezone reads the UTC offset login's github.com profile
-// page shows. It gives up after profileFetchTimeout, and on a status in
-// profileFetchNoRetry without retrying, as UTC is an acceptable
-// fallback.
-func fetchProfileTimezone(ctx context.Context, client *httpx.Client, login string) (plugins.TimezoneConfig, error) {
-	ctx, cancel := context.WithTimeout(ctx, profileFetchTimeout)
-	defer cancel()
-	pageURL := "https://github.com/" + url.PathEscape(login)
-	header := http.Header{"Accept": {"text/html"}}
-	body, resp, err := client.Get(httpx.WithoutRetryOn(ctx, profileFetchNoRetry...), pageURL, header)
+// profileTimezone reads the UTC offset the user's profile page shows.
+func profileTimezone(ctx context.Context, provider plugins.Provider) (plugins.TimezoneConfig, error) {
+	page, err := provider.ProfilePage(ctx)
 	if err != nil {
 		return plugins.TimezoneConfig{}, err
 	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return plugins.TimezoneConfig{}, fmt.Errorf("GET %s: status %d", pageURL, resp.StatusCode)
-	}
-	return parseProfileTimezone(body)
-}
-
-// parseProfileTimezone reads the UTC offset a profile page shows.
-func parseProfileTimezone(page []byte) (plugins.TimezoneConfig, error) {
-	doc, err := goquery.NewDocumentFromReader(bytes.NewReader(page))
-	if err != nil {
-		return plugins.TimezoneConfig{}, fmt.Errorf("parse profile page: %w", err)
-	}
-	hours, ok := doc.Find(profileTimezoneSelector).First().Attr("data-hours-ahead-of-utc")
-	if !ok {
+	if page.HoursAheadOfUTC == "" {
 		return plugins.TimezoneConfig{}, errNoProfileTimezone
 	}
-	return offsetTimezone(hours)
+	return offsetTimezone(page.HoursAheadOfUTC)
 }
 
 // offsetTimezone returns the fixed-offset zone for hours ahead of UTC,

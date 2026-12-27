@@ -181,6 +181,13 @@ go-enry and go-git; their fixture-heavy tests are gated behind
 mise run test-heavy
 ```
 
+### live HTML tests
+
+`internal/githubhtml` reads github.com pages for data GitHub's APIs do
+not expose. Its `TestLive` tests check every parser against the real
+pages as part of `mise run test`, so that needs the network, but no
+token. `go test -short ./...` skips them. Add one with every new parser.
+
 ### docker-smoke tests
 
 The production Dockerfile smoke test (build + `--help` invocation +

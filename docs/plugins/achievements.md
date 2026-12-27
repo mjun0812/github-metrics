@@ -47,6 +47,12 @@ metrics-cli --user <your-login> \
 ```
 <!-- AUTOGEN_END: usage-snippet -->
 
+## Notes
+
+### Defender
+
+Defender counts the [security advisories](https://github.com/advisories) that credit the user, as the "security advisory credits" highlight of the GitHub profile does. The JSON and YAML outputs list them under `plugins.achievements.securityAdvisories`, with the CVE ID of each that has one. Ranks: C from 1, B from 5, A from 10, S from 20. It is read from github.com, as the API has no such search; ignore `defender` to skip the request.
+
 ## References
 
 - [`action.yml`](../../action.yml) — canonical input schema

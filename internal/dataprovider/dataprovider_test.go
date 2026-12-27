@@ -167,7 +167,13 @@ const userResponseBody = `{
       "twitterUsername": null,
       "email": "",
       "bio": "",
-      "company": ""
+      "company": "Octo University",
+      "socialAccounts": {
+        "nodes": [
+          {"provider": "GENERIC", "displayName": "https://example.invalid/octo", "url": "https://example.invalid/octo"},
+          {"provider": "MASTODON", "displayName": "@octo@example.invalid", "url": "https://example.invalid/@octo"}
+        ]
+      }
     }
   }
 }`
@@ -1328,6 +1334,10 @@ type contributionWindowTransport struct {
 	inner  *countingTransport
 	failOp string
 	failAt int64
+
+	mu sync.Mutex
+	// starts holds the from bound of each explicit window by operation.
+	starts map[string][]time.Time
 }
 
 func (c *contributionWindowTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -1352,11 +1362,17 @@ func (c *contributionWindowTransport) RoundTrip(req *http.Request) (*http.Respon
 	if err := json.Unmarshal(body, &query); err != nil {
 		return nil, err
 	}
+	op := operationName(string(body))
 	total := 1
 	if query.Variables.From != nil && query.Variables.To != nil {
 		total = 10
+		c.mu.Lock()
+		if c.starts == nil {
+			c.starts = map[string][]time.Time{}
+		}
+		c.starts[op] = append(c.starts[op], *query.Variables.From)
+		c.mu.Unlock()
 	}
-	op := operationName(string(body))
 	response := fmt.Sprintf(`{"data":{"user":{"contributionsCollection":{%q:%d}}}}`, field, total)
 	if op == c.failOp && c.inner.count(op)+1 == c.failAt {
 		response = `{"errors":[{"message":"RESOURCE_LIMITS_EXCEEDED"}]}`
@@ -1366,11 +1382,11 @@ func (c *contributionWindowTransport) RoundTrip(req *http.Request) (*http.Respon
 }
 
 // TestProvider_UserContributions_Indepth checks Options.Indepth sums each
-// total over the windows of the account's lifetime, that the default asks
-// for the trailing year once, that private contributions are counted
-// over the same windows unless SkipPrivate is set, that a failed window
-// is an error, not a partial sum, and that a failed private window only
-// leaves the private contributions out.
+// total over the windows of the account's lifetime, querying each window
+// once, that the default asks for the trailing year once, that private
+// contributions are counted over the same windows unless SkipPrivate is
+// set, that a failed window is an error, not a partial sum, and that a
+// failed private window only leaves the private contributions out.
 func TestProvider_UserContributions_Indepth(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -1390,7 +1406,8 @@ func TestProvider_UserContributions_Indepth(t *testing.T) {
 			inner := newCountingTransport()
 			inner.setResponse("User", userResponseBody) // created 2010-01-01
 			inner.setResponse("UserIsocalendar", oneDayWindowBody)
-			p := newProviderWithOpts(t, &contributionWindowTransport{inner: inner, failOp: tc.failOp, failAt: 3},
+			transport := &contributionWindowTransport{inner: inner, failOp: tc.failOp, failAt: 3}
+			p := newProviderWithOpts(t, transport,
 				dataprovider.Options{Indepth: tc.indepth, SkipPrivate: tc.skipPrivate})
 
 			user, err := p.UserContributions(context.Background())
@@ -1414,6 +1431,17 @@ func TestProvider_UserContributions_Indepth(t *testing.T) {
 			} else if requests != 1 {
 				t.Errorf("%d commit queries, want 1", requests)
 			}
+			transport.mu.Lock()
+			for op, starts := range transport.starts {
+				seen := map[time.Time]bool{}
+				for _, start := range starts {
+					if seen[start] {
+						t.Errorf("%s queried the window from %v more than once", op, start)
+					}
+					seen[start] = true
+				}
+			}
+			transport.mu.Unlock()
 			wantPrivate, wantPrivateRequests := want, requests
 			if tc.skipPrivate {
 				wantPrivate, wantPrivateRequests = 0, 0

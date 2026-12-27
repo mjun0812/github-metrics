@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mjun0812/github-metrics/internal/dataprovider"
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -60,9 +61,18 @@ func (transport *pageTransport) requested() []string {
 // production, and returns the plugin context and what was logged.
 func runCoreWithFixups(t *testing.T, account plugins.AccountKind, inputs map[string]any, transport *pageTransport) (*plugins.PluginContext, string) {
 	t.Helper()
+	return runCoreWithFixupsFor(t, account, inputs, transport, "svg")
+}
+
+// runCoreWithFixupsFor is runCoreWithFixups for an output in format.
+func runCoreWithFixupsFor(
+	t *testing.T, account plugins.AccountKind, inputs map[string]any, transport *pageTransport, format string,
+) (*plugins.PluginContext, string) {
+	t.Helper()
 	data := plugins.NewData()
 	data.Account = account
 	provider := dataprovidertest.NewCountingMock()
+	login, _ := inputs["user"].(string)
 	var logs bytes.Buffer
 	pc := &plugins.PluginContext{
 		Inputs:   inputs,
@@ -70,16 +80,18 @@ func runCoreWithFixups(t *testing.T, account plugins.AccountKind, inputs map[str
 		Data:     data,
 		Provider: provider,
 		Now:      time.Now,
+	}
+	provider.ProfilePageFn = dataprovider.New(login, "", nil, nil, nil, dataprovider.Options{
 		HTTPClient: httpx.New(httpx.Options{
 			Transport:  transport,
 			MinBackoff: time.Millisecond,
 			MaxBackoff: time.Millisecond,
 		}),
-	}
+	}).ProfilePage
 	if _, err := core.Plugin.Run(context.Background(), pc); err != nil {
 		t.Fatalf("core.Run: %v", err)
 	}
-	provider.RunDeferred(context.Background(), "svg")
+	provider.RunDeferred(context.Background(), format)
 	return pc, logs.String()
 }
 
@@ -188,6 +200,45 @@ func TestCore_ProfileTimezone_NotFetched(t *testing.T) {
 			}
 			if pc.Data.Config.Timezone.Name != want {
 				t.Fatalf("Timezone.Name = %q, want %q", pc.Data.Config.Timezone.Name, want)
+			}
+		})
+	}
+}
+
+// TestCore_ProfileORCID_Fetch checks when the profile page is read for
+// the ORCID iD, and that the timezone fixup shares that read.
+func TestCore_ProfileORCID_Fetch(t *testing.T) {
+	t.Parallel()
+
+	for name, testCase := range map[string]struct {
+		account plugins.AccountKind
+		inputs  map[string]any
+		format  string
+		want    int
+	}{
+		"json shares the timezone's read": {plugins.AccountUser, map[string]any{"user": "octocat"}, "json", 1},
+		"json with config_timezone":       {plugins.AccountUser, map[string]any{"user": "octocat", "config_timezone": "UTC"}, "json", 1},
+		"svg":                             {plugins.AccountUser, map[string]any{"user": "octocat", "config_timezone": "UTC"}, "svg", 0},
+		"svg with a WASM plugin": {
+			plugins.AccountUser, map[string]any{"user": "octocat", "config_timezone": "UTC", "plugins_wasm": "a.wasm", "plugin_a": "yes"}, "svg", 1,
+		},
+		"svg with a disabled WASM plugin": {
+			plugins.AccountUser, map[string]any{"user": "octocat", "config_timezone": "UTC", "plugins_wasm": "a.wasm"}, "svg", 0,
+		},
+		"svg with an invalid WASM entry": {
+			plugins.AccountUser, map[string]any{"user": "octocat", "config_timezone": "UTC", "plugins_wasm": "a.txt", "plugin_a": "yes"}, "svg", 0,
+		},
+		"organization": {plugins.AccountOrganization, map[string]any{"user": "github"}, "json", 0},
+		"enterprise": {
+			plugins.AccountUser, map[string]any{"user": "octocat", "github_api_rest": "https://ghe.example.com/api/v3"}, "json", 0,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			transport := &pageTransport{status: http.StatusOK, page: profilePage("8.0")}
+			runCoreWithFixupsFor(t, testCase.account, testCase.inputs, transport, testCase.format)
+			if got := transport.requested(); len(got) != testCase.want {
+				t.Errorf("requested %v, want %d requests", got, testCase.want)
 			}
 		})
 	}

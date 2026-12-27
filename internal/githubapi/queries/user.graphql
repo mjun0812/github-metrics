@@ -15,6 +15,14 @@ query User($login: String!) {
     email
     bio
     company
+    # The accounts linked on the profile, for the JSON output.
+    socialAccounts(first: 100) {
+      nodes {
+        provider
+        displayName
+        url
+      }
+    }
     # 429 Phase 1: foundational header / repositories counters surfaced
     # by upstream base.header.ejs / base.repositories.ejs.
     followers(first: 0) {

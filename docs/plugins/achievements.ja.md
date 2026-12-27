@@ -47,6 +47,12 @@ metrics-cli --user <your-login> \
 ```
 <!-- AUTOGEN_END: usage-snippet -->
 
+## 備考
+
+### Defender
+
+Defender は、GitHub プロフィールのハイライト「security advisory credits」と同じく、ユーザーがクレジットされた[セキュリティアドバイザリ](https://github.com/advisories)を数える。JSON / YAML 出力では `plugins.achievements.securityAdvisories` に一覧が入り、CVE ID があるものにはそれも付く。ランクは C が 1 件、B が 5 件、A が 10 件、S が 20 件から。API に該当する検索がないため github.com から読む。`defender` を ignored に指定するとリクエストを省ける。
+
 ## 参考
 
 - [`action.yml`](../../action.yml) — 入力スキーマのリファレンス
