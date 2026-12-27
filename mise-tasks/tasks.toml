@@ -114,9 +114,11 @@ depends = ["resvg-wasm"]
 run = "go run ./internal/tools/svg2png --out bin/golden-png tests/golden/classic/*.svg tests/golden/repository/*.svg"
 
 [lint]
-description = "Run golangci-lint, govulncheck, typos, arbitre, shellcheck, rumdl and agnix"
+description = "Run golangci-lint, ast-grep, govulncheck, typos, arbitre, shellcheck, rumdl and agnix"
 run = [
   "golangci-lint run --timeout=10m",
+  "ast-grep scan -c config/ast-grep/sgconfig.yaml",
+  "ast-grep test -c config/ast-grep/sgconfig.yaml --skip-snapshot-tests",
   "govulncheck ./...",
   "typos",
   "arbitre",

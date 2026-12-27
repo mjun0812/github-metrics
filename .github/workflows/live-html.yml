@@ -1,0 +1,31 @@
+name: live-html
+
+# Runs the TestLive tests of internal/githubhtml, which read real
+# github.com pages. They fail when GitHub is down or changes its HTML, not
+# only on a bug in the change under test, so they are not part of go-ci
+# and must not be a required status check. The daily run finds a change of
+# the HTML while no pull request is open.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    # 06:23 JST, off the hour, when scheduled runs are often delayed.
+    - cron: "23 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-html:
+    name: live-html
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: go
+      - name: go test (live github.com pages)
+        run: go test ./internal/githubhtml -run '^TestLive' -v

@@ -82,6 +82,7 @@ so bumping a version there updates local hooks and CI together.
 | ------------- | -------------------------------------------------------------------- |
 | Go            | builds and tests; `go.mod` sets the minimum language version (1.26)  |
 | golangci-lint | `mise run lint`, `lefthook.yml`, `go-ci.yml`                         |
+| ast-grep      | `mise run lint`, `lefthook.yml`, `go-ci.yml`                         |
 | gofumpt       | `lefthook.yml`                                                       |
 | govulncheck   | `mise run lint`, `go-ci.yml`                                         |
 | lefthook      | the git hooks defined in `lefthook.yml`                              |
@@ -187,6 +188,11 @@ mise run test-heavy
 not expose. Its `TestLive` tests check every parser against the real
 pages as part of `mise run test`, so that needs the network, but no
 token. `go test -short ./...` skips them. Add one with every new parser.
+
+In CI, the [live-html workflow](.github/workflows/live-html.yml) runs them
+on every pull request, on pushes to `main` and once a day. It is not a
+required check, because an outage or an HTML change on github.com fails it
+whatever the pull request changes.
 
 ### docker-smoke tests
 
