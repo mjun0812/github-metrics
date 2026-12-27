@@ -49,22 +49,26 @@ func TestCalendarWindows_SundayAlignedNoMidWeekSplit(t *testing.T) {
 }
 
 // TestLifetimeWindows checks the windows cover every day from the day the
-// account was created until now once, as GitHub counts whole UTC days, and
+// account was created, or from the start of GitHub's trailing year when
+// that is earlier, until now once, as GitHub counts whole UTC days, and
 // that none is longer than the year GitHub accepts.
 func TestLifetimeWindows(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 7, 15, 12, 0, 0, 0, time.UTC)
+	trailingYear := time.Date(2025, 7, 8, 0, 0, 0, 0, time.UTC)
 	for name, tc := range map[string]struct {
 		createdAt time.Time
 		now       time.Time
+		wantStart time.Time
 		want      int
 	}{
-		"mid-day":            {time.Date(2011, 9, 3, 15, 26, 22, 0, time.UTC), now, 15},
-		"leap day":           {time.Date(2012, 2, 29, 23, 59, 59, 0, time.UTC), now, 15},
-		"other zone":         {time.Date(2025, 1, 1, 1, 0, 0, 0, time.FixedZone("", 9*60*60)), now, 2},
-		"exactly a year":     {time.Date(2025, 7, 15, 12, 0, 0, 0, time.UTC), now, 2},
-		"today":              {time.Date(2026, 7, 15, 11, 0, 0, 0, time.UTC), now, 1},
-		"a year to midnight": {time.Date(2025, 7, 15, 12, 0, 0, 0, time.UTC), now.Truncate(24 * time.Hour), 2},
+		"mid-day":            {time.Date(2011, 9, 3, 15, 26, 22, 0, time.UTC), now, time.Date(2011, 9, 3, 0, 0, 0, 0, time.UTC), 15},
+		"leap day":           {time.Date(2012, 2, 29, 23, 59, 59, 0, time.UTC), now, time.Date(2012, 2, 29, 0, 0, 0, 0, time.UTC), 15},
+		"other zone":         {time.Date(2025, 1, 1, 1, 0, 0, 0, time.FixedZone("", 9*60*60)), now, time.Date(2024, 12, 31, 0, 0, 0, 0, time.UTC), 2},
+		"over a year":        {time.Date(2025, 7, 7, 12, 0, 0, 0, time.UTC), now, time.Date(2025, 7, 7, 0, 0, 0, 0, time.UTC), 2},
+		"exactly a year":     {time.Date(2025, 7, 15, 12, 0, 0, 0, time.UTC), now, trailingYear, 2},
+		"today":              {time.Date(2026, 7, 15, 11, 0, 0, 0, time.UTC), now, trailingYear, 2},
+		"a year to midnight": {time.Date(2025, 7, 15, 12, 0, 0, 0, time.UTC), now.Truncate(24 * time.Hour), trailingYear, 2},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -72,8 +76,8 @@ func TestLifetimeWindows(t *testing.T) {
 			if len(windows) != tc.want {
 				t.Fatalf("got %d windows, want %d", len(windows), tc.want)
 			}
-			if want := tc.createdAt.UTC().Truncate(24 * time.Hour); !windows[0].from.Equal(want) {
-				t.Errorf("first window starts at %v, want %v", windows[0].from, want)
+			if !windows[0].from.Equal(tc.wantStart) {
+				t.Errorf("first window starts at %v, want %v", windows[0].from, tc.wantStart)
 			}
 			if last := windows[len(windows)-1]; !last.to.Equal(tc.now) {
 				t.Errorf("last window ends at %v, want now (%v)", last.to, tc.now)
