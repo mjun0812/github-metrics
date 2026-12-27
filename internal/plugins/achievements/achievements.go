@@ -27,6 +27,7 @@ import (
 	"strings"
 	"time"
 
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
@@ -817,7 +818,7 @@ func normalizeDisplay(display string) string {
 // the fields come from.
 //
 // missing holds the sources that could not be fetched, each failure being
-// recorded on pc.Data. When only the contribution totals failed, User is
+// recorded on pc.Data as retryable. When only the contribution totals failed, User is
 // the profile without them.
 func effectiveData(ctx context.Context, pc *plugins.PluginContext) (eff *plugins.Data, missing map[source]bool) {
 	eff, missing = plugins.NewData(), map[source]bool{}
@@ -827,7 +828,7 @@ func effectiveData(ctx context.Context, pc *plugins.PluginContext) (eff *plugins
 	fail := func(err error, sources ...source) {
 		if message := err.Error(); !recorded[message] {
 			recorded[message] = true
-			pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))
+			pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 		}
 		for _, failed := range sources {
 			missing[failed] = true
