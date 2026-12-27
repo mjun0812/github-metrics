@@ -282,15 +282,24 @@ func (p *Provider) contributionTotals(user *plugins.User) []contributionTotal {
 const lifetimeWindowDays = 365
 
 // lifetimeWindows splits the time from createdAt to now into consecutive
-// windows of lifetimeWindowDays. GitHub counts every contribution of a UTC
-// day a window touches (observed 2026-12-25), so the start is snapped back
-// to midnight and each window ends a millisecond before the next begins:
-// no day is counted twice. When a window would begin at now, it is only
-// that instant, which still counts the day.
+// windows of lifetimeWindowDays. GitHub also counts commits dated before
+// the account was created, so for an account younger than GitHub's
+// trailing year the windows start with that year: the lifetime total is
+// never below the trailing year's. That year starts on a Sunday, up to a
+// week before the day a year ago (observed 2026-12-27).
+//
+// GitHub counts every contribution of a UTC day a window touches (observed
+// 2026-12-25), so the start is snapped back to midnight and each window
+// ends a millisecond before the next begins: no day is counted twice. When
+// a window would begin at now, it is only that instant, which still counts
+// the day.
 func lifetimeWindows(createdAt, now time.Time) []contributionWindow {
-	createdAt, now = createdAt.UTC(), now.UTC()
+	from, now := createdAt.UTC(), now.UTC()
+	if trailingYear := now.AddDate(-1, 0, -7); trailingYear.Before(from) {
+		from = trailingYear
+	}
+	from = time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)
 	var windows []contributionWindow
-	from := time.Date(createdAt.Year(), createdAt.Month(), createdAt.Day(), 0, 0, 0, 0, time.UTC)
 	for !from.After(now) {
 		start, next := from, from.AddDate(0, 0, lifetimeWindowDays)
 		end := next.Add(-time.Millisecond)
