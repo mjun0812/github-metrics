@@ -106,7 +106,7 @@ func (p *releasesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if err != nil {
 		result.Skipped = true
 		result.SkippedReason = "repository list unavailable"
-		pc.Data.AppendError(xerrors.NewRetryableError(err))
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 		return result, nil
 	}
 
@@ -127,7 +127,7 @@ func (p *releasesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if err := group.Wait(); err != nil {
 		result.Skipped = true
 		result.SkippedReason = "REST fetch failed"
-		pc.Data.AppendError(xerrors.NewRetryableError(err))
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 		return result, nil
 	}
 

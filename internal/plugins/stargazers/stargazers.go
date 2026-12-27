@@ -121,7 +121,7 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 	if err != nil {
 		base.Skipped = true
 		base.SkippedReason = "repository list unavailable"
-		pc.Data.AppendError(xerrors.NewRetryableError(err))
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 		return base, nil
 	}
 	now := pc.Now().UTC()
@@ -172,7 +172,7 @@ func repositoryList(ctx context.Context, pc *plugins.PluginContext) ([]plugins.R
 func skipFetch(pc *plugins.PluginContext, result *Result, err error) *Result {
 	result.Skipped = true
 	result.SkippedReason = "GraphQL fetch failed"
-	pc.Data.AppendError(xerrors.NewRetryableError(err))
+	pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 	return result
 }
 

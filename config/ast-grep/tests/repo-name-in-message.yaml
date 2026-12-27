@@ -1,0 +1,82 @@
+id: repo-name-in-message
+valid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        return fmt.Errorf("demo: %s: %w", repo.Label(), err)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pc.Logger.Warn("demo: skipped", "repo", repo.Label())
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        path := fmt.Sprintf("/repos/%s/releases", repo.NameWithOwner)
+        return get(path)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        return fmt.Errorf("demo: %s: %w", plugin.Name, err)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        catalog.Info(repo.NameWithOwner)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        dialog.Error(repo.NameWithOwner)
+    }
+invalid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        return fmt.Errorf("demo: %s: %w", repo.NameWithOwner, err)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        return fmt.Errorf("demo: push %s: %w", event.Repo.Name, err)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pc.Logger.Warn("demo: skipped", "repo", repo.NameWithOwner)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        logger.Info("demo: cloned", "repo", repo.NameWithOwner)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        slog.Warn("demo: skipped", "repo", event.Repo.Name)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        log.Warn("demo: skipped", "repo", repo.NameWithOwner)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        p.logger.Debug("demo: skipped", "repo", repo.NameWithOwner)
+    }

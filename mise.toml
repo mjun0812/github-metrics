@@ -20,6 +20,8 @@ typos = "1.53.0"
 "github:jdx/arbitre" = "3.1.0"
 # Lints shell scripts, also through arbitre.
 shellcheck = "0.12.0"
+# Lints code structure with the rules in config/ast-grep/.
+ast-grep = "0.51.4"
 # Lints Markdown, configured in .rumdl.toml.
 rumdl = "0.4.2"
 # Lints the Claude Code configuration, AGENTS.md today. The CLI has no

@@ -103,6 +103,7 @@ func BasePartial(ctx context.Context, pc *templates.PartialContext) (string, int
 	r := &Result{Profile: prof}
 	// CommitCalendar is decorative: a fetch failure leaves the
 	// contribution row out but keeps the avatar / counters.
+	// ast-grep-ignore: provider-error-dropped
 	if cal, cErr := pc.Provider.CommitCalendar(ctx); cErr == nil {
 		r.CommitCalendar = cal
 	}

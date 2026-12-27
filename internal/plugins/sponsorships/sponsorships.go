@@ -7,6 +7,7 @@ package sponsorships
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -102,7 +103,7 @@ func (p *sponsorshipsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	if err != nil {
 		base.Skipped = true
 		base.SkippedReason = "GraphQL fetch failed"
-		pc.Data.AppendError(xerrors.NewRetryableError(err))
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 		return base, nil
 	}
 	active, past := collectViewerSponsorships(resp)

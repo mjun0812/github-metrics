@@ -1,0 +1,39 @@
+id: unprefixed-plugin-error
+valid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pc.Data.AppendError(pageCapError("members"))
+    }
+invalid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pc.Data.AppendError(err)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pc.Data.AppendError(fetchErr)
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        pc.Data.AppendError(xerrors.NewRetryableError(err))
+    }

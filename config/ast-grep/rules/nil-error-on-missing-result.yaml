@@ -1,0 +1,42 @@
+id: nil-error-on-missing-result
+language: Go
+severity: error
+# Check-only: the error for the missing result has to be worded.
+message: |
+  `$ERR` is nil when this branch is taken for the missing result, so the caller takes an empty value for a success and,
+  through the dataprovider, caches it. GitHub does answer without the object asked for. Return an error of its own for
+  that case: `if $ERR != nil { return 0, $ERR }`, then `if resp == nil { return 0, errors.New("...") }`.
+rule:
+  all:
+    - pattern: $ERR
+    - kind: identifier
+    # return 0, err: an empty value with the error. `return prof, err` hands
+    # the caller what there is.
+    - inside:
+        kind: expression_list
+        has:
+          nthChild: 1
+          regex: '^(nil|0|false|"")$'
+        inside:
+          kind: return_statement
+    - inside:
+        kind: if_statement
+        field: consequence
+        stopBy: end
+        has:
+          field: condition
+          kind: binary_expression
+          all:
+            - has:
+                field: operator
+                regex: '^\|\|$'
+            - has:
+                pattern: $ERR != nil
+                stopBy: end
+            - has:
+                kind: binary_expression
+                regex: "== nil$"
+                stopBy: end
+ignores:
+  - "**/*_test.go"
+  - "**/dataprovidertest/**"

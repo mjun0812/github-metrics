@@ -25,7 +25,7 @@ type SecurityAdvisory = githubhtml.SecurityAdvisory
 func deferAdvisories(pc *plugins.PluginContext, table []rankSpec, in inputs, earned ranking, base subject, res *Result) {
 	if base.User == nil || base.User.Login == "" || !pluginutil.UsesGitHubDotCom(pc.Inputs) ||
 		!slices.ContainsFunc(table, func(spec rankSpec) bool {
-			return spec.advisories && shouldInclude(spec, in)
+			return spec.source == sourceAdvisories && shouldInclude(spec, in)
 		}) {
 		return
 	}
@@ -39,7 +39,7 @@ func deferAdvisories(pc *plugins.PluginContext, table []rankSpec, in inputs, ear
 				return
 			}
 			base.advisories = credits.Total
-			added := rank(table, in, base, func(spec rankSpec) bool { return spec.advisories })
+			added := rank(table, in, base, func(spec rankSpec) bool { return spec.source == sourceAdvisories })
 			all := ranking{list: slices.Concat(earned.list, added.list), ranks: maps.Clone(earned.ranks)}
 			maps.Copy(all.ranks, added.ranks)
 			res.List, res.Ranks = all.shown(in.limit), all.ranks

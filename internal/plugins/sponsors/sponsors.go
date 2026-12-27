@@ -176,7 +176,7 @@ func (p *sponsorsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (an
 	if err != nil {
 		base.Skipped = true
 		base.SkippedReason = fmt.Sprintf("GraphQL fetch failed: %v", err)
-		pc.Data.AppendError(xerrors.NewRetryableError(err))
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 		return base, nil
 	}
 	populateFromGraphQL(base, resp, past)

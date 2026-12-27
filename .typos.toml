@@ -57,3 +57,9 @@ extend-ignore-re = ['\barbitre\b']
 [type.german-date]
 extend-glob = ["datetime_test.go"]
 extend-ignore-re = ['"6\. Oktober 2024"']
+
+# "provider" with either case of its first letter, in the regexes of the
+# ast-grep rules that match calls on a Provider.
+[type.provider-regex]
+extend-glob = ["provider-error-dropped.yaml", "provider-value-mutated.yaml"]
+extend-ignore-re = ['\[pP\]rovider\\\.']

@@ -1,0 +1,114 @@
+id: return-context-error
+language: Go
+severity: error
+# Check-only: under `other || ctx.Err() != nil`, ctx.Err() can be nil, so
+# putting it in place of the error would turn a failure into a success. That
+# condition has to be split by hand.
+message: |
+  `$ERR` is returned because the context is done, but it need not be a context error: the call may have failed for its
+  own reason just before the cancellation. A caller that tells the two apart with `errors.Is(err, context.Canceled)`,
+  as the dataprovider's memoize does before it caches an error for good, then takes the cancellation for a lasting
+  failure. Return the context's error: `if ctxErr := ctx.Err(); ctxErr != nil { return ctxErr }`. To keep `$ERR` as
+  well, wrap both: `fmt.Errorf("%w: %w", ctxErr, err)`.
+rule:
+  all:
+    # An error variable or field, going by its name. Sentinels (ErrPending)
+    # are left alone: returning one is a choice, not a mix-up.
+    - pattern: $ERR
+    - any:
+        - kind: identifier
+          regex: '^(\w*err|\w+Err)\d*$'
+        - kind: selector_expression
+          has:
+            field: field
+            regex: '^(\w*err|\w+Err)\d*$'
+    - not:
+        regex: "stderr$"
+    # The branch taken when the context is done.
+    - any:
+        - inside:
+            kind: if_statement
+            field: consequence
+            stopBy: end
+            has:
+              field: condition
+              any:
+                - matches: context-is-done
+                - has:
+                    matches: context-is-done
+                    stopBy: end
+        - all:
+            - inside:
+                kind: if_statement
+                field: consequence
+                stopBy: end
+                all:
+                  - any:
+                      - has:
+                          field: initializer
+                          matches: assigns-context-error
+                      - follows:
+                          matches: assigns-context-error
+                  - has:
+                      field: condition
+                      any:
+                        - pattern: $CTXERR != nil
+                        - has:
+                            pattern: $CTXERR != nil
+                            stopBy: end
+            # $CTXERR holds the context's error, so returning it is right.
+            - not:
+                inside:
+                  kind: return_statement
+                  stopBy: end
+                  has:
+                    pattern: $CTXERR
+                    stopBy: end
+        - inside:
+            kind: expression_case
+            stopBy: end
+            has:
+              field: value
+              any:
+                - has:
+                    matches: context-is-done
+                    stopBy: end
+        - inside:
+            kind: communication_case
+            stopBy: end
+            has:
+              field: communication
+              any:
+                - pattern: <-$CTX.Done()
+                - has:
+                    pattern: <-$CTX.Done()
+                    stopBy: end
+    - inside:
+        kind: return_statement
+        stopBy:
+          kind: func_literal
+        not:
+          any:
+            # The context's error is returned too.
+            - has:
+                pattern: $CTX.Err()
+                stopBy: end
+            # The variable was set to the context's error first.
+            - follows:
+                any:
+                  - pattern: $ERR := $CTX.Err()
+                  - pattern: $ERR = $CTX.Err()
+                stopBy: end
+constraints:
+  CTX:
+    regex: '(?i)(ctx|context)(\(\))?$'
+utils:
+  context-is-done:
+    any:
+      - pattern: $CTX.Err() != nil
+      - pattern: nil != $CTX.Err()
+      - pattern: errors.Is($CTX.Err(), $TARGET)
+  assigns-context-error:
+    any:
+      - pattern: $CTXERR := $CTX.Err()
+      - pattern: $CTXERR = $CTX.Err()

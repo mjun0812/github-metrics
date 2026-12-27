@@ -1,0 +1,85 @@
+id: provider-value-mutated
+valid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        repos, err := pc.Provider.Repositories(ctx)
+        sorted := slices.Clone(repos)
+        slices.SortFunc(sorted, byStars)
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        user, err := pc.Provider.User(ctx)
+        copied := *user
+        copied.Commits = 1
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        repos, err := pc.Provider.Repositories(ctx)
+        result.Count = len(repos)
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        rows, err := fetchRows(ctx)
+        slices.SortFunc(rows, byStars)
+        return err
+    }
+invalid:
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        repos, err := pc.Provider.Repositories(ctx)
+        slices.SortFunc(repos, byStars)
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        repos, err := pc.Provider.Repositories(ctx)
+        sort.Slice(repos, byStars)
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        user, err := pc.Provider.User(ctx)
+        user.Commits = 1
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        prof, err := pc.Provider.Profile(ctx)
+        prof.User.Commits = 1
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        repos, err := pc.Provider.Repositories(ctx)
+        repos[0].Stars = 1
+        return err
+    }
+  - |
+    package fixture
+
+    func run(ctx context.Context, pc *plugins.PluginContext) error {
+        repos, err := pc.Provider.Repositories(ctx)
+        repos[0].Stars++
+        return err
+    }

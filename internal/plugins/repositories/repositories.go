@@ -23,6 +23,7 @@ package repositories
 
 import (
 	"context"
+	"fmt"
 	"math/rand/v2"
 	"slices"
 	"sort"
@@ -157,7 +158,7 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	if in.pinned > 0 {
 		pinned, perr := fetchPinned(ctx, pc, in.hidePrivate)
 		if perr != nil {
-			pc.Data.AppendError(xerrors.NewRetryableError(perr))
+			pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, perr)))
 			res.Pinned = nil
 		} else {
 			res.Pinned = takeUnprocessed(pinned, in.pinned, processed)

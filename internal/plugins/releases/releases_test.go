@@ -274,8 +274,8 @@ func TestRun_FailedRepositorySkipsTheSection(t *testing.T) {
 	if !result.Skipped {
 		t.Errorf("Result = %+v, want skipped: a total missing one repository would read as the whole", result)
 	}
-	if errs := data.SnapshotErrors(); len(errs) != 1 {
-		t.Errorf("recorded errors = %v, want exactly one", errs)
+	if errs := data.SnapshotErrors(); len(errs) != 1 || !strings.Contains(errs[0].Error(), "releases: ") {
+		t.Errorf("recorded errors = %v, want exactly one, naming the plugin", errs)
 	}
 	data.SetPlugin(releases.Name, result)
 	markup, height, err := releases.Partial(context.Background(), &templates.PartialContext{Data: data, Inputs: enabled()})
