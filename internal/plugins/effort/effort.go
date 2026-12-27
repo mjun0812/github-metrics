@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/sourcecode"
@@ -259,7 +260,7 @@ func (p *effortPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	if err != nil {
 		logger.Warn("effort: repositories not listed", "err", err)
 		errs = append(errs, err.Error())
-		pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 	}
 
 	result := &Result{

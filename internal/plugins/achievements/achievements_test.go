@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/achievements"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -669,8 +670,9 @@ func TestRun_RepositoriesErrorLeavesRepositoryBadgesOut(t *testing.T) {
 				t.Errorf("ranks = %v, want the other 11 badges unchanged", ranks)
 			}
 			errs := data.SnapshotErrors()
-			if len(errs) != 1 || !errors.Is(errs[0], sentinel) || !strings.HasPrefix(errs[0].Error(), "achievements: ") {
-				t.Errorf("Data.SnapshotErrors() = %v, want one entry wrapping sentinel and naming the plugin", errs)
+			var retryable *xerrors.RetryableError
+			if len(errs) != 1 || !errors.Is(errs[0], sentinel) || !errors.As(errs[0], &retryable) || !strings.Contains(errs[0].Error(), "achievements: ") {
+				t.Errorf("Data.SnapshotErrors() = %v, want one retryable entry wrapping sentinel and naming the plugin", errs)
 			}
 		})
 	}

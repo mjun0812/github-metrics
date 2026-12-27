@@ -16,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
@@ -380,7 +381,7 @@ func resolveRepositoryList(ctx context.Context, pc *plugins.PluginContext) []plu
 		// empty card: record it on the shared accumulator so
 		// engine.collectPluginErrors logs it and honours
 		// plugins_errors_fatal (mirrors the base/header contract).
-		pc.Data.AppendError(fmt.Errorf("languages: repositories fetch: %w", err))
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("languages: repositories fetch: %w", err)))
 		return nil
 	}
 	return repos

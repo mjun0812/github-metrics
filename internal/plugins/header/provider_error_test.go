@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/header"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
@@ -35,8 +36,9 @@ func TestHeader_ProviderErrorRecordedOnData(t *testing.T) {
 		t.Errorf("Result.Error = %v, want wraps sentinel", r.Error)
 	}
 	errs := pc.Data.SnapshotErrors()
-	if len(errs) != 1 || !errors.Is(errs[0], sentinel) {
-		t.Errorf("Data.SnapshotErrors() = %v, want one entry wrapping sentinel", errs)
+	var retryable *xerrors.RetryableError
+	if len(errs) != 1 || !errors.Is(errs[0], sentinel) || !errors.As(errs[0], &retryable) {
+		t.Errorf("Data.SnapshotErrors() = %v, want one retryable entry wrapping sentinel", errs)
 	}
 }
 

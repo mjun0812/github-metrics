@@ -3,9 +3,11 @@ package integration_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/engine"
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
@@ -135,5 +137,41 @@ func TestEngine_DieFalseCollectsErrors(t *testing.T) {
 	}
 	if !errors.Is(res.Errors[0], want) {
 		t.Errorf("Result.Errors[0] does not wrap the original error: %v", res.Errors[0])
+	}
+}
+
+// TestCompute_SharedFetchErrorsAreRetryable checks every plugin that reads
+// the repository list records its failure as retryable. The plugins run in
+// parallel and plugins_errors_fatal returns the first error recorded, so
+// one that is not would end the run without a retry.
+func TestCompute_SharedFetchErrorsAreRetryable(t *testing.T) {
+	deps, _ := newEngineDeps(t, map[string]string{
+		"User":             userOctocat,
+		"UserRepositories": `{"errors":[{"message":"Something went wrong while executing your query."}]}`,
+	})
+	res, err := engine.Compute(context.Background(), engine.Request{
+		Login: "octocat", Format: "json",
+		Inputs: map[string]any{
+			"user": "octocat", "chrome_repositories": "yes", "plugin_languages": "yes",
+			"plugin_achievements": "yes", "plugin_effort": "yes",
+		},
+	}, deps)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"base", "languages", "achievements", "effort"} {
+		found := false
+		for _, recorded := range res.Errors {
+			var retryable *xerrors.RetryableError
+			if strings.Contains(recorded.Error(), name+": ") {
+				found = true
+				if !errors.As(recorded, &retryable) {
+					t.Errorf("%v, want it retryable", recorded)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("errors = %v, want one of %s", res.Errors, name)
+		}
 	}
 }
