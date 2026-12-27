@@ -34,6 +34,8 @@ The 21 plugins corresponding to the README gallery and `docs/plugins/*.md`. 19 a
 
 Two are this project's own, with no upstream counterpart: `effort` (estimates of the development effort behind the account's repositories) and `releases` (downloads of the assets attached to the repositories' releases).
 
+`achievements` adds one achievement upstream does not have: Defender, for the security advisories that credit the user.
+
 `header` is an opt-in plugin that renders the identity card (avatar / name / stats). It can be individually included / excluded when embedding the SVG (#602).
 
 For each plugin's inputs, outputs, and required scopes, see the auto-generated pages under [`docs/plugins/`](plugins/). For the list of data fetching methods (REST / GraphQL / HTML scraping / local computation), see [`github-api-data-sources.md`](github-api-data-sources.md).

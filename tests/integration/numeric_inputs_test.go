@@ -17,6 +17,7 @@ import (
 	"github.com/mjun0812/github-metrics/assets"
 	"github.com/mjun0812/github-metrics/internal/action"
 	"github.com/mjun0812/github-metrics/internal/engine"
+	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/metadata"
 	"github.com/mjun0812/github-metrics/internal/plugins/effort"
 	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
@@ -125,6 +126,9 @@ func forEachOutOfRangeInput(t *testing.T, check func(t *testing.T, svg []byte)) 
 						deps, _ = newEngineDepsWithREST(t, "octocat", fixtures, tc.restSetup)
 					} else {
 						deps, _ = newEngineDeps(t, fixtures)
+					}
+					if tc.httpTransport != nil {
+						deps.HTTPClient = httpx.New(httpx.Options{Transport: tc.httpTransport})
 					}
 
 					// Only the plugin under test and the footer render, as

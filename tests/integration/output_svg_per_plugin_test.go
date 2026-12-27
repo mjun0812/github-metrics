@@ -17,8 +17,8 @@
 //     per-plugin golden for repository-mode plugins.
 //
 //   - topics: uses HTML scraping (https://github.com/stars/{user}/topics).
-//     Included below with an HTTP client that serves a page listing no
-//     topics, so the partial renders the empty state.
+//     Included below with an HTTP client that serves the page of
+//     tests/fixtures/plugins/topics.
 //
 //   - starlists: uses GraphQL UserLists. Included below with a fixture
 //     that lists no starlists.
@@ -26,9 +26,8 @@ package integration_test
 
 import (
 	"context"
-	"io"
 	"net/http"
-	"strings"
+	"os"
 	"testing"
 	"time"
 
@@ -48,15 +47,19 @@ import (
 	_ "github.com/mjun0812/github-metrics/internal/templates/classic"
 )
 
-// emptyStarsPageTransport answers every request with an HTML page
-// that lists no topics.
-type emptyStarsPageTransport struct{}
+// starsPageTransport answers every request with the starred topics page
+// of the fixtures.
+type starsPageTransport struct{}
 
-func (emptyStarsPageTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+func (starsPageTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	page, err := os.Open("../fixtures/plugins/topics/stars_topics.html")
+	if err != nil {
+		return nil, err
+	}
 	return &http.Response{
 		StatusCode: http.StatusOK,
 		Header:     http.Header{"Content-Type": []string{"text/html; charset=utf-8"}},
-		Body:       io.NopCloser(strings.NewReader("<!DOCTYPE html><html><body></body></html>")),
+		Body:       page,
 		Request:    req,
 	}, nil
 }
@@ -192,7 +195,7 @@ var perPluginCases = []perPluginCase{
 			"extras.metrics.run.puppeteer.scrapping": "yes",
 		},
 		fixtures:      map[string]string{},
-		httpTransport: emptyStarsPageTransport{},
+		httpTransport: starsPageTransport{},
 		goldenPath:    "classic/plugin-topics.svg",
 	},
 	{

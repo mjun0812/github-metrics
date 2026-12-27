@@ -2,8 +2,9 @@
 // base-aggregated statistics into rank-graded badges per upstream's
 // metrics achievements panel.
 //
-// User accounts rank against the 18-entry userRankTable, which mirrors
-// upstream `org_repo/source/plugins/achievements/list/users.mjs`. The
+// User accounts rank against the 19-entry userRankTable, which mirrors
+// upstream `org_repo/source/plugins/achievements/list/users.mjs`, plus
+// Defender, this project's own. The
 // six upstream user achievements not adopted are Manager (deprecated
 // Projects classic), Verified / Explorer (HTML scraping), Automator /
 // Infographile / Octonaut (secret / env-specific badges).
@@ -21,6 +22,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -55,6 +57,9 @@ type Result struct {
 	Display       string            `json:"display"`
 	List          []Achievement     `json:"list"`
 	Ranks         map[string]string `json:"ranks"`
+	// SecurityAdvisories lists the advisories behind the Defender
+	// achievement. It is nil when they were not fetched.
+	SecurityAdvisories []SecurityAdvisory `json:"securityAdvisories,omitempty"`
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path
@@ -76,6 +81,8 @@ type Achievement struct {
 type subject struct {
 	*plugins.Data
 	now time.Time
+	// advisories is the number of security advisories crediting the user.
+	advisories int
 }
 
 // rankSpec lists the per-achievement thresholds. The thresholds vector
@@ -99,10 +106,14 @@ type rankSpec struct {
 	// contributions marks a value read from the contribution totals, which
 	// is left out when they could not be fetched.
 	contributions bool
+	// advisories marks a value read from the security advisories crediting
+	// the user, which deferAdvisories fetches.
+	advisories bool
 }
 
 // userRankTable enumerates the 18 adopted user achievements in
-// upstream order, with the thresholds of users.mjs.
+// upstream order, with the thresholds of users.mjs, then this project's
+// own.
 var userRankTable = []rankSpec{
 	{
 		id:          "developer",
@@ -328,6 +339,20 @@ var userRankTable = []rankSpec{
 		description: func(v int) string {
 			return fmt.Sprintf("Marked as answer on %d %s", v, plural(v, "discussion"))
 		},
+	},
+	{
+		id:         "defender",
+		title:      "Defender",
+		icon:       "shield",
+		thresholds: [4]int{1, 5, 10, 20},
+		value:      func(d subject) int { return d.advisories },
+		description: func(v int) string {
+			if v == 1 {
+				return "Credited in 1 security advisory"
+			}
+			return fmt.Sprintf("Credited in %d security advisories", v)
+		},
+		advisories: true,
 	},
 }
 
@@ -589,27 +614,52 @@ func (p *achievementsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 	if eff.Account == plugins.AccountOrganization {
 		table = orgRankTable
 	}
-	list := make([]Achievement, 0, len(table))
-	ranks := make(map[string]string, len(table))
+	base := subject{Data: eff, now: pc.Now()}
+	earned := rank(table, in, base, func(spec rankSpec) bool {
+		return !spec.advisories && (haveContributions || !spec.contributions)
+	})
+	res := &Result{Display: in.display, List: earned.shown(in.limit), Ranks: earned.ranks}
+	deferAdvisories(pc, table, in, earned, base, res)
+	return res, nil
+}
+
+// ranking is the outcome of rank: the achievements that meet the
+// threshold, and the rank of every selected one.
+type ranking struct {
+	list  []Achievement
+	ranks map[string]string
+}
+
+// rank ranks data against the achievements of table that in selects and
+// that accept accepts.
+func rank(table []rankSpec, in inputs, data subject, accept func(rankSpec) bool) ranking {
+	out := ranking{list: make([]Achievement, 0, len(table)), ranks: make(map[string]string, len(table))}
 	for _, spec := range table {
-		if !shouldInclude(spec, in) || (spec.contributions && !haveContributions) {
+		if !shouldInclude(spec, in) || !accept(spec) {
 			continue
 		}
-		val := spec.value(subject{Data: eff, now: pc.Now()})
-		rank := rankOf(val, spec.thresholds)
-		ranks[spec.id] = rank
-		if !meetsThreshold(rank, in.threshold) {
+		val := spec.value(data)
+		grade := rankOf(val, spec.thresholds)
+		out.ranks[spec.id] = grade
+		if !meetsThreshold(grade, in.threshold) {
 			continue
 		}
-		list = append(list, Achievement{
+		out.list = append(out.list, Achievement{
 			ID:          spec.id,
-			Rank:        rank,
+			Rank:        grade,
 			Title:       spec.title,
 			Description: spec.description(val),
 			Icon:        spec.icon,
 			Value:       val,
 		})
 	}
+	return out
+}
+
+// shown returns the first limit achievements, or all when limit is 0,
+// from the highest rank to the lowest.
+func (r ranking) shown(limit int) []Achievement {
+	list := slices.Clone(r.list)
 	sort.SliceStable(list, func(i, j int) bool {
 		ri, rj := rankWeight(list[i].Rank), rankWeight(list[j].Rank)
 		if ri != rj {
@@ -617,10 +667,10 @@ func (p *achievementsPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 		}
 		return list[i].ID < list[j].ID
 	})
-	if in.limit > 0 && len(list) > in.limit {
-		list = list[:in.limit]
+	if limit > 0 && len(list) > limit {
+		list = list[:limit]
 	}
-	return &Result{Display: in.display, List: list, Ranks: ranks}, nil
+	return list
 }
 
 // shouldInclude applies plugin_achievements_ignored and

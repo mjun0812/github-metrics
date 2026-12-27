@@ -88,6 +88,13 @@ PNG / JPEG は確定済み SVG を resvg でラスタライズする (`internal/
 
 `data` をシリアライズして返す (MIME `application/json`)。プラグイン結果の JSON キーは `lowlighter/metrics` (`data.plugins.<name>`) と一致するよう各プラグインの struct タグで固定してある。
 
+次のフィールドは upstream にない:
+
+- `user.company` と `user.socialAccounts`: プロフィールの所属とリンクされたアカウント。
+- `user.orcid`: プロフィールに表示された ORCID iD の URL。表示されていない場合や、プロフィールページを読めなかった場合は省く。
+- `user.organizations.nodes`: ユーザーが公開メンバーとして所属する組織のログイン名 (アルファベット順)。`user.organizations.totalCount` はトークンから見える非公開の所属も数えるため、これより多いことがある。非公開の所属は一覧に出さない。取得に失敗した場合は一覧を省く。
+- `plugins.achievements.securityAdvisories`: Defender アチーブメントの対象となるアドバイザリ。`ghsaId`、(あれば) `cveId`、`summary`、`severity`、`publishedAt`、`url` を持つ。
+
 ## 7. Markdown 出力
 
 `classic`で`config_output: markdown`を指定すると、READMEでリンクをクリックできるGitHub Flavored Markdownを出力する。ラスタライザは使わない。対応範囲は[採用スコープの§2.3](scope.ja.md#23-markdown-出力)を参照。

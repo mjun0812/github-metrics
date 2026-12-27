@@ -1,21 +1,15 @@
-// Package topics owns the M4 "topics" plugin. It fetches the user's
-// starred-topics page via plain HTTPS + goquery — the GitHub API does
-// not expose the dataset, but `https://github.com/stars/{user}/topics`
-// is fully server-rendered HTML (no React hydration, no
-// include-fragment), so a single GET is enough. No headless browser
-// required.
-//
-// The Navigator interface is preserved as a test seam: production code
-// uses httpNavigator; non-network tests substitute a fake. The
-// upstream browser-backed implementation is gone.
+// Package topics owns the M4 "topics" plugin. It shows the user's
+// starred topics, which GitHub's APIs do not list, so
+// plugins.Provider.StarredTopics reads them from the user's
+// github.com/stars page (internal/githubhtml).
 package topics
 
 import (
 	"context"
 	"fmt"
-	"net/url"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/githubhtml"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 )
@@ -24,17 +18,13 @@ import (
 const Name = "topics"
 
 // Plugin is the singleton registered with the global plugin registry.
-var Plugin plugins.Plugin = &topicsPlugin{navigator: httpNavigatorFor}
+var Plugin plugins.Plugin = &topicsPlugin{}
 
 func init() {
 	plugins.Register(Plugin)
 }
 
-type topicsPlugin struct {
-	// navigator builds the Navigator a run reads the topics page with;
-	// tests replace it with a fake.
-	navigator func(pc *plugins.PluginContext) Navigator
-}
+type topicsPlugin struct{}
 
 func (p *topicsPlugin) Name() string { return Name }
 
@@ -52,25 +42,8 @@ type Result struct {
 // IsSkipped lets the classic dispatcher detect the skipped path.
 func (r *Result) IsSkipped() bool { return r != nil && r.Skipped }
 
-// Topic mirrors one entry in the starred-topics list.
-type Topic struct {
-	Name        string `json:"name"`
-	Description string `json:"description"`
-	Icon        string `json:"icon"`
-	URL         string `json:"url"`
-	// StarredAt is opaque scrape metadata (the <li data-starred-at>
-	// attribute when GitHub exposes it). Not part of the public JSON
-	// shape; upstream does not expose it. Kept for potential debugging;
-	// ordering comes from the page's own sort parameter (#672).
-	StarredAt string `json:"-"`
-}
-
-// Navigator abstracts the HTTP fetch + HTML parse so non-network tests
-// can inject a fake. Production code uses httpNavigator from
-// http_navigator.go.
-type Navigator interface {
-	Fetch(ctx context.Context, url string) ([]Topic, error)
-}
+// Topic is one entry in the starred-topics list.
+type Topic = githubhtml.Topic
 
 type topicsInputs struct {
 	mode  string
@@ -83,8 +56,7 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 
 	// Gate: the user must enable the plugin via `plugin_topics`. Without
 	// this gate the plugin would always run and pollute Result.Errors
-	// with "navigator not available" entries even when topics was never
-	// requested.
+	// with failed fetches even when topics was never requested.
 	if !pluginutil.Truthy(pc.Inputs["plugin_topics"]) {
 		return &Result{
 			Skipped:       true,
@@ -130,10 +102,7 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		}, nil
 	}
 
-	nav := p.navigator(pc)
-
-	login := pluginutil.LoginFromInputs(pc.Inputs)
-	if login == "" {
+	if pluginutil.LoginFromInputs(pc.Inputs) == "" {
 		return &Result{
 			Skipped:       true,
 			SkippedReason: "no login",
@@ -148,9 +117,7 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	// page implements all three declared sort methods server-side, so we
 	// pass the mapped parameter and preserve the returned order, exactly
 	// like upstream's browser-based navigation did.
-	pageURL := fmt.Sprintf("https://github.com/stars/%s/topics?direction=desc&sort=%s",
-		url.PathEscape(login), pageSortParam(in.sort))
-	list, err := nav.Fetch(ctx, pageURL)
+	list, err := pc.Provider.StarredTopics(ctx, pageSortParam(in.sort))
 	if err != nil {
 		wrapped := fmt.Errorf("topics: %w", err)
 		// Network errors (timeouts, transient 5xx, context cancellation)
@@ -176,13 +143,6 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		Limit: in.limit,
 		Sort:  in.sort,
 	}, nil
-}
-
-// httpNavigatorFor returns an httpNavigator on pc.HTTPClient, which
-// threads the project's retryable transport and standard UA. The topics
-// page does not depend on chromium / a logged-in session.
-func httpNavigatorFor(pc *plugins.PluginContext) Navigator {
-	return NewHTTPNavigator(pc.HTTPClient.HTTPClient(), "")
 }
 
 // pageSortParam maps the declared plugin_topics_sort values

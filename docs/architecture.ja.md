@@ -105,6 +105,7 @@ internal/
 ├── dataprovider/      … 共有データの遅延 / メモ化取得 (#603)
 ├── config/            … settings / metadata / 入力正規化
 ├── githubapi/         … REST (httpx) + GraphQL (genqlient) クライアント + scope 検出
+├── githubhtml/        … API にないデータを読む github.com ページのパーサー
 ├── plugins/           … 各プラグイン (core / base / header を含む 19 ユーザー向けプラグイン)
 ├── templates/         … classic / repository + 共有 chrome パッケージ
 ├── render/            … SVG 装飾パイプライン + resvg ラスタライズ + fontmetrics

@@ -119,6 +119,24 @@ func connTotalOrganizations(u *githubapi.UserUser) int {
 	return u.Organizations.TotalCount
 }
 
+func socialAccounts(u *githubapi.UserUser) []plugins.SocialAccount {
+	if u == nil || u.SocialAccounts == nil {
+		return nil
+	}
+	accounts := make([]plugins.SocialAccount, 0, len(u.SocialAccounts.Nodes))
+	for _, node := range u.SocialAccounts.Nodes {
+		if node == nil {
+			continue
+		}
+		accounts = append(accounts, plugins.SocialAccount{
+			Provider:    string(node.Provider),
+			DisplayName: node.DisplayName,
+			URL:         node.Url,
+		})
+	}
+	return accounts
+}
+
 func connTotalSponsorshipsAsSponsor(u *githubapi.UserUser) int {
 	if u == nil || u.SponsorshipsAsSponsor == nil {
 		return 0
