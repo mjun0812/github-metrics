@@ -6,6 +6,7 @@ package topics
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
@@ -120,6 +121,9 @@ func (p *topicsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	list, err := pc.Provider.StarredTopics(ctx, pageSortParam(in.sort))
 	if err != nil {
 		wrapped := fmt.Errorf("topics: %w", err)
+		if errors.Is(err, githubhtml.ErrNoTopics) {
+			return nil, wrapped
+		}
 		// Network errors (timeouts, transient 5xx, context cancellation)
 		// are surfaced as *RetryableError so the engine can retry or
 		// expose them on Result.Errors per contract §3.6.

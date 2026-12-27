@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 
 	"github.com/mjun0812/github-metrics/internal/githubhtml"
 	"github.com/mjun0812/github-metrics/internal/httpx"
@@ -241,8 +242,39 @@ func TestStarredTopics_NoneIsError(t *testing.T) {
 	t.Parallel()
 	site := &fakeSite{pages: []string{`<a href="/topics/"><p>Index</p></a>`}}
 	list, err := site.client().StarredTopics(context.Background(), "octocat", "stars")
-	if err == nil || !strings.Contains(err.Error(), "lists no topics") {
-		t.Errorf("StarredTopics = %+v, %v, want an error", list, err)
+	if !errors.Is(err, githubhtml.ErrNoTopics) {
+		t.Errorf("StarredTopics = %+v, %v, want ErrNoTopics", list, err)
+	}
+}
+
+// limitedSite answers the first limited requests with status 429 and a
+// Retry-After of a minute, then with a topics page.
+type limitedSite struct{ limited, requests int }
+
+func (site *limitedSite) RoundTrip(req *http.Request) (*http.Response, error) {
+	site.requests++
+	status, header, body := http.StatusOK, http.Header{}, `<a href="/topics/go"><p>Go</p></a>`
+	if site.requests <= site.limited {
+		status, header, body = http.StatusTooManyRequests, http.Header{"Retry-After": {"60"}}, ""
+	}
+	return &http.Response{
+		StatusCode: status, Header: header, Request: req, Body: io.NopCloser(strings.NewReader(body)),
+	}, nil
+}
+
+// TestStarredTopics_RateLimited checks the timeout leaves room for the
+// waits of the HTTP client before it retries a rate-limited request.
+func TestStarredTopics_RateLimited(t *testing.T) {
+	t.Parallel()
+	for _, limited := range []int{1, 2} {
+		synctest.Test(t, func(t *testing.T) {
+			site := &limitedSite{limited: limited}
+			client := githubhtml.New(httpx.New(httpx.Options{Transport: site}), slog.New(slog.DiscardHandler))
+			list, err := client.StarredTopics(t.Context(), "octocat", "stars")
+			if err != nil || len(list) != 1 {
+				t.Errorf("limited %d times: StarredTopics = %+v, %v, want one topic", limited, list, err)
+			}
+		})
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	xerrors "github.com/mjun0812/github-metrics/internal/errors"
+	"github.com/mjun0812/github-metrics/internal/githubhtml"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/topics"
 	"github.com/mjun0812/github-metrics/internal/templates"
@@ -240,6 +241,20 @@ func TestRun_TimeoutWrapped(t *testing.T) {
 	}
 	if !strings.Contains(err.Error(), "topics") {
 		t.Errorf("err = %v, want topics-prefixed", err)
+	}
+}
+
+// TestRun_NoTopicsIsNotRetryable checks a page without topics is an error
+// that does not make the action run again, which could not change it.
+func TestRun_NoTopicsIsNotRetryable(t *testing.T) {
+	t.Parallel()
+	_, err := (&fakeTopics{err: githubhtml.ErrNoTopics}).run(t, nil)
+	if !errors.Is(err, githubhtml.ErrNoTopics) || !strings.HasPrefix(err.Error(), "topics: ") {
+		t.Errorf("err = %v, want ErrNoTopics naming the plugin", err)
+	}
+	var retryable *xerrors.RetryableError
+	if errors.As(err, &retryable) {
+		t.Errorf("err = %v, want it not retryable", err)
 	}
 }
 
