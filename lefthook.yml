@@ -88,6 +88,10 @@ pre-commit:
       run: golangci-lint run --fix --timeout=5m
       stage_fixed: true
 
+    - name: ast-grep
+      glob: "*.go"
+      run: ast-grep scan -c config/ast-grep/sgconfig.yaml
+
     - name: action-yml-drift
       # When plugin metadata.yml or the generator changes, regenerate
       # action.yml + re-stage so committers never push a stale Action
@@ -166,3 +170,6 @@ pre-push:
 
     - name: golangci-lint
       run: golangci-lint run --timeout=5m
+
+    - name: ast-grep
+      run: ast-grep scan -c config/ast-grep/sgconfig.yaml
