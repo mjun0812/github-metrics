@@ -22,14 +22,14 @@ type Topic struct {
 	StarredAt string `json:"-"`
 }
 
-// errNoTopics reports a topics page without topics. A user who starred
+// ErrNoTopics reports a topics page without topics. A user who starred
 // none has no use for them, so it is not told apart from HTML the parser
-// no longer understands.
-var errNoTopics = errors.New("the starred topics page lists no topics: none are starred, or GitHub changed its HTML")
+// no longer understands. Fetching the page again does not help either.
+var ErrNoTopics = errors.New("the starred topics page lists no topics: none are starred, or GitHub changed its HTML")
 
 // StarredTopics reads the first page of login's starred topics in the
 // order of the page's sort parameter: stars, updated or created,
-// descending. A page without topics is an error. A topic whose name is
+// descending. A page without topics is ErrNoTopics. A topic whose name is
 // not found is named by its slug, with a warning.
 func (c *Client) StarredTopics(ctx context.Context, login, sort string) ([]Topic, error) {
 	pageCtx, cancel := context.WithTimeout(ctx, topicsTimeout)
@@ -41,7 +41,7 @@ func (c *Client) StarredTopics(ctx context.Context, login, sort string) ([]Topic
 	}
 	list, unnamed := extractTopics(doc)
 	if len(list) == 0 {
-		return nil, errNoTopics
+		return nil, ErrNoTopics
 	}
 	if unnamed > 0 {
 		c.logger.Warn("githubhtml: starred topics without a name on the page are named by their slug; GitHub may have changed its HTML",

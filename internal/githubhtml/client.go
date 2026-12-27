@@ -27,8 +27,10 @@ const (
 	// optionalTimeout bounds the fetch of optional data, every page and
 	// retry included.
 	optionalTimeout = 15 * time.Second
-	// topicsTimeout bounds the fetch of the topics page.
-	topicsTimeout = 30 * time.Second
+	// topicsTimeout bounds the fetch of the topics page. It leaves room for
+	// two waits of the HTTP client, which last up to 30 seconds each when
+	// github.com limits the rate.
+	topicsTimeout = 90 * time.Second
 )
 
 // optionalNoRetry lists the statuses a fetch of optional data fails at
