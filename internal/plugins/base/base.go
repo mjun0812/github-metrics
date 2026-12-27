@@ -28,6 +28,7 @@ import (
 	"errors"
 	"fmt"
 
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 )
 
@@ -124,5 +125,5 @@ func recordError(pc *plugins.PluginContext, err error) {
 	if err == nil {
 		return
 	}
-	pc.Data.AppendError(fmt.Errorf("%s: %w", Name, err))
+	pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
 }

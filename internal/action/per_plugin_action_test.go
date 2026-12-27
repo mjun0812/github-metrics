@@ -236,7 +236,7 @@ func TestRunCLIWith_PerPlugin_PluginErrors(t *testing.T) {
 			t.Cleanup(func() { slog.SetDefault(oldDefault) })
 
 			outDir := t.TempDir()
-			args := []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--output-dir", outDir, "--plugin", "plugin_header=true", "--plugin", "plugin_stars=true", "--plugin", "plugins_errors_fatal=" + tc.fatal}
+			args := []string{"--user", "octocat", "--template", "classic", "--output", "svg", "--output-dir", outDir, "--plugin", "plugin_header=true", "--plugin", "plugin_stars=true", "--plugin", "plugins_errors_fatal=" + tc.fatal, "--plugin", "retries_delay=0"}
 
 			err := runWith(context.Background(), runOptions{
 				Args:      args,
