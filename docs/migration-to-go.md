@@ -160,8 +160,13 @@ in `lowlighter/metrics` falls under this list, migration is not recommended.
   for plugins listed under [Unsupported features](#3-unsupported-features)) are **silently no-ops**. Workflow files work
   without any changes, and only the output of unsupported plugins is not
   generated.
-- Invalid input names or types do **not** cause a hard error, either. As in
-  `lowlighter/metrics`, unknown keys are passed through untouched.
+- **Unknown input names** do not cause an error, as in `lowlighter/metrics`.
+- **Invalid values** of supported inputs do, unlike in `lowlighter/metrics`:
+  - A value that does not fit the input's type, such as `many` for a number, fails the run. So does
+    a comma-separated list written one item per line.
+  - A `string` input that lists its values in the plugin docs takes only those; any other value fails the run.
+    An `array` input drops such items with a warning.
+  - A number outside the input's range is clamped to it with a warning.
 
 ### 4.1 Example behavior
 
