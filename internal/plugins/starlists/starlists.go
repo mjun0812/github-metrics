@@ -103,6 +103,7 @@ type starlistsInputs struct {
 	limit             int
 	limitRepositories int
 	languages         bool
+	limitLanguages    int
 	hidePrivate       bool
 	excludePrivate    bool
 	shuffle           bool
@@ -184,7 +185,7 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	}
 
 	if in.languages {
-		analyzeLanguages(ctx, pc, list, nav, in.excludePrivate)
+		analyzeLanguages(ctx, pc, list, nav, in)
 	}
 
 	// Stable sort by name for deterministic output.
@@ -201,9 +202,10 @@ func (p *starlistsPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 // analyzeLanguages drills into each starlist via Navigator.FetchRepos
 // and counts its repositories by primary language, as upstream does:
 // each language's Size is how many of the list's repositories use it.
-// With excludePrivate (repositories_private: exclude), private
-// repositories are not counted.
-func analyzeLanguages(ctx context.Context, pc *plugins.PluginContext, list []Starlist, nav Navigator, excludePrivate bool) {
+// The languages past in.limitLanguages, when it is over 0, are left out,
+// and each Value is a share of those kept. With in.excludePrivate
+// (repositories_private: exclude), private repositories are not counted.
+func analyzeLanguages(ctx context.Context, pc *plugins.PluginContext, list []Starlist, nav Navigator, in starlistsInputs) {
 	for i := range list {
 		select {
 		case <-ctx.Done():
@@ -219,7 +221,7 @@ func analyzeLanguages(ctx context.Context, pc *plugins.PluginContext, list []Sta
 
 		totals := map[string]*plugins.LanguageStat{}
 		for _, repo := range repos {
-			if repo.Language == "" || (excludePrivate && repo.IsPrivate) {
+			if repo.Language == "" || (in.excludePrivate && repo.IsPrivate) {
 				continue
 			}
 			agg, ok := totals[repo.Language]
@@ -235,10 +237,8 @@ func analyzeLanguages(ctx context.Context, pc *plugins.PluginContext, list []Sta
 		}
 		// Convert to slice, sorted by Size desc, name asc.
 		stats := make([]plugins.LanguageStat, 0, len(totals))
-		var total int
 		for _, s := range totals {
 			stats = append(stats, *s)
-			total += s.Size
 		}
 		sort.SliceStable(stats, func(a, b int) bool {
 			if stats[a].Size != stats[b].Size {
@@ -246,10 +246,15 @@ func analyzeLanguages(ctx context.Context, pc *plugins.PluginContext, list []Sta
 			}
 			return stats[a].Name < stats[b].Name
 		})
-		if total > 0 {
-			for j := range stats {
-				stats[j].Value = float64(stats[j].Size) / float64(total)
-			}
+		if in.limitLanguages > 0 && len(stats) > in.limitLanguages {
+			stats = stats[:in.limitLanguages]
+		}
+		total := 0
+		for _, s := range stats {
+			total += s.Size
+		}
+		for j := range stats {
+			stats[j].Value = float64(stats[j].Size) / float64(total)
 		}
 		list[i].Languages = stats
 	}
@@ -302,6 +307,7 @@ func parseInputs(in map[string]any) starlistsInputs {
 		limit:             pluginutil.DefaultInt("plugin_starlists_limit"),
 		limitRepositories: pluginutil.DefaultInt("plugin_starlists_limit_repositories"),
 		languages:         false,
+		limitLanguages:    pluginutil.ReadIntDefault(in, "plugin_starlists_limit_languages"),
 		shuffle:           true,
 	}
 	if v, ok := pluginutil.ReadInt(in, "plugin_starlists_limit"); ok {

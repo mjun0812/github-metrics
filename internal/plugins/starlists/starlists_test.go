@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -113,6 +115,43 @@ func TestRun_Languages(t *testing.T) {
 	}
 	if got := r.List[0].Languages; !slices.Equal(got, want) {
 		t.Errorf("Languages = %+v, want %+v", got, want)
+	}
+}
+
+// TestRun_LimitLanguages — plugin_starlists_limit_languages keeps the
+// most used languages of each list, 8 by default, and 0 keeps them all.
+// The shares are of the languages kept.
+func TestRun_LimitLanguages(t *testing.T) {
+	t.Parallel()
+	const url = "/stars/octocat/lists/mixed"
+	// Ten languages, L0 with two repositories and the others with one.
+	repos := make([]starlists.ListedRepository, 11)
+	for i := range repos {
+		repos[i] = starlists.ListedRepository{Name: fmt.Sprintf("other/r%d", i), Language: fmt.Sprintf("L%d", i%10)}
+	}
+	for _, tc := range []struct {
+		inputs    map[string]any
+		want      int
+		wantFirst float64
+	}{
+		{nil, 8, 2.0 / 9},
+		{map[string]any{"plugin_starlists_limit_languages": "3"}, 3, 2.0 / 4},
+		{map[string]any{"plugin_starlists_limit_languages": "0"}, 10, 2.0 / 11},
+	} {
+		nav := &fakeNavigator{
+			lists: []starlists.Starlist{{Name: "Mixed", Count: len(repos), URL: url}},
+			repos: map[string][]starlists.ListedRepository{url: repos},
+		}
+		pc := newPC(t, map[string]any{"plugin_starlists_languages": true})
+		maps.Copy(pc.Inputs, tc.inputs)
+		out, err := starlists.NewPluginWithNavigator(nav).Run(context.Background(), pc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := out.(*starlists.Result).List[0].Languages
+		if len(got) != tc.want || got[0].Name != "L0" || got[0].Value != tc.wantFirst {
+			t.Errorf("inputs %v: Languages = %+v, want %d with L0 first at %v", tc.inputs, got, tc.want, tc.wantFirst)
+		}
 	}
 }
 
