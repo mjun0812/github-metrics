@@ -40,35 +40,35 @@
                 </svg>
               </g>
               <text x="32" y="66" font-size="14" fill="#58a6ff">
-                donarai/donarai
+                Ha1baraA11/Chrome-Vertical-Tab-Sidebar-Toggle
+              </text>
+              <text x="33" y="83" font-size="11" fill="#666666">
+                Hammerspoon: toggle Chrome vertical tab sidebar via keyboard &amp; mouse hover.
+              </text>
+              <text x="33" y="98" font-size="11" fill="#666666">
+                macOS Accessibility API. | Chrome 垂直标签栏快捷键 | Chrome
+              </text>
+              <text x="33" y="113" font-size="11" fill="#666666">
+                垂直分頁側邊欄快速鍵 | Chrome垂直タブサイドバーショートカット |
+              </text>
+              <text x="33" y="128" font-size="11" fill="#666666">
+                Chrome 수직 탭 사이드바 단축키 | Atajo pestañas verticales Chrome |
+              </text>
+              <text x="33" y="142" font-size="11" fill="#666666">
+                Raccourci onglets verticaux Chrome | Chrome vertikale Tabs Tastenkürzel |
+              </text>
+              <text x="33" y="157" font-size="11" fill="#666666">
+                Горячая клавиша вкладок Chrome
               </text>
             </g>
             <g class="repository">
-              <g transform="translate(8,80)" fill="#959da5">
+              <g transform="translate(8,169)" fill="#959da5">
                 <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
                   <path fill-rule="evenodd" d="M4 5.75C4 4.784 4.784 4 5.75 4h4.5c.966 0 1.75.784 1.75 1.75v4.5A1.75 1.75 0 0110.25 12h-4.5A1.75 1.75 0 014 10.25v-4.5zm1.75-.25a.25.25 0 00-.25.25v4.5c0 .138.112.25.25.25h4.5a.25.25 0 00.25-.25v-4.5a.25.25 0 00-.25-.25h-4.5z"/>
                 </svg>
               </g>
-              <text x="32" y="92" font-size="14" fill="#58a6ff">
-                Ha1baraA11/Chrome-Vertical-Tab-Sidebar-Toggle
-              </text>
-              <text x="33" y="109" font-size="11" fill="#666666">
-                Hammerspoon: toggle Chrome vertical tab sidebar via keyboard &amp; mouse hover.
-              </text>
-              <text x="33" y="124" font-size="11" fill="#666666">
-                macOS Accessibility API. | Chrome 垂直标签栏快捷键 | Chrome
-              </text>
-              <text x="33" y="139" font-size="11" fill="#666666">
-                垂直分頁側邊欄快速鍵 | Chrome垂直タブサイドバーショートカット |
-              </text>
-              <text x="33" y="154" font-size="11" fill="#666666">
-                Chrome 수직 탭 사이드바 단축키 | Atajo pestañas verticales Chrome |
-              </text>
-              <text x="33" y="168" font-size="11" fill="#666666">
-                Raccourci onglets verticaux Chrome | Chrome vertikale Tabs Tastenkürzel |
-              </text>
-              <text x="33" y="183" font-size="11" fill="#666666">
-                Горячая клавиша вкладок Chrome
+              <text x="32" y="182" font-size="14" fill="#58a6ff">
+                donarai/donarai
               </text>
             </g>
           </g>

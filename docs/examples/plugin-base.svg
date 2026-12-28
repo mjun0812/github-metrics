@@ -23,7 +23,7 @@
           </svg>
         </g>
         <text x="37" y="42" font-size="14" fill="#777777">
-          8.2k Commits
+          8.3k Commits
         </text>
         <g transform="translate(13,50)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -31,7 +31,7 @@
           </svg>
         </g>
         <text x="37" y="62" font-size="14" fill="#777777">
-          447 Pull requests reviewed
+          464 Pull requests reviewed
         </text>
         <g transform="translate(13,70)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -135,7 +135,7 @@
           </svg>
         </g>
         <text x="37" y="62" font-size="14" fill="#777777">
-          259 Releases
+          263 Releases
         </text>
         <g transform="translate(13,70)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -151,7 +151,7 @@
           </svg>
         </g>
         <text x="37" y="102" font-size="14" fill="#777777">
-          7.4 GB used
+          7.5 GB used
         </text>
         <g transform="translate(253,30)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -175,7 +175,7 @@
           </svg>
         </g>
         <text x="277" y="82" font-size="14" fill="#777777">
-          103 Forkers
+          104 Forkers
         </text>
         <g transform="translate(253,90)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
