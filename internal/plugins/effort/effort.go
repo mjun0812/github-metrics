@@ -92,8 +92,9 @@ type Result struct {
 	// Total rolls up every estimated repository.
 	Total GroupEstimate `json:"total"`
 	// Partial names the repositories whose count reached
-	// plugin_effort_analysis_timeout_repositories, so only the files
-	// counted by then are in their estimate. PartialHidden counts those
+	// plugin_effort_analysis_timeout_repositories or
+	// plugin_effort_analysis_timeout, so only the files counted by then
+	// are in their estimate. PartialHidden counts those
 	// of them whose names are hidden.
 	Partial       []string `json:"partial,omitempty"`
 	PartialHidden int      `json:"partial_hidden,omitempty"`
@@ -292,12 +293,12 @@ func (p *effortPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		repo := target.repo
 		hideName := repo.Hidden != nil || (hidePrivate && repo.IsPrivate())
 		group.Go(func() error {
-			// The overall timeout stops new repositories from starting;
-			// one already started runs on under its own timeout.
+			// Repositories the overall timeout keeps from starting are
+			// counted once all are done.
 			if overall.Err() != nil {
 				return nil
 			}
-			counts, partial, err := countRepository(ctx, pc, repo, clone, cfg)
+			counts, partial, err := countRepository(ctx, overall, pc, repo, clone, cfg)
 			resultLock.Lock()
 			defer resultLock.Unlock()
 			finished++
@@ -366,10 +367,12 @@ func (p *effortPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 }
 
 // countRepository clones repo into a temporary directory and counts the
-// tree of its head commit. The repository timeout bounds the clone and
-// the count together; partial is true when it cut the count short, so
-// only the files counted by then are in counts.
-func countRepository(ctx context.Context, pc *plugins.PluginContext, repo plugins.Repository, clone plugins.CloneFunc, cfg settings) (counts sourcecode.Counts, partial bool, err error) {
+// tree of its head commit. The repository timeout and overall, which
+// the overall timeout ends, bound the clone and the count together;
+// partial is true when either cut the count short, so only the files
+// counted by then are in counts. A done ctx, the caller's, fails the
+// repository.
+func countRepository(ctx, overall context.Context, pc *plugins.PluginContext, repo plugins.Repository, clone plugins.CloneFunc, cfg settings) (counts sourcecode.Counts, partial bool, err error) {
 	tmp, err := os.MkdirTemp("", "metrics-effort-")
 	if err != nil {
 		return counts, false, fmt.Errorf("mkdir: %w", err)
@@ -379,9 +382,9 @@ func countRepository(ctx context.Context, pc *plugins.PluginContext, repo plugin
 			pc.Logger.Warn("effort: temporary clone not removed", "dir", tmp, "err", rerr)
 		}
 	}()
-	repoCtx, cancel := ctx, context.CancelFunc(func() {})
+	repoCtx, cancel := overall, context.CancelFunc(func() {})
 	if cfg.timeoutRepo > 0 {
-		repoCtx, cancel = context.WithTimeout(ctx, cfg.timeoutRepo)
+		repoCtx, cancel = context.WithTimeout(overall, cfg.timeoutRepo)
 	}
 	defer cancel()
 

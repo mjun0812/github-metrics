@@ -1,8 +1,10 @@
 package effort
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"os"
@@ -317,8 +319,8 @@ func TestRunSubsets(t *testing.T) {
 }
 
 // TestRunPartialHidden asserts a repository whose count reaches its
-// timeout is named in Partial, or counted in PartialHidden when its name
-// is hidden.
+// timeout, or the overall one, is named in Partial, or counted in
+// PartialHidden when its name is hidden.
 func TestRunPartialHidden(t *testing.T) {
 	t.Parallel()
 	fixtures := map[string]string{
@@ -326,22 +328,64 @@ func TestRunPartialHidden(t *testing.T) {
 		"acme/hidden": fixtureRepo(t, map[string]string{"main.go": goSource(10)}),
 	}
 	clone := fixtureCloner(fixtures)
-	// slowClone clones, then waits out the repository timeout, so the
-	// count starts past its deadline.
+	// slowClone clones, then waits out the timeout, so the count starts
+	// past its deadline.
 	slowClone := plugins.CloneFunc(func(ctx context.Context, dst, url string) (string, error) {
 		dir, err := clone(context.Background(), dst, url)
-		<-ctx.Done()
+		waitDone(ctx)
 		return dir, err
 	})
-	result := runPlugin(t, map[string]any{
-		"plugin_effort": true,
-		"plugin_effort_analysis_timeout_repositories": 50 * time.Millisecond,
-		ClonerKey: slowClone,
-	}, []plugins.Repository{repository("acme/open", "public"), repository("acme/hidden", "private")})
-	if !slices.Equal(result.Partial, []string{"acme/open"}) || result.PartialHidden != 1 {
-		t.Errorf("partial = %v, hidden %d, want acme/open and 1 hidden", result.Partial, result.PartialHidden)
+	for name, timeouts := range map[string]map[string]any{
+		"repository": {"plugin_effort_analysis_timeout_repositories": 50 * time.Millisecond},
+		"overall":    {"plugin_effort_analysis_timeout_repositories": 0, "plugin_effort_analysis_timeout": time.Second},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inputs := map[string]any{"plugin_effort": true, ClonerKey: slowClone}
+			maps.Copy(inputs, timeouts)
+			result := runPlugin(t, inputs, []plugins.Repository{repository("acme/open", "public"), repository("acme/hidden", "private")})
+			if !slices.Equal(result.Partial, []string{"acme/open"}) || result.PartialHidden != 1 {
+				t.Errorf("partial = %v, hidden %d, want acme/open and 1 hidden", result.Partial, result.PartialHidden)
+			}
+			if result.Total.Repositories != 2 {
+				t.Errorf("counted = %d, want both repositories, partially", result.Total.Repositories)
+			}
+		})
 	}
-	if result.Total.Repositories != 2 {
-		t.Errorf("counted = %d, want both repositories, partially", result.Total.Repositories)
+}
+
+// waitDone waits until ctx is done, or 10 seconds should it never be.
+func waitDone(ctx context.Context) {
+	select {
+	case <-ctx.Done():
+	case <-time.After(10 * time.Second):
+	}
+}
+
+// TestRunOverallTimeoutStopsClones asserts the overall timeout ends a
+// stalled clone, even with the repository timeout disabled: the started
+// repositories fail, and the rest are reported as not counted.
+func TestRunOverallTimeoutStopsClones(t *testing.T) {
+	t.Parallel()
+	stalled := plugins.CloneFunc(func(ctx context.Context, _, _ string) (string, error) {
+		waitDone(ctx)
+		return "", cmp.Or(ctx.Err(), errors.New("the overall timeout did not stop the clone"))
+	})
+	repos := make([]plugins.Repository, concurrency+2)
+	for i := range repos {
+		repos[i] = repository(fmt.Sprintf("acme/r%d", i), "public")
+	}
+	result := runPlugin(t, map[string]any{
+		"plugin_effort":                               true,
+		"plugin_effort_analysis_timeout":              time.Second,
+		"plugin_effort_analysis_timeout_repositories": 0,
+		ClonerKey: stalled,
+	}, repos)
+	if !slices.Contains(result.Errors, "acme/r0: clone: context deadline exceeded") {
+		t.Errorf("errors = %q, want the stalled clone stopped", result.Errors)
+	}
+	want := fmt.Sprintf("2 of %d repositories not counted: analysis timeout (1s) reached", len(repos))
+	if !slices.Contains(result.Errors, want) {
+		t.Errorf("errors = %q, want %q", result.Errors, want)
 	}
 }

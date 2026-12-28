@@ -199,7 +199,7 @@ inputs:
     description: |
       Analysis timeout
 
-      Minutes allowed for cloning and counting all the repositories. Repositories not started by then are left out.
+      Minutes allowed for cloning and counting all the repositories. When time runs out, the repositories in progress stop as they do at [`plugin_effort_analysis_timeout_repositories`](effort.md#plugin_effort_analysis_timeout_repositories). Those not started by then are left out.
     type: number
     default: 15
     min: 1
