@@ -10,6 +10,10 @@ This plugin displays badges for notable contributions on repositories.
 
 > Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
+With `plugin_notable_indepth: yes`, `plugin_notable_repositories: yes`:
+
+![notable-indepth sample](../examples/plugin-notable-indepth.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)
 

@@ -10,6 +10,10 @@
 
 > `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。
 
+`template: repository`、`repo: flash-attention-prebuild-wheels`、`plugin_people_types: stargazers, watchers, contributors` を指定した場合:
+
+![people-repo-types sample](../examples/plugin-people-repo-types.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## 設定 (inputs)
 

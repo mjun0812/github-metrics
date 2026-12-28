@@ -34,8 +34,8 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 | [`sponsorships`](docs/plugins/sponsorships.ja.md) | [`stargazers`](docs/plugins/stargazers.ja.md) | [`starlists`](docs/plugins/starlists.ja.md) |
 | [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.ja.md) | [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.ja.md) | [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.ja.md) |
 | [`stars`](docs/plugins/stars.ja.md) | [`topics`](docs/plugins/topics.ja.md) | [`traffic`](docs/plugins/traffic.ja.md) |
-| [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.ja.md) | | |
-| [`stargazers` — worldmap](docs/plugins/stargazers.ja.md) | | |
+| [![stargazers graph](docs/examples/plugin-stargazers-graph.svg)](docs/plugins/stargazers.ja.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.ja.md) | |
+| [`stargazers` — graph](docs/plugins/stargazers.ja.md) | [`stargazers` — worldmap](docs/plugins/stargazers.ja.md) | |
 <!-- AUTOGEN_END: plugins-gallery -->
 
 すべての入力は [`action.yml`](action.yml) を参考にしてください。対応する `lowlighter/metrics` の入力と同一です。

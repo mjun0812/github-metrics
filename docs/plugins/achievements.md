@@ -10,6 +10,10 @@ This plugin displays several highlights about what an account has achieved on Gi
 
 > Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
+With `plugin_achievements_display: compact`:
+
+![achievements-compact sample](../examples/plugin-achievements-compact.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)
 

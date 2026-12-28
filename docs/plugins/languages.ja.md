@@ -10,6 +10,14 @@
 
 > `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。
 
+`plugin_languages_sections: recently-used` を指定した場合:
+
+![languages-recent sample](../examples/plugin-languages-recent.svg)
+
+`plugin_languages_indepth: yes` を指定した場合:
+
+![languages-indepth sample](../examples/plugin-languages-indepth.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## 設定 (inputs)
 

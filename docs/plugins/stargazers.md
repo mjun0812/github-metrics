@@ -10,6 +10,14 @@ This plugin displays stargazers evolution across affiliated repositories.
 
 > Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
+With `plugin_stargazers_charts_type: graph`:
+
+![stargazers-graph sample](../examples/plugin-stargazers-graph.svg)
+
+With `plugin_stargazers_worldmap: yes`:
+
+![stargazers-worldmap sample](../examples/plugin-stargazers-worldmap.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)
 

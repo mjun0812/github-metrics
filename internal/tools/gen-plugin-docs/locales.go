@@ -33,6 +33,10 @@ type localeStrings struct {
 	NoStandaloneSampleNotice string
 	// SamplePendingNotice stands in for a sample not rendered yet.
 	SamplePendingNotice string
+	// VariantIntro introduces a sample with other inputs; %s lists them,
+	// joined by VariantInputSeparator.
+	VariantIntro          string
+	VariantInputSeparator string
 
 	// Input-table column headers.
 	InputColName     string
@@ -88,6 +92,8 @@ var enStrings = localeStrings{
 	SampleCaption:            "Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.",
 	NoStandaloneSampleNotice: "This plugin emits no standalone SVG; its inputs are documented below.",
 	SamplePendingNotice:      "No sample has been rendered yet: the regen-doc-samples workflow adds it.",
+	VariantIntro:             "With %s:",
+	VariantInputSeparator:    ", ",
 	InputColName:             "Input",
 	InputColDesc:             "Description",
 	InputColDefault:          "Default",
@@ -128,6 +134,8 @@ var jaStrings = localeStrings{
 	SampleCaption:            "`--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。",
 	NoStandaloneSampleNotice: "このプラグインは単独の SVG を出力しません。以下の入力設定を参照してください。",
 	SamplePendingNotice:      "サンプルはまだレンダリングされていません。regen-doc-samples ワークフローが追加します。",
+	VariantIntro:             "%s を指定した場合:",
+	VariantInputSeparator:    "、",
 	InputColName:             "入力",
 	InputColDesc:             "説明",
 	InputColDefault:          "既定値",

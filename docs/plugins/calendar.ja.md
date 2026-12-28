@@ -10,6 +10,10 @@
 
 > `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。
 
+`plugin_calendar_limit: 0` を指定した場合:
+
+![calendar-full sample](../examples/plugin-calendar-full.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## 設定 (inputs)
 

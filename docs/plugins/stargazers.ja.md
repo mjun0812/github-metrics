@@ -10,6 +10,14 @@
 
 > `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。
 
+`plugin_stargazers_charts_type: graph` を指定した場合:
+
+![stargazers-graph sample](../examples/plugin-stargazers-graph.svg)
+
+`plugin_stargazers_worldmap: yes` を指定した場合:
+
+![stargazers-worldmap sample](../examples/plugin-stargazers-worldmap.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## 設定 (inputs)
 

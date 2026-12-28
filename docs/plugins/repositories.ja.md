@@ -10,6 +10,10 @@
 
 > `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。
 
+`plugin_repositories_pinned: 6` を指定した場合:
+
+![repositories-pinned sample](../examples/plugin-repositories-pinned.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## 設定 (inputs)
 

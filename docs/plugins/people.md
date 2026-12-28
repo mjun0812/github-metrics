@@ -10,6 +10,10 @@ This plugin can display relationships with users, such as followers, sponsors, c
 
 > Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
+With `template: repository`, `repo: flash-attention-prebuild-wheels`, `plugin_people_types: stargazers, watchers, contributors`:
+
+![people-repo-types sample](../examples/plugin-people-repo-types.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)
 

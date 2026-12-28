@@ -532,6 +532,52 @@ func TestSampleNotRendered(t *testing.T) { //nolint:paralleltest // swaps sample
 	}
 }
 
+// TestSampleVariants asserts a page shows the samples of its variants
+// after its main one, each under the inputs that produce it, that those
+// inputs exist, and that a variant not rendered yet is left out. It swaps
+// the package-level sampleRendered, so it does not run in parallel.
+func TestSampleVariants(t *testing.T) { //nolint:paralleltest // swaps sampleRendered
+	root, err := repoRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	action, err := os.ReadFile(filepath.Join(root, "action.yml")) //nolint:gosec // path inside the repository
+	if err != nil {
+		t.Fatal(err)
+	}
+	for slug, variants := range sampleVariants {
+		for _, variant := range variants {
+			if _, err := os.Stat(filepath.Join(root, "docs", "examples", variant.sampleBase+".svg")); err != nil {
+				t.Errorf("%s: %v", slug, err)
+			}
+			for _, input := range variant.inputs {
+				if !strings.Contains(string(action), "\n  "+input.key+":\n") {
+					t.Errorf("%s: action.yml has no input %q", slug, input.key)
+				}
+			}
+			for _, locale := range []localeStrings{enStrings, jaStrings} {
+				page := renderPluginPageLocale(slug, metadata.Plugin{Name: slug}, nil, nil, locale)
+				if !strings.Contains(page, "(../examples/"+variant.sampleBase+".svg)") {
+					t.Errorf("%s (%s): page does not show %s", slug, locale.Code, variant.sampleBase)
+				}
+			}
+		}
+	}
+
+	saved := sampleRendered
+	t.Cleanup(func() { sampleRendered = saved })
+	sampleRendered = func(base string) bool { return base != "plugin-stargazers-worldmap" }
+	page := renderPluginPageLocale("stargazers", metadata.Plugin{Name: "stargazers"}, nil, nil, enStrings)
+	want := "With `plugin_stargazers_charts_type: graph`:\n\n![stargazers-graph sample](../examples/plugin-stargazers-graph.svg)\n"
+	mainAt, variantAt := strings.Index(page, "plugin-stargazers.svg"), strings.Index(page, want)
+	if mainAt < 0 || variantAt < mainAt {
+		t.Errorf("page should show the graph variant after the main sample:\n%s", page)
+	}
+	if strings.Contains(page, "worldmap") {
+		t.Errorf("page should leave out the variant not rendered yet:\n%s", page)
+	}
+}
+
 // A string or array input lists its supported values in its type, and
 // leaves out its deprecated and unsupported ones.
 func TestFormatInputRow_Values(t *testing.T) {
