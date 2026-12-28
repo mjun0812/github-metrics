@@ -140,7 +140,7 @@ It will be automatically hidden if empty.</p>
   <tr>
     <td nowrap="nowrap"><h4><code>plugin_languages_details</code></h4></td>
     <td rowspan="2"><p>Additional details</p>
-<p>Note that <code>lines</code> is only available when <a href="/docs/plugins/languages.md#plugin_languages_indepth"><code>plugin_languages_indepth</code></a> is enabled</p>
+<p>Note that <code>lines</code> in the most used languages is only available when <a href="/docs/plugins/languages.md#plugin_languages_indepth"><code>plugin_languages_indepth</code></a> is enabled</p>
 <img width="900" height="1" alt=""></td>
   </tr>
   <tr>
@@ -293,7 +293,7 @@ Since git lets you use any email and username for commits, *metrics* may not be 
     commits_authoring: firstname lastname, username, username@users.noreply.github.com
 ```
 
-> 💡 This feature unlocks the `lines` option in `plugin_languages_details`
+> 💡 This feature unlocks the `lines` option in `plugin_languages_details` for the most used languages
 
 > ⚠️ This feature significantly increase workflow time
 
