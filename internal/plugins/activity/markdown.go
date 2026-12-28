@@ -84,10 +84,10 @@ func markdownEventLine(event ActivityEvent, login string) string {
 	case categoryRefCreate, categoryRefDelete:
 		return markdownRefLine(event, repoURL, repoLink)
 	case categoryPR:
-		return pullRequestVerb(event.Action) + " " + issueLink(event, repoURL+"/pull/") +
+		return actionVerb(event.Action) + " " + issueLink(event, repoURL+"/pull/") +
 			openedBy(event, login) + " in " + repoLink
 	case categoryIssue:
-		return issueVerb(event.Action) + " " + issueLink(event, repoURL+"/issues/") +
+		return actionVerb(event.Action) + " " + issueLink(event, repoURL+"/issues/") +
 			openedBy(event, login) + " in " + repoLink
 	case categoryReview:
 		return "Reviewed " + issueLink(event, repoURL+"/pull/") + openedBy(event, login) + " in " + repoLink
@@ -185,26 +185,21 @@ func userLink(login string) string {
 	return markdown.Link(markdown.GitHubURL(login), "@"+markdown.Escape(login))
 }
 
-// pullRequestVerb is upstream's verb for a PullRequestEvent action.
-func pullRequestVerb(action string) string {
+// actionVerb is the verb for the action of a PullRequestEvent or an
+// IssuesEvent. Upstream shows only the actions with a verb of their own;
+// the others, such as labeled or synchronize, are updates.
+func actionVerb(action string) string {
 	switch action {
 	case "opened":
 		return "Opened"
+	case "closed":
+		return "Closed"
 	case "merged":
 		return "Merged"
-	}
-	return "Closed"
-}
-
-// issueVerb is upstream's verb for an IssuesEvent action.
-func issueVerb(action string) string {
-	switch action {
-	case "opened":
-		return "Opened"
 	case "reopened":
 		return "Reopened"
 	}
-	return "Closed"
+	return "Updated"
 }
 
 // pathEscapeRef escapes each segment of a ref name such as

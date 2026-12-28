@@ -90,6 +90,25 @@ func TestMarkdown_LinksEachEvent(t *testing.T) {
 	mdlint.Check(t, mdlint.Output, map[string]string{"output.md": markdown.Assemble([]markdown.Section{{Slug: activity.Name, Body: got}}, "")})
 }
 
+// TestMarkdown_ActionVerbs verifies the verb of each pull request and
+// issue action, and that an action without one reads as an update.
+func TestMarkdown_ActionVerbs(t *testing.T) {
+	t.Parallel()
+	for action, want := range map[string]string{
+		"opened": "Opened", "closed": "Closed", "merged": "Merged", "reopened": "Reopened",
+		"synchronize": "Updated", "labeled": "Updated",
+	} {
+		for _, eventType := range []plugins.EventType{plugins.EventTypePullRequest, plugins.EventTypeIssues} {
+			got := renderActivityMarkdown(t, &activity.Result{Events: []activity.ActivityEvent{{
+				Type: eventType, Repo: "acme/rocket", Visibility: activity.VisibilityPublic, Action: action, Number: 1,
+			}}})
+			if !strings.Contains(got, "- "+want+" <a ") {
+				t.Errorf("%s %s: Markdown = %q, want the verb %s", eventType, action, got, want)
+			}
+		}
+	}
+}
+
 // TestMarkdown_PrivateEventsKeepTheCardLine verifies that an event in a
 // private repository shows only the card's verb and repository name:
 // no link, title or diff stats.
