@@ -555,6 +555,12 @@ func TestSampleVariants(t *testing.T) { //nolint:paralleltest // swaps sampleRen
 					t.Errorf("%s: action.yml has no input %q", slug, input.key)
 				}
 			}
+			for _, locale := range []localeStrings{enStrings, jaStrings} {
+				page := renderPluginPageLocale(slug, metadata.Plugin{Name: slug}, nil, nil, locale)
+				if !strings.Contains(page, "(../examples/"+variant.sampleBase+".svg)") {
+					t.Errorf("%s (%s): page does not show %s", slug, locale.Code, variant.sampleBase)
+				}
+			}
 		}
 	}
 
