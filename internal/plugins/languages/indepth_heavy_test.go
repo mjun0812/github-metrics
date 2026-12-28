@@ -642,7 +642,7 @@ func TestIndepth_OverallTimeoutStopsStartedClones(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
-	if elapsed := time.Since(start); elapsed > 30*time.Second {
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
 		t.Errorf("Run took %v, want it to end at the overall timeout of 1s", elapsed)
 	}
 	result := out.(*languages.IndepthResult)
