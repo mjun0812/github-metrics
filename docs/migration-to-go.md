@@ -162,7 +162,7 @@ in `lowlighter/metrics` falls under this list, migration is not recommended.
   generated.
 - **Unknown input names** do not cause an error, as in `lowlighter/metrics`.
 - **Invalid values** of supported inputs do, unlike in `lowlighter/metrics`:
-  - A value that does not fit the input's type, such as text for a number, fails the run. So does
+  - A value that does not fit the input's type, such as `many` for a number, fails the run. So does
     a comma-separated list written one item per line.
   - A `string` input that lists its values in the plugin docs takes only those; any other value fails the run.
     An `array` input drops such items with a warning.

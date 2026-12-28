@@ -124,7 +124,7 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 | base の各種統計値                  | 段階別アチーブメントバッジ               | achievements              |
 | PushEvent 変更ファイル + go-enry   | 言語判定 (ファイル拡張子 / 内容から推定) | habits, languages(recent) |
 
-> API 呼び出しではない: `languages(indepth)` は各リポジトリのデフォルトブランチを、全履歴付きで bare クローンする (go-git の `PlainCloneContext`、`https://github.com/{owner}/{repo}.git`、認証情報なし。`:commits` の範囲を指定した場合は全ブランチとタグも取得する)。`commits_authoring` に一致するユーザー自身のコミットが追加した行を数え、変更された各ファイルの言語を go-enry で判定する。
+> API 呼び出しではない: `languages(indepth)` は各リポジトリのデフォルトブランチを、全履歴付きで bare クローンする (go-git の `PlainCloneContext`、`https://github.com/{owner}/{repo}.git` または `plugin_languages_indepth_custom` で指定した URL、認証情報なし。`:commits` の範囲を指定した場合は全ブランチとタグも取得する)。作者またはコミットメッセージに `commits_authoring` の識別子のいずれかを含む、マージ以外のコミットが追加した行を数え、変更された各ファイルの言語を go-enry で判定する。
 
 ---
 
