@@ -10,6 +10,10 @@ GitHubでの活動から獲得した実績をランクとともに表示しま�
 
 > `--user mjun0812` のデータでこのプラグインのみを有効にしてレンダリングしたものです。`mise run docs-examples` で再生成できます。
 
+`plugin_achievements_display: compact` を指定した場合:
+
+![achievements-compact sample](../examples/plugin-achievements-compact.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## 設定 (inputs)
 

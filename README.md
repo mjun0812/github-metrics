@@ -34,8 +34,8 @@ See [`docs/migration-to-go.md`](docs/migration-to-go.md) for the migration guide
 | [`sponsorships`](docs/plugins/sponsorships.md) | [`stargazers`](docs/plugins/stargazers.md) | [`starlists`](docs/plugins/starlists.md) |
 | [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.md) | [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.md) | [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.md) |
 | [`stars`](docs/plugins/stars.md) | [`topics`](docs/plugins/topics.md) | [`traffic`](docs/plugins/traffic.md) |
-| [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.md) | | |
-| [`stargazers` — worldmap](docs/plugins/stargazers.md) | | |
+| [![stargazers graph](docs/examples/plugin-stargazers-graph.svg)](docs/plugins/stargazers.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.md) | |
+| [`stargazers` — graph](docs/plugins/stargazers.md) | [`stargazers` — worldmap](docs/plugins/stargazers.md) | |
 <!-- AUTOGEN_END: plugins-gallery -->
 
 Refer to [`action.yml`](action.yml) for the full list of inputs. They are identical to the corresponding `lowlighter/metrics` inputs.

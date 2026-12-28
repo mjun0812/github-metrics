@@ -10,6 +10,14 @@ This plugin can display which languages you use across all repositories you cont
 
 > Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
+With `plugin_languages_sections: recently-used`:
+
+![languages-recent sample](../examples/plugin-languages-recent.svg)
+
+With `plugin_languages_indepth: yes`:
+
+![languages-indepth sample](../examples/plugin-languages-indepth.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)
 

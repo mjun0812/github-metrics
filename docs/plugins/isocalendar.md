@@ -10,6 +10,10 @@ This plugin displays an isometric view of a user commit calendar along with a fe
 
 > Rendered with `--user mjun0812` data, with only this plugin enabled. Regenerate with `mise run docs-examples`.
 
+With `plugin_isocalendar_duration: full-year`:
+
+![isocalendar-fullyear sample](../examples/plugin-isocalendar-fullyear.svg)
+
 <!-- AUTOGEN_START: config-table -->
 ## Configuration (inputs)
 

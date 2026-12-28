@@ -97,6 +97,53 @@ var sampleOverrides = map[string]string{
 	"contributors": "plugin-contributors-repo-contributions",
 }
 
+// sampleVariant is a sample of a plugin with other inputs than its
+// page's main sample.
+type sampleVariant struct {
+	sampleBase string // e.g. "plugin-stargazers-graph"
+	inputs     []usageInput
+}
+
+// sampleVariants lists, per plugin slug, the samples its page shows
+// below the main one: those whose inputs change how the card looks, not
+// only its data. inputs are the ones that make the difference; the full
+// set is in scripts/samples.json.
+var sampleVariants = map[string][]sampleVariant{
+	"achievements": {
+		{sampleBase: "plugin-achievements-compact", inputs: []usageInput{{key: "plugin_achievements_display", value: "compact"}}},
+	},
+	"calendar": {
+		{sampleBase: "plugin-calendar-full", inputs: []usageInput{{key: "plugin_calendar_limit", value: "0"}}},
+	},
+	"isocalendar": {
+		{sampleBase: "plugin-isocalendar-fullyear", inputs: []usageInput{{key: "plugin_isocalendar_duration", value: "full-year"}}},
+	},
+	"languages": {
+		{sampleBase: "plugin-languages-recent", inputs: []usageInput{{key: "plugin_languages_sections", value: "recently-used"}}},
+		{sampleBase: "plugin-languages-indepth", inputs: []usageInput{{key: "plugin_languages_indepth", value: "yes"}}},
+	},
+	"notable": {
+		{sampleBase: "plugin-notable-indepth", inputs: []usageInput{
+			{key: "plugin_notable_indepth", value: "yes"},
+			{key: "plugin_notable_repositories", value: "yes"},
+		}},
+	},
+	"people": {
+		{sampleBase: "plugin-people-repo-types", inputs: []usageInput{
+			{key: "template", value: "repository"},
+			{key: "repo", value: "flash-attention-prebuild-wheels"},
+			{key: "plugin_people_types", value: "stargazers, watchers, contributors"},
+		}},
+	},
+	"repositories": {
+		{sampleBase: "plugin-repositories-pinned", inputs: []usageInput{{key: "plugin_repositories_pinned", value: "6"}}},
+	},
+	"stargazers": {
+		{sampleBase: "plugin-stargazers-graph", inputs: []usageInput{{key: "plugin_stargazers_charts_type", value: "graph"}}},
+		{sampleBase: "plugin-stargazers-worldmap", inputs: []usageInput{{key: "plugin_stargazers_worldmap", value: "yes"}}},
+	},
+}
+
 // variantTile represents a plugin variant that ships a visually distinct
 // render worth its own tile in the README gallery. Variants do not have
 // their own doc page — the caption links back to the parent plugin's
@@ -109,9 +156,9 @@ type variantTile struct {
 
 // galleryVariants are the extra gallery tiles rendered after the main
 // per-plugin thumbnails. Kept in a small list so the README gallery
-// stays readable while still surfacing high-signal variants (currently
-// only `stargazers` worldmap, #396).
+// stays readable while still surfacing high-signal variants.
 var galleryVariants = []variantTile{
+	{parentSlug: "stargazers", variantName: "graph", sampleBase: "plugin-stargazers-graph"},
 	{parentSlug: "stargazers", variantName: "worldmap", sampleBase: "plugin-stargazers-worldmap"},
 }
 
@@ -304,6 +351,17 @@ func renderPluginPageLocale(slug string, meta metadata.Plugin, inputKeys []strin
 	} else {
 		fmt.Fprintf(&b, "![%s sample](../examples/%s.svg)\n\n", slug, sampleImageBase(slug))
 		fmt.Fprintf(&b, "> %s\n\n", ls.SampleCaption)
+	}
+	for _, variant := range sampleVariants[slug] {
+		if !sampleRendered(variant.sampleBase) {
+			continue
+		}
+		inputs := make([]string, 0, len(variant.inputs))
+		for _, input := range variant.inputs {
+			inputs = append(inputs, "`"+input.key+": "+input.value+"`")
+		}
+		fmt.Fprintf(&b, ls.VariantIntro+"\n\n", strings.Join(inputs, ls.VariantInputSeparator))
+		fmt.Fprintf(&b, "![%s sample](../examples/%s.svg)\n\n", strings.TrimPrefix(variant.sampleBase, "plugin-"), variant.sampleBase)
 	}
 
 	// Human-authored: when-to-use. Skip the header entirely when no
