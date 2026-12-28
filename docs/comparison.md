@@ -25,9 +25,9 @@ The left column uses a different data source, so the numbers will not match. The
 
 #### variant: details
 
-| `lowlighter/metrics` (lowlighter's data)                                       | `lowlighter/metrics` (mjun0812's data)                                          | Go                                                            |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| <img src="original_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="examples/plugin-languages.svg" width="420">         |
+| `lowlighter/metrics` (lowlighter's data)                                       | `lowlighter/metrics` (mjun0812's data)                                          | Go                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| <img src="original_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="examples/plugin-languages.svg" width="420"> |
 
 #### variant: recent
 

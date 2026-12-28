@@ -25,9 +25,9 @@
 
 #### バリエーション: details
 
-| `lowlighter/metrics` (lowlighterのデータ)                                      | `lowlighter/metrics` (mjun0812のデータ)                                         | Go                                                            |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| <img src="original_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="examples/plugin-languages.svg" width="420">         |
+| `lowlighter/metrics` (lowlighterのデータ)                                      | `lowlighter/metrics` (mjun0812のデータ)                                         | Go                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| <img src="original_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="examples/plugin-languages.svg" width="420"> |
 
 #### バリエーション: recent
 

@@ -2,9 +2,10 @@
 # scripts/gen-doc-samples.sh — generate the docs/examples/ sample SVG
 # set for the README plugins gallery + per-plugin doc pages.
 #
-# Renders every adopted plugin for a user, sub-mode variants of some of
-# them, the foundational `plugin-base` and the `metrics-classic`
-# template sample (base-only upstream-parity render, see issue #463).
+# Renders the plugins in the PLUGINS array below and `languages` for a
+# user, sub-mode variants of some plugins, the foundational
+# `plugin-base` and the `metrics-classic` template sample (base-only
+# upstream-parity render, see issue #463).
 # `contributors` is NOT rendered in user mode: it is a
 # repository-mode-only plugin and would emit an empty card (see issue
 # #448 and the PLUGINS array note below).
@@ -515,9 +516,10 @@ echo "== Summary =="
 # 2 formats (svg + png) per logical sample.
 # PLUGINS holds 17 slugs (languages is rendered as a one-off so it can
 # pass `plugin_languages_details=bytes-size,percentage`); +3 languages
-# entries (default, recent, indepth) +7 parity variants
-# (achievements.compact, notable.indepth, habits.facts, habits.charts,
-#  isocalendar.fullyear, stargazers.graph, stargazers.worldmap)
+# entries (default, recent, indepth) +9 parity variants
+# (achievements.compact, notable.indepth, reactions, habits.facts,
+#  habits.charts, isocalendar.fullyear, calendar.full,
+#  stargazers.graph, stargazers.worldmap)
 # +1 foundational base render +1 classic template overview
 # (multi-plugin composite render).
 # Repository mode adds:
