@@ -136,9 +136,6 @@
           <text x="313" y="158" font-size="10" fill="#666666" text-anchor="middle">
             4
           </text>
-          <text x="332" y="137" font-size="6" fill="#666666" text-anchor="middle">
-            517k
-          </text>
           <rect x="329" y="139" width="7" height="7" rx="3" ry="3" fill="#9be9a8"/>
           <text x="332" y="158" font-size="10" fill="#666666" text-anchor="middle">
             5
@@ -151,7 +148,7 @@
             6
           </text>
           <text x="369" y="135" font-size="6" fill="#666666" text-anchor="middle">
-            663.7k
+            663.9k
           </text>
           <rect x="366" y="137" width="7" height="9" rx="3" ry="3" fill="#9be9a8"/>
           <text x="369" y="158" font-size="10" fill="#666666" text-anchor="middle">
@@ -165,7 +162,7 @@
             8
           </text>
           <text x="407" y="140" font-size="6" fill="#666666" text-anchor="middle">
-            206.1k
+            206.8k
           </text>
           <rect x="403" y="142" width="7" height="4" rx="3" ry="3" fill="#9be9a8"/>
           <text x="407" y="158" font-size="10" fill="#666666" text-anchor="middle">
@@ -179,7 +176,7 @@
             10
           </text>
           <text x="444" y="141" font-size="6" fill="#666666" text-anchor="middle">
-            59k
+            59.1k
           </text>
           <rect x="441" y="143" width="7" height="3" rx="3" ry="3" fill="#9be9a8"/>
           <text x="444" y="158" font-size="10" fill="#666666" text-anchor="middle">
@@ -248,7 +245,7 @@
           10
         </text>
         <text x="325" y="264" font-size="14" fill="#777777" text-anchor="middle">
-          950
+          955
         </text>
         <text x="420" y="264" font-size="14" fill="#777777" text-anchor="middle">
           v1.3.0
@@ -272,7 +269,7 @@
           43
         </text>
         <text x="325" y="304" font-size="14" fill="#777777" text-anchor="middle">
-          818
+          834
         </text>
         <text x="420" y="304" font-size="14" fill="#777777" text-anchor="middle">
           v6.3.0
