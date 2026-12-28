@@ -240,6 +240,68 @@ func TestAnalyzeRepository_TimeoutKeepsCommitsDone(t *testing.T) {
 	}
 }
 
+// expiringContext is done from its (checks+1)th Err call on.
+type expiringContext struct {
+	context.Context
+	cancel context.CancelFunc
+	checks int
+}
+
+func newExpiringContext(checks int) *expiringContext {
+	ctx, cancel := context.WithCancel(context.Background())
+	return &expiringContext{Context: ctx, cancel: cancel, checks: checks}
+}
+
+func (ctx *expiringContext) Err() error {
+	if ctx.checks--; ctx.checks < 0 {
+		ctx.cancel()
+	}
+	return ctx.Context.Err()
+}
+
+// TestAnalyzeRepository_BudgetKeepsFilesDone asserts a budget context
+// that expires during the analysis, as at the overall timeout, keeps
+// what was counted by then as partial, while a done caller's context
+// fails the repository.
+func TestAnalyzeRepository_BudgetKeepsFilesDone(t *testing.T) {
+	t.Parallel()
+	commit := historyCommit{name: "octocat", email: "o@example.com", files: map[string]string{
+		"a.go": "package a\n", "b.go": "package bb\n", "c.go": "package ccc\n",
+	}}
+	dir := commitHistory(t, []historyCommit{commit})
+	analysis := repositoryAnalysis{authoring: fixtureAuthoring}
+	logger := slog.New(slog.DiscardHandler)
+	canceled, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	sawPart := false
+	for checks := 1; ; checks++ {
+		if checks > 1000 {
+			t.Fatal("the analysis never completed")
+		}
+		langs, partial, err := analyzeRepository(context.Background(), newExpiringContext(checks), dir, analysis, logger)
+		if err != nil {
+			// The budget ran out while the commits were selected.
+			continue
+		}
+		if !partial {
+			if langs.Bytes["Go"] != 30 {
+				t.Errorf("complete Go bytes = %d, want 30", langs.Bytes["Go"])
+			}
+			break
+		}
+		if n := langs.Bytes["Go"]; n > 0 && n < 30 {
+			sawPart = true
+		}
+		if _, _, err = analyzeRepository(canceled, newExpiringContext(checks), dir, analysis, logger); !errors.Is(err, context.Canceled) {
+			t.Errorf("canceled caller: err = %v, want context.Canceled", err)
+		}
+	}
+	if !sawPart {
+		t.Error("no budget kept some of the files, want those counted before it ran out")
+	}
+}
+
 // TestCommitRange pins commitRange to git rev-list --boundary: a range,
 // a single revision's ancestry, a negated revision, an empty side as
 // HEAD and a symmetric difference, through a lightweight tag, an

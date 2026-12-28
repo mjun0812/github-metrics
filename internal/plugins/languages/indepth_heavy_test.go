@@ -614,13 +614,13 @@ func TestIndepth_FailureLogOmitsRepository(t *testing.T) {
 	}
 }
 
-// TestIndepth_TimeoutKeepsStartedWork asserts the overall timeout only
-// stops repositories from starting: those already being analyzed finish
-// and are kept, and the rest are reported in Errors and at Warn.
-func TestIndepth_TimeoutKeepsStartedWork(t *testing.T) {
+// TestIndepth_OverallTimeoutStopsStartedClones asserts the overall
+// timeout ends the run while clones are stalled, even with the
+// repository timeout disabled: the started repositories fail, and the
+// rest are reported as not analyzed in Errors and at Warn.
+func TestIndepth_OverallTimeoutStopsStartedClones(t *testing.T) {
 	t.Parallel()
-	base := t.TempDir()
-	src := makeRepo(t, filepath.Join(base, "src"), map[string]string{"main.go": "package main\n"})
+	src := makeRepo(t, filepath.Join(t.TempDir(), "src"), map[string]string{"main.go": "package main\n"})
 	repos := make([]plugins.Repository, 6)
 	sources := map[string]string{}
 	for idx := range repos {
@@ -628,28 +628,31 @@ func TestIndepth_TimeoutKeepsStartedWork(t *testing.T) {
 		repos[idx] = plugins.Repository{NameWithOwner: name}
 		sources["https://github.com/"+name+".git"] = src
 	}
-	// Each clone outlasts the overall timeout, so only the first
-	// batch of concurrent repositories (4) starts. The timeout leaves
-	// those 4 a second to start, so a slow runner does not skip one,
-	// and the clones end after it has expired, so the other 2 never
-	// start.
-	cln := &fakeCloner{sources: sources, delay: 1500 * time.Millisecond}
-	pc := newIndepthPC(t, cln, repos, map[string]any{"plugin_languages_analysis_timeout": "1s"})
+	// Only the first batch of concurrent repositories (4) starts.
+	cln := &fakeCloner{sources: sources, delay: time.Minute}
+	pc := newIndepthPC(t, cln, repos, map[string]any{
+		"plugin_languages_analysis_timeout":              "1s",
+		"plugin_languages_analysis_timeout_repositories": 0,
+	})
 	var buf bytes.Buffer
 	pc.Logger = slog.New(slog.NewTextHandler(&buf, nil))
 
+	start := time.Now()
 	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Run: %v", err)
 	}
+	if elapsed := time.Since(start); elapsed > 10*time.Second {
+		t.Errorf("Run took %v, want it to end at the overall timeout of 1s", elapsed)
+	}
 	result := out.(*languages.IndepthResult)
-	if len(result.Analyzed) != 4 || result.Total.Bytes["Go"] == 0 {
-		t.Errorf("Analyzed = %v, Go bytes = %d; want the 4 started repositories kept", result.Analyzed, result.Total.Bytes["Go"])
+	if len(result.Analyzed) != 0 || !anyContains(result.Errors, "octocat/r0: clone: context deadline exceeded") {
+		t.Errorf("Analyzed = %v, Errors = %v; want the started clones failed", result.Analyzed, result.Errors)
 	}
 	if !anyContains(result.Errors, "2 of 6 repositories not analyzed: analysis timeout (1s) reached") {
 		t.Errorf("Errors = %v, want the 2 not started reported", result.Errors)
 	}
-	if !hasRecord(buf.String(), "level=WARN", "languages.indepth: finished", "repositories=6", "analyzed=4", "failed=0", "not_started=2") {
+	if !hasRecord(buf.String(), "level=WARN", "languages.indepth: finished", "repositories=6", "analyzed=0", "failed=4", "not_started=2") {
 		t.Errorf("no Warn summary with not_started=2:\n%s", buf.String())
 	}
 }
@@ -689,17 +692,20 @@ func TestIndepth_CancelIsNotReportedAsTimeout(t *testing.T) {
 }
 
 // TestIndepth_RepoTimeoutZeroDisables asserts a repository timeout of 0
-// gives the clone no deadline, as upstream's "zero: disable", while a
-// positive one does.
+// leaves the clone only the overall timeout, as upstream's "zero:
+// disable", while a positive one bounds it sooner.
 func TestIndepth_RepoTimeoutZeroDisables(t *testing.T) {
 	t.Parallel()
 	base := t.TempDir()
 	src := makeRepo(t, filepath.Join(base, "src"), map[string]string{"main.go": "package main\n"})
-	for timeout, wantDeadline := range map[any]bool{0: false, "0": false, "1m": true} {
-		var hasDeadline bool
+	for timeout, wantSooner := range map[any]bool{0: false, "0": false, "1m": true} {
+		var left time.Duration
 		cln := &fakeCloner{
-			sources:       map[string]string{"https://github.com/octocat/slow.git": src},
-			cloneCallback: func(ctx context.Context, _ string) { _, hasDeadline = ctx.Deadline() },
+			sources: map[string]string{"https://github.com/octocat/slow.git": src},
+			cloneCallback: func(ctx context.Context, _ string) {
+				deadline, _ := ctx.Deadline()
+				left = time.Until(deadline)
+			},
 		}
 		pc := newIndepthPC(t, cln, []plugins.Repository{{NameWithOwner: "octocat/slow"}},
 			map[string]any{"plugin_languages_analysis_timeout_repositories": timeout})
@@ -711,8 +717,9 @@ func TestIndepth_RepoTimeoutZeroDisables(t *testing.T) {
 		if result := out.(*languages.IndepthResult); len(result.Analyzed) != 1 {
 			t.Errorf("timeout %#v: Analyzed = %v, Errors = %v; want octocat/slow analyzed", timeout, result.Analyzed, result.Errors)
 		}
-		if hasDeadline != wantDeadline {
-			t.Errorf("timeout %#v: clone context has deadline = %v, want %v", timeout, hasDeadline, wantDeadline)
+		// The overall timeout is 15 minutes by default.
+		if sooner := left <= time.Minute; left <= 0 || sooner != wantSooner {
+			t.Errorf("timeout %#v: clone has %v left, want the repository timeout to bound it = %v", timeout, left, wantSooner)
 		}
 	}
 }
