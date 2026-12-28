@@ -346,7 +346,8 @@ mise run docs
 ```
 
 Refreshes `docs/plugins/*.md` from each plugin's `metadata.yml` and
-updates the README plugins-gallery AUTOGEN block. Human-authored
+updates the README plugins-gallery AUTOGEN block, whose cards and their
+texts are listed in `internal/tools/gen-plugin-docs/gallery.go`. Human-authored
 zones between `<!-- AUTOGEN_START: ... -->` markers are preserved
 byte-identically across re-runs.
 

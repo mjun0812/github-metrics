@@ -18,24 +18,159 @@ See [`docs/migration-to-go.md`](docs/migration-to-go.md) for the migration guide
 ## Plugins
 
 <!-- AUTOGEN_START: plugins-gallery -->
-| | | |
-|:---:|:---:|:---:|
-| [![achievements](docs/examples/plugin-achievements.svg)](docs/plugins/achievements.md) | [![activity](docs/examples/plugin-activity.svg)](docs/plugins/activity.md) | [![calendar](docs/examples/plugin-calendar.svg)](docs/plugins/calendar.md) |
-| [`achievements`](docs/plugins/achievements.md) | [`activity`](docs/plugins/activity.md) | [`calendar`](docs/plugins/calendar.md) |
-| [![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.md) | [![effort](docs/examples/plugin-effort.svg)](docs/plugins/effort.md) | [![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.md) |
-| [`contributors`](docs/plugins/contributors.md) | [`effort`](docs/plugins/effort.md) | [`habits`](docs/plugins/habits.md) |
-| [![header](docs/examples/plugin-header.svg)](docs/plugins/header.md) | [![isocalendar](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.md) | [![languages](docs/examples/plugin-languages.svg)](docs/plugins/languages.md) |
-| [`header`](docs/plugins/header.md) | [`isocalendar`](docs/plugins/isocalendar.md) | [`languages`](docs/plugins/languages.md) |
-| [![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.md) | [![people](docs/examples/plugin-people.svg)](docs/plugins/people.md) | [![reactions](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.md) |
-| [`notable`](docs/plugins/notable.md) | [`people`](docs/plugins/people.md) | [`reactions`](docs/plugins/reactions.md) |
-| [![releases](docs/examples/plugin-releases.svg)](docs/plugins/releases.md) | [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.md) | [![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.md) |
-| [`releases`](docs/plugins/releases.md) | [`repositories`](docs/plugins/repositories.md) | [`sponsors`](docs/plugins/sponsors.md) |
-| [![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.md) | [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.md) | [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.md) |
-| [`sponsorships`](docs/plugins/sponsorships.md) | [`stargazers`](docs/plugins/stargazers.md) | [`starlists`](docs/plugins/starlists.md) |
-| [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.md) | [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.md) | [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.md) |
-| [`stars`](docs/plugins/stars.md) | [`topics`](docs/plugins/topics.md) | [`traffic`](docs/plugins/traffic.md) |
-| [![stargazers graph](docs/examples/plugin-stargazers-graph.svg)](docs/plugins/stargazers.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.md) | |
-| [`stargazers` — graph](docs/plugins/stargazers.md) | [`stargazers` — worldmap](docs/plugins/stargazers.md) | |
+Combine the cards you like into one profile:
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+[![base](docs/examples/metrics-classic.svg)](docs/plugins/base.md)
+
+[![isocalendar](docs/examples/plugin-isocalendar-fullyear.svg)](docs/plugins/isocalendar.md)
+
+</td>
+<td width="50%" valign="top">
+
+[![languages](docs/examples/plugin-languages-indepth.svg)](docs/plugins/languages.md)
+
+[![habits](docs/examples/plugin-habits-charts.svg)](docs/plugins/habits.md)
+
+</td>
+</tr>
+</table>
+
+Click a card to see its options.
+
+### Profile & activity
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+[**🖼️ Header**](docs/plugins/header.md)<br><sub>Avatar, join date, followers and a two-week calendar</sub>
+
+[![header](docs/examples/plugin-header.svg)](docs/plugins/header.md)
+
+[**📆 Commit calendar**](docs/plugins/calendar.md)<br><sub>Commit calendar across several years</sub>
+
+[![calendar](docs/examples/plugin-calendar.svg)](docs/plugins/calendar.md)
+
+[**📅 Isometric calendar**](docs/plugins/isocalendar.md)<br><sub>3D commit calendar with streaks and averages</sub>
+
+[![isocalendar](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.md)
+
+[**📰 Recent activity**](docs/plugins/activity.md)<br><sub>Your latest events on GitHub</sub>
+
+[![activity](docs/examples/plugin-activity.svg)](docs/plugins/activity.md)
+
+</td>
+<td width="50%" valign="top">
+
+[**💡 Coding habits**](docs/plugins/habits.md)<br><sub>Active hours and recently used languages</sub>
+
+[![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.md)
+
+[**🏆 Achievements**](docs/plugins/achievements.md)<br><sub>Highlights of what you have achieved</sub>
+
+[![achievements](docs/examples/plugin-achievements-compact.svg)](docs/plugins/achievements.md)
+
+[**🎭 Comment reactions**](docs/plugins/reactions.md)<br><sub>Reactions received on issues and comments</sub>
+
+[![reactions](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.md)
+
+</td>
+</tr>
+</table>
+
+### Code & repositories
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+[**🈷️ Languages**](docs/plugins/languages.md)<br><sub>Languages used across your repositories</sub>
+
+[![languages](docs/examples/plugin-languages.svg)](docs/plugins/languages.md)
+
+[**🏅 Contributors**](docs/plugins/contributors.md)<br><sub>Who contributed to a repository</sub>
+
+[![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.md)
+
+[**🧮 Repository traffic**](docs/plugins/traffic.md)<br><sub>Page views across your repositories</sub>
+
+[![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.md)
+
+</td>
+<td width="50%" valign="top">
+
+[**📓 Featured repositories**](docs/plugins/repositories.md)<br><sub>Repositories you choose to feature</sub>
+
+[![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.md)
+
+[**🎩 Notable contributions**](docs/plugins/notable.md)<br><sub>Badges for the projects you contributed to</sub>
+
+[![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.md)
+
+[**🧾 Development effort**](docs/plugins/effort.md)<br><sub>Estimated cost of rebuilding your repositories</sub>
+
+[![effort](docs/examples/plugin-effort.svg)](docs/plugins/effort.md)
+
+[**📦 Release downloads**](docs/plugins/releases.md)<br><sub>Download counts of release assets</sub>
+
+[![releases](docs/examples/plugin-releases.svg)](docs/plugins/releases.md)
+
+</td>
+</tr>
+</table>
+
+### Community & stars
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+[**✨ Stargazers**](docs/plugins/stargazers.md)<br><sub>How your stars grew over time</sub>
+
+[![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.md)
+
+[**📈 Stargazers graph**](docs/plugins/stargazers.md)<br><sub>The same history as line graphs</sub>
+
+[![stargazers](docs/examples/plugin-stargazers-graph.svg)](docs/plugins/stargazers.md)
+
+[**🗺️ Stargazers worldmap**](docs/plugins/stargazers.md)<br><sub>Where your stargazers are</sub>
+
+[![stargazers](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.md)
+
+[**💫 Star lists**](docs/plugins/starlists.md)<br><sub>Repositories in your star lists</sub>
+
+[![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.md)
+
+</td>
+<td width="50%" valign="top">
+
+[**💕 GitHub Sponsors**](docs/plugins/sponsors.md)<br><sub>Your sponsors and introduction</sub>
+
+[![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.md)
+
+[**💝 Sponsorships**](docs/plugins/sponsorships.md)<br><sub>The people and projects you sponsor</sub>
+
+[![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.md)
+
+[**🌟 Recently starred**](docs/plugins/stars.md)<br><sub>Repositories you starred recently</sub>
+
+[![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.md)
+
+[**🧑‍🤝‍🧑 People**](docs/plugins/people.md)<br><sub>Followers, sponsors, stargazers and more</sub>
+
+[![people](docs/examples/plugin-people.svg)](docs/plugins/people.md)
+
+[**📌 Starred topics**](docs/plugins/topics.md)<br><sub>Topics you have starred</sub>
+
+[![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.md)
+
+</td>
+</tr>
+</table>
 <!-- AUTOGEN_END: plugins-gallery -->
 
 Refer to [`action.yml`](action.yml) for the full list of inputs. They are identical to the corresponding `lowlighter/metrics` inputs.

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,22 +154,23 @@ func TestRenderPluginPage_SkipsEmptySections(t *testing.T) {
 	}
 }
 
-// TestRenderGallery_AllSlugsLinkedAlphabetically — the gallery table
-// references every adopted slug exactly once, in alphabetical order.
-func TestRenderGallery_AllSlugsLinkedAlphabetically(t *testing.T) {
+// TestRenderGallery_ListsEveryPlugin asserts every adopted plugin has a
+// card in the gallery sections, in both languages. A new plugin fails
+// here until it is placed in gallerySections.
+func TestRenderGallery_ListsEveryPlugin(t *testing.T) {
 	t.Parallel()
-	got := renderGallery("")
-	for _, s := range adoptedSlugs {
-		if !strings.Contains(got, sampleImageBase(s)+".svg") {
-			t.Errorf("gallery missing image for slug %q", s)
+	for _, strs := range []localeStrings{enStrings, jaStrings} {
+		_, sections, found := strings.Cut(renderGallery(strs), "### ")
+		if !found {
+			t.Fatalf("%s: gallery has no section", strs.Code)
 		}
-		if !strings.Contains(got, "docs/plugins/"+s+".md") {
-			t.Errorf("gallery missing link for slug %q", s)
+		for _, slug := range adoptedSlugs {
+			card := fmt.Sprintf("[![%s](docs/examples/", slug)
+			link := fmt.Sprintf(".svg)](docs/plugins/%s%s.md)", slug, strs.FileSuffix)
+			if !strings.Contains(sections, card) || !strings.Contains(sections, link) {
+				t.Errorf("%s: gallery has no card for %q", strs.Code, slug)
+			}
 		}
-	}
-	// Spot check alphabetical order: achievements before activity.
-	if strings.Index(got, "plugin-achievements") > strings.Index(got, "plugin-activity") {
-		t.Errorf("gallery rows not alphabetical (achievements should precede activity)")
 	}
 }
 
@@ -192,14 +194,14 @@ table
 
 ## Output formats
 `
-	once, err := mergeReadme(readme, renderGallery(""))
+	once, err := mergeReadme(readme, renderGallery(enStrings))
 	if err != nil {
 		t.Fatalf("first merge: %v", err)
 	}
 	if !strings.Contains(once, galleryMarkerStart) || !strings.Contains(once, galleryMarkerEnd) {
 		t.Errorf("gallery markers missing after merge:\n%s", once)
 	}
-	twice, err := mergeReadme(once, renderGallery(""))
+	twice, err := mergeReadme(once, renderGallery(enStrings))
 	if err != nil {
 		t.Fatalf("second merge: %v", err)
 	}
@@ -523,8 +525,8 @@ func TestSampleNotRendered(t *testing.T) { //nolint:paralleltest // swaps sample
 	if strings.Contains(page, "plugin-languages.svg") || !strings.Contains(page, enStrings.SamplePendingNotice) {
 		t.Errorf("page should carry the pending notice and no image:\n%s", page)
 	}
-	gallery := renderGallery("")
-	if strings.Contains(gallery, "docs/plugins/languages.md") {
+	gallery := renderGallery(enStrings)
+	if strings.Contains(gallery, "plugin-languages.svg") {
 		t.Errorf("gallery should leave languages out until its sample exists:\n%s", gallery)
 	}
 	if !strings.Contains(gallery, "plugin-activity.svg") {
