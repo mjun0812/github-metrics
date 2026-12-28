@@ -12,6 +12,8 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 
 [クイックスタート](docs/quickstart.ja.md)では、GitHub ActionsでプロフィールREADMEにカードを表示する手順と、CLIやDockerで試す方法を紹介します。
 
+各種ガイドとプラグインごとの設定項目は、[ドキュメントサイト](https://mjunya.com/github-metrics/ja/)で検索しながら読めます。
+
 既存の `lowlighter/metrics` ワークフローは `uses:` 行を差し替えるだけで動作します。
 移植ガイドと未移植機能の一覧は [`docs/migration-to-go.ja.md`](docs/migration-to-go.ja.md) を参照してください。
 
