@@ -235,13 +235,16 @@ func writeGalleryTable(builder *strings.Builder, root string, section gallerySec
 				return err
 			}
 			page := "docs/plugins/" + card.slug + strs.FileSuffix + ".md"
-			content := fmt.Sprintf("[![%s](docs/examples/%s.svg)](%s)\n", card.slug, sample, page)
 			// GitHub shows a 480px sample about 396px wide in a cell.
 			height := sampleHeight*396/480 + 26
+			heading, altText := "", card.slug
 			if title := card.title.in(strs); title != "" {
-				content = fmt.Sprintf("[**%s**](%s)<br><sub>%s</sub>\n\n", title, page, card.description.in(strs)) + content
+				heading = fmt.Sprintf("[**%s**](%s)<br><sub>%s</sub>\n\n", title, page, card.description.in(strs))
 				height += 56
+				// The title starts with an emoji.
+				_, altText, _ = strings.Cut(title, " ")
 			}
+			content := fmt.Sprintf("%s[![%s](docs/examples/%s.svg)](%s)\n", heading, altText, sample, page)
 			cards[column] = append(cards[column], content)
 			heights[column] = append(heights[column], height)
 		}
