@@ -130,9 +130,10 @@ func renderStarlist(s Starlist, index int) (string, float64) {
 }
 
 // renderStarlistLanguages emits the per-list language bar plus a
-// 2-column details block, starting at y=top. total is the starlist's
-// repository count (the per-language percentage is computed against the
-// list size). maskID must be unique within the document.
+// 2-column details block, starting at y=top. The bar is divided between
+// the languages shown, as upstream's. total is the starlist's repository
+// count (the per-language percentage is computed against the list size).
+// maskID must be unique within the document.
 func renderStarlistLanguages(langs []plugins.LanguageStat, total int, maskID string, top float64) (string, float64) {
 	if total <= 0 {
 		total = 1
@@ -157,7 +158,7 @@ func renderStarlistLanguages(langs []plugins.LanguageStat, total int, maskID str
 	fmt.Fprintf(&b, `<rect mask="url(#%s)" x="0" y="0" width="0" height="%d" fill="#d1d5da"/>`, maskRef, int(barH))
 	offset := 0.0
 	for _, l := range langs {
-		width := float64(l.Size) / float64(total) * float64(starlistBarWidth)
+		width := l.Value * float64(starlistBarWidth)
 		if width <= 0 {
 			continue
 		}

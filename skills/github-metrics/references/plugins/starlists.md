@@ -16,4 +16,5 @@ This plugin displays star lists.
 | `plugin_starlists_limit` | number (1–100) | `2` | Display limit (star lists) |
 | `plugin_starlists_limit_repositories` | number (0–100; 0: none) | `2` | Display limit (repositories per star list) |
 | `plugin_starlists_languages` | boolean | `no` | Star lists languages statistics |
+| `plugin_starlists_limit_languages` | number (≥ 0; 0: disable) | `8` | Display limit (languages per star list) |
 | `plugin_starlists_shuffle_repositories` | boolean | `yes` | Shuffle data<br><br>Can be used to create varied outputs |

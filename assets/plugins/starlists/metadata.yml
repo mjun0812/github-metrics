@@ -43,7 +43,6 @@ inputs:
     default: no
 
   plugin_starlists_limit_languages:
-    warning: not implemented
     description: |
       Display limit (languages per star list)
     type: number
