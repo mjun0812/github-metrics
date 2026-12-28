@@ -789,7 +789,11 @@ func renderReadme(root, name string) (raw, updated string, err error) {
 	if err != nil {
 		return "", "", fmt.Errorf("read %s: %w", name, err)
 	}
-	updated, err = mergeReadme(string(content), renderGallery(strs))
+	gallery, err := renderGallery(root, strs)
+	if err != nil {
+		return "", "", fmt.Errorf("%s: %w", name, err)
+	}
+	updated, err = mergeReadme(string(content), gallery)
 	if err != nil {
 		return "", "", fmt.Errorf("%s: %w", name, err)
 	}

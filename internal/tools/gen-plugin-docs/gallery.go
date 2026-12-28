@@ -2,6 +2,11 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -193,27 +198,31 @@ var gallerySections = []gallerySection{
 	},
 }
 
-func renderGallery(strs localeStrings) string {
+func renderGallery(root string, strs localeStrings) (string, error) {
 	var builder strings.Builder
 	builder.WriteString(galleryMarkerStart + "\n" + galleryIntro.in(strs) + "\n\n")
-	writeGalleryColumns(&builder, galleryProfile, strs)
+	if err := writeGalleryTable(&builder, root, galleryProfile, strs); err != nil {
+		return "", err
+	}
 	builder.WriteString("\n" + galleryHint.in(strs) + "\n")
 	for _, section := range gallerySections {
 		fmt.Fprintf(&builder, "\n### %s\n\n", section.heading.in(strs))
-		writeGalleryColumns(&builder, section, strs)
+		if err := writeGalleryTable(&builder, root, section, strs); err != nil {
+			return "", err
+		}
 	}
 	builder.WriteString(galleryMarkerEnd)
-	return builder.String()
+	return builder.String(), nil
 }
 
-// writeGalleryColumns writes the section's cards as a one-row table.
-// Only the table is HTML: the site rewrites the targets of Markdown
-// images and links, not those of HTML tags.
-func writeGalleryColumns(builder *strings.Builder, section gallerySection, strs localeStrings) {
-	builder.WriteString("<table>\n<tr>\n")
-	for _, column := range [][]galleryCard{section.left, section.right} {
-		builder.WriteString("<td width=\"50%\" valign=\"top\">\n\n")
-		for _, card := range column {
+// writeGalleryTable writes the section as a table with a bordered cell
+// per card. Only the table is HTML: the site rewrites the targets of
+// Markdown images and links, not those of HTML tags.
+func writeGalleryTable(builder *strings.Builder, root string, section gallerySection, strs localeStrings) error {
+	var cards [2][]string
+	var heights [2][]int
+	for column, sectionCards := range [2][]galleryCard{section.left, section.right} {
+		for _, card := range sectionCards {
 			sample := card.sampleBase
 			if sample == "" {
 				sample = sampleImageBase(card.slug)
@@ -221,13 +230,102 @@ func writeGalleryColumns(builder *strings.Builder, section gallerySection, strs 
 			if !sampleRendered(sample) {
 				continue
 			}
-			page := "docs/plugins/" + card.slug + strs.FileSuffix + ".md"
-			if title := card.title.in(strs); title != "" {
-				fmt.Fprintf(builder, "[**%s**](%s)<br><sub>%s</sub>\n\n", title, page, card.description.in(strs))
+			sampleHeight, err := readSampleHeight(root, sample)
+			if err != nil {
+				return err
 			}
-			fmt.Fprintf(builder, "[![%s](docs/examples/%s.svg)](%s)\n\n", card.slug, sample, page)
+			page := "docs/plugins/" + card.slug + strs.FileSuffix + ".md"
+			content := fmt.Sprintf("[![%s](docs/examples/%s.svg)](%s)\n", card.slug, sample, page)
+			// GitHub shows a 480px sample about 396px wide in a cell.
+			height := sampleHeight*396/480 + 26
+			if title := card.title.in(strs); title != "" {
+				content = fmt.Sprintf("[**%s**](%s)<br><sub>%s</sub>\n\n", title, page, card.description.in(strs)) + content
+				height += 56
+			}
+			cards[column] = append(cards[column], content)
+			heights[column] = append(heights[column], height)
 		}
-		builder.WriteString("</td>\n")
 	}
-	builder.WriteString("</tr>\n</table>\n")
+
+	rowHeights, cells := galleryRows(heights)
+	builder.WriteString("<table>\n")
+	for row, rowHeight := range rowHeights {
+		// Browsers share out the height of a cell over the rows it spans in
+		// different ways. The row heights make them agree, and stay below
+		// the real ones so that rows can shrink in a narrow window.
+		fmt.Fprintf(builder, "<tr height=\"%d\">\n", max(1, rowHeight*7/10))
+		for column := range cells {
+			for index, cell := range cells[column] {
+				if cell.row != row {
+					continue
+				}
+				span := ""
+				if cell.span > 1 {
+					span = fmt.Sprintf(" rowspan=\"%d\"", cell.span)
+				}
+				fmt.Fprintf(builder, "<td width=\"50%%\" valign=\"top\"%s>\n\n%s\n</td>\n", span, cards[column][index])
+			}
+		}
+		builder.WriteString("</tr>\n")
+	}
+	builder.WriteString("</table>\n")
+	return nil
+}
+
+// svgHeight matches the height of the root element of a sample.
+var svgHeight = regexp.MustCompile(`^<svg [^>]*\bheight="(\d+)"`)
+
+func readSampleHeight(root, sample string) (int, error) {
+	path := filepath.Join(root, "docs", "examples", sample+".svg")
+	content, err := os.ReadFile(path) //nolint:gosec // operator-controlled paths inside the project tree
+	if err != nil {
+		return 0, fmt.Errorf("read sample: %w", err)
+	}
+	match := svgHeight.FindSubmatch(content)
+	if match == nil {
+		return 0, fmt.Errorf("%s: no height on the svg element", path)
+	}
+	return strconv.Atoi(string(match[1]))
+}
+
+// galleryCell is the place of a card in its column: the row it starts in
+// and the number of rows it spans.
+type galleryCell struct{ row, span int }
+
+// galleryRows lays out two columns of cards with the given heights in
+// one table. A table row starts wherever a card of either column does,
+// so a card spans the rows that start beside it. The last cards of both
+// columns end at the bottom of the table.
+func galleryRows(columns [2][]int) (rowHeights []int, cells [2][]galleryCell) {
+	var ends [2][]int
+	bottom := 0
+	for column, heights := range columns {
+		end := 0
+		for _, height := range heights {
+			end += height
+			ends[column] = append(ends[column], end)
+		}
+		bottom = max(bottom, end)
+	}
+	for _, columnEnds := range ends {
+		columnEnds[len(columnEnds)-1] = bottom
+	}
+
+	rowEnds := slices.Concat(ends[0], ends[1])
+	slices.Sort(rowEnds)
+	rowEnds = slices.Compact(rowEnds)
+	top := 0
+	for _, end := range rowEnds {
+		rowHeights = append(rowHeights, end-top)
+		top = end
+	}
+	for column, columnEnds := range ends {
+		row := 0
+		for _, end := range columnEnds {
+			next := slices.Index(rowEnds, end) + 1
+			cells[column] = append(cells[column], galleryCell{row: row, span: next - row})
+			row = next
+		}
+	}
+	return rowHeights, cells
 }

@@ -21,19 +21,29 @@ See [`docs/migration-to-go.md`](docs/migration-to-go.md) for the migration guide
 Combine the cards you like into one profile:
 
 <table>
-<tr>
-<td width="50%" valign="top">
+<tr height="118">
+<td width="50%" valign="top" rowspan="2">
 
 [![base](docs/examples/metrics-classic.svg)](docs/plugins/base.md)
-
-[![isocalendar](docs/examples/plugin-isocalendar-fullyear.svg)](docs/plugins/isocalendar.md)
 
 </td>
 <td width="50%" valign="top">
 
 [![languages](docs/examples/plugin-languages-indepth.svg)](docs/plugins/languages.md)
 
+</td>
+</tr>
+<tr height="4">
+<td width="50%" valign="top" rowspan="2">
+
 [![habits](docs/examples/plugin-habits-charts.svg)](docs/plugins/habits.md)
+
+</td>
+</tr>
+<tr height="189">
+<td width="50%" valign="top">
+
+[![isocalendar](docs/examples/plugin-isocalendar-fullyear.svg)](docs/plugins/isocalendar.md)
 
 </td>
 </tr>
@@ -44,35 +54,60 @@ Click a card to see its options.
 ### Profile & activity
 
 <table>
-<tr>
+<tr height="100">
 <td width="50%" valign="top">
 
 [**🖼️ Header**](docs/plugins/header.md)<br><sub>Avatar, join date, followers and a two-week calendar</sub>
 
 [![header](docs/examples/plugin-header.svg)](docs/plugins/header.md)
 
+</td>
+<td width="50%" valign="top" rowspan="3">
+
+[**💡 Coding habits**](docs/plugins/habits.md)<br><sub>Active hours and recently used languages</sub>
+
+[![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.md)
+
+</td>
+</tr>
+<tr height="118">
+<td width="50%" valign="top">
+
 [**📆 Commit calendar**](docs/plugins/calendar.md)<br><sub>Commit calendar across several years</sub>
 
 [![calendar](docs/examples/plugin-calendar.svg)](docs/plugins/calendar.md)
 
+</td>
+</tr>
+<tr height="33">
+<td width="50%" valign="top" rowspan="2">
+
 [**📅 Isometric calendar**](docs/plugins/isocalendar.md)<br><sub>3D commit calendar with streaks and averages</sub>
 
 [![isocalendar](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.md)
+
+</td>
+</tr>
+<tr height="137">
+<td width="50%" valign="top" rowspan="2">
+
+[**🏆 Achievements**](docs/plugins/achievements.md)<br><sub>Highlights of what you have achieved</sub>
+
+[![achievements](docs/examples/plugin-achievements-compact.svg)](docs/plugins/achievements.md)
+
+</td>
+</tr>
+<tr height="87">
+<td width="50%" valign="top" rowspan="2">
 
 [**📰 Recent activity**](docs/plugins/activity.md)<br><sub>Your latest events on GitHub</sub>
 
 [![activity](docs/examples/plugin-activity.svg)](docs/plugins/activity.md)
 
 </td>
+</tr>
+<tr height="149">
 <td width="50%" valign="top">
-
-[**💡 Coding habits**](docs/plugins/habits.md)<br><sub>Active hours and recently used languages</sub>
-
-[![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.md)
-
-[**🏆 Achievements**](docs/plugins/achievements.md)<br><sub>Highlights of what you have achieved</sub>
-
-[![achievements](docs/examples/plugin-achievements-compact.svg)](docs/plugins/achievements.md)
 
 [**🎭 Comment reactions**](docs/plugins/reactions.md)<br><sub>Reactions received on issues and comments</sub>
 
@@ -85,20 +120,12 @@ Click a card to see its options.
 ### Code & repositories
 
 <table>
-<tr>
-<td width="50%" valign="top">
+<tr height="122">
+<td width="50%" valign="top" rowspan="2">
 
 [**🈷️ Languages**](docs/plugins/languages.md)<br><sub>Languages used across your repositories</sub>
 
 [![languages](docs/examples/plugin-languages.svg)](docs/plugins/languages.md)
-
-[**🏅 Contributors**](docs/plugins/contributors.md)<br><sub>Who contributed to a repository</sub>
-
-[![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.md)
-
-[**🧮 Repository traffic**](docs/plugins/traffic.md)<br><sub>Page views across your repositories</sub>
-
-[![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.md)
 
 </td>
 <td width="50%" valign="top">
@@ -107,13 +134,46 @@ Click a card to see its options.
 
 [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.md)
 
+</td>
+</tr>
+<tr height="24">
+<td width="50%" valign="top" rowspan="2">
+
 [**🎩 Notable contributions**](docs/plugins/notable.md)<br><sub>Badges for the projects you contributed to</sub>
 
 [![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.md)
 
+</td>
+</tr>
+<tr height="63">
+<td width="50%" valign="top" rowspan="2">
+
+[**🏅 Contributors**](docs/plugins/contributors.md)<br><sub>Who contributed to a repository</sub>
+
+[![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.md)
+
+</td>
+</tr>
+<tr height="56">
+<td width="50%" valign="top" rowspan="2">
+
 [**🧾 Development effort**](docs/plugins/effort.md)<br><sub>Estimated cost of rebuilding your repositories</sub>
 
 [![effort](docs/examples/plugin-effort.svg)](docs/plugins/effort.md)
+
+</td>
+</tr>
+<tr height="161">
+<td width="50%" valign="top" rowspan="2">
+
+[**🧮 Repository traffic**](docs/plugins/traffic.md)<br><sub>Page views across your repositories</sub>
+
+[![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.md)
+
+</td>
+</tr>
+<tr height="267">
+<td width="50%" valign="top">
 
 [**📦 Release downloads**](docs/plugins/releases.md)<br><sub>Download counts of release assets</sub>
 
@@ -126,43 +186,78 @@ Click a card to see its options.
 ### Community & stars
 
 <table>
-<tr>
+<tr height="148">
 <td width="50%" valign="top">
 
 [**✨ Stargazers**](docs/plugins/stargazers.md)<br><sub>How your stars grew over time</sub>
 
 [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.md)
 
+</td>
+<td width="50%" valign="top" rowspan="2">
+
+[**💕 GitHub Sponsors**](docs/plugins/sponsors.md)<br><sub>Your sponsors and introduction</sub>
+
+[![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.md)
+
+</td>
+</tr>
+<tr height="172">
+<td width="50%" valign="top" rowspan="3">
+
 [**📈 Stargazers graph**](docs/plugins/stargazers.md)<br><sub>The same history as line graphs</sub>
 
 [![stargazers](docs/examples/plugin-stargazers-graph.svg)](docs/plugins/stargazers.md)
 
+</td>
+</tr>
+<tr height="126">
+<td width="50%" valign="top">
+
+[**💝 Sponsorships**](docs/plugins/sponsorships.md)<br><sub>The people and projects you sponsor</sub>
+
+[![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.md)
+
+</td>
+</tr>
+<tr height="21">
+<td width="50%" valign="top" rowspan="2">
+
+[**🌟 Recently starred**](docs/plugins/stars.md)<br><sub>Repositories you starred recently</sub>
+
+[![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.md)
+
+</td>
+</tr>
+<tr height="207">
+<td width="50%" valign="top" rowspan="2">
+
 [**🗺️ Stargazers worldmap**](docs/plugins/stargazers.md)<br><sub>Where your stargazers are</sub>
 
 [![stargazers](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.md)
+
+</td>
+</tr>
+<tr height="103">
+<td width="50%" valign="top" rowspan="2">
+
+[**🧑‍🤝‍🧑 People**](docs/plugins/people.md)<br><sub>Followers, sponsors, stargazers and more</sub>
+
+[![people](docs/examples/plugin-people.svg)](docs/plugins/people.md)
+
+</td>
+</tr>
+<tr height="59">
+<td width="50%" valign="top" rowspan="2">
 
 [**💫 Star lists**](docs/plugins/starlists.md)<br><sub>Repositories in your star lists</sub>
 
 [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.md)
 
 </td>
+</tr>
+<tr height="125">
 <td width="50%" valign="top">
-
-[**💕 GitHub Sponsors**](docs/plugins/sponsors.md)<br><sub>Your sponsors and introduction</sub>
-
-[![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.md)
-
-[**💝 Sponsorships**](docs/plugins/sponsorships.md)<br><sub>The people and projects you sponsor</sub>
-
-[![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.md)
-
-[**🌟 Recently starred**](docs/plugins/stars.md)<br><sub>Repositories you starred recently</sub>
-
-[![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.md)
-
-[**🧑‍🤝‍🧑 People**](docs/plugins/people.md)<br><sub>Followers, sponsors, stargazers and more</sub>
-
-[![people](docs/examples/plugin-people.svg)](docs/plugins/people.md)
 
 [**📌 Starred topics**](docs/plugins/topics.md)<br><sub>Topics you have starred</sub>
 
