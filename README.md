@@ -12,6 +12,8 @@ It runs as a **GitHub Action**, a **standalone CLI**, or a **Docker** container.
 
 [Quick start](docs/quickstart.md) — Add a profile card to your README with GitHub Actions, or try the CLI or Docker locally.
 
+The [documentation site](https://mjunya.com/github-metrics/) has searchable guides and the options of every plugin.
+
 Existing `lowlighter/metrics` workflows continue to work by swapping only the `uses:` line.
 See [`docs/migration-to-go.md`](docs/migration-to-go.md) for the migration guide and the list of unported features.
 
