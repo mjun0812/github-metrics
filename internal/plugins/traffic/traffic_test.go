@@ -2,6 +2,7 @@ package traffic_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/config"
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -80,6 +82,32 @@ func TestRun_HideEmpty_ExplicitFalse(t *testing.T) {
 		if r.HideEmpty {
 			t.Errorf("HideEmpty for input %v (%T) = true, want false", v, v)
 		}
+	}
+}
+
+// TestRun_RepositoriesErrorIsRecorded checks a failed repository list
+// skips the plugin and is recorded as retryable, instead of reading as
+// no views.
+func TestRun_RepositoriesErrorIsRecorded(t *testing.T) {
+	t.Parallel()
+	sentinel := errors.New("resource limit")
+	provider := dataprovidertest.NewCountingMock()
+	provider.RepositoriesFn = func(context.Context) ([]plugins.Repository, error) { return nil, sentinel }
+	pc := &plugins.PluginContext{
+		Data: plugins.NewData(), Provider: provider, Inputs: map[string]any{"plugin_traffic": true},
+		REST: newREST(t, scopeMux("repo")), Now: time.Now,
+	}
+	out, err := traffic.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if r := out.(*traffic.Result); !r.Skipped {
+		t.Errorf("Result = %+v, want it skipped", r)
+	}
+	errs := pc.Data.SnapshotErrors()
+	var retryable *xerrors.RetryableError
+	if len(errs) != 1 || !errors.Is(errs[0], sentinel) || !errors.As(errs[0], &retryable) || !strings.Contains(errs[0].Error(), "traffic: ") {
+		t.Errorf("SnapshotErrors = %v, want one retryable entry wrapping sentinel and naming the plugin", errs)
 	}
 }
 

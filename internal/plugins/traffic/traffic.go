@@ -22,6 +22,7 @@ import (
 
 	"golang.org/x/sync/errgroup"
 
+	xerrors "github.com/mjun0812/github-metrics/internal/errors"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
@@ -112,7 +113,17 @@ func (p *trafficPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 	}
 
 	skipped := pluginutil.ReadSkippedRepos(pc.Inputs, "plugin_traffic_skipped")
-	repos := slices.DeleteFunc(slices.Clone(resolveRepositories(ctx, pc)), skipped.HasRepository)
+	listed, err := pc.Provider.Repositories(ctx)
+	if err != nil {
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
+		return &Result{
+			Skipped:       true,
+			SkippedReason: "repository list unavailable",
+			Views:         map[string]TrafficView{},
+			HideEmpty:     hideEmpty,
+		}, nil
+	}
+	repos := slices.DeleteFunc(slices.Clone(listed), skipped.HasRepository)
 	// A private repository's views count toward Total either way but get
 	// their own row only when repositories_private is show.
 	hidePrivate := pluginutil.HidePrivate(pc.Inputs)
@@ -222,19 +233,4 @@ func urlPath(nameWithOwner string) string {
 		return url.PathEscape(nameWithOwner)
 	}
 	return url.PathEscape(parts[0]) + "/" + url.PathEscape(parts[1])
-}
-
-// resolveRepositories reads the per-node accumulator via the shared
-// dataprovider (#603); nil when the fetch fails.
-//
-// In repository-template mode (Account == AccountRepository) the
-// Provider returns the synthesized single-element list wrapping the
-// target repo (see dataprovider.synthesizeRepoResult), so callers can
-// dispatch through Provider in both modes without a special case.
-func resolveRepositories(ctx context.Context, pc *plugins.PluginContext) []plugins.Repository {
-	repos, err := pc.Provider.Repositories(ctx)
-	if err != nil {
-		return nil
-	}
-	return repos
 }

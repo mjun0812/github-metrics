@@ -104,7 +104,17 @@ func (p *repositoriesPlugin) Run(ctx context.Context, pc *plugins.PluginContext)
 			Featured:      []plugins.Repository{},
 		}, nil
 	}
-	repos := resolveRepositoryList(ctx, pc)
+	// plugin_repositories_forks, not repositories_forks, decides
+	// whether this plugin shows forks, as upstream.
+	repos, err := pc.Provider.AllRepositories(ctx)
+	if err != nil {
+		pc.Data.AppendError(xerrors.NewRetryableError(fmt.Errorf("%s: %w", Name, err)))
+		return &Result{
+			Skipped:       true,
+			SkippedReason: "repository list unavailable",
+			Featured:      []plugins.Repository{},
+		}, nil
+	}
 	if len(repos) == 0 {
 		return &Result{
 			Skipped:       true,
@@ -391,24 +401,6 @@ func pinnedToRepository(r *githubapi.PinnedRepository) plugins.Repository {
 		repo.Language = &plugins.LanguageStat{Name: r.PrimaryLanguage.Name, Color: color}
 	}
 	return repo
-}
-
-// resolveRepositoryList reads the paged repository accumulator via the
-// shared dataprovider (#603); nil when the fetch fails.
-//
-// In repository-template mode (Account == AccountRepository) the
-// Provider's Repositories accessor already returns the synthesized
-// single-element list wrapping the target repo (see
-// dataprovider.synthesizeRepoResult), so callers can dispatch through
-// Provider in both modes without a special case.
-func resolveRepositoryList(ctx context.Context, pc *plugins.PluginContext) []plugins.Repository {
-	// plugin_repositories_forks, not repositories_forks, decides
-	// whether this plugin shows forks, as upstream.
-	repos, err := pc.Provider.AllRepositories(ctx)
-	if err != nil {
-		return nil
-	}
-	return repos
 }
 
 // resolveUserFromProvider reads the user profile via the shared

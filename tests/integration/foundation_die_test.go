@@ -153,17 +153,17 @@ func TestCompute_SharedFetchErrorsAreRetryable(t *testing.T) {
 		Login: "octocat", Format: "json",
 		Inputs: map[string]any{
 			"user": "octocat", "chrome_repositories": "yes", "plugin_languages": "yes",
-			"plugin_achievements": "yes", "plugin_effort": "yes",
+			"plugin_achievements": "yes", "plugin_effort": "yes", "plugin_repositories": "yes",
 		},
 	}, deps)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{"base", "languages", "achievements", "effort"} {
+	for _, name := range []string{"base", "languages", "achievements", "effort", "repositories"} {
 		found := false
 		for _, recorded := range res.Errors {
 			var retryable *xerrors.RetryableError
-			if strings.Contains(recorded.Error(), name+": ") {
+			if strings.HasPrefix(strings.TrimPrefix(recorded.Error(), "retryable: "), name+": ") {
 				found = true
 				if !errors.As(recorded, &retryable) {
 					t.Errorf("%v, want it retryable", recorded)
