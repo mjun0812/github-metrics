@@ -148,6 +148,8 @@ inputs:
   plugin_languages_analysis_timeout:
     description: |
       Indepth mode - Analysis timeout
+
+      Minutes the analysis of all the repositories may take. Reached, it stops the repositories in progress as [`plugin_languages_analysis_timeout_repositories`](languages.md#plugin_languages_analysis_timeout_repositories) does, and those not started by then are left out and reported as an error.
     type: number
     default: 15
     min: 1

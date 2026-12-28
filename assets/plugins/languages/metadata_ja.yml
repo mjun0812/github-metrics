@@ -81,6 +81,8 @@ inputs:
     description: |
       Indepth モード — 解析のタイムアウト。
 
+      すべてのリポジトリの解析に許す時間 (分) です。達すると、処理中のリポジトリは [`plugin_languages_analysis_timeout_repositories`](languages.ja.md#plugin_languages_analysis_timeout_repositories) と同じ扱いで打ち切られ、まだ始まっていないリポジトリは除かれて、エラーとして報告されます。
+
   plugin_languages_analysis_timeout_repositories:
     description: |
       Indepth モード — 解析のタイムアウト (リポジトリ単位)。

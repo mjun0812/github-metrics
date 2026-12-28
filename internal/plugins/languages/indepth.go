@@ -242,9 +242,8 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 		repo := target.repo
 		hideName := hidePrivate && repo.IsPrivate()
 		group.Go(func() error {
-			// The overall timeout stops new repositories from starting.
-			// One already started runs on under its own timeout instead
-			// of being cut off, so the work done on it is not lost.
+			// Repositories the overall timeout keeps from starting are
+			// counted once all are done.
 			if overall.Err() != nil {
 				return nil
 			}
@@ -268,11 +267,12 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			// selection of the commits and their analysis, where
 			// upstream's starts with the analysis and leaves the clone
 			// unbounded, so a stalled clone cannot hold its worker for the
-			// rest of the run. A timeout of 0 disables it, as upstream.
+			// rest of the run. A timeout of 0 disables it, as upstream,
+			// which leaves the overall timeout.
 			budgetStart := pc.Now()
-			cloneCtx, cancel := ctx, context.CancelFunc(func() {})
+			budgetCtx, cancel := overall, context.CancelFunc(func() {})
 			if in.timeoutRepo > 0 {
-				cloneCtx, cancel = context.WithTimeout(ctx, in.timeoutRepo)
+				budgetCtx, cancel = context.WithTimeout(overall, in.timeoutRepo)
 			}
 			defer cancel()
 
@@ -284,12 +284,12 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			var cloneDir string
 			switch {
 			case repo.Hidden != nil:
-				cloneDir, err = pc.Provider.CloneHidden(cloneCtx, repo.Hidden, tmp,
+				cloneDir, err = pc.Provider.CloneHidden(budgetCtx, repo.Hidden, tmp,
 					func(ctx context.Context, dst, url string) (string, error) {
 						return clone(ctx, dst, url, refs)
 					})
 			default:
-				cloneDir, err = clone(cloneCtx, tmp, cmp.Or(target.cloneURL, repo.CloneURL()), refs)
+				cloneDir, err = clone(budgetCtx, tmp, cmp.Or(target.cloneURL, repo.CloneURL()), refs)
 			}
 			if err != nil {
 				mu.Lock()
@@ -302,7 +302,7 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 				authoring: authoring, commits: target.commits,
 				timeout: in.timeoutRepo, start: budgetStart, now: pc.Now,
 			}
-			langs, cut, err := analyzeRepository(ctx, cloneCtx, cloneDir, analysis, logger)
+			langs, cut, err := analyzeRepository(ctx, budgetCtx, cloneDir, analysis, logger)
 			if err != nil {
 				mu.Lock()
 				finish(repo, hideName, "analyze", repoStart, err)
@@ -472,13 +472,14 @@ type repositoryAnalysis struct {
 // blob it cannot read is skipped with a warning on logger, as is a
 // commit it cannot diff.
 //
-// The commits are selected while selectCtx, which the repository
-// timeout bounds from the clone's start, is not done: a history too long
-// to select from in time fails the repository, as no commit is counted
-// yet. When analysis.timeout has passed since analysis.start, the
-// commits not yet analyzed are left out, the totals of those done are
-// returned and partial is true.
-func analyzeRepository(ctx, selectCtx context.Context, dir string, analysis repositoryAnalysis, logger *slog.Logger) (langs LanguageBytes, partial bool, err error) {
+// The commits are selected while budgetCtx, which the repository timeout
+// bounds from the clone's start and the overall timeout from the run's,
+// is not done: a history too long to select from in time fails the
+// repository, as no commit is counted yet. Once budgetCtx is done, or
+// analysis.timeout has passed since analysis.start, the files not yet
+// counted are left out, the totals of those done are returned and
+// partial is true. A done ctx, the caller's, fails the repository.
+func analyzeRepository(ctx, budgetCtx context.Context, dir string, analysis repositoryAnalysis, logger *slog.Logger) (langs LanguageBytes, partial bool, err error) {
 	repo, err := gogit.PlainOpen(dir)
 	if err != nil {
 		return LanguageBytes{}, false, fmt.Errorf("open repo: %w", err)
@@ -489,7 +490,7 @@ func analyzeRepository(ctx, selectCtx context.Context, dir string, analysis repo
 	}
 	var inRange map[plumbing.Hash]struct{}
 	if analysis.commits != "" {
-		if inRange, err = commitRange(selectCtx, repo, headRef.Hash(), analysis.commits); err != nil {
+		if inRange, err = commitRange(budgetCtx, repo, headRef.Hash(), analysis.commits); err != nil {
 			return LanguageBytes{}, false, fmt.Errorf("commits %q: %w", analysis.commits, err)
 		}
 	}
@@ -499,7 +500,7 @@ func analyzeRepository(ctx, selectCtx context.Context, dir string, analysis repo
 	}
 	var selected []*object.Commit
 	err = history.ForEach(func(commit *object.Commit) error {
-		if ctxErr := selectCtx.Err(); ctxErr != nil {
+		if ctxErr := budgetCtx.Err(); ctxErr != nil {
 			return ctxErr
 		}
 		if !authoredBy(commit, analysis.authoring) {
@@ -519,20 +520,23 @@ func analyzeRepository(ctx, selectCtx context.Context, dir string, analysis repo
 	langs = LanguageBytes{Bytes: map[string]int64{}, Lines: map[string]int64{}}
 	pathLanguages := map[string]string{}
 	for done, commit := range selected {
+		reached := budgetCtx.Err() != nil || (analysis.timeout > 0 && analysis.now().Sub(analysis.start) > analysis.timeout)
+		if !reached {
+			commitErr := analyzeCommit(budgetCtx, commit, pathLanguages, &langs, logger)
+			if commitErr == nil {
+				continue
+			}
+			if budgetCtx.Err() == nil {
+				logger.Warn("languages.indepth: commit skipped", "commit", commit.Hash.String(), "err", commitErr)
+				continue
+			}
+		}
 		if ctxErr := ctx.Err(); ctxErr != nil {
 			return LanguageBytes{}, false, ctxErr
 		}
-		if analysis.timeout > 0 && analysis.now().Sub(analysis.start) > analysis.timeout {
-			logger.Warn("languages.indepth: repository timeout reached, remaining commits not analyzed",
-				"timeout", analysis.timeout, "analyzed", done, "commits", len(selected))
-			return langs, true, nil
-		}
-		if commitErr := analyzeCommit(ctx, commit, pathLanguages, &langs, logger); commitErr != nil {
-			if ctxErr := ctx.Err(); ctxErr != nil {
-				return LanguageBytes{}, false, ctxErr
-			}
-			logger.Warn("languages.indepth: commit skipped", "commit", commit.Hash.String(), "err", commitErr)
-		}
+		logger.Warn("languages.indepth: timeout reached, remaining commits not analyzed",
+			"timeout_repository", analysis.timeout, "analyzed", done, "commits", len(selected))
+		return langs, true, nil
 	}
 	return langs, false, nil
 }
