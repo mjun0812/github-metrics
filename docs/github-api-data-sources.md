@@ -124,7 +124,7 @@ Simply processes data already fetched by the base plugin, with no additional API
 | base's various statistics values  | Tiered achievement badges                                 | achievements              |
 | PushEvent changed files + go-enry | Language detection (inferred from file extension/content) | habits, languages(recent) |
 
-> Not an API call: `languages(indepth)` shallow-clones each repository (go-git `PlainCloneContext`, `Depth: 1`, single branch, `https://github.com/{owner}/{repo}.git`, no credentials passed) and detects languages with go-enry over every blob of `HEAD`.
+> Not an API call: `languages(indepth)` makes a bare clone of each repository's default branch with its full history (go-git `PlainCloneContext`, `https://github.com/{owner}/{repo}.git`, no credentials passed; every branch and tag too for a `:commits` range). It counts the lines added by the user's own commits, those matching `commits_authoring`, and detects the language of each changed file with go-enry.
 
 ---
 
