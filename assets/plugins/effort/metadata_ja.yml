@@ -103,7 +103,7 @@ inputs:
     description: |
       すべてのリポジトリのクローンと行数の集計にかけられる時間（分）を指定します。
 
-      それまでに始まらなかったリポジトリは除外されます。
+      時間切れになると、処理中のリポジトリは [`plugin_effort_analysis_timeout_repositories`](effort.ja.md#plugin_effort_analysis_timeout_repositories) の時間切れと同じ扱いで打ち切られ、それまでに始まらなかったリポジトリは除外されます。
   plugin_effort_analysis_timeout_repositories:
     description: |
       リポジトリ 1 つのクローンと行数の集計にかけられる時間（分）を指定します。

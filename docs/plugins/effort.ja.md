@@ -30,7 +30,7 @@
 | <a id="plugin_effort_seer_technology_constant"></a>`plugin_effort_seer_technology_constant` | SEER-SEM の技術定数を指定します。<br><br>チームとツールの生産性を表し、大きいほど工数が少なく期間が短くなります。 SEER-SEM 自体は非公開のデータの評価からこの値を求めるため、実際の工数がわかっているプロジェクトに合わせて調整してください。既定値では、10,000 行で SEER-SEM と COCOMO II がほぼ同じ工数になります。 | `10000` | no | number (100–50000) |
 | <a id="plugin_effort_seer_staffing_complexity"></a>`plugin_effort_seer_staffing_complexity` | SEER-SEM の要員投入の複雑度を指定します。<br><br>プロジェクトに開発者をどれだけ速く加えられるかを、`4`（ゆっくり）から `28`（すばやく）で表します。大きいほど期間は短く、工数は多くなります。 | `15` | no | number (4–28) |
 | <a id="plugin_effort_basic_project_type"></a>`plugin_effort_basic_project_type` | 基本 COCOMO 81 のプロジェクトの種類を指定します。<br><br>プロジェクトの厳しさで、基本モデルの定数が決まります。<br>- `organic`: 慣れた仕事を柔軟な要件で進める小さなチーム。Open Hub はこれを前提にします<br>- `semi-detached`: 経験の混ざったチームで、要件の一部が固定<br>- `embedded`: ハードウェア・ソフトウェア・運用の厳しい制約がある | `organic` | no | string (値: `organic`, `semi-detached`, `embedded`) |
-| <a id="plugin_effort_analysis_timeout"></a>`plugin_effort_analysis_timeout` | すべてのリポジトリのクローンと行数の集計にかけられる時間（分）を指定します。<br><br>それまでに始まらなかったリポジトリは除外されます。 | `15` | no | number (1–60) |
+| <a id="plugin_effort_analysis_timeout"></a>`plugin_effort_analysis_timeout` | すべてのリポジトリのクローンと行数の集計にかけられる時間（分）を指定します。<br><br>時間切れになると、処理中のリポジトリは [`plugin_effort_analysis_timeout_repositories`](effort.ja.md#plugin_effort_analysis_timeout_repositories) の時間切れと同じ扱いで打ち切られ、それまでに始まらなかったリポジトリは除外されます。 | `15` | no | number (1–60) |
 | <a id="plugin_effort_analysis_timeout_repositories"></a>`plugin_effort_analysis_timeout_repositories` | リポジトリ 1 つのクローンと行数の集計にかけられる時間（分）を指定します。<br><br>集計中に時間切れになると、それまでに数えた行数を使います。クローン中に時間切れになると、そのリポジトリは除外されます。 | `5` | no | number (0–15; 0: 制限なし) |
 <!-- AUTOGEN_END: config-table -->
 
