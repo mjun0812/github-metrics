@@ -90,7 +90,7 @@ func (p *languagesPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (a
 	// Provider synthesizes a single-repo RepositoryList regardless of
 	// chrome/base inputs, so without this gate every repo-mode
 	// sample still leaked a `<g data-section="languages">`
-	// (plugin-base-repo / plugin-people-repo* /
+	// (plugin-people-repo* /
 	// plugin-contributors-repo-contributions / metrics-repository).
 	// Gating here also keeps the JSON output
 	// upstream-parity by omitting languages from data.plugins when
