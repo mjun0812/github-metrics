@@ -23,7 +23,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
-	"sort"
 	"strings"
 
 	"github.com/mjun0812/github-metrics/internal/metadata"
@@ -142,24 +141,6 @@ var sampleVariants = map[string][]sampleVariant{
 		{sampleBase: "plugin-stargazers-graph", inputs: []usageInput{{key: "plugin_stargazers_charts_type", value: "graph"}}},
 		{sampleBase: "plugin-stargazers-worldmap", inputs: []usageInput{{key: "plugin_stargazers_worldmap", value: "yes"}}},
 	},
-}
-
-// variantTile represents a plugin variant that ships a visually distinct
-// render worth its own tile in the README gallery. Variants do not have
-// their own doc page — the caption links back to the parent plugin's
-// page.
-type variantTile struct {
-	parentSlug  string // e.g. "stargazers"
-	variantName string // e.g. "worldmap"
-	sampleBase  string // e.g. "plugin-stargazers-worldmap"
-}
-
-// galleryVariants are the extra gallery tiles rendered after the main
-// per-plugin thumbnails. Kept in a small list so the README gallery
-// stays readable while still surfacing high-signal variants.
-var galleryVariants = []variantTile{
-	{parentSlug: "stargazers", variantName: "graph", sampleBase: "plugin-stargazers-graph"},
-	{parentSlug: "stargazers", variantName: "worldmap", sampleBase: "plugin-stargazers-worldmap"},
 }
 
 // sampleRendered reports whether docs/examples/<base>.svg exists. A
@@ -800,15 +781,19 @@ func updateReadme(root string) error {
 // renderReadme returns the root README name as it is and with its
 // plugins gallery regenerated.
 func renderReadme(root, name string) (raw, updated string, err error) {
-	suffix := ""
+	strs := enStrings
 	if name == "README_ja.md" {
-		suffix = jaStrings.FileSuffix
+		strs = jaStrings
 	}
 	content, err := os.ReadFile(filepath.Join(root, name)) //nolint:gosec // operator-controlled paths inside the project tree
 	if err != nil {
 		return "", "", fmt.Errorf("read %s: %w", name, err)
 	}
-	updated, err = mergeReadme(string(content), renderGallery(suffix))
+	gallery, err := renderGallery(root, strs)
+	if err != nil {
+		return "", "", fmt.Errorf("%s: %w", name, err)
+	}
+	updated, err = mergeReadme(string(content), gallery)
 	if err != nil {
 		return "", "", fmt.Errorf("%s: %w", name, err)
 	}
@@ -833,81 +818,6 @@ func mergeReadme(content, gallery string) (string, error) {
 	}
 
 	return content, nil
-}
-
-// galleryTile is one cell of the README plugin gallery. Populated once
-// per adopted plugin plus once per entry in `galleryVariants`, then
-// chunked into three-column rows.
-type galleryTile struct {
-	// altText is the img alt attribute; also the anchor text of the
-	// thumbnail link.
-	altText string
-	// sampleBase is the docs/examples/<sampleBase>.svg thumbnail source.
-	sampleBase string
-	// caption is the markdown-formatted cell label rendered under the
-	// thumbnail (e.g. `` [`stargazers`](docs/plugins/stargazers.md) `` or
-	// `` [`stargazers` — worldmap](docs/plugins/stargazers.md) ``).
-	caption string
-	// href is the click target for both the thumbnail and the caption.
-	href string
-}
-
-func renderGallery(suffix string) string {
-	slugs := append([]string(nil), adoptedSlugs...)
-	sort.Strings(slugs)
-
-	tiles := make([]galleryTile, 0, len(slugs)+len(galleryVariants))
-	for _, s := range slugs {
-		if !sampleRendered(sampleImageBase(s)) {
-			continue
-		}
-		tiles = append(tiles, galleryTile{
-			altText:    s,
-			sampleBase: sampleImageBase(s),
-			caption:    fmt.Sprintf("[`%s`](docs/plugins/%s%s.md)", s, s, suffix),
-			href:       fmt.Sprintf("docs/plugins/%s%s.md", s, suffix),
-		})
-	}
-	for _, v := range galleryVariants {
-		tiles = append(tiles, galleryTile{
-			altText:    fmt.Sprintf("%s %s", v.parentSlug, v.variantName),
-			sampleBase: v.sampleBase,
-			caption:    fmt.Sprintf("[`%s` — %s](docs/plugins/%s%s.md)", v.parentSlug, v.variantName, v.parentSlug, suffix),
-			href:       fmt.Sprintf("docs/plugins/%s%s.md", v.parentSlug, suffix),
-		})
-	}
-
-	var b strings.Builder
-	b.WriteString(galleryMarkerStart)
-	b.WriteString("\n")
-	b.WriteString("| | | |\n")
-	b.WriteString("|:---:|:---:|:---:|\n")
-
-	for i := 0; i < len(tiles); i += 3 {
-		// Thumbnail row.
-		b.WriteString("|")
-		for c := 0; c < 3; c++ {
-			if i+c >= len(tiles) {
-				b.WriteString(" |")
-				continue
-			}
-			t := tiles[i+c]
-			fmt.Fprintf(&b, " [![%s](docs/examples/%s.svg)](%s) |", t.altText, t.sampleBase, t.href)
-		}
-		b.WriteString("\n")
-		// Caption row.
-		b.WriteString("|")
-		for c := 0; c < 3; c++ {
-			if i+c >= len(tiles) {
-				b.WriteString(" |")
-				continue
-			}
-			fmt.Fprintf(&b, " %s |", tiles[i+c].caption)
-		}
-		b.WriteString("\n")
-	}
-	b.WriteString(galleryMarkerEnd)
-	return b.String()
 }
 
 // ---------- repoRoot ----------

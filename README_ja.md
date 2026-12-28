@@ -18,24 +18,254 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 ## プラグイン
 
 <!-- AUTOGEN_START: plugins-gallery -->
-| | | |
-|:---:|:---:|:---:|
-| [![achievements](docs/examples/plugin-achievements.svg)](docs/plugins/achievements.ja.md) | [![activity](docs/examples/plugin-activity.svg)](docs/plugins/activity.ja.md) | [![calendar](docs/examples/plugin-calendar.svg)](docs/plugins/calendar.ja.md) |
-| [`achievements`](docs/plugins/achievements.ja.md) | [`activity`](docs/plugins/activity.ja.md) | [`calendar`](docs/plugins/calendar.ja.md) |
-| [![contributors](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.ja.md) | [![effort](docs/examples/plugin-effort.svg)](docs/plugins/effort.ja.md) | [![habits](docs/examples/plugin-habits.svg)](docs/plugins/habits.ja.md) |
-| [`contributors`](docs/plugins/contributors.ja.md) | [`effort`](docs/plugins/effort.ja.md) | [`habits`](docs/plugins/habits.ja.md) |
-| [![header](docs/examples/plugin-header.svg)](docs/plugins/header.ja.md) | [![isocalendar](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.ja.md) | [![languages](docs/examples/plugin-languages.svg)](docs/plugins/languages.ja.md) |
-| [`header`](docs/plugins/header.ja.md) | [`isocalendar`](docs/plugins/isocalendar.ja.md) | [`languages`](docs/plugins/languages.ja.md) |
-| [![notable](docs/examples/plugin-notable.svg)](docs/plugins/notable.ja.md) | [![people](docs/examples/plugin-people.svg)](docs/plugins/people.ja.md) | [![reactions](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.ja.md) |
-| [`notable`](docs/plugins/notable.ja.md) | [`people`](docs/plugins/people.ja.md) | [`reactions`](docs/plugins/reactions.ja.md) |
-| [![releases](docs/examples/plugin-releases.svg)](docs/plugins/releases.ja.md) | [![repositories](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.ja.md) | [![sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.ja.md) |
-| [`releases`](docs/plugins/releases.ja.md) | [`repositories`](docs/plugins/repositories.ja.md) | [`sponsors`](docs/plugins/sponsors.ja.md) |
-| [![sponsorships](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.ja.md) | [![stargazers](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.ja.md) | [![starlists](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.ja.md) |
-| [`sponsorships`](docs/plugins/sponsorships.ja.md) | [`stargazers`](docs/plugins/stargazers.ja.md) | [`starlists`](docs/plugins/starlists.ja.md) |
-| [![stars](docs/examples/plugin-stars.svg)](docs/plugins/stars.ja.md) | [![topics](docs/examples/plugin-topics.svg)](docs/plugins/topics.ja.md) | [![traffic](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.ja.md) |
-| [`stars`](docs/plugins/stars.ja.md) | [`topics`](docs/plugins/topics.ja.md) | [`traffic`](docs/plugins/traffic.ja.md) |
-| [![stargazers graph](docs/examples/plugin-stargazers-graph.svg)](docs/plugins/stargazers.ja.md) | [![stargazers worldmap](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.ja.md) | |
-| [`stargazers` — graph](docs/plugins/stargazers.ja.md) | [`stargazers` — worldmap](docs/plugins/stargazers.ja.md) | |
+好きなカードを組み合わせて、1つのプロフィールを作れます。
+
+<table>
+<tr height="118">
+<td width="50%" valign="top" rowspan="2">
+
+[![base](docs/examples/metrics-classic.svg)](docs/plugins/base.ja.md)
+
+</td>
+<td width="50%" valign="top">
+
+[![languages](docs/examples/plugin-languages-indepth.svg)](docs/plugins/languages.ja.md)
+
+</td>
+</tr>
+<tr height="4">
+<td width="50%" valign="top" rowspan="2">
+
+[![habits](docs/examples/plugin-habits-charts.svg)](docs/plugins/habits.ja.md)
+
+</td>
+</tr>
+<tr height="189">
+<td width="50%" valign="top">
+
+[![isocalendar](docs/examples/plugin-isocalendar-fullyear.svg)](docs/plugins/isocalendar.ja.md)
+
+</td>
+</tr>
+</table>
+
+カードをクリックすると、設定できる項目を確認できます。
+
+### プロフィールと活動
+
+<table>
+<tr height="100">
+<td width="50%" valign="top">
+
+[**🖼️ ヘッダー**](docs/plugins/header.ja.md)<br><sub>アバター、登録時期、フォロワー数、直近2週間の活動</sub>
+
+[![ヘッダー](docs/examples/plugin-header.svg)](docs/plugins/header.ja.md)
+
+</td>
+<td width="50%" valign="top" rowspan="3">
+
+[**💡 コーディングの習慣**](docs/plugins/habits.ja.md)<br><sub>活動の多い時間帯と最近使った言語</sub>
+
+[![コーディングの習慣](docs/examples/plugin-habits.svg)](docs/plugins/habits.ja.md)
+
+</td>
+</tr>
+<tr height="118">
+<td width="50%" valign="top">
+
+[**📆 コミットカレンダー**](docs/plugins/calendar.ja.md)<br><sub>年ごとのコミットカレンダー</sub>
+
+[![コミットカレンダー](docs/examples/plugin-calendar.svg)](docs/plugins/calendar.ja.md)
+
+</td>
+</tr>
+<tr height="33">
+<td width="50%" valign="top" rowspan="2">
+
+[**📅 立体カレンダー**](docs/plugins/isocalendar.ja.md)<br><sub>連続日数と平均コミット数が付いた立体的なカレンダー</sub>
+
+[![立体カレンダー](docs/examples/plugin-isocalendar.svg)](docs/plugins/isocalendar.ja.md)
+
+</td>
+</tr>
+<tr height="137">
+<td width="50%" valign="top" rowspan="2">
+
+[**🏆 実績**](docs/plugins/achievements.ja.md)<br><sub>GitHubで達成したこと</sub>
+
+[![実績](docs/examples/plugin-achievements-compact.svg)](docs/plugins/achievements.ja.md)
+
+</td>
+</tr>
+<tr height="87">
+<td width="50%" valign="top" rowspan="2">
+
+[**📰 最近の活動**](docs/plugins/activity.ja.md)<br><sub>GitHubでの最近のイベント</sub>
+
+[![最近の活動](docs/examples/plugin-activity.svg)](docs/plugins/activity.ja.md)
+
+</td>
+</tr>
+<tr height="149">
+<td width="50%" valign="top">
+
+[**🎭 リアクション**](docs/plugins/reactions.ja.md)<br><sub>Issueやコメントに付いたリアクション</sub>
+
+[![リアクション](docs/examples/plugin-reactions.svg)](docs/plugins/reactions.ja.md)
+
+</td>
+</tr>
+</table>
+
+### コードとリポジトリ
+
+<table>
+<tr height="122">
+<td width="50%" valign="top" rowspan="2">
+
+[**🈷️ 使用言語**](docs/plugins/languages.ja.md)<br><sub>リポジトリ全体で使っている言語</sub>
+
+[![使用言語](docs/examples/plugin-languages.svg)](docs/plugins/languages.ja.md)
+
+</td>
+<td width="50%" valign="top">
+
+[**📓 注目のリポジトリ**](docs/plugins/repositories.ja.md)<br><sub>紹介したいリポジトリ</sub>
+
+[![注目のリポジトリ](docs/examples/plugin-repositories.svg)](docs/plugins/repositories.ja.md)
+
+</td>
+</tr>
+<tr height="24">
+<td width="50%" valign="top" rowspan="2">
+
+[**🎩 主な貢献先**](docs/plugins/notable.ja.md)<br><sub>貢献したプロジェクトのバッジ</sub>
+
+[![主な貢献先](docs/examples/plugin-notable.svg)](docs/plugins/notable.ja.md)
+
+</td>
+</tr>
+<tr height="63">
+<td width="50%" valign="top" rowspan="2">
+
+[**🏅 コントリビューター**](docs/plugins/contributors.ja.md)<br><sub>リポジトリに貢献した人</sub>
+
+[![コントリビューター](docs/examples/plugin-contributors-repo-contributions.svg)](docs/plugins/contributors.ja.md)
+
+</td>
+</tr>
+<tr height="56">
+<td width="50%" valign="top" rowspan="2">
+
+[**🧾 開発規模**](docs/plugins/effort.ja.md)<br><sub>リポジトリを作り直す場合の期間と費用の見積もり</sub>
+
+[![開発規模](docs/examples/plugin-effort.svg)](docs/plugins/effort.ja.md)
+
+</td>
+</tr>
+<tr height="161">
+<td width="50%" valign="top" rowspan="2">
+
+[**🧮 トラフィック**](docs/plugins/traffic.ja.md)<br><sub>リポジトリのページビュー数</sub>
+
+[![トラフィック](docs/examples/plugin-traffic.svg)](docs/plugins/traffic.ja.md)
+
+</td>
+</tr>
+<tr height="267">
+<td width="50%" valign="top">
+
+[**📦 リリースのダウンロード数**](docs/plugins/releases.ja.md)<br><sub>リリースの添付ファイルがダウンロードされた回数</sub>
+
+[![リリースのダウンロード数](docs/examples/plugin-releases.svg)](docs/plugins/releases.ja.md)
+
+</td>
+</tr>
+</table>
+
+### コミュニティとスター
+
+<table>
+<tr height="148">
+<td width="50%" valign="top">
+
+[**✨ スター数の推移**](docs/plugins/stargazers.ja.md)<br><sub>リポジトリのスターの増え方</sub>
+
+[![スター数の推移](docs/examples/plugin-stargazers.svg)](docs/plugins/stargazers.ja.md)
+
+</td>
+<td width="50%" valign="top" rowspan="2">
+
+[**💕 GitHub Sponsors**](docs/plugins/sponsors.ja.md)<br><sub>スポンサーと自己紹介</sub>
+
+[![GitHub Sponsors](docs/examples/plugin-sponsors.svg)](docs/plugins/sponsors.ja.md)
+
+</td>
+</tr>
+<tr height="172">
+<td width="50%" valign="top" rowspan="3">
+
+[**📈 スター数のグラフ**](docs/plugins/stargazers.ja.md)<br><sub>同じ推移の折れ線グラフ</sub>
+
+[![スター数のグラフ](docs/examples/plugin-stargazers-graph.svg)](docs/plugins/stargazers.ja.md)
+
+</td>
+</tr>
+<tr height="126">
+<td width="50%" valign="top">
+
+[**💝 支援先**](docs/plugins/sponsorships.ja.md)<br><sub>自分が支援している人やプロジェクト</sub>
+
+[![支援先](docs/examples/plugin-sponsorships.svg)](docs/plugins/sponsorships.ja.md)
+
+</td>
+</tr>
+<tr height="21">
+<td width="50%" valign="top" rowspan="2">
+
+[**🌟 最近のスター**](docs/plugins/stars.ja.md)<br><sub>最近スターを付けたリポジトリ</sub>
+
+[![最近のスター](docs/examples/plugin-stars.svg)](docs/plugins/stars.ja.md)
+
+</td>
+</tr>
+<tr height="207">
+<td width="50%" valign="top" rowspan="2">
+
+[**🗺️ スターの世界地図**](docs/plugins/stargazers.ja.md)<br><sub>スターを付けた人のいる場所</sub>
+
+[![スターの世界地図](docs/examples/plugin-stargazers-worldmap.svg)](docs/plugins/stargazers.ja.md)
+
+</td>
+</tr>
+<tr height="103">
+<td width="50%" valign="top" rowspan="2">
+
+[**🧑‍🤝‍🧑 つながり**](docs/plugins/people.ja.md)<br><sub>フォロワーやスポンサー、スターを付けた人など</sub>
+
+[![つながり](docs/examples/plugin-people.svg)](docs/plugins/people.ja.md)
+
+</td>
+</tr>
+<tr height="59">
+<td width="50%" valign="top" rowspan="2">
+
+[**💫 スターリスト**](docs/plugins/starlists.ja.md)<br><sub>スターリストに入れたリポジトリ</sub>
+
+[![スターリスト](docs/examples/plugin-starlists.svg)](docs/plugins/starlists.ja.md)
+
+</td>
+</tr>
+<tr height="125">
+<td width="50%" valign="top">
+
+[**📌 スターを付けたトピック**](docs/plugins/topics.ja.md)<br><sub>スターを付けたトピックの一覧</sub>
+
+[![スターを付けたトピック](docs/examples/plugin-topics.svg)](docs/plugins/topics.ja.md)
+
+</td>
+</tr>
+</table>
 <!-- AUTOGEN_END: plugins-gallery -->
 
 すべての入力は [`action.yml`](action.yml) を参考にしてください。対応する `lowlighter/metrics` の入力と同一です。
