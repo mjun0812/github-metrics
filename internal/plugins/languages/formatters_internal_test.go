@@ -105,9 +105,7 @@ func TestWriteDetailsRows(t *testing.T) {
 	t.Run("two columns when details has <= 2 entries", func(t *testing.T) {
 		t.Parallel()
 		var b strings.Builder
-		data := plugins.NewData()
-		pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
-		writeDetailsRows(&b, bars, []string{"bytes-size", "percentage"}, pc, 0)
+		writeDetailsRows(&b, bars, []int64{200, 0}, []string{"bytes-size", "percentage"}, 0)
 		out := b.String()
 		// #409 Phase B7: two-column layout places the second language
 		// (Python, index 1) in the right column, so its color-dot icon is
@@ -132,9 +130,7 @@ func TestWriteDetailsRows(t *testing.T) {
 	t.Run("single column when details has > 2 entries", func(t *testing.T) {
 		t.Parallel()
 		var b strings.Builder
-		data := plugins.NewData()
-		pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
-		writeDetailsRows(&b, bars, []string{"lines", "bytes-size", "percentage"}, pc, 0)
+		writeDetailsRows(&b, bars, []int64{200, 0}, []string{"lines", "bytes-size", "percentage"}, 0)
 		out := b.String()
 		// Single-column layout keeps every language in column 0, so no
 		// row is translated to the right column (x=248).
@@ -143,28 +139,16 @@ func TestWriteDetailsRows(t *testing.T) {
 		}
 	})
 
-	t.Run("indepth supplies the lines column", func(t *testing.T) {
+	t.Run("lines column", func(t *testing.T) {
 		t.Parallel()
 		var b strings.Builder
-		data := plugins.NewData()
-		pc := &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now}
-		// The size column always comes from bars (Partial feeds it the
-		// indepth ranking); only the lines column reads the indepth result.
-		pc.Data.SetPlugin(IndepthName, &IndepthResult{
-			Total: LanguageBytes{
-				Bytes: map[string]int64{"Go": 5 * 1024 * 1024},
-				Lines: map[string]int64{"Go": 200},
-			},
-		})
-		writeDetailsRows(&b, bars, []string{"lines", "bytes-size"}, pc, 0)
+		writeDetailsRows(&b, bars, []int64{200, 30}, []string{"lines", "bytes-size"}, 0)
 		out := b.String()
 		if !strings.Contains(out, "3.9 kB") {
 			t.Errorf("expected bars-derived bytes-size 3.9 kB, got: %s", out)
 		}
-		// FormatCount uses k-suffix shortening for >=1000; keep value
-		// below the cutoff so the literal byte count survives.
-		if !strings.Contains(out, "200 lines") {
-			t.Errorf("expected indepth-derived lines column (200 lines), got: %s", out)
+		if !strings.Contains(out, "200 lines") || !strings.Contains(out, "30 lines") {
+			t.Errorf("expected the lines of each bar, got: %s", out)
 		}
 	})
 }

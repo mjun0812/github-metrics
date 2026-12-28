@@ -94,7 +94,7 @@ inputs:
     description: |
       Additional details
 
-      Note that `lines` is only available when [`plugin_languages_indepth`](languages.md#plugin_languages_indepth) is enabled
+      Note that `lines` in the most used languages is only available when [`plugin_languages_indepth`](languages.md#plugin_languages_indepth) is enabled
     type: array
     format: comma-separated
     values:

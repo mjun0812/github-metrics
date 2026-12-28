@@ -208,6 +208,10 @@ func TestRecentRun_Normal(t *testing.T) {
 		t.Errorf("Commits/Files/Total/Latest = %d/%d/%d/%d, want 3/4/245/0",
 			r.Commits, r.Files, r.Total, r.Latest)
 	}
+	// AddedLines counts the added lines only: 100 and 50 of the 160 edited.
+	if r.AddedLines["Go"] != 150 || r.AddedLines["JavaScript"] != 80 {
+		t.Errorf("AddedLines = %v, want Go 150 and JavaScript 80", r.AddedLines)
+	}
 }
 
 // TestRecentRun_LinguistDisabled — extras toggle skips the plugin entirely.

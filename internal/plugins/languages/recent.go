@@ -59,7 +59,10 @@ type RecentResult struct {
 	Files         int                    `json:"files"`
 	Commits       int                    `json:"commits"`
 	Latest        int                    `json:"latest"`
-	Repos         []string               `json:"repos"`
+	// AddedLines holds the added lines of each language, those summed in
+	// Other included, for the card's details rows.
+	AddedLines map[string]int64 `json:"-"`
+	Repos      []string         `json:"repos"`
 }
 
 // IsSkipped lets the classic dispatcher detect the skipped path.
@@ -147,6 +150,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 		color string
 	}
 	totals := map[string]*acc{}
+	addedLines := map[string]int64{}
 	seenRepos := map[string]struct{}{}
 	repos := []string{}
 	// Upstream stats.recent counters: total edited bytes, edited files
@@ -184,6 +188,7 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			}
 			a.size += bytes
 			a.count++
+			addedLines[lang] += int64(f.Additions)
 			if a.color == "" {
 				a.color = colorFor(lang, in.standard.colors)
 			}
@@ -285,15 +290,16 @@ func (p *recentPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	return &RecentResult{
-		Favorites: favorites,
-		Other:     other,
-		Days:      in.days,
-		Load:      len(pushes),
-		Total:     totalEdited,
-		Files:     editedFiles,
-		Commits:   commitCount,
-		Latest:    latest,
-		Repos:     repos,
+		Favorites:  favorites,
+		Other:      other,
+		Days:       in.days,
+		Load:       len(pushes),
+		Total:      totalEdited,
+		Files:      editedFiles,
+		Commits:    commitCount,
+		Latest:     latest,
+		AddedLines: addedLines,
+		Repos:      repos,
 	}, nil
 }
 

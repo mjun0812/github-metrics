@@ -165,7 +165,7 @@ func writeMostUsedSection(b *strings.Builder, pc *templates.PartialContext, bars
 
 		r := mustResult(pc)
 		if len(r.Details) > 0 {
-			y = writeDetailsRows(b, bars, r.Details, pc, y)
+			y = writeDetailsRows(b, bars, indepthLines(pc, bars), r.Details, y)
 		} else {
 			y = writeSimpleList(b, bars, y)
 		}
@@ -335,7 +335,7 @@ func writeRecentlyUsedSection(b *strings.Builder, pc *templates.PartialContext, 
 
 	parent := mustResult(pc)
 	if len(parent.Details) > 0 {
-		y = writeDetailsRows(b, bars, parent.Details, pc, y)
+		y = writeDetailsRows(b, bars, recentLines(r), parent.Details, y)
 	} else {
 		y = writeSimpleList(b, bars, y)
 	}
@@ -516,9 +516,9 @@ func formatPercent(value float64) string {
 //
 // We render `large=false`, so numCols = 1 when details has > 2 entries,
 // else 2. The `:not(:last-child)` inter-column spacing the HTML relied on
-// is replaced by explicit writer positioning. Returns the y cursor after
-// the block.
-func writeDetailsRows(b *strings.Builder, bars []plugins.LanguageStat, details []string, pc *templates.PartialContext, top float64) float64 {
+// is replaced by explicit writer positioning. lines holds the lines
+// column of each bar. Returns the y cursor after the block.
+func writeDetailsRows(b *strings.Builder, bars []plugins.LanguageStat, lines []int64, details []string, top float64) float64 {
 	numCols := 2
 	if len(details) > 2 {
 		numCols = 1
@@ -527,15 +527,6 @@ func writeDetailsRows(b *strings.Builder, bars []plugins.LanguageStat, details [
 	showLines := detailIncludes(details, "lines")
 	showBytes := detailIncludes(details, "bytes-size")
 	showPct := detailIncludes(details, "percentage")
-
-	indepthLines := indepthLinesByLanguage(pc)
-	// The indepth "Other" row, last of the bars, holds the missed lines,
-	// as upstream's does, whatever its name: a language aliased to
-	// "Other" keeps its own row and lines.
-	missedRow := -1
-	if ind, ok := indepthResult(pc); ok && ind.Other.Size > 0 {
-		missedRow = len(bars) - 1
-	}
 
 	maxY := top
 	for col := 0; col < numCols; col++ {
@@ -556,11 +547,7 @@ func writeDetailsRows(b *strings.Builder, bars []plugins.LanguageStat, details [
 
 			parts := make([]string, 0, 3)
 			if showLines {
-				lines := indepthLines[lang.Name]
-				if i == missedRow {
-					lines = indepthMissedLines(pc)
-				}
-				parts = append(parts, fmt.Sprintf("%s lines", partials.FormatCount(lines)))
+				parts = append(parts, fmt.Sprintf("%s lines", partials.FormatCount(lines[i])))
 			}
 			if showBytes {
 				parts = append(parts, formatBytes(int64(lang.Size)))
@@ -592,29 +579,39 @@ func indepthResult(pc *templates.PartialContext) (*IndepthResult, bool) {
 	return r, ok && r != nil && !r.Skipped
 }
 
-func indepthLinesByLanguage(pc *templates.PartialContext) map[string]int64 {
-	out := map[string]int64{}
-	raw, ok := pc.Data.GetPlugin(IndepthName)
-	if !ok || raw == nil {
-		return out
+// indepthLines returns the lines of each most-used bar, 0 without an
+// indepth analysis. The indepth "Other" row, last of the bars, holds the
+// missed lines, without those of a language it takes over at the limit,
+// as upstream's does, whatever its name: a language aliased to "Other"
+// keeps its own row and lines.
+func indepthLines(pc *templates.PartialContext, bars []plugins.LanguageStat) []int64 {
+	lines := make([]int64, len(bars))
+	ind, ok := indepthResult(pc)
+	if !ok {
+		return lines
 	}
-	r, ok := raw.(*IndepthResult)
-	if !ok || r == nil || r.Skipped {
-		return out
+	for i, lang := range bars {
+		lines[i] = ind.Total.Lines[lang.Name]
 	}
-	for name, n := range r.Total.Lines {
-		out[name] = n
+	if ind.Other.Size > 0 {
+		lines[len(bars)-1] = ind.Total.Missed.Lines
 	}
-	return out
+	return lines
 }
 
-// indepthMissedLines returns the lines of the indepth "Other" row: the
-// missed lines, without those of a language it takes over at the limit.
-func indepthMissedLines(pc *templates.PartialContext) int64 {
-	if r, ok := indepthResult(pc); ok {
-		return r.Total.Missed.Lines
+// recentLines returns the lines of each recently-used bar: those of
+// r.Favorites, then of r.Other, which holds the remaining languages.
+func recentLines(r *RecentResult) []int64 {
+	lines := make([]int64, 0, len(r.Favorites)+1)
+	var other int64
+	for _, n := range r.AddedLines {
+		other += n
 	}
-	return 0
+	for _, lang := range r.Favorites {
+		lines = append(lines, r.AddedLines[lang.Name])
+		other -= r.AddedLines[lang.Name]
+	}
+	return append(lines, other)
 }
 
 // pluginSizeStat exists to silence go-vet if we ever need to coerce a
