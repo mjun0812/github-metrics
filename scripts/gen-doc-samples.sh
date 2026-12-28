@@ -2,31 +2,22 @@
 # scripts/gen-doc-samples.sh — generate the docs/examples/ sample SVG
 # set for the README plugins gallery + per-plugin doc pages.
 #
-# Runs the 19 adopted plugins (mjun0812 user by default) + 10 sub-mode
-# variants (achievements compact + languages recent/indepth/details +
-# isocalendar full-year + calendar full + stargazers graph + notable
-# indepth + habits facts + habits charts) + 1 foundational `plugin-base` render + 1
-# classic template sample (`metrics-classic`, base-only upstream-parity
-# render — see issue #463) = 30
-# user-mode
-# logical samples. (`contributors` is NOT rendered in user mode — it is a
-# repository-mode-only plugin and would emit an empty card; see issue #448
-# and the PLUGINS array note below.) On top of that the repository-mode section renders
-# the foundational `plugin-base-repo` chrome, the one repo-context
-# plugin that produces a unique panel on its own (`plugin-people-repo`),
-# 2 repo-context variants (`plugin-contributors-repo-contributions`
-# adds the per-contributor adds/dels columns, `plugin-people-repo-types`
-# pins all three people types) and 1 `metrics-repository` composite
-# overview = 5 logical repo-mode samples. The 13 user-mode-only plugins
-# (achievements/activity/calendar/habits/isocalendar/notable/
-# reactions/repositories/sponsors/sponsorships/starlists/stars/topics)
-# and the 4 plugins whose repo-mode panel is byte-identical to
-# `plugin-base-repo` for ${REPO} (languages/contributors/stargazers/
-# traffic) are intentionally NOT rendered as repository-mode samples —
-# they would just duplicate `plugin-base-repo`. The user-mode-only
-# plugins also emit a WARN log when invoked under `--template
-# repository` (see internal/plugins/modegate.go). Grand total: 35
-# logical samples (svg + png each).
+# Renders the plugins in the PLUGINS array below and `languages` for a
+# user, sub-mode variants of some plugins, the foundational
+# `plugin-base` and the `metrics-classic` template sample (base-only
+# upstream-parity render, see issue #463).
+# `contributors` is NOT rendered in user mode: it is a
+# repository-mode-only plugin and would emit an empty card (see issue
+# #448 and the PLUGINS array note below).
+#
+# The repository-mode section renders the `metrics-repository` template
+# sample and the plugins that add a panel of their own to it: people,
+# languages and contributors. The user-mode-only plugins, and those
+# whose panel is empty for ${REPO} (stargazers/traffic), would only
+# duplicate `metrics-repository`. The user-mode-only plugins also emit a
+# WARN log when invoked under `--template repository` (see
+# internal/plugins/modegate.go).
+#
 # The default `plugin-languages` sample is emitted via a one-off
 # `render_one` call (not the PLUGINS loop) so it can pass
 # `plugin_languages_details=bytes-size,percentage` alongside the slug
@@ -306,10 +297,9 @@ done
 
 echo
 echo "== languages default + 2 sub-mode variants =="
-# All three carry `plugin_languages_details=bytes-size,percentage` so
-# the rendered cards show per-language bytes and percentage next to
-# the colored bar. The dedicated `plugin-languages-details` variant
-# below adds `lines` on top for the "full numeric column" demo.
+# The details show numbers next to each language. The indepth sample
+# shows `lines`, as upstream's does: the most used languages have them
+# only when indepth is enabled.
 render_one "plugin-languages" \
 	--template classic \
 	--plugin "plugin_languages=yes" \
@@ -328,7 +318,7 @@ render_one "plugin-languages-indepth" \
 	--plugin "plugin_languages=yes" \
 	--plugin "plugin_languages_indepth=yes" \
 	--plugin "plugin_languages_analysis_timeout=30" \
-	--plugin "plugin_languages_details=bytes-size,percentage"
+	--plugin "plugin_languages_details=lines,bytes-size"
 
 echo
 echo "== other upstream-parity sub-mode variants =="
@@ -342,8 +332,7 @@ echo "== other upstream-parity sub-mode variants =="
 #       sample user has no data, so the card renders empty.
 #   - contributors.contributions, people.repository
 #       repository-template territory; not rendered in user-mode samples.
-#   - stargazers.worldmap (Google Maps API, backlog),
-#     stargazers.chartist (deprecated alias, byte-identical to graph).
+#   - stargazers.chartist (deprecated alias, byte-identical to graph).
 render_one "plugin-achievements-compact" \
 	--template classic \
 	--plugin "plugin_achievements=yes" \
@@ -354,11 +343,6 @@ render_one "plugin-notable-indepth" \
 	--plugin "plugin_notable=yes" \
 	--plugin "plugin_notable_indepth=yes" \
 	--plugin "plugin_notable_repositories=yes"
-
-render_one "plugin-languages-details" \
-	--template classic \
-	--plugin "plugin_languages=yes" \
-	--plugin "plugin_languages_details=bytes-size,percentage,lines"
 
 # `reactions` is rendered separately so the sample carries the
 # `plugin_reactions_details=percentage` override, producing the
@@ -385,6 +369,11 @@ render_one "plugin-stargazers-graph" \
 	--template classic \
 	--plugin "plugin_stargazers=yes" \
 	--plugin "plugin_stargazers_charts_type=graph"
+
+render_one "plugin-stargazers-worldmap" \
+	--template classic \
+	--plugin "plugin_stargazers=yes" \
+	--plugin "plugin_stargazers_worldmap=yes"
 
 render_one "plugin-habits-facts" \
 	--template classic \
@@ -447,13 +436,13 @@ echo "== per-plugin repository-mode renders (only plugins with visible delta) ==
 # activity / contributors) before any plugin partial runs, so those
 # sections appear in every sample regardless of the `--plugin X=yes`
 # toggles. Empirically, on ${REPO}, only ONE plugin toggle produces
-# a stand-alone visible delta from `plugin-base-repo`:
+# a stand-alone visible delta from `metrics-repository`:
 #   - `plugin_people=yes` (adds the `<section data-section="people">`
 #     block with default stargazers + watchers)
 # The other 18 adopted plugins toggled in repo mode produce SVG
-# byte-identical to `plugin-base-repo` on this sample repo (verified
+# byte-identical to `metrics-repository` on this sample repo (verified
 # md5sum) and are therefore NOT emitted as separate samples — they
-# would just duplicate `plugin-base-repo` and bloat the docs gallery.
+# would just duplicate `metrics-repository` and bloat the docs gallery.
 # Two of them surface their value only via variants (people-types and
 # contributors-contributions, rendered below).
 #
@@ -497,29 +486,6 @@ render_one_repo "plugin-languages-repo" \
 	--plugin "plugin_languages_details=bytes-size,percentage"
 
 echo
-echo "== repository foundational base render =="
-# `plugin-base-repo` renders the repository template chrome on its
-# own (no plugin toggles). It is the canonical reference for the
-# "what does the repository template look like with no plugin
-# partials triggered" case. Eighteen of the 19 adopted plugins produce
-# a SVG byte-identical to this sample when rendered alone under
-# `--template repository` against ${REPO} — either because their slug
-# is absent from `assets/templates/repository/partials/_.json`, or
-# because their Run() short-circuits via the mode gate in
-# internal/plugins/modegate.go (the 14 user-mode-only plugins), or
-# because their repo-mode panel happens to render empty on this
-# sample repo (languages / contributors / stargazers / traffic).
-# Only `plugin_people=yes` produces a stand-alone delta and is
-# emitted separately above. See docs/comparison.md "repository mode
-# サンプル一覧" for the parity table.
-# chrome_header / chrome_metadata are explicit since v3.0 (#649 dropped
-# the default-all fallback); without them this chrome sample renders as
-# an empty card.
-render_one_repo "plugin-base-repo" \
-	--plugin "chrome_header=yes" \
-	--plugin "chrome_metadata=yes"
-
-echo
 echo "== repository template base overview =="
 # `metrics-repository` is the apples-to-apples counterpart of upstream's
 # `docs/reference_examples/metrics.repository.svg` (issue #464): a plain
@@ -535,11 +501,12 @@ echo "== repository template base overview =="
 # (issue #464). Plugin partials are now gated by `plugin_<slug>` in the
 # repository template dispatcher (internal/templates/repository/
 # repository.go), so a toggle-free render emits the base chrome only.
-# The per-plugin repository-mode samples above (plugin-base-repo,
-# plugin-people-repo, plugin-contributors-repo-contributions,
-# plugin-people-repo-types) still cover each plugin partial individually.
-# chrome_header / chrome_metadata: same explicit opt-in as
-# plugin-base-repo above.
+# The per-plugin repository-mode samples above (plugin-people-repo,
+# plugin-contributors-repo-contributions, plugin-people-repo-types) still
+# cover each plugin partial individually.
+# chrome_header / chrome_metadata are explicit since v3.0 (#649 dropped
+# the default-all fallback); without them this sample renders as an
+# empty card.
 render_one_repo "metrics-repository" \
 	--plugin "chrome_header=yes" \
 	--plugin "chrome_metadata=yes"
@@ -549,23 +516,23 @@ echo "== Summary =="
 # 2 formats (svg + png) per logical sample.
 # PLUGINS holds 17 slugs (languages is rendered as a one-off so it can
 # pass `plugin_languages_details=bytes-size,percentage`); +3 languages
-# entries (default, recent, indepth) +7 parity variants
-# (achievements.compact, notable.indepth, habits.facts, habits.charts,
-#  languages.details, isocalendar.fullyear, stargazers.graph)
+# entries (default, recent, indepth) +9 parity variants
+# (achievements.compact, notable.indepth, reactions, habits.facts,
+#  habits.charts, isocalendar.fullyear, calendar.full,
+#  stargazers.graph, stargazers.worldmap)
 # +1 foundational base render +1 classic template overview
 # (multi-plugin composite render).
 # Repository mode adds:
-#   - 1 foundational `plugin-base-repo` render
 #   - 2 stand-alone repo-mode plugin samples (`plugin-people-repo`,
 #     `plugin-languages-repo`)
 #   - 2 repo-context variants (`plugin-contributors-repo-contributions`,
 #     `plugin-people-repo-types`)
 #   - 1 `metrics-repository` overview composite
-# = 6 repo-mode logical samples. The user-mode-only plugins and the
+# = 5 repo-mode logical samples. The user-mode-only plugins and the
 # plugins with byte-identical repo output are intentionally NOT
 # emitted as repo-mode samples (see "per-plugin repository-mode
 # renders" section above for the rationale).
-REPO_LOGICAL=6
+REPO_LOGICAL=5
 TOTAL=$(((${#PLUGINS[@]} + 3 + 9 + 1 + 1 + REPO_LOGICAL) * 2))
 OK=$((TOTAL - ${#FAILURES[@]}))
 echo "  OK:   ${OK}/${TOTAL}"

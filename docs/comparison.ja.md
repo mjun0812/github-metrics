@@ -25,9 +25,9 @@
 
 #### バリエーション: details
 
-| `lowlighter/metrics` (lowlighterのデータ)                                      | `lowlighter/metrics` (mjun0812のデータ)                                         | Go                                                            |
-| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| <img src="original_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="examples/plugin-languages-details.svg" width="420"> |
+| `lowlighter/metrics` (lowlighterのデータ)                                      | `lowlighter/metrics` (mjun0812のデータ)                                         | Go                                                    |
+| ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| <img src="original_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="reference_examples/metrics.plugin.languages.details.svg" width="420"> | <img src="examples/plugin-languages.svg" width="420"> |
 
 #### バリエーション: recent
 
@@ -239,4 +239,4 @@ Go版は地図の生成にGeoNamesとNatural Earthを組み込み、オフライ
 | languages    | <img src="reference_examples/metrics.repository.plugin.languages.svg" width="420">    | <img src="examples/plugin-languages-repo.svg" width="420">                  |
 | contributors | <img src="reference_examples/metrics.repository.plugin.contributors.svg" width="420"> | <img src="examples/plugin-contributors-repo-contributions.svg" width="420"> |
 | people       | <img src="reference_examples/metrics.repository.plugin.people.svg" width="420">       | <img src="examples/plugin-people-repo-types.svg" width="420">               |
-| stargazers   | <img src="reference_examples/metrics.repository.plugin.stargazers.svg" width="420">   | <img src="examples/plugin-base-repo.svg" width="420">                       |
+| stargazers   | <img src="reference_examples/metrics.repository.plugin.stargazers.svg" width="420">   | <img src="examples/metrics-repository.svg" width="420">                     |

@@ -300,14 +300,6 @@ func fetchHiddenStargazers(ctx context.Context, rest *githubapi.REST, hidden *pl
 	}
 }
 
-// LookupLocationForSample is an internal helper exposed only so the
-// gen-worldmap-sample tool can resolve fixture locations through the
-// exact same offline geocoder the plugin uses at runtime. It should
-// not be called by other plugins.
-func LookupLocationForSample(location string) (geo.Location, bool) {
-	return geo.Default().Lookup(location)
-}
-
 // buildWorldmap turns the fetched stargazers into a deduplicated list
 // of WorldmapPoints. Each stargazer's location is normalized and
 // resolved through the offline geocoder; unresolvable entries are
