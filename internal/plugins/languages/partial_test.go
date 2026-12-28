@@ -5,6 +5,7 @@ import (
 	"flag"
 	"reflect"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -269,6 +270,47 @@ func TestPartial_Languages_IndepthOtherIsMissed(t *testing.T) {
 				t.Errorf("standard aggregation leaked into indepth rows")
 			}
 		})
+	}
+}
+
+// TestPartial_Languages_LinesOfEachSection asserts the lines column of
+// each section counts that section's own lines: the recently-used rows
+// show neither the indepth lines of their languages nor, on the last
+// row, the indepth missed lines.
+func TestPartial_Languages_LinesOfEachSection(t *testing.T) {
+	t.Parallel()
+	data := plugins.NewData()
+	data.SetPlugin(languages.Name, &languages.Result{
+		Sections: []string{"most-used", "recently-used"},
+		Details:  []string{"lines"},
+	})
+	data.SetPlugin(languages.IndepthName, &languages.IndepthResult{
+		Total: languages.LanguageBytes{
+			Bytes:  map[string]int64{"Go": 600},
+			Lines:  map[string]int64{"Go": 30, "Python": 40},
+			Missed: languages.Missed{Bytes: 400, Lines: 7},
+		},
+		Favorites: []plugins.LanguageStat{{Name: "Go", Size: 600}},
+		Other:     plugins.LanguageStat{Name: "Other", Size: 400},
+		Analyzed:  []string{"octocat/alpha"},
+	})
+	data.SetPlugin(languages.RecentName, &languages.RecentResult{
+		Favorites:  []plugins.LanguageStat{{Name: "Go", Size: 12}, {Name: "Python", Size: 9}},
+		Other:      plugins.LanguageStat{Name: "Other", Size: 5},
+		AddedLines: map[string]int64{"Go": 11, "Python": 8, "Rust": 3, "C": 1},
+	})
+	got, _, err := languages.Partial(context.Background(), &templates.PartialContext{Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now})
+	if err != nil {
+		t.Fatalf("Partial: %v", err)
+	}
+	matches := regexp.MustCompile(`>(\d+) lines<`).FindAllStringSubmatch(got, -1)
+	lines := make([]string, 0, len(matches))
+	for _, match := range matches {
+		lines = append(lines, match[1])
+	}
+	// The rows are written column by column.
+	if want := []string{"30", "7", "11", "4", "8"}; !slices.Equal(lines, want) {
+		t.Errorf("lines = %v, want %v\n%s", lines, want, got)
 	}
 }
 
