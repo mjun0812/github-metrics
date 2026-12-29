@@ -40,7 +40,10 @@ const graphOcticon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16
 //
 // When `plugin_traffic_hide_empty` is true (default), repositories with
 // Count == 0 are filtered before sorting/rendering so the per-repo
-// breakdown only shows repos that actually received traffic.
+// breakdown only shows repos that actually received traffic. The
+// breakdown then stops after the plugin_traffic_display_limit most
+// viewed repositories, or lists them all when it is 0; the aggregate
+// line counts the ones past the limit too.
 func Partial(_ context.Context, pc *templates.PartialContext) (string, int, error) {
 	raw, ok := pc.Data.GetPlugin(Name)
 	if !ok || raw == nil {
@@ -71,6 +74,9 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 		}
 		return rows[i].name < rows[j].name
 	})
+	if limit := pluginutil.ReadIntDefault(pc.Inputs, "plugin_traffic_display_limit"); limit > 0 {
+		rows = rows[:min(limit, len(rows))]
+	}
 
 	const (
 		inset   = 5.0                   // section > .field { margin-left: 5px }

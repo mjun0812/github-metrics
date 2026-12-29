@@ -15,11 +15,16 @@ import (
 // given Result and returns the rendered fragment.
 func renderTraffic(t *testing.T, r *traffic.Result) string {
 	t.Helper()
+	return renderTrafficWithInputs(t, r, nil)
+}
+
+func renderTrafficWithInputs(t *testing.T, r *traffic.Result, inputs map[string]any) string {
+	t.Helper()
 	data := plugins.NewData()
 	if r != nil {
 		data.SetPlugin(traffic.Name, r)
 	}
-	pc := &templates.PartialContext{Data: data, Now: time.Now}
+	pc := &templates.PartialContext{Data: data, Inputs: inputs, Now: time.Now}
 	got, _, err := traffic.Partial(context.Background(), pc)
 	if err != nil {
 		t.Fatalf("Partial: %v", err)
@@ -118,5 +123,73 @@ func TestPartial_Traffic_EmptyViews(t *testing.T) {
 	// Header text + aggregate pill text = exactly two <text> elements.
 	if n := strings.Count(got, "</text>"); n != 2 {
 		t.Errorf("expected no per-repo rows (2 <text> total), got %d; got:\n%s", n, got)
+	}
+}
+
+// TestPartial_Traffic_DisplayLimit checks the breakdown stops after
+// plugin_traffic_display_limit rows, most viewed first, while the
+// aggregate line still counts every repository.
+func TestPartial_Traffic_DisplayLimit(t *testing.T) {
+	t.Parallel()
+	mostViewedFirst := []string{
+		"octocat/hotel", "octocat/golf", "octocat/foxtrot", "octocat/echo",
+		"octocat/delta", "octocat/charlie", "octocat/bravo", "octocat/alpha",
+	}
+	views := map[string]traffic.TrafficView{
+		"octocat/alpha":   {Count: 10, Uniques: 1},
+		"octocat/bravo":   {Count: 20, Uniques: 2},
+		"octocat/charlie": {Count: 30, Uniques: 3},
+		"octocat/delta":   {Count: 40, Uniques: 4},
+		"octocat/echo":    {Count: 50, Uniques: 5},
+		"octocat/foxtrot": {Count: 60, Uniques: 6},
+		"octocat/golf":    {Count: 70, Uniques: 7},
+		"octocat/hotel":   {Count: 80, Uniques: 8},
+	}
+	for _, tc := range []struct {
+		name   string
+		inputs map[string]any
+		rows   int
+	}{
+		{"default", map[string]any{}, 6},
+		{"two", map[string]any{"plugin_traffic_display_limit": 2}, 2},
+		{"zero lists every repository", map[string]any{"plugin_traffic_display_limit": 0}, 8},
+		{"more than the repositories", map[string]any{"plugin_traffic_display_limit": 100}, 8},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := renderTrafficWithInputs(t, &traffic.Result{
+				Views:     views,
+				Total:     traffic.TrafficView{Count: 360, Uniques: 36},
+				HideEmpty: true,
+			}, tc.inputs)
+			for idx, name := range mostViewedFirst {
+				if shown := strings.Contains(got, ">"+name+":"); shown != (idx < tc.rows) {
+					t.Errorf("row %d (%s) shown = %v, want the first %d rows only", idx, name, shown, tc.rows)
+				}
+			}
+			if !strings.Contains(got, ">360 views (36 unique)</text>") {
+				t.Errorf("aggregate line must count the repositories past the limit; got:\n%s", got)
+			}
+		})
+	}
+}
+
+// TestPartial_Traffic_DisplayLimit_KeptEmpty checks zero-view rows take
+// up the limit when plugin_traffic_hide_empty keeps them.
+func TestPartial_Traffic_DisplayLimit_KeptEmpty(t *testing.T) {
+	t.Parallel()
+	got := renderTrafficWithInputs(t, &traffic.Result{
+		Views: map[string]traffic.TrafficView{
+			"octocat/viewed": {Count: 5, Uniques: 2},
+			"octocat/zero-a": {},
+			"octocat/zero-b": {},
+		},
+		Total:     traffic.TrafficView{Count: 5, Uniques: 2},
+		HideEmpty: false,
+	}, map[string]any{"plugin_traffic_display_limit": 2})
+	for name, want := range map[string]bool{"octocat/viewed": true, "octocat/zero-a": true, "octocat/zero-b": false} {
+		if shown := strings.Contains(got, ">"+name+":"); shown != want {
+			t.Errorf("row %s shown = %v, want %v", name, shown, want)
+		}
 	}
 }

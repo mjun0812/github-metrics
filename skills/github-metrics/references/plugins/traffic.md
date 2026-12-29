@@ -15,3 +15,4 @@ This plugin displays the number of page views across affiliated repositories.
 | `plugin_traffic` | boolean | `no` | Enable traffic plugin |
 | `plugin_traffic_skipped` | array | — | Skipped repositories (inherits `repositories_skipped`) |
 | `plugin_traffic_hide_empty` | boolean | `yes` | Hide repositories with zero views from the per-repo breakdown |
+| `plugin_traffic_display_limit` | number (≥ 0; 0: disable) | `6` | Display limit<br><br>The most repositories the per-repo breakdown lists, most viewed first. `0` removes the limit. Repositories past the limit are not listed, but still count toward the total. |

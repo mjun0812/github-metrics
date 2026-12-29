@@ -2,6 +2,7 @@ package traffic_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"strings"
@@ -136,6 +137,39 @@ func TestRun_WithRepoScope_AggregatesViews(t *testing.T) {
 	}
 	if errs := pc.Data.SnapshotErrors(); len(errs) != 0 {
 		t.Errorf("SnapshotErrors len = %d, want 0; errors: %v", len(errs), errs)
+	}
+}
+
+// TestRun_DisplayLimit_KeepsJSONComplete checks
+// plugin_traffic_display_limit leaves the JSON payload as it is without
+// the input: every repository, and no field for the limit.
+func TestRun_DisplayLimit_KeepsJSONComplete(t *testing.T) {
+	t.Parallel()
+	mux := scopeMux("repo")
+	mux.SetJSON("GET", "/repos/octocat/alpha/traffic/views", `{"count":100,"uniques":40}`)
+	mux.SetJSON("GET", "/repos/octocat/beta/traffic/views", `{"count":50,"uniques":20}`)
+
+	data := plugins.NewData()
+	data.Computed.RepositoryList = []plugins.Repository{
+		{NameWithOwner: "octocat/alpha"},
+		{NameWithOwner: "octocat/beta"},
+	}
+	pc := &plugins.PluginContext{Data: data, Provider: dataprovidertest.FromData(data), Inputs: map[string]any{
+		"plugin_traffic":               true,
+		"plugin_traffic_display_limit": 1,
+	}, REST: newREST(t, mux), Now: time.Now}
+	out, err := traffic.Plugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	got, err := json.Marshal(out)
+	if err != nil {
+		t.Fatalf("Marshal: %v", err)
+	}
+	want := `{"views":{"octocat/alpha":{"count":100,"uniques":40},"octocat/beta":{"count":50,"uniques":20}},` +
+		`"total":{"count":150,"uniques":60},"hide_empty":true}`
+	if string(got) != want {
+		t.Errorf("JSON = %s\nwant   %s", got, want)
 	}
 }
 

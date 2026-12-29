@@ -11,3 +11,9 @@ inputs:
   plugin_traffic_hide_empty:
     description: |
       閲覧数が0のリポジトリを内訳から省きます。
+  plugin_traffic_display_limit:
+    description: |
+      内訳に表示するリポジトリ数の上限を指定します。
+
+      閲覧数の多い順に表示します。`0`を指定すると、上限をなくします。
+      上限を超えたリポジトリは一覧に出ませんが、合計には含まれます。

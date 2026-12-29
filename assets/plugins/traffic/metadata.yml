@@ -33,3 +33,14 @@ inputs:
       Hide repositories with zero views from the per-repo breakdown
     type: boolean
     default: yes
+
+  plugin_traffic_display_limit:
+    description: |
+      Display limit
+
+      The most repositories the per-repo breakdown lists, most viewed first. `0` removes the limit.
+      Repositories past the limit are not listed, but still count toward the total.
+    type: number
+    default: 6
+    min: 0
+    zero: disable
