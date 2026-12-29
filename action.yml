@@ -938,6 +938,11 @@ inputs:
     default: 'no'
     required: false
 
+  plugin_traffic_display_limit:
+    description: 'Display limit'
+    default: '6'
+    required: false
+
   plugin_traffic_hide_empty:
     description: 'Hide repositories with zero views from the per-repo breakdown'
     default: 'yes'
