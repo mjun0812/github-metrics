@@ -38,7 +38,7 @@ inputs:
     description: |
       Display limit
 
-      The most repositories the per-repo breakdown lists, most viewed first. `0` lists them all.
+      The most repositories the per-repo breakdown lists, most viewed first. `0` removes the limit.
       Repositories past the limit are not listed, but still count toward the total.
     type: number
     default: 6
