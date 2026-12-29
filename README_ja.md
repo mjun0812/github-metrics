@@ -81,7 +81,7 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 
 </td>
 </tr>
-<tr height="33">
+<tr height="54">
 <td width="50%" valign="top" rowspan="2">
 
 [**📅 立体カレンダー**](docs/plugins/isocalendar.ja.md)<br><sub>連続日数と平均コミット数が付いた立体的なカレンダー</sub>
@@ -90,7 +90,7 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 
 </td>
 </tr>
-<tr height="137">
+<tr height="116">
 <td width="50%" valign="top" rowspan="2">
 
 [**🏆 実績**](docs/plugins/achievements.ja.md)<br><sub>GitHubで達成したこと</sub>
@@ -99,7 +99,7 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 
 </td>
 </tr>
-<tr height="87">
+<tr height="108">
 <td width="50%" valign="top" rowspan="2">
 
 [**📰 最近の活動**](docs/plugins/activity.ja.md)<br><sub>GitHubでの最近のイベント</sub>
@@ -108,7 +108,7 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 
 </td>
 </tr>
-<tr height="149">
+<tr height="139">
 <td width="50%" valign="top">
 
 [**🎭 リアクション**](docs/plugins/reactions.ja.md)<br><sub>Issueやコメントに付いたリアクション</sub>
@@ -174,7 +174,7 @@ GitHub プロフィールまたはリポジトリのメトリクスを SVG / PNG
 
 </td>
 </tr>
-<tr height="267">
+<tr height="235">
 <td width="50%" valign="top">
 
 [**📦 リリースのダウンロード数**](docs/plugins/releases.ja.md)<br><sub>リリースの添付ファイルがダウンロードされた回数</sub>

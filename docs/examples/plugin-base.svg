@@ -23,7 +23,7 @@
           </svg>
         </g>
         <text x="37" y="42" font-size="14" fill="#777777">
-          8.3k Commits
+          8.4k Commits
         </text>
         <g transform="translate(13,50)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -39,7 +39,7 @@
           </svg>
         </g>
         <text x="37" y="82" font-size="14" fill="#777777">
-          2.1k Pull requests opened
+          2.2k Pull requests opened
         </text>
         <g transform="translate(13,90)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">
@@ -135,7 +135,7 @@
           </svg>
         </g>
         <text x="37" y="62" font-size="14" fill="#777777">
-          263 Releases
+          264 Releases
         </text>
         <g transform="translate(13,70)" fill="#959da5">
           <svg viewBox="0 0 16 16" width="16" height="16">

@@ -21,13 +21,13 @@
         <text x="15" y="45" font-size="12" fill="#0366D6">
           35 repositories
         </text>
-        <rect x="109" y="30" width="117" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
+        <rect x="109" y="30" width="127" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
         <text x="119" y="45" font-size="12" fill="#0366D6">
-          212k lines of code
+          220.4k lines of code
         </text>
-        <rect x="230" y="30" width="130" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
-        <text x="240" y="45" font-size="12" fill="#0366D6">
-          29.6k comment lines
+        <rect x="240" y="30" width="130" height="22" rx="11" ry="11" fill="#58A6FF" fill-opacity="0.19"/>
+        <text x="250" y="45" font-size="12" fill="#0366D6">
+          29.8k comment lines
         </text>
         <text x="18" y="72" font-size="12" fill="#959da5">
           Model
@@ -48,46 +48,46 @@
           COCOMO II
         </text>
         <text x="180" y="90" font-size="14" fill="#777777" text-anchor="middle">
-          867 pm
+          907 pm
         </text>
         <text x="270" y="90" font-size="14" fill="#777777" text-anchor="middle">
           24 months
         </text>
         <text x="355" y="90" font-size="14" fill="#777777" text-anchor="middle">
-          57 FTE
+          58 FTE
         </text>
         <text x="430" y="90" font-size="14" fill="#777777" text-anchor="middle">
-          $9.8m
+          $10.2m
         </text>
         <text x="18" y="110" font-size="14" fill="#777777">
           SEER-SEM
         </text>
         <text x="180" y="110" font-size="14" fill="#777777" text-anchor="middle">
-          933 pm
+          982 pm
         </text>
         <text x="270" y="110" font-size="14" fill="#777777" text-anchor="middle">
           16 months
         </text>
         <text x="355" y="110" font-size="14" fill="#777777" text-anchor="middle">
-          93 FTE
+          95 FTE
         </text>
         <text x="430" y="110" font-size="14" fill="#777777" text-anchor="middle">
-          $10.5m
+          $11.1m
         </text>
         <text x="18" y="130" font-size="14" fill="#777777">
           COCOMO 81
         </text>
         <text x="180" y="130" font-size="14" fill="#777777" text-anchor="middle">
-          599 pm
+          625 pm
         </text>
         <text x="270" y="130" font-size="14" fill="#777777" text-anchor="middle">
           20 months
         </text>
         <text x="355" y="130" font-size="14" fill="#777777" text-anchor="middle">
-          53 FTE
+          54 FTE
         </text>
         <text x="430" y="130" font-size="14" fill="#777777" text-anchor="middle">
-          $6.7m
+          $7m
         </text>
         <text x="13" y="154" font-size="12" fill="#959da5">
           Repository
@@ -108,46 +108,46 @@
           mjun0812/github-…
         </text>
         <text x="188" y="172" font-size="14" fill="#777777" text-anchor="middle">
-          80.7k
+          81.1k
         </text>
         <text x="265" y="172" font-size="14" fill="#777777" text-anchor="middle">
-          368 pm
+          370 pm
         </text>
         <text x="349" y="172" font-size="14" fill="#777777" text-anchor="middle">
-          435 pm
+          437 pm
         </text>
         <text x="433" y="172" font-size="14" fill="#777777" text-anchor="middle">
-          241 pm
+          242 pm
         </text>
         <text x="13" y="192" font-size="14" fill="#777777">
           mjun0812/jafix
         </text>
         <text x="188" y="192" font-size="14" fill="#777777" text-anchor="middle">
-          45.8k
+          53.4k
         </text>
         <text x="265" y="192" font-size="14" fill="#777777" text-anchor="middle">
-          197 pm
+          233 pm
         </text>
         <text x="349" y="192" font-size="14" fill="#777777" text-anchor="middle">
-          220 pm
+          265 pm
         </text>
         <text x="433" y="192" font-size="14" fill="#777777" text-anchor="middle">
-          133 pm
+          156 pm
         </text>
         <text x="13" y="212" font-size="14" fill="#777777">
           mjun0812/Bookm…
         </text>
         <text x="188" y="212" font-size="14" fill="#777777" text-anchor="middle">
-          16.8k
+          17.2k
         </text>
         <text x="265" y="212" font-size="14" fill="#777777" text-anchor="middle">
-          66 pm
+          67 pm
         </text>
         <text x="349" y="212" font-size="14" fill="#777777" text-anchor="middle">
-          66 pm
+          68 pm
         </text>
         <text x="433" y="212" font-size="14" fill="#777777" text-anchor="middle">
-          46 pm
+          47 pm
         </text>
         <text x="13" y="232" font-size="14" fill="#777777">
           mjun0812/yobirin

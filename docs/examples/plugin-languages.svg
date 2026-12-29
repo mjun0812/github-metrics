@@ -30,14 +30,14 @@
             </mask>
             <rect mask="url(#languages-bar-most)" x="0" y="0" width="0" height="8" fill="#d1d5da"/>
             <g class="languages-progress">
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="0.00" y="0" width="145.83" height="8" fill="#3572A5" data-language="Python"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="145.83" y="0" width="110.02" height="8" fill="#f34b7d" data-language="C++"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="255.85" y="0" width="95.78" height="8" fill="#dea584" data-language="Rust"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="351.64" y="0" width="17.23" height="8" fill="#00ADD8" data-language="Go"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="368.87" y="0" width="15.94" height="8" fill="#89e051" data-language="Shell"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="384.81" y="0" width="15.67" height="8" fill="#3D6117" data-language="TeX"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="400.48" y="0" width="11.56" height="8" fill="#e34c26" data-language="HTML"/>
-              <rect class="language-bar" mask="url(#languages-bar-most)" x="412.04" y="0" width="11.49" height="8" fill="#DA5B0B" data-language="Jupyter Notebook"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="0.00" y="0" width="145.38" height="8" fill="#3572A5" data-language="Python"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="145.38" y="0" width="109.68" height="8" fill="#f34b7d" data-language="C++"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="255.06" y="0" width="96.79" height="8" fill="#dea584" data-language="Rust"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="351.85" y="0" width="17.22" height="8" fill="#00ADD8" data-language="Go"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="369.07" y="0" width="15.89" height="8" fill="#89e051" data-language="Shell"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="384.95" y="0" width="15.62" height="8" fill="#3D6117" data-language="TeX"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="400.57" y="0" width="11.54" height="8" fill="#e34c26" data-language="HTML"/>
+              <rect class="language-bar" mask="url(#languages-bar-most)" x="412.11" y="0" width="11.45" height="8" fill="#DA5B0B" data-language="Jupyter Notebook"/>
             </g>
           </svg>
         </g>
@@ -51,7 +51,7 @@
             Python
           </text>
           <text x="232" y="90" font-size="11" fill="#666666" text-anchor="end">
-            30.5 MB  31.7%
+            30.5 MB  31.6%
           </text>
         </g>
         <g class="language details" data-language="Rust">
@@ -64,7 +64,7 @@
             Rust
           </text>
           <text x="232" y="110" font-size="11" fill="#666666" text-anchor="end">
-            20.0 MB  20.8%
+            20.3 MB  21.0%
           </text>
         </g>
         <g class="language details" data-language="Shell">
@@ -103,7 +103,7 @@
             C++
           </text>
           <text x="472" y="90" font-size="11" fill="#666666" text-anchor="end">
-            23.0 MB  23.9%
+            23.0 MB  23.8%
           </text>
         </g>
         <g class="language details" data-language="Go">
