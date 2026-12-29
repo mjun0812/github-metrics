@@ -81,7 +81,7 @@ Click a card to see its options.
 
 </td>
 </tr>
-<tr height="33">
+<tr height="54">
 <td width="50%" valign="top" rowspan="2">
 
 [**📅 Isometric calendar**](docs/plugins/isocalendar.md)<br><sub>3D commit calendar with streaks and averages</sub>
@@ -90,7 +90,7 @@ Click a card to see its options.
 
 </td>
 </tr>
-<tr height="137">
+<tr height="116">
 <td width="50%" valign="top" rowspan="2">
 
 [**🏆 Achievements**](docs/plugins/achievements.md)<br><sub>Highlights of what you have achieved</sub>
@@ -99,7 +99,7 @@ Click a card to see its options.
 
 </td>
 </tr>
-<tr height="87">
+<tr height="108">
 <td width="50%" valign="top" rowspan="2">
 
 [**📰 Recent activity**](docs/plugins/activity.md)<br><sub>Your latest events on GitHub</sub>
@@ -108,7 +108,7 @@ Click a card to see its options.
 
 </td>
 </tr>
-<tr height="149">
+<tr height="139">
 <td width="50%" valign="top">
 
 [**🎭 Comment reactions**](docs/plugins/reactions.md)<br><sub>Reactions received on issues and comments</sub>
@@ -174,7 +174,7 @@ Click a card to see its options.
 
 </td>
 </tr>
-<tr height="267">
+<tr height="235">
 <td width="50%" valign="top">
 
 [**📦 Release downloads**](docs/plugins/releases.md)<br><sub>Download counts of release assets</sub>

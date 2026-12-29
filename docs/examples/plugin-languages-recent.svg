@@ -21,7 +21,7 @@
           Recently used languages
         </text>
         <text x="240" y="65" font-size="11" fill="#666666" text-anchor="middle">
-          estimation from 2.0 kB of code in 68 edited files across 14 commits over last 1 day
+          estimation from 28.2 kB of code in 274 edited files across 47 commits over last 2 days
         </text>
         <g transform="translate(10,79)">
           <svg class="bar" width="460" height="8" role="img" aria-label="Recently used languages distribution">
@@ -33,91 +33,91 @@
             </mask>
             <rect mask="url(#languages-bar-recent)" x="0" y="0" width="0" height="8" fill="#d1d5da"/>
             <g class="languages-recent">
-              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="0.00" y="0" width="350.81" height="8" fill="#00ADD8" data-language="Go"/>
-              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="350.81" y="0" width="59.91" height="8" fill="#3572A5" data-language="Python"/>
-              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="410.72" y="0" width="44.80" height="8" fill="#F05138" data-language="Swift"/>
-              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="455.52" y="0" width="2.24" height="8" fill="#89e051" data-language="Shell"/>
-              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="457.76" y="0" width="1.40" height="8" fill="#663399" data-language="CSS"/>
-              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="459.16" y="0" width="0.84" height="8" fill="#f1e05a" data-language="JavaScript"/>
+              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="0.00" y="0" width="232.00" height="8" fill="#F05138" data-language="Swift"/>
+              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="232.00" y="0" width="148.18" height="8" fill="#00ADD8" data-language="Go"/>
+              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="380.19" y="0" width="47.77" height="8" fill="#89e051" data-language="Shell"/>
+              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="427.96" y="0" width="12.59" height="8" fill="#3178c6" data-language="TypeScript"/>
+              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="440.55" y="0" width="10.58" height="8" fill="#f1e05a" data-language="JavaScript"/>
+              <rect class="language-bar-recent" mask="url(#languages-bar-recent)" x="451.13" y="0" width="8.87" height="8" fill="#663399" data-language="CSS"/>
             </g>
           </svg>
         </g>
-        <g class="language details" data-language="Go">
-          <g transform="translate(8,97)">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="#00ADD8" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
-            </svg>
-          </g>
-          <text x="32" y="109" font-size="14" fill="#777777">
-            Go
-          </text>
-          <text x="232" y="108" font-size="11" fill="#666666" text-anchor="end">
-            1.2 kB  76.3%
-          </text>
-        </g>
         <g class="language details" data-language="Swift">
-          <g transform="translate(8,117)">
+          <g transform="translate(8,97)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill="#F05138" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
             </svg>
           </g>
-          <text x="32" y="129" font-size="14" fill="#777777">
+          <text x="32" y="109" font-size="14" fill="#777777">
             Swift
           </text>
-          <text x="232" y="128" font-size="11" fill="#666666" text-anchor="end">
-            160 B  9.7%
-          </text>
-        </g>
-        <g class="language details" data-language="CSS">
-          <g transform="translate(8,137)">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="#663399" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
-            </svg>
-          </g>
-          <text x="32" y="149" font-size="14" fill="#777777">
-            CSS
-          </text>
-          <text x="232" y="148" font-size="11" fill="#666666" text-anchor="end">
-            5 B  0.3%
-          </text>
-        </g>
-        <g class="language details" data-language="Python">
-          <g transform="translate(248,97)">
-            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
-              <path fill="#3572A5" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
-            </svg>
-          </g>
-          <text x="272" y="109" font-size="14" fill="#777777">
-            Python
-          </text>
-          <text x="472" y="108" font-size="11" fill="#666666" text-anchor="end">
-            214 B  13.0%
+          <text x="232" y="108" font-size="11" fill="#666666" text-anchor="end">
+            811 B  50.4%
           </text>
         </g>
         <g class="language details" data-language="Shell">
-          <g transform="translate(248,117)">
+          <g transform="translate(8,117)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill="#89e051" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
             </svg>
           </g>
-          <text x="272" y="129" font-size="14" fill="#777777">
+          <text x="32" y="129" font-size="14" fill="#777777">
             Shell
           </text>
-          <text x="472" y="128" font-size="11" fill="#666666" text-anchor="end">
-            8 B  0.5%
+          <text x="232" y="128" font-size="11" fill="#666666" text-anchor="end">
+            167 B  10.4%
           </text>
         </g>
         <g class="language details" data-language="JavaScript">
-          <g transform="translate(248,137)">
+          <g transform="translate(8,137)">
             <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
               <path fill="#f1e05a" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
             </svg>
           </g>
-          <text x="272" y="149" font-size="14" fill="#777777">
+          <text x="32" y="149" font-size="14" fill="#777777">
             JavaScript
           </text>
+          <text x="232" y="148" font-size="11" fill="#666666" text-anchor="end">
+            37 B  2.3%
+          </text>
+        </g>
+        <g class="language details" data-language="Go">
+          <g transform="translate(248,97)">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path fill="#00ADD8" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+            </svg>
+          </g>
+          <text x="272" y="109" font-size="14" fill="#777777">
+            Go
+          </text>
+          <text x="472" y="108" font-size="11" fill="#666666" text-anchor="end">
+            518 B  32.2%
+          </text>
+        </g>
+        <g class="language details" data-language="TypeScript">
+          <g transform="translate(248,117)">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path fill="#3178c6" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+            </svg>
+          </g>
+          <text x="272" y="129" font-size="14" fill="#777777">
+            TypeScript
+          </text>
+          <text x="472" y="128" font-size="11" fill="#666666" text-anchor="end">
+            44 B  2.7%
+          </text>
+        </g>
+        <g class="language details" data-language="CSS">
+          <g transform="translate(248,137)">
+            <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true">
+              <path fill="#663399" fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8z"/>
+            </svg>
+          </g>
+          <text x="272" y="149" font-size="14" fill="#777777">
+            CSS
+          </text>
           <text x="472" y="148" font-size="11" fill="#666666" text-anchor="end">
-            3 B  0.2%
+            31 B  1.9%
           </text>
         </g>
       </svg>
