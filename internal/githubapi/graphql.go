@@ -114,6 +114,17 @@ func (g *GraphQL) Organization(ctx context.Context, login string) (*Organization
 	return Organization(ctx, g.client, login)
 }
 
+// OrganizationBasic fetches the public identity fields of an
+// organization: the subset of [GraphQL.Organization] every token can
+// read. A GitHub Actions installation token (a workflow's GITHUB_TOKEN)
+// is refused fields such as membersWithRole, and GraphQL's non-null
+// propagation then nulls out the whole organization object, so the full
+// query answers errors with no data for it. The profile lookup falls
+// back to this query before concluding the login does not exist.
+func (g *GraphQL) OrganizationBasic(ctx context.Context, login string) (*OrganizationBasicResponse, error) {
+	return OrganizationBasic(ctx, g.client, login)
+}
+
 // Repository fetches the typed [RepositoryRepository] payload for a
 // single owner/name pair. Used by the M7 base plugin's repository
 // fetch path.

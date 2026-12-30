@@ -161,6 +161,12 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 - 必要な権限: traffic → `Metadata: read`
 - Classic PAT の廃止アナウンスが出た時点で対応予定
 
+### GitHub Actions の `GITHUB_TOKEN` (installation token)
+
+- `Organization.membersWithRole` が拒否される ("Resource not accessible by integration")。ワークフローの `permissions:` ブロックにはこれを許可するキーが存在しない
+- GraphQL の non-null 伝播によりフルのプロフィールクエリでは `organization` オブジェクト全体が null になるため、プロフィール取得は識別フィールドのみの `OrganizationBasic` クエリにフォールバックする。メンバー、パッケージ、スポンサーの各カウントは 0 のまま
+- `traffic` プラグインはスキップされる: `X-OAuth-Scopes` ヘッダーから読む `repo` OAuth スコープを条件にしており (`scopes.go`)、installation token はスコープヘッダーを持たない
+
 ---
 
 ## 5. 既知の制限、注意点

@@ -321,6 +321,145 @@ func TestProvider_User_RejectsOrganizationProfile(t *testing.T) {
 	}
 }
 
+// userNotFoundBody is GitHub's answer to the User query for a login
+// that is an organization: NOT_FOUND, since user() never resolves orgs.
+const userNotFoundBody = `{
+  "data": {"user": null},
+  "errors": [{"type": "NOT_FOUND", "path": ["user"],
+    "message": "Could not resolve to a User with the login of 'octocat'."}]
+}`
+
+// orgFieldForbiddenBody is GitHub's answer to the full Organization
+// query under a token that is refused one of its fields, as a GitHub
+// Actions installation token is refused membersWithRole: the field
+// error nulls out the whole organization object (non-null propagation).
+const orgFieldForbiddenBody = `{
+  "data": {"organization": null},
+  "errors": [{"type": "FORBIDDEN", "path": ["organization", "membersWithRole"],
+    "message": "Resource not accessible by integration"}]
+}`
+
+// TestProvider_Profile_OrgFallsBackToIdentityQuery verifies that a
+// token refused fields of the full Organization query (a workflow's
+// GITHUB_TOKEN) still resolves the login as an organization through the
+// OrganizationBasic fallback, with the refused counts left at 0.
+func TestProvider_Profile_OrgFallsBackToIdentityQuery(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userNotFoundBody)
+	tr.setResponse("Organization", orgFieldForbiddenBody)
+	tr.setResponse("OrganizationBasic", orgResponseBody)
+	p := newProviderWith(t, tr)
+
+	prof, err := p.Profile(context.Background())
+	if err != nil {
+		t.Fatalf("Profile: %v", err)
+	}
+	if prof.Kind != plugins.ProfileKindOrganization || prof.Organization == nil {
+		t.Fatalf("expected organization profile, got kind=%q org=%v", prof.Kind, prof.Organization)
+	}
+	if prof.Organization.Login != "octoorg" {
+		t.Fatalf("login = %q, want octoorg", prof.Organization.Login)
+	}
+	if prof.Organization.MembersCount != 0 || prof.Organization.Packages != 0 ||
+		prof.Organization.Sponsoring != 0 || prof.Organization.SponsorshipsAsMaintainer != 0 {
+		t.Fatalf("refused counts must stay 0, got members=%d packages=%d sponsoring=%d sponsors=%d",
+			prof.Organization.MembersCount, prof.Organization.Packages,
+			prof.Organization.Sponsoring, prof.Organization.SponsorshipsAsMaintainer)
+	}
+	for _, op := range []string{"User", "Organization", "OrganizationBasic"} {
+		if got := tr.count(op); got != 1 {
+			t.Fatalf("%s hit %d times, want 1", op, got)
+		}
+	}
+}
+
+// TestProvider_Profile_ErrorNamesBothLookups verifies that when the
+// organization lookups fail after a user NOT_FOUND, the error names the
+// organization cause too: the user error alone reads as "no such
+// account" when the login is an organization the token could not read.
+func TestProvider_Profile_ErrorNamesBothLookups(t *testing.T) {
+	t.Parallel()
+	tr := newCountingTransport()
+	tr.setResponse("User", userNotFoundBody)
+	tr.setResponse("Organization", orgFieldForbiddenBody)
+	// The fallback finds no organization either (e.g. the login truly
+	// does not exist, or the token cannot read it at all).
+	tr.setResponse("OrganizationBasic", `{"data": {"organization": null}}`)
+	p := newProviderWith(t, tr)
+
+	_, err := p.Profile(context.Background())
+	if err == nil {
+		t.Fatalf("expected an error")
+	}
+	for _, want := range []string{`user("octocat")`, `organization("octocat")`, "Resource not accessible by integration"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Fatalf("error %q does not name %q", err, want)
+		}
+	}
+}
+
+// cancelOnceOnOrgTransport answers the User operation from the wrapped
+// countingTransport, and the FIRST Organization operation by canceling
+// the given ctx and failing with its error; every later operation is
+// delegated. It simulates a ctx that dies between the user lookup and
+// the organization fallback.
+type cancelOnceOnOrgTransport struct {
+	inner    *countingTransport
+	cancel   context.CancelFunc
+	canceled bool
+	mu       sync.Mutex
+}
+
+func (c *cancelOnceOnOrgTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	body, _ := io.ReadAll(req.Body)
+	_ = req.Body.Close()
+	req.Body = io.NopCloser(strings.NewReader(string(body)))
+	c.mu.Lock()
+	fail := strings.Contains(string(body), `"operationName":"Organization"`) && !c.canceled
+	if fail {
+		c.canceled = true
+	}
+	c.mu.Unlock()
+	if fail {
+		c.cancel()
+		return nil, context.Canceled
+	}
+	return c.inner.RoundTrip(req)
+}
+
+// TestProvider_Profile_DoesNotCacheCanceledOrgLookup pins the error
+// chain of the combined user+organization failure: a user NOT_FOUND
+// followed by a canceled organization lookup must keep context.Canceled
+// reachable through errors.Is, so memoize's context-error exemption
+// does not cache the failure and a later caller with a fresh ctx
+// resolves the organization.
+func TestProvider_Profile_DoesNotCacheCanceledOrgLookup(t *testing.T) {
+	t.Parallel()
+	inner := newCountingTransport()
+	inner.setResponse("User", userNotFoundBody)
+	inner.setResponse("Organization", orgResponseBody)
+	ctxA, cancelA := context.WithCancel(context.Background())
+	defer cancelA()
+	p := newProviderWith(t, &cancelOnceOnOrgTransport{inner: inner, cancel: cancelA})
+
+	_, err := p.Profile(ctxA)
+	if err == nil {
+		t.Fatalf("expected an error from the canceled organization lookup")
+	}
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("errors.Is(err, context.Canceled) = false for %q; a hidden cancellation poisons the cache", err)
+	}
+
+	prof, err := p.Profile(context.Background())
+	if err != nil {
+		t.Fatalf("fresh ctx: expected the cached-error exemption to allow a refetch, got %v", err)
+	}
+	if prof.Kind != plugins.ProfileKindOrganization || prof.Organization == nil || prof.Organization.Login != "octoorg" {
+		t.Fatalf("fresh ctx: expected the octoorg organization profile, got %+v", prof)
+	}
+}
+
 // ctxAwareTransport returns ctx.Err() when the request's ctx is
 // already canceled / past its deadline; otherwise it delegates to the
 // embedded countingTransport. This lets us simulate the "caller A

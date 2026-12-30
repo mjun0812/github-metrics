@@ -86,7 +86,44 @@ func (p *Provider) fetchProfile(ctx context.Context) (*plugins.Profile, error) {
 			Organization: organizationFromGraphQL(orgResp.Organization),
 		}, nil
 	}
+
+	// A token can be refused single fields of the organization query: a
+	// GitHub Actions installation token (a workflow's GITHUB_TOKEN)
+	// cannot read membersWithRole, and GraphQL's non-null propagation
+	// then nulls out the whole organization object. Retry with the
+	// public identity fields every token can read before concluding the
+	// login does not exist; the counts the full query carries stay 0.
+	// An empty `{"data": null}` reply is GitHub's secondary rate limit
+	// (#732), not a field refusal, and must keep surfacing as an error:
+	// a successful retry would mask it behind a zero-count profile.
+	if orgErr != nil && !isTransient(orgErr) && !queryTooHeavy(orgErr) &&
+		!errors.Is(orgErr, githubapi.ErrEmptyGraphQLResponse) {
+		basicResp, basicErr := p.gql.OrganizationBasic(ctx, p.login)
+		if basicErr == nil && basicResp != nil && basicResp.Organization != nil {
+			p.logger.Warn(
+				"dataprovider: the token cannot read every organization profile field; member, package and sponsor counts stay 0",
+				"login", p.login, "err", orgErr)
+			return &plugins.Profile{
+				Kind:         plugins.ProfileKindOrganization,
+				Organization: organizationBasicFromGraphQL(basicResp.Organization),
+			}, nil
+		}
+		// A canceled or timed-out fallback describes the caller's ctx,
+		// not the account: surface it wrapped so memoize's context-error
+		// exemption keeps it out of the cache.
+		if basicErr != nil && (errors.Is(basicErr, context.Canceled) || errors.Is(basicErr, context.DeadlineExceeded)) {
+			return nil, fmt.Errorf("dataprovider: organization(%q): %w", p.login, basicErr)
+		}
+	}
+
 	if userErr != nil {
+		// Name both causes: the user error alone reads as "no such
+		// account" when the login is an organization the token could
+		// not read. Both are wrapped so memoize's context-error
+		// exemption still sees a canceled organization lookup.
+		if orgErr != nil {
+			return nil, fmt.Errorf("dataprovider: user(%q): %w; organization(%q): %w", p.login, userErr, p.login, orgErr)
+		}
 		return nil, fmt.Errorf("dataprovider: user(%q): %w", p.login, userErr)
 	}
 	if orgErr != nil {
@@ -335,6 +372,28 @@ func organizationFromGraphQL(o *githubapi.OrganizationOrganization) *plugins.Org
 		Sponsoring:               totalCount(o.SponsorshipsAsSponsor),
 		SponsorshipsAsMaintainer: totalCount(o.SponsorshipsAsMaintainer),
 		MembersCount:             totalCount(o.MembersWithRole),
+	}
+}
+
+// organizationBasicFromGraphQL converts the fallback identity-only org
+// payload into plugins.Organization. The connection counts the full
+// query carries (packages, sponsorships, members) stay 0: the fallback
+// runs for tokens that are refused those fields.
+func organizationBasicFromGraphQL(o *githubapi.OrganizationBasicOrganization) *plugins.Organization {
+	if o == nil {
+		return nil
+	}
+	return &plugins.Organization{
+		Login:           o.Login,
+		Name:            derefString(o.Name),
+		Description:     derefString(o.Description),
+		AvatarURL:       o.AvatarUrl,
+		CreatedAt:       o.CreatedAt,
+		DatabaseID:      derefInt(o.DatabaseId),
+		Location:        derefString(o.Location),
+		WebsiteURL:      derefString(o.WebsiteUrl),
+		TwitterUsername: o.TwitterUsername,
+		IsVerified:      o.IsVerified,
 	}
 }
 
