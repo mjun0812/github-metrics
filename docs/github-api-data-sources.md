@@ -163,9 +163,12 @@ The following data can be retrieved via either REST or GraphQL, but the current 
 
 ### GitHub Actions `GITHUB_TOKEN` (installation token)
 
-- Is refused `Organization.membersWithRole` ("Resource not accessible by integration"), and a workflow's `permissions:` block has no key that grants it
-- If GitHub denies access to a member, package or sponsorship field, the profile lookup retries with the public fields in `OrganizationBasic`. Member, package and sponsor counts stay at 0. Rate limits stop the lookup, and errors from the public query appear in the log
-- When the profile query reports that `membersWithRole` is inaccessible, `people` skips the member list even with `plugins_errors_fatal: yes`
+- `GITHUB_TOKEN` cannot read `Organization.membersWithRole`. The workflow's `permissions:` block cannot grant this access
+- The organization profile lookup retries with the public fields in `OrganizationBasic` only when every GraphQL error meets both conditions
+  - The message matches `Resource not accessible by integration` exactly
+  - The path is `organization.membersWithRole`, `organization.packages`, `organization.sponsorshipsAsSponsor`, or `organization.sponsorshipsAsMaintainer`
+- Any other error, including a rate limit, prevents the retry. If the public query fails, the log includes its error
+- After a successful retry, member, package and sponsor counts stay at 0. If GitHub denied access to `membersWithRole`, `people` skips the member list even with `plugins_errors_fatal: yes`
 - The `traffic` plugin is skipped: it gates on the `repo` OAuth scope read from the `X-OAuth-Scopes` header (`scopes.go`), and installation tokens carry no scope header
 
 ---

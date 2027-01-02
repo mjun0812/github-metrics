@@ -163,9 +163,12 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 
 ### GitHub Actions の `GITHUB_TOKEN` (installation token)
 
-- `Organization.membersWithRole` が拒否される ("Resource not accessible by integration")。ワークフローの `permissions:` ブロックにはこれを許可するキーが存在しない
-- メンバー、パッケージ、スポンサーのいずれかの項目へのアクセスが拒否されると、`OrganizationBasic` で公開情報だけを再取得する。各件数は 0 のまま。レート制限を受けた場合は再取得せず、公開情報の取得に失敗した場合はその原因もログに残す
-- プロフィール取得時に `membersWithRole` へのアクセスが拒否された場合、`plugins_errors_fatal: yes` でも `people` はメンバー一覧の取得をスキップする
+- `GITHUB_TOKEN` では `Organization.membersWithRole` を読み取れない。ワークフローの `permissions:` でもこの権限は付与できない
+- 組織プロフィールの取得時に、GitHub が返したエラーがすべて次の 2 条件を満たす場合に限り、`OrganizationBasic` で公開情報だけを再取得する
+  - メッセージが `Resource not accessible by integration` と完全に一致する
+  - 対象が `organization.membersWithRole`、`organization.packages`、`organization.sponsorshipsAsSponsor`、`organization.sponsorshipsAsMaintainer` のいずれかである
+- レート制限など、ほかのエラーが 1 件でも含まれる場合は再取得しない。再取得に失敗した場合はその原因もログに残す
+- 再取得に成功してもメンバー、パッケージ、スポンサーの各件数は 0 のまま。上記のエラーに `membersWithRole` が含まれていた場合、`plugins_errors_fatal: yes` でも `people` はメンバー一覧の取得をスキップする
 - `traffic` プラグインはスキップされる: `X-OAuth-Scopes` ヘッダーから読む `repo` OAuth スコープを条件にしており (`scopes.go`)、installation token はスコープヘッダーを持たない
 
 ---
