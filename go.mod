@@ -6,7 +6,7 @@ require (
 	github.com/Khan/genqlient v0.8.2-0.20251119064104-5b0aabc933fa
 	github.com/PuerkitoBio/goquery v1.14.0
 	github.com/andybalholm/cascadia v1.3.5
-	github.com/bmatcuk/doublestar/v4 v4.10.7
+	github.com/bmatcuk/doublestar/v4 v4.10.9
 	github.com/boyter/scc/v3 v3.7.0
 	github.com/go-enry/go-enry/v2 v2.9.6
 	github.com/go-git/go-git/v5 v5.19.5
