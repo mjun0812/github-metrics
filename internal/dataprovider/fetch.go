@@ -470,7 +470,6 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 	for {
 		pageCtx := httpx.WithoutRetryOn(ctx, http.StatusBadGateway, http.StatusGatewayTimeout)
 		pageStart := time.Now()
-		beforePage := len(state.all)
 		hasNext, endCursor, ferr := p.fetchOneRepoPage(pageCtx, isUser, state)
 		elapsed := time.Since(pageStart).Round(time.Millisecond)
 		if ferr == nil {
@@ -490,9 +489,9 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 			state.cursor = &cursor
 			continue
 		}
-		// Retrying after a language page failed would count repositories
-		// already accumulated from this page twice.
-		if len(state.all) != beforePage || !queryTooHeavy(ferr) {
+		// A smaller repository batch cannot shrink a single repository's
+		// language query. Replaying the batch could also double-count it.
+		if errors.Is(ferr, errLanguagePage) || !queryTooHeavy(ferr) {
 			return state.result(), fmt.Errorf("dataprovider: repositories(%q): %w", p.login, ferr)
 		}
 		if state.batch == 1 {
@@ -797,6 +796,8 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 	return pi.HasNextPage, pi.EndCursor, nil
 }
 
+var errLanguagePage = errors.New("dataprovider: repository languages")
+
 // The display limit applies after summing bytes across repositories.
 // Each connection must be exhausted even when only one bar will be shown.
 func (p *Provider) repositoryLanguages(ctx context.Context, nodeID string, page *githubapi.LanguagePage) ([]plugins.LanguageStat, error) {
@@ -816,7 +817,7 @@ func (p *Provider) repositoryLanguages(ctx context.Context, nodeID string, page 
 		}
 		next, err := p.gql.RepositoryLanguages(ctx, nodeID, *info.EndCursor)
 		if err != nil {
-			return nil, fmt.Errorf("dataprovider: repository languages: %w", err)
+			return nil, fmt.Errorf("%w: %w", errLanguagePage, err)
 		}
 		page = next
 	}

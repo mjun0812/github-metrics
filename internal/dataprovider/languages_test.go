@@ -2,10 +2,12 @@ package dataprovider_test
 
 import (
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/testutil/mocks"
 )
 
 func TestRepositoryLanguagePages(t *testing.T) {
@@ -69,18 +71,37 @@ func TestRepositoryLanguagePages(t *testing.T) {
 	}
 }
 
-func TestMissingLanguagePageDoesNotPublishPartialResults(t *testing.T) {
+func TestLanguagePageFailureDoesNotRetryRepositoryBatch(t *testing.T) {
 	t.Parallel()
-	transport := newCountingTransport()
-	transport.setResponse("User", userResponseBody)
-	transport.setResponse("UserRepositories", `{"data":{"user":{"repositories":{
+	const repositories = `{"data":{"user":{"repositories":{
 		"pageInfo":{"hasNextPage":false},"nodes":[{"id":"R_tool","nameWithOwner":"octocat/tool",
 		"languages":{"pageInfo":{"hasNextPage":true,"endCursor":"next"},
-		"edges":[{"size":42,"node":{"name":"Go"}}]}}]}}}}`)
-	transport.setResponse("RepositoryLanguages", `{"data":{"node":null}}`)
-	provider := newProviderWith(t, transport)
-	repos, err := provider.Repositories(t.Context())
-	if err == nil || len(repos) != 0 {
-		t.Fatalf("expected a failed fetch, got repositories=%v err=%v", repos, err)
+		"edges":[{"size":42,"node":{"name":"Go"}}]}}]}}}}`
+	for _, sample := range []struct {
+		status int
+		body   string
+	}{
+		{http.StatusOK, `{"data":{"node":null}}`},
+		{http.StatusBadGateway, ""},
+		{http.StatusGatewayTimeout, ""},
+	} {
+		t.Run(http.StatusText(sample.status), func(t *testing.T) {
+			t.Parallel()
+			transport := mocks.NewGraphQLMux(t)
+			transport.OnBody("User", http.StatusOK, userResponseBody)
+			transport.OnBody("UserRepositories", http.StatusOK, repositories)
+			transport.OnBody("RepositoryLanguages", sample.status, sample.body)
+			logger, _ := warnLog()
+			provider := newProviderHTTPRetry(t, transport, logger)
+			repos, err := provider.Repositories(t.Context())
+			if err == nil || len(repos) != 0 {
+				t.Fatalf("expected a failed fetch, got repositories=%v err=%v", repos, err)
+			}
+			for _, operation := range []string{"UserRepositories", "RepositoryLanguages"} {
+				if calls := transport.Calls(operation); calls != 1 {
+					t.Errorf("%s requested %d times, want 1", operation, calls)
+				}
+			}
+		})
 	}
 }
