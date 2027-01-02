@@ -271,18 +271,6 @@ func repositoryFromUserNode(n *userRepoNode) plugins.Repository {
 			Color: derefString(n.PrimaryLanguage.Color),
 		}
 	}
-	if n.Languages != nil {
-		for _, edge := range n.Languages.Edges {
-			if edge == nil || edge.Node == nil {
-				continue
-			}
-			r.Languages = append(r.Languages, plugins.LanguageStat{
-				Name:  edge.Node.Name,
-				Color: derefString(edge.Node.Color),
-				Size:  edge.Size,
-			})
-		}
-	}
 	return r
 }
 
@@ -321,18 +309,6 @@ func repositoryFromOrgNode(n *orgRepoNode) plugins.Repository {
 		r.Language = &plugins.LanguageStat{
 			Name:  n.PrimaryLanguage.Name,
 			Color: derefString(n.PrimaryLanguage.Color),
-		}
-	}
-	if n.Languages != nil {
-		for _, edge := range n.Languages.Edges {
-			if edge == nil || edge.Node == nil {
-				continue
-			}
-			r.Languages = append(r.Languages, plugins.LanguageStat{
-				Name:  edge.Node.Name,
-				Color: derefString(edge.Node.Color),
-				Size:  edge.Size,
-			})
 		}
 	}
 	return r

@@ -280,7 +280,7 @@ type Repository implements Node {
   viewerHasStarred: Boolean!
   watchers(first: Int, after: String): WatcherConnection
   primaryLanguage: Language
-  languages(first: Int): LanguageConnection
+  languages(first: Int, after: String): LanguageConnection
   licenseInfo: License
   defaultBranchRef: Ref
   owner: RepositoryOwner!
@@ -356,6 +356,7 @@ enum PullRequestState {
 }
 
 type LanguageConnection {
+  pageInfo: PageInfo!
   totalCount: Int!
   totalSize: Int!
   edges: [LanguageEdge!]

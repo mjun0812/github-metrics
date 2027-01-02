@@ -20,14 +20,9 @@ query Repository($login: String!, $repo: String!) {
     watchers {
       totalCount
     }
-    languages(first: 8) {
-      edges {
-        size
-        node {
-          name
-          color
-        }
-      }
+    # @genqlient(flatten: true)
+    languages(first: 100) {
+      ...LanguagePage
     }
     releases {
       totalCount
