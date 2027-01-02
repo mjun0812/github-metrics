@@ -10,27 +10,27 @@
 go = "1.26.12"
 golangci-lint = "2.12.2"
 gofumpt = "0.12.0"
-"go:golang.org/x/vuln/cmd/govulncheck" = "1.1.4"
-lefthook = "2.3.2"
+"go:golang.org/x/vuln/cmd/govulncheck" = "1.11.0"
+lefthook = "2.3.3"
 # Checks every file against .editorconfig (final newline today).
-editorconfig-checker = "4.0.2"
+editorconfig-checker = "4.1.0"
 # Spell checker, configured in .typos.toml.
-typos = "1.53.0"
+typos = "1.54.1"
 # Lints GitHub Actions workflows, configured in .github/arbitre.yaml.
-"github:jdx/arbitre" = "3.1.0"
+"github:jdx/arbitre" = "3.3.0"
 # Lints shell scripts, also through arbitre.
 shellcheck = "0.12.0"
 # Lints code structure with the rules in config/ast-grep/.
-ast-grep = "0.51.4"
+ast-grep = "0.51.5"
 # Lints Markdown, configured in .rumdl.toml.
-rumdl = "0.4.2"
+rumdl = "0.5.0"
 # Lints the Claude Code configuration, AGENTS.md today. The CLI has no
 # Intel macOS build.
-"github:agent-sh/agnix" = { version = "0.66.2", os = ["linux", "macos/arm64", "windows/x64"] }
+"github:agent-sh/agnix" = { version = "0.70.0", os = ["linux", "macos/arm64", "windows/x64"] }
 # The registry short name `oxfmt` resolves to the npm package, which would
 # pull Node into the toolchain; the aqua backend installs the native binary.
 "aqua:oxc-project/oxc/oxfmt" = "0.82.0"
-hugo = "0.172.2"
+hugo = "0.174.0"
 # Builds the resvg rasterizer to WebAssembly (wasm32-wasip1), which the
 # Go binary embeds. wasm-opt (binaryen) shrinks the built module, and
 # cargo-about generates the license notices of the crates inside it.
