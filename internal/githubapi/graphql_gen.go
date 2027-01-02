@@ -11,6 +11,56 @@ import (
 	"github.com/Khan/genqlient/graphql"
 )
 
+// LanguagePage includes the GraphQL fields of LanguageConnection requested by the fragment LanguagePage.
+type LanguagePage struct {
+	PageInfo *LanguagePagePageInfo            `json:"pageInfo"`
+	Edges    []*LanguagePageEdgesLanguageEdge `json:"edges"`
+}
+
+// GetPageInfo returns LanguagePage.PageInfo, and is useful for accessing the field via an interface.
+func (v *LanguagePage) GetPageInfo() *LanguagePagePageInfo { return v.PageInfo }
+
+// GetEdges returns LanguagePage.Edges, and is useful for accessing the field via an interface.
+func (v *LanguagePage) GetEdges() []*LanguagePageEdgesLanguageEdge { return v.Edges }
+
+// LanguagePageEdgesLanguageEdge includes the requested fields of the GraphQL type LanguageEdge.
+type LanguagePageEdgesLanguageEdge struct {
+	Size int                                        `json:"size"`
+	Node *LanguagePageEdgesLanguageEdgeNodeLanguage `json:"node"`
+}
+
+// GetSize returns LanguagePageEdgesLanguageEdge.Size, and is useful for accessing the field via an interface.
+func (v *LanguagePageEdgesLanguageEdge) GetSize() int { return v.Size }
+
+// GetNode returns LanguagePageEdgesLanguageEdge.Node, and is useful for accessing the field via an interface.
+func (v *LanguagePageEdgesLanguageEdge) GetNode() *LanguagePageEdgesLanguageEdgeNodeLanguage {
+	return v.Node
+}
+
+// LanguagePageEdgesLanguageEdgeNodeLanguage includes the requested fields of the GraphQL type Language.
+type LanguagePageEdgesLanguageEdgeNodeLanguage struct {
+	Name  string  `json:"name"`
+	Color *string `json:"color"`
+}
+
+// GetName returns LanguagePageEdgesLanguageEdgeNodeLanguage.Name, and is useful for accessing the field via an interface.
+func (v *LanguagePageEdgesLanguageEdgeNodeLanguage) GetName() string { return v.Name }
+
+// GetColor returns LanguagePageEdgesLanguageEdgeNodeLanguage.Color, and is useful for accessing the field via an interface.
+func (v *LanguagePageEdgesLanguageEdgeNodeLanguage) GetColor() *string { return v.Color }
+
+// LanguagePagePageInfo includes the requested fields of the GraphQL type PageInfo.
+type LanguagePagePageInfo struct {
+	HasNextPage bool    `json:"hasNextPage"`
+	EndCursor   *string `json:"endCursor"`
+}
+
+// GetHasNextPage returns LanguagePagePageInfo.HasNextPage, and is useful for accessing the field via an interface.
+func (v *LanguagePagePageInfo) GetHasNextPage() bool { return v.HasNextPage }
+
+// GetEndCursor returns LanguagePagePageInfo.EndCursor, and is useful for accessing the field via an interface.
+func (v *LanguagePagePageInfo) GetEndCursor() *string { return v.EndCursor }
+
 // OrganizationBasicOrganization includes the requested fields of the GraphQL type Organization.
 type OrganizationBasicOrganization struct {
 	DatabaseId      *int      `json:"databaseId"`
@@ -653,7 +703,7 @@ type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRe
 	PullRequests    *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryPullRequestsPullRequestConnection `json:"pullRequests"`
 	Watchers        *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryWatchersWatcherConnection         `json:"watchers"`
 	PrimaryLanguage *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryPrimaryLanguage                   `json:"primaryLanguage"`
-	Languages       *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection       `json:"languages"`
+	Languages       *LanguagePage                                                                                                         `json:"languages"`
 	DiskUsage       *int                                                                                                                  `json:"diskUsage"`
 	Releases        *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryReleasesReleaseConnection         `json:"releases"`
 	Packages        *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryPackagesPackageConnection         `json:"packages"`
@@ -747,7 +797,7 @@ func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNod
 }
 
 // GetLanguages returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository.Languages, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository) GetLanguages() *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection {
+func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepository) GetLanguages() *LanguagePage {
 	return v.Languages
 }
 
@@ -794,60 +844,6 @@ type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRe
 // GetTotalCount returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryIssuesIssueConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryIssuesIssueConnection) GetTotalCount() int {
 	return v.TotalCount
-}
-
-// OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection includes the requested fields of the GraphQL type LanguageConnection.
-type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection struct {
-	TotalCount int                                                                                                                                `json:"totalCount"`
-	TotalSize  int                                                                                                                                `json:"totalSize"`
-	Edges      []*OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge `json:"edges"`
-}
-
-// GetTotalCount returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.TotalCount, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetTotalCount() int {
-	return v.TotalCount
-}
-
-// GetTotalSize returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.TotalSize, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetTotalSize() int {
-	return v.TotalSize
-}
-
-// GetEdges returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.Edges, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetEdges() []*OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge {
-	return v.Edges
-}
-
-// OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge includes the requested fields of the GraphQL type LanguageEdge.
-type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge struct {
-	Size int                                                                                                                                          `json:"size"`
-	Node *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage `json:"node"`
-}
-
-// GetSize returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Size, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetSize() int {
-	return v.Size
-}
-
-// GetNode returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Node, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetNode() *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage {
-	return v.Node
-}
-
-// OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage includes the requested fields of the GraphQL type Language.
-type OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage struct {
-	Name  string  `json:"name"`
-	Color *string `json:"color"`
-}
-
-// GetName returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Name, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetName() string {
-	return v.Name
-}
-
-// GetColor returns OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Color, and is useful for accessing the field via an interface.
-func (v *OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetColor() *string {
-	return v.Color
 }
 
 // OrganizationRepositoriesOrganizationRepositoriesRepositoryConnectionNodesRepositoryLicenseInfoLicense includes the requested fields of the GraphQL type License.
@@ -1295,6 +1291,171 @@ var AllRepositoryContributionType = []RepositoryContributionType{
 	RepositoryContributionTypeRepository,
 }
 
+// RepositoryLanguagesNode includes the requested fields of the GraphQL interface Node.
+//
+// RepositoryLanguagesNode is implemented by the following types:
+// RepositoryLanguagesNodeRepository
+// RepositoryLanguagesNodeUserList
+type RepositoryLanguagesNode interface {
+	implementsGraphQLInterfaceRepositoryLanguagesNode()
+	// GetTypename returns the receiver's concrete GraphQL type-name (see interface doc for possible values).
+	GetTypename() *string
+}
+
+func (v *RepositoryLanguagesNodeRepository) implementsGraphQLInterfaceRepositoryLanguagesNode() {}
+func (v *RepositoryLanguagesNodeUserList) implementsGraphQLInterfaceRepositoryLanguagesNode()   {}
+
+func __unmarshalRepositoryLanguagesNode(b []byte, v *RepositoryLanguagesNode) error {
+	if string(b) == "null" {
+		return nil
+	}
+
+	var tn struct {
+		TypeName string `json:"__typename"`
+	}
+	err := json.Unmarshal(b, &tn)
+	if err != nil {
+		return err
+	}
+
+	switch tn.TypeName {
+	case "Repository":
+		*v = new(RepositoryLanguagesNodeRepository)
+		return json.Unmarshal(b, *v)
+	case "UserList":
+		*v = new(RepositoryLanguagesNodeUserList)
+		return json.Unmarshal(b, *v)
+	case "":
+		return fmt.Errorf(
+			"response was missing Node.__typename")
+	default:
+		return fmt.Errorf(
+			`unexpected concrete type for RepositoryLanguagesNode: "%v"`, tn.TypeName)
+	}
+}
+
+func __marshalRepositoryLanguagesNode(v *RepositoryLanguagesNode) ([]byte, error) {
+
+	var typename string
+	switch v := (*v).(type) {
+	case *RepositoryLanguagesNodeRepository:
+		typename = "Repository"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*RepositoryLanguagesNodeRepository
+		}{typename, v}
+		return json.Marshal(result)
+	case *RepositoryLanguagesNodeUserList:
+		typename = "UserList"
+
+		result := struct {
+			TypeName string `json:"__typename"`
+			*RepositoryLanguagesNodeUserList
+		}{typename, v}
+		return json.Marshal(result)
+	case nil:
+		return []byte("null"), nil
+	default:
+		return nil, fmt.Errorf(
+			`unexpected concrete type for RepositoryLanguagesNode: "%T"`, v)
+	}
+}
+
+// RepositoryLanguagesNodeRepository includes the requested fields of the GraphQL type Repository.
+type RepositoryLanguagesNodeRepository struct {
+	Typename  *string       `json:"__typename"`
+	Languages *LanguagePage `json:"languages"`
+}
+
+// GetTypename returns RepositoryLanguagesNodeRepository.Typename, and is useful for accessing the field via an interface.
+func (v *RepositoryLanguagesNodeRepository) GetTypename() *string { return v.Typename }
+
+// GetLanguages returns RepositoryLanguagesNodeRepository.Languages, and is useful for accessing the field via an interface.
+func (v *RepositoryLanguagesNodeRepository) GetLanguages() *LanguagePage { return v.Languages }
+
+// RepositoryLanguagesNodeUserList includes the requested fields of the GraphQL type UserList.
+type RepositoryLanguagesNodeUserList struct {
+	Typename *string `json:"__typename"`
+}
+
+// GetTypename returns RepositoryLanguagesNodeUserList.Typename, and is useful for accessing the field via an interface.
+func (v *RepositoryLanguagesNodeUserList) GetTypename() *string { return v.Typename }
+
+// RepositoryLanguagesResponse is returned by RepositoryLanguages on success.
+type RepositoryLanguagesResponse struct {
+	Node *RepositoryLanguagesNode `json:"-"`
+}
+
+// GetNode returns RepositoryLanguagesResponse.Node, and is useful for accessing the field via an interface.
+func (v *RepositoryLanguagesResponse) GetNode() *RepositoryLanguagesNode { return v.Node }
+
+func (v *RepositoryLanguagesResponse) UnmarshalJSON(b []byte) error {
+
+	if string(b) == "null" {
+		return nil
+	}
+
+	var firstPass struct {
+		*RepositoryLanguagesResponse
+		Node json.RawMessage `json:"node"`
+		graphql.NoUnmarshalJSON
+	}
+	firstPass.RepositoryLanguagesResponse = v
+
+	err := json.Unmarshal(b, &firstPass)
+	if err != nil {
+		return err
+	}
+
+	{
+		dst := &v.Node
+		src := firstPass.Node
+		if len(src) != 0 && string(src) != "null" {
+			*dst = new(RepositoryLanguagesNode)
+			err = __unmarshalRepositoryLanguagesNode(
+				src, *dst)
+			if err != nil {
+				return fmt.Errorf(
+					"unable to unmarshal RepositoryLanguagesResponse.Node: %w", err)
+			}
+		}
+	}
+	return nil
+}
+
+type __premarshalRepositoryLanguagesResponse struct {
+	Node json.RawMessage `json:"node"`
+}
+
+func (v *RepositoryLanguagesResponse) MarshalJSON() ([]byte, error) {
+	premarshaled, err := v.__premarshalJSON()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(premarshaled)
+}
+
+func (v *RepositoryLanguagesResponse) __premarshalJSON() (*__premarshalRepositoryLanguagesResponse, error) {
+	var retval __premarshalRepositoryLanguagesResponse
+
+	{
+
+		dst := &retval.Node
+		src := v.Node
+		if src != nil {
+			var err error
+			*dst, err = __marshalRepositoryLanguagesNode(
+				src)
+			if err != nil {
+				return nil, fmt.Errorf(
+					"unable to marshal RepositoryLanguagesResponse.Node: %w", err)
+			}
+		}
+	}
+	return &retval, nil
+}
+
 // RepositoryRepository includes the requested fields of the GraphQL type Repository.
 type RepositoryRepository struct {
 	DatabaseId       *int                                                   `json:"databaseId"`
@@ -1309,7 +1470,7 @@ type RepositoryRepository struct {
 	IsArchived       bool                                                   `json:"isArchived"`
 	IsPrivate        bool                                                   `json:"isPrivate"`
 	Watchers         *RepositoryRepositoryWatchersWatcherConnection         `json:"watchers"`
-	Languages        *RepositoryRepositoryLanguagesLanguageConnection       `json:"languages"`
+	Languages        *LanguagePage                                          `json:"languages"`
 	Releases         *RepositoryRepositoryReleasesReleaseConnection         `json:"releases"`
 	Deployments      *RepositoryRepositoryDeploymentsDeploymentConnection   `json:"deployments"`
 	Environments     *RepositoryRepositoryEnvironmentsEnvironmentConnection `json:"environments"`
@@ -1360,9 +1521,7 @@ func (v *RepositoryRepository) GetWatchers() *RepositoryRepositoryWatchersWatche
 }
 
 // GetLanguages returns RepositoryRepository.Languages, and is useful for accessing the field via an interface.
-func (v *RepositoryRepository) GetLanguages() *RepositoryRepositoryLanguagesLanguageConnection {
-	return v.Languages
-}
+func (v *RepositoryRepository) GetLanguages() *LanguagePage { return v.Languages }
 
 // GetReleases returns RepositoryRepository.Releases, and is useful for accessing the field via an interface.
 func (v *RepositoryRepository) GetReleases() *RepositoryRepositoryReleasesReleaseConnection {
@@ -1465,7 +1624,7 @@ type __premarshalRepositoryRepository struct {
 
 	Watchers *RepositoryRepositoryWatchersWatcherConnection `json:"watchers"`
 
-	Languages *RepositoryRepositoryLanguagesLanguageConnection `json:"languages"`
+	Languages *LanguagePage `json:"languages"`
 
 	Releases *RepositoryRepositoryReleasesReleaseConnection `json:"releases"`
 
@@ -1568,48 +1727,6 @@ type RepositoryRepositoryIssuesIssueConnection struct {
 
 // GetTotalCount returns RepositoryRepositoryIssuesIssueConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *RepositoryRepositoryIssuesIssueConnection) GetTotalCount() int { return v.TotalCount }
-
-// RepositoryRepositoryLanguagesLanguageConnection includes the requested fields of the GraphQL type LanguageConnection.
-type RepositoryRepositoryLanguagesLanguageConnection struct {
-	Edges []*RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdge `json:"edges"`
-}
-
-// GetEdges returns RepositoryRepositoryLanguagesLanguageConnection.Edges, and is useful for accessing the field via an interface.
-func (v *RepositoryRepositoryLanguagesLanguageConnection) GetEdges() []*RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdge {
-	return v.Edges
-}
-
-// RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdge includes the requested fields of the GraphQL type LanguageEdge.
-type RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdge struct {
-	Size int                                                                           `json:"size"`
-	Node *RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage `json:"node"`
-}
-
-// GetSize returns RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Size, and is useful for accessing the field via an interface.
-func (v *RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetSize() int {
-	return v.Size
-}
-
-// GetNode returns RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Node, and is useful for accessing the field via an interface.
-func (v *RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetNode() *RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage {
-	return v.Node
-}
-
-// RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage includes the requested fields of the GraphQL type Language.
-type RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage struct {
-	Name  string  `json:"name"`
-	Color *string `json:"color"`
-}
-
-// GetName returns RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Name, and is useful for accessing the field via an interface.
-func (v *RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetName() string {
-	return v.Name
-}
-
-// GetColor returns RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Color, and is useful for accessing the field via an interface.
-func (v *RepositoryRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetColor() *string {
-	return v.Color
-}
 
 // RepositoryRepositoryLicenseInfoLicense includes the requested fields of the GraphQL type License.
 type RepositoryRepositoryLicenseInfoLicense struct {
@@ -2009,11 +2126,17 @@ func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConne
 
 // UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository includes the requested fields of the GraphQL type Repository.
 type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository struct {
-	FullDatabaseId *string                                                                                                                 `json:"fullDatabaseId"`
-	NameWithOwner  string                                                                                                                  `json:"nameWithOwner"`
-	Url            string                                                                                                                  `json:"url"`
-	IsPrivate      bool                                                                                                                    `json:"isPrivate"`
-	Languages      *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection `json:"languages"`
+	Id             string        `json:"id"`
+	FullDatabaseId *string       `json:"fullDatabaseId"`
+	NameWithOwner  string        `json:"nameWithOwner"`
+	Url            string        `json:"url"`
+	IsPrivate      bool          `json:"isPrivate"`
+	Languages      *LanguagePage `json:"languages"`
+}
+
+// GetId returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.Id, and is useful for accessing the field via an interface.
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetId() string {
+	return v.Id
 }
 
 // GetFullDatabaseId returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.FullDatabaseId, and is useful for accessing the field via an interface.
@@ -2037,50 +2160,8 @@ func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConne
 }
 
 // GetLanguages returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository.Languages, and is useful for accessing the field via an interface.
-func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetLanguages() *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection {
+func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepository) GetLanguages() *LanguagePage {
 	return v.Languages
-}
-
-// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection includes the requested fields of the GraphQL type LanguageConnection.
-type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection struct {
-	Edges []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge `json:"edges"`
-}
-
-// GetEdges returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.Edges, and is useful for accessing the field via an interface.
-func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetEdges() []*UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge {
-	return v.Edges
-}
-
-// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge includes the requested fields of the GraphQL type LanguageEdge.
-type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge struct {
-	Size int                                                                                                                                                  `json:"size"`
-	Node *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage `json:"node"`
-}
-
-// GetSize returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Size, and is useful for accessing the field via an interface.
-func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetSize() int {
-	return v.Size
-}
-
-// GetNode returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Node, and is useful for accessing the field via an interface.
-func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetNode() *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage {
-	return v.Node
-}
-
-// UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage includes the requested fields of the GraphQL type Language.
-type UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage struct {
-	Name  string  `json:"name"`
-	Color *string `json:"color"`
-}
-
-// GetName returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Name, and is useful for accessing the field via an interface.
-func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetName() string {
-	return v.Name
-}
-
-// GetColor returns UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Color, and is useful for accessing the field via an interface.
-func (v *UserContributedRepositoriesUserRepositoriesContributedToRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetColor() *string {
-	return v.Color
 }
 
 // UserContributionCommitsResponse is returned by UserContributionCommits on success.
@@ -4318,7 +4399,7 @@ type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository struct 
 	PullRequests       *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryPullRequestsPullRequestConnection `json:"pullRequests"`
 	Watchers           *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryWatchersWatcherConnection         `json:"watchers"`
 	PrimaryLanguage    *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryPrimaryLanguage                   `json:"primaryLanguage"`
-	Languages          *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection       `json:"languages"`
+	Languages          *LanguagePage                                                                                         `json:"languages"`
 	DiskUsage          *int                                                                                                  `json:"diskUsage"`
 	Releases           *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryReleasesReleaseConnection         `json:"releases"`
 	Packages           *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryPackagesPackageConnection         `json:"packages"`
@@ -4422,7 +4503,7 @@ func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository) Ge
 }
 
 // GetLanguages returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository.Languages, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository) GetLanguages() *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection {
+func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepository) GetLanguages() *LanguagePage {
 	return v.Languages
 }
 
@@ -4469,60 +4550,6 @@ type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryIssuesIs
 // GetTotalCount returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryIssuesIssueConnection.TotalCount, and is useful for accessing the field via an interface.
 func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryIssuesIssueConnection) GetTotalCount() int {
 	return v.TotalCount
-}
-
-// UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection includes the requested fields of the GraphQL type LanguageConnection.
-type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection struct {
-	TotalCount int                                                                                                                `json:"totalCount"`
-	TotalSize  int                                                                                                                `json:"totalSize"`
-	Edges      []*UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge `json:"edges"`
-}
-
-// GetTotalCount returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.TotalCount, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetTotalCount() int {
-	return v.TotalCount
-}
-
-// GetTotalSize returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.TotalSize, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetTotalSize() int {
-	return v.TotalSize
-}
-
-// GetEdges returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection.Edges, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnection) GetEdges() []*UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge {
-	return v.Edges
-}
-
-// UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge includes the requested fields of the GraphQL type LanguageEdge.
-type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge struct {
-	Size int                                                                                                                          `json:"size"`
-	Node *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage `json:"node"`
-}
-
-// GetSize returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Size, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetSize() int {
-	return v.Size
-}
-
-// GetNode returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge.Node, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdge) GetNode() *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage {
-	return v.Node
-}
-
-// UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage includes the requested fields of the GraphQL type Language.
-type UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage struct {
-	Name  string  `json:"name"`
-	Color *string `json:"color"`
-}
-
-// GetName returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Name, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetName() string {
-	return v.Name
-}
-
-// GetColor returns UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage.Color, and is useful for accessing the field via an interface.
-func (v *UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLanguagesLanguageConnectionEdgesLanguageEdgeNodeLanguage) GetColor() *string {
-	return v.Color
 }
 
 // UserRepositoriesUserRepositoriesRepositoryConnectionNodesRepositoryLicenseInfoLicense includes the requested fields of the GraphQL type License.
@@ -6068,6 +6095,18 @@ func (v *__RepositoryInput) GetLogin() string { return v.Login }
 // GetRepo returns __RepositoryInput.Repo, and is useful for accessing the field via an interface.
 func (v *__RepositoryInput) GetRepo() string { return v.Repo }
 
+// __RepositoryLanguagesInput is used internally by genqlient
+type __RepositoryLanguagesInput struct {
+	Id    string `json:"id"`
+	After string `json:"after"`
+}
+
+// GetId returns __RepositoryLanguagesInput.Id, and is useful for accessing the field via an interface.
+func (v *__RepositoryLanguagesInput) GetId() string { return v.Id }
+
+// GetAfter returns __RepositoryLanguagesInput.After, and is useful for accessing the field via an interface.
+func (v *__RepositoryLanguagesInput) GetAfter() string { return v.After }
+
 // __RepositoryStargazersInput is used internally by genqlient
 type __RepositoryStargazersInput struct {
 	Owner string  `json:"owner"`
@@ -6682,16 +6721,8 @@ query OrganizationRepositories ($login: String!, $first: Int!, $after: String) {
 					name
 					color
 				}
-				languages(first: 8) {
-					totalCount
-					totalSize
-					edges {
-						size
-						node {
-							name
-							color
-						}
-					}
+				languages(first: 100) {
+					... LanguagePage
 				}
 				diskUsage
 				releases {
@@ -6710,6 +6741,19 @@ query OrganizationRepositories ($login: String!, $first: Int!, $after: String) {
 					spdxId
 				}
 			}
+		}
+	}
+}
+fragment LanguagePage on LanguageConnection {
+	pageInfo {
+		hasNextPage
+		endCursor
+	}
+	edges {
+		size
+		node {
+			name
+			color
 		}
 	}
 }
@@ -6817,14 +6861,8 @@ query Repository ($login: String!, $repo: String!) {
 		watchers {
 			totalCount
 		}
-		languages(first: 8) {
-			edges {
-				size
-				node {
-					name
-					color
-				}
-			}
+		languages(first: 100) {
+			... LanguagePage
 		}
 		releases {
 			totalCount
@@ -6859,6 +6897,19 @@ query Repository ($login: String!, $repo: String!) {
 		}
 	}
 }
+fragment LanguagePage on LanguageConnection {
+	pageInfo {
+		hasNextPage
+		endCursor
+	}
+	edges {
+		size
+		node {
+			name
+			color
+		}
+	}
+}
 `
 
 // Query: single repository for the M7 `repository` template.
@@ -6883,6 +6934,60 @@ func Repository(
 	}
 
 	data_ = &RepositoryResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by RepositoryLanguages.
+const RepositoryLanguages_Operation = `
+query RepositoryLanguages ($id: ID!, $after: String!) {
+	node(id: $id) {
+		__typename
+		... on Repository {
+			languages(first: 100, after: $after) {
+				... LanguagePage
+			}
+		}
+	}
+}
+fragment LanguagePage on LanguageConnection {
+	pageInfo {
+		hasNextPage
+		endCursor
+	}
+	edges {
+		size
+		node {
+			name
+			color
+		}
+	}
+}
+`
+
+func RepositoryLanguages(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	id string,
+	after string,
+) (data_ *RepositoryLanguagesResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "RepositoryLanguages",
+		Query:  RepositoryLanguages_Operation,
+		Variables: &__RepositoryLanguagesInput{
+			Id:    id,
+			After: after,
+		},
+	}
+
+	data_ = &RepositoryLanguagesResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(
@@ -7097,20 +7202,28 @@ query UserContributedRepositories ($login: String!, $first: Int!) {
 	user(login: $login) {
 		repositoriesContributedTo(first: $first, includeUserRepositories: false, contributionTypes: [COMMIT], orderBy: {field:UPDATED_AT,direction:DESC}) {
 			nodes {
+				id
 				fullDatabaseId
 				nameWithOwner
 				url
 				isPrivate
-				languages(first: 8) {
-					edges {
-						size
-						node {
-							name
-							color
-						}
-					}
+				languages(first: 100) {
+					... LanguagePage
 				}
 			}
+		}
+	}
+}
+fragment LanguagePage on LanguageConnection {
+	pageInfo {
+		hasNextPage
+		endCursor
+	}
+	edges {
+		size
+		node {
+			name
+			color
 		}
 	}
 }
@@ -7856,16 +7969,8 @@ query UserRepositories ($login: String!, $first: Int!, $after: String, $tokenOwn
 					name
 					color
 				}
-				languages(first: 8) {
-					totalCount
-					totalSize
-					edges {
-						size
-						node {
-							name
-							color
-						}
-					}
+				languages(first: 100) {
+					... LanguagePage
 				}
 				diskUsage
 				releases {
@@ -7884,6 +7989,19 @@ query UserRepositories ($login: String!, $first: Int!, $after: String, $tokenOwn
 					spdxId
 				}
 			}
+		}
+	}
+}
+fragment LanguagePage on LanguageConnection {
+	pageInfo {
+		hasNextPage
+		endCursor
+	}
+	edges {
+		size
+		node {
+			name
+			color
 		}
 	}
 }

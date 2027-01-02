@@ -1,0 +1,24 @@
+fragment LanguagePage on LanguageConnection {
+  pageInfo {
+    hasNextPage
+    endCursor
+  }
+  edges {
+    size
+    node {
+      name
+      color
+    }
+  }
+}
+
+query RepositoryLanguages($id: ID!, $after: String!) {
+  node(id: $id) {
+    ... on Repository {
+      # @genqlient(flatten: true)
+      languages(first: 100, after: $after) {
+        ...LanguagePage
+      }
+    }
+  }
+}

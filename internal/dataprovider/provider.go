@@ -359,14 +359,9 @@ func (p *Provider) ContributedRepositories(ctx context.Context, limit int) ([]pl
 		if node.IsPrivate {
 			repo.Visibility = "private"
 		}
-		if node.Languages != nil {
-			for _, edge := range node.Languages.Edges {
-				if edge != nil && edge.Node != nil {
-					repo.Languages = append(repo.Languages, plugins.LanguageStat{
-						Name: edge.Node.Name, Color: derefString(edge.Node.Color), Size: edge.Size,
-					})
-				}
-			}
+		repo.Languages, err = p.repositoryLanguages(ctx, node.Id, node.Languages)
+		if err != nil {
+			return nil, err
 		}
 		repos = append(repos, p.hideRepository(repo, node.FullDatabaseId))
 	}

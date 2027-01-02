@@ -2,6 +2,7 @@ package githubapi
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -130,6 +131,21 @@ func (g *GraphQL) OrganizationBasic(ctx context.Context, login string) (*Organiz
 // fetch path.
 func (g *GraphQL) Repository(ctx context.Context, login, repo string) (*RepositoryResponse, error) {
 	return Repository(ctx, g.client, login, repo)
+}
+
+// RepositoryLanguages fetches the next page by node ID so private
+// repository names are not needed for pagination.
+func (g *GraphQL) RepositoryLanguages(ctx context.Context, id, after string) (*LanguagePage, error) {
+	response, err := RepositoryLanguages(ctx, g.client, id, after)
+	if err != nil {
+		return nil, err
+	}
+	if response.Node != nil {
+		if repo, ok := (*response.Node).(*RepositoryLanguagesNodeRepository); ok && repo.Languages != nil {
+			return repo.Languages, nil
+		}
+	}
+	return nil, errors.New("missing repository language page")
 }
 
 // UserRepositories returns up to `first` owner-affiliated repositories

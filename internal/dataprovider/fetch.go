@@ -470,6 +470,7 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 	for {
 		pageCtx := httpx.WithoutRetryOn(ctx, http.StatusBadGateway, http.StatusGatewayTimeout)
 		pageStart := time.Now()
+		beforePage := len(state.all)
 		hasNext, endCursor, ferr := p.fetchOneRepoPage(pageCtx, isUser, state)
 		elapsed := time.Since(pageStart).Round(time.Millisecond)
 		if ferr == nil {
@@ -489,7 +490,9 @@ func (p *Provider) fetchRepoResult(ctx context.Context) (*repoResult, error) {
 			state.cursor = &cursor
 			continue
 		}
-		if !queryTooHeavy(ferr) {
+		// Retrying after a language page failed would count repositories
+		// already accumulated from this page twice.
+		if len(state.all) != beforePage || !queryTooHeavy(ferr) {
 			return state.result(), fmt.Errorf("dataprovider: repositories(%q): %w", p.login, ferr)
 		}
 		if state.batch == 1 {
@@ -658,6 +661,10 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 				continue
 			}
 			repo := p.hideRepository(repositoryFromUserNode(node), node.FullDatabaseId)
+			repo.Languages, err = p.repositoryLanguages(ctx, node.Id, node.Languages)
+			if err != nil {
+				return false, nil, err
+			}
 			state.all = append(state.all, repo)
 			// repositories_forks: as upstream's base fetch, forks stay out
 			// of the list and every total unless the input is set.
@@ -736,6 +743,10 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 			continue
 		}
 		repo := p.hideRepository(repositoryFromOrgNode(node), node.FullDatabaseId)
+		repo.Languages, err = p.repositoryLanguages(ctx, node.Id, node.Languages)
+		if err != nil {
+			return false, nil, err
+		}
 		state.all = append(state.all, repo)
 		// repositories_forks: as upstream's base fetch, forks stay out
 		// of the list and every total unless the input is set.
@@ -784,6 +795,32 @@ func (p *Provider) fetchOneRepoPage(ctx context.Context, isUser bool, state *rep
 	}
 	pi := conn.PageInfo
 	return pi.HasNextPage, pi.EndCursor, nil
+}
+
+// The display limit applies after summing bytes across repositories.
+// Each connection must be exhausted even when only one bar will be shown.
+func (p *Provider) repositoryLanguages(ctx context.Context, nodeID string, page *githubapi.LanguagePage) ([]plugins.LanguageStat, error) {
+	var languages []plugins.LanguageStat
+	for page != nil {
+		for _, edge := range page.Edges {
+			if edge == nil || edge.Node == nil {
+				continue
+			}
+			languages = append(languages, plugins.LanguageStat{
+				Name: edge.Node.Name, Color: derefString(edge.Node.Color), Size: edge.Size,
+			})
+		}
+		info := page.PageInfo
+		if info == nil || !info.HasNextPage || info.EndCursor == nil {
+			break
+		}
+		next, err := p.gql.RepositoryLanguages(ctx, nodeID, *info.EndCursor)
+		if err != nil {
+			return nil, fmt.Errorf("dataprovider: repository languages: %w", err)
+		}
+		page = next
+	}
+	return languages, nil
 }
 
 // fetchCommitCalendar reconstructs the trailing-year contribution

@@ -12,18 +12,14 @@ query UserContributedRepositories($login: String!, $first: Int!) {
       orderBy: { field: UPDATED_AT, direction: DESC }
     ) {
       nodes {
+        id
         fullDatabaseId
         nameWithOwner
         url
         isPrivate
-        languages(first: 8) {
-          edges {
-            size
-            node {
-              name
-              color
-            }
-          }
+        # @genqlient(flatten: true)
+        languages(first: 100) {
+          ...LanguagePage
         }
       }
     }

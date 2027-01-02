@@ -517,7 +517,7 @@ type Repository struct {
 	License  *RepositoryLicense
 	Language *LanguageStat
 	// Languages is the per-language byte breakdown for this repository
-	// as reported by GraphQL `repository.languages(first: 8).edges`.
+	// as reported by GraphQL `repository.languages.edges`.
 	// Each entry has Size (bytes in this repo) and Name/Color from the
 	// linguist palette. Downstream plugins (languages standard mode,
 	// achievements) aggregate across all repositories.
