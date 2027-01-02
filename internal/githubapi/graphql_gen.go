@@ -11,6 +11,60 @@ import (
 	"github.com/Khan/genqlient/graphql"
 )
 
+// OrganizationBasicOrganization includes the requested fields of the GraphQL type Organization.
+type OrganizationBasicOrganization struct {
+	DatabaseId      *int      `json:"databaseId"`
+	Login           string    `json:"login"`
+	Name            *string   `json:"name"`
+	Location        *string   `json:"location"`
+	CreatedAt       time.Time `json:"createdAt"`
+	AvatarUrl       string    `json:"avatarUrl"`
+	WebsiteUrl      *string   `json:"websiteUrl"`
+	IsVerified      bool      `json:"isVerified"`
+	TwitterUsername *string   `json:"twitterUsername"`
+	Description     *string   `json:"description"`
+}
+
+// GetDatabaseId returns OrganizationBasicOrganization.DatabaseId, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetDatabaseId() *int { return v.DatabaseId }
+
+// GetLogin returns OrganizationBasicOrganization.Login, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetLogin() string { return v.Login }
+
+// GetName returns OrganizationBasicOrganization.Name, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetName() *string { return v.Name }
+
+// GetLocation returns OrganizationBasicOrganization.Location, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetLocation() *string { return v.Location }
+
+// GetCreatedAt returns OrganizationBasicOrganization.CreatedAt, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetCreatedAt() time.Time { return v.CreatedAt }
+
+// GetAvatarUrl returns OrganizationBasicOrganization.AvatarUrl, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetAvatarUrl() string { return v.AvatarUrl }
+
+// GetWebsiteUrl returns OrganizationBasicOrganization.WebsiteUrl, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetWebsiteUrl() *string { return v.WebsiteUrl }
+
+// GetIsVerified returns OrganizationBasicOrganization.IsVerified, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetIsVerified() bool { return v.IsVerified }
+
+// GetTwitterUsername returns OrganizationBasicOrganization.TwitterUsername, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetTwitterUsername() *string { return v.TwitterUsername }
+
+// GetDescription returns OrganizationBasicOrganization.Description, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicOrganization) GetDescription() *string { return v.Description }
+
+// OrganizationBasicResponse is returned by OrganizationBasic on success.
+type OrganizationBasicResponse struct {
+	Organization *OrganizationBasicOrganization `json:"organization"`
+}
+
+// GetOrganization returns OrganizationBasicResponse.Organization, and is useful for accessing the field via an interface.
+func (v *OrganizationBasicResponse) GetOrganization() *OrganizationBasicOrganization {
+	return v.Organization
+}
+
 // OrganizationMembersOrganization includes the requested fields of the GraphQL type Organization.
 type OrganizationMembersOrganization struct {
 	MembersWithRole *OrganizationMembersOrganizationMembersWithRoleOrganizationMemberConnection `json:"membersWithRole"`
@@ -5930,6 +5984,14 @@ func (v *ViewerSponsorshipsViewerUserSponsorshipsAsSponsorSponsorshipConnectionN
 	return v.AvatarUrl
 }
 
+// __OrganizationBasicInput is used internally by genqlient
+type __OrganizationBasicInput struct {
+	Login string `json:"login"`
+}
+
+// GetLogin returns __OrganizationBasicInput.Login, and is useful for accessing the field via an interface.
+func (v *__OrganizationBasicInput) GetLogin() string { return v.Login }
+
 // __OrganizationInput is used internally by genqlient
 type __OrganizationInput struct {
 	Login string `json:"login"`
@@ -6412,6 +6474,49 @@ func Organization(
 	}
 
 	data_ = &OrganizationResponse{}
+	resp_ := &graphql.Response{Data: data_}
+
+	err_ = client_.MakeRequest(
+		ctx_,
+		req_,
+		resp_,
+	)
+
+	return data_, err_
+}
+
+// The query executed by OrganizationBasic.
+const OrganizationBasic_Operation = `
+query OrganizationBasic ($login: String!) {
+	organization(login: $login) {
+		databaseId
+		login
+		name
+		location
+		createdAt
+		avatarUrl
+		websiteUrl
+		isVerified
+		twitterUsername
+		description
+	}
+}
+`
+
+func OrganizationBasic(
+	ctx_ context.Context,
+	client_ graphql.Client,
+	login string,
+) (data_ *OrganizationBasicResponse, err_ error) {
+	req_ := &graphql.Request{
+		OpName: "OrganizationBasic",
+		Query:  OrganizationBasic_Operation,
+		Variables: &__OrganizationBasicInput{
+			Login: login,
+		},
+	}
+
+	data_ = &OrganizationBasicResponse{}
 	resp_ := &graphql.Response{Data: data_}
 
 	err_ = client_.MakeRequest(

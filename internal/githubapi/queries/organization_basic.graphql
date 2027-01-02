@@ -1,0 +1,14 @@
+query OrganizationBasic($login: String!) {
+  organization(login: $login) {
+    databaseId
+    login
+    name
+    location
+    createdAt
+    avatarUrl
+    websiteUrl
+    isVerified
+    twitterUsername
+    description
+  }
+}

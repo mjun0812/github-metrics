@@ -161,6 +161,12 @@ The following data can be retrieved via either REST or GraphQL, but the current 
 - Required permission: traffic → `Metadata: read`
 - Support is planned once the deprecation of Classic PAT is announced
 
+### GitHub Actions `GITHUB_TOKEN` (installation token)
+
+- Is refused `Organization.membersWithRole` ("Resource not accessible by integration"), and a workflow's `permissions:` block has no key that grants it
+- GraphQL's non-null propagation nulls out the whole `organization` object of the full profile query, so the profile lookup falls back to the identity-only `OrganizationBasic` query; the member, package and sponsor counts stay 0
+- The `traffic` plugin is skipped: it gates on the `repo` OAuth scope read from the `X-OAuth-Scopes` header (`scopes.go`), and installation tokens carry no scope header
+
 ---
 
 ## 5. Known Limitations and Caveats
