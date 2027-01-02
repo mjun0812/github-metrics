@@ -312,3 +312,46 @@ func TestRun_CountsForksInList(t *testing.T) {
 		}
 	}
 }
+
+// TestIndepthRun_SkipsOrganizations asserts the indepth sub-mode skips
+// an organization render: it counts the bytes of commits authored by
+// the rendered login, an organization authors none, and a completed
+// zero-count analysis would replace the repository language stats.
+func TestIndepthRun_SkipsOrganizations(t *testing.T) {
+	t.Parallel()
+	data := plugins.NewData()
+	data.Computed.RepositoryList = octocatRepos()
+	pc := &plugins.PluginContext{
+		Inputs: map[string]any{
+			"user":                     "octo-org",
+			"plugin_languages":         true,
+			"plugin_languages_indepth": true,
+		},
+		Data: data,
+		Provider: &dataprovidertest.CountingMock{
+			ProfileFn: func(context.Context) (*plugins.Profile, error) {
+				return &plugins.Profile{
+					Kind:         plugins.ProfileKindOrganization,
+					Organization: &plugins.Organization{Login: "octo-org"},
+				}, nil
+			},
+		},
+		Now: time.Now,
+	}
+
+	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	result, ok := out.(*languages.IndepthResult)
+	if !ok {
+		t.Fatalf("Run returned %T, want *languages.IndepthResult", out)
+	}
+	if !result.Skipped || result.SkippedReason != plugins.SkipReasonOrganization {
+		t.Fatalf("Skipped = %v, SkippedReason = %q; want a %q skip",
+			result.Skipped, result.SkippedReason, plugins.SkipReasonOrganization)
+	}
+	if len(result.Analyzed) != 0 {
+		t.Fatalf("Analyzed = %v, want no repository analyzed", result.Analyzed)
+	}
+}

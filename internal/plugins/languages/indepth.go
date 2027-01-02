@@ -147,6 +147,20 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			Analyzed:      []string{},
 		}, nil
 	}
+	// Indepth counts the bytes of commits authored by the rendered
+	// login, and an organization authors no commits, so an org render
+	// would complete with zero counts everywhere — and the languages
+	// partial replaces the repository language stats with a completed
+	// analysis, wiping the most-used bars.
+	if reason, skip := plugins.RequireUserAccount(ctx, pc, IndepthName); skip {
+		return &IndepthResult{
+			Skipped:       true,
+			SkippedReason: reason,
+			Repositories:  map[string]LanguageBytes{},
+			Total:         LanguageBytes{Bytes: map[string]int64{}, Lines: map[string]int64{}},
+			Analyzed:      []string{},
+		}, nil
+	}
 	in := parseIndepthInputs(pc.Inputs)
 	authoring := pluginutil.ReadCommitsAuthoring(pc.Inputs)
 	logger := pc.Logger
