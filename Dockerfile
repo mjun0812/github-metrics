@@ -39,7 +39,7 @@
 # release. Keep the Rust and cargo-about versions in step with mise.toml.
 # The full rust image provides curl; wasm-opt is not installed, so the
 # module is embedded unoptimized (~2.9 MB rather than ~2.4 MB).
-FROM --platform=$BUILDPLATFORM rust:1.100.1-bookworm AS resvg-wasm
+FROM --platform=$BUILDPLATFORM rust:1.101.0-bookworm AS resvg-wasm
 ARG BUILDARCH
 ARG CARGO_ABOUT_VERSION=0.9.3
 RUN set -eu; \
