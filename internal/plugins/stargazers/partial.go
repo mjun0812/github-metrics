@@ -10,6 +10,7 @@ import (
 
 	"github.com/mjun0812/github-metrics/internal/locale"
 	"github.com/mjun0812/github-metrics/internal/plugins"
+	"github.com/mjun0812/github-metrics/internal/plugins/pluginutil"
 	"github.com/mjun0812/github-metrics/internal/templates"
 	"github.com/mjun0812/github-metrics/internal/templates/chrome"
 	"github.com/mjun0812/github-metrics/internal/templates/classic/partials"
@@ -73,7 +74,7 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	series := r.Charts.Series
 	hasChart := len(series) > 0
 	hasWorldmap := r.Worldmap != nil
-	if !hasChart && !hasWorldmap && len(r.List) == 0 {
+	if !hasChart && !hasWorldmap && len(r.List) == 0 && r.Charts.Unlisted == 0 {
 		return "", 0, nil
 	}
 
@@ -83,12 +84,22 @@ func Partial(_ context.Context, pc *templates.PartialContext) (string, int, erro
 	body.WriteString(header)
 
 	height := hh
+	if unlisted := r.Charts.Unlisted; unlisted > 0 {
+		label := fmt.Sprintf("%d star%s · History unavailable", unlisted, pluginutil.Plural(unlisted))
+		if hasChart {
+			listed := series[len(series)-1].Count
+			label = fmt.Sprintf("%d stars in total · History available for %d", listed+unlisted, listed)
+		}
+		notice, pitch := chrome.SVGSubHeader(chrome.CardWidth/2, height, chrome.CardWidth-20, label)
+		body.WriteString(notice)
+		height += pitch
+	}
 	dateLocale := plugins.DateTimeLocaleOf(pc.Data)
 	if hasChart {
 		if r.Charts.Type == chartsTypeGraph {
-			height = writeGraphSection(&body, series, dateLocale, hh)
+			height = writeGraphSection(&body, series, dateLocale, height)
 		} else {
-			height = writeClassicSection(&body, series, dateLocale, hh)
+			height = writeClassicSection(&body, series, dateLocale, height)
 		}
 	}
 	if hasWorldmap {

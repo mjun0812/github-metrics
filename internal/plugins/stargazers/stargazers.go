@@ -45,8 +45,7 @@ type stargazersPlugin struct{}
 func (p *stargazersPlugin) Name() string { return Name }
 
 // Result is the JSON payload published under data.Plugins["stargazers"].
-// Worldmap is populated when plugin_stargazers_worldmap is truthy and
-// nil otherwise.
+// Worldmap is present when requested and at least one location resolves.
 type Result struct {
 	Skipped       bool                `json:"skipped,omitempty"`
 	SkippedReason string              `json:"-"`
@@ -70,6 +69,9 @@ type Stargazer struct {
 type StargazersCharts struct {
 	Type   string       `json:"type"`
 	Series []ChartPoint `json:"series"`
+	// Unlisted counts stars on repositories where GitHub returns no
+	// history. Their dates are unknown, so they are excluded from Series.
+	Unlisted int `json:"unlisted,omitempty"`
 }
 
 // ChartPoint is one data point on the stargazers chart.
@@ -145,14 +147,28 @@ func (p *stargazersPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (
 		var repoStars []Stargazer
 		if repo.Hidden != nil {
 			repoStars, err = fetchHiddenStargazers(ctx, pc.REST, repo.Hidden)
+			if err == nil && len(repoStars) == 0 {
+				base.Charts.Unlisted += repo.Stars
+				continue
+			}
 		} else {
-			repoStars, repoTotal, err = fetchStargazers(ctx, pc.GraphQL, repo, firstPages[repo.NodeID], since)
+			page := firstPages[repo.NodeID]
+			// Check before filtering by date. A nonempty page of old
+			// stars still gives a valid baseline for the chart window.
+			if page == nil || len(page.Edges) == 0 {
+				base.Charts.Unlisted += repo.Stars
+				continue
+			}
+			repoStars, repoTotal, err = fetchStargazers(ctx, pc.GraphQL, repo, page, since)
 		}
 		if err != nil {
 			return skipFetch(pc, base, err), nil
 		}
 		total += repoTotal
 		stars = append(stars, repoStars...)
+	}
+	if base.Charts.Unlisted > 0 && total == 0 {
+		return base, nil
 	}
 	base.Charts.Series = buildSeriesAt(stars, total, now, days)
 	if worldmap {
@@ -214,9 +230,6 @@ func fetchFirstPages(ctx context.Context, client *githubapi.GraphQL, repos []plu
 func fetchStargazers(
 	ctx context.Context, client *githubapi.GraphQL, repo plugins.Repository, page *githubapi.StargazersPage, since time.Time,
 ) ([]Stargazer, int, error) {
-	if page == nil {
-		return nil, repo.Stars, nil
-	}
 	// Use the total from the same page as the newest stars. Later
 	// additions are outside the history covered by its cursor.
 	total := page.TotalCount
@@ -348,6 +361,9 @@ func buildWorldmap(stars []Stargazer, pc *plugins.PluginContext) *StargazersWorl
 			Lng:      k.lng,
 			Count:    1,
 		}
+	}
+	if len(agg) == 0 {
+		return nil
 	}
 	out := make([]WorldmapPoint, 0, len(agg))
 	for _, p := range agg {

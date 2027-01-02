@@ -952,3 +952,60 @@ func TestRun_DisabledSkipsInEveryMode(t *testing.T) {
 		})
 	}
 }
+
+func TestRun_UnlistedStars(t *testing.T) {
+	t.Parallel()
+	for _, sample := range []struct {
+		name       string
+		page       string
+		worldmap   bool
+		wantLabel  string
+		wantSeries bool
+		wantMap    bool
+	}{
+		{"empty connection", firstPage("R_other", stargazersConnection(0, "", "")), true, "9 stars · History unavailable", false, false},
+		{"empty list with count", firstPage("R_other", stargazersConnection(2, "", "")), true, "9 stars · History unavailable", false, false},
+		{"missing node", "null", false, "9 stars · History unavailable", false, false},
+		{"some visible", firstPage("R_other", stargazersConnection(2, `{"starredAt":"2026-05-14T09:00:00Z","node":{"location":"Tokyo"}},{"starredAt":"2026-05-13T09:00:00Z"}`, "")), true, "9 stars in total · History available for 2", true, true},
+		{"no locations", firstPage("R_other", stargazersConnection(2, `{"starredAt":"2026-05-14T09:00:00Z"},{"starredAt":"2026-05-13T09:00:00Z"}`, "")), true, "9 stars in total · History available for 2", true, false},
+		{"outside window", firstPage("R_other", stargazersConnection(2, `{"starredAt":"2026-01-01T09:00:00Z"}`, "")), false, "9 stars in total · History available for 2", true, false},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			t.Parallel()
+			mux := mocks.NewGraphQLMux(t)
+			mux.OnBody("RepositoriesStargazers", http.StatusOK, firstPages(
+				firstPage("R_tool", stargazersConnection(0, "", "")), sample.page,
+			))
+			data := plugins.NewData()
+			data.Computed.RepositoryList = []plugins.Repository{
+				{NodeID: "R_tool", NameWithOwner: "org/tool", Stars: 7},
+				{NodeID: "R_other", NameWithOwner: "org/other", Stars: 2},
+			}
+			pc := mocks.NewPluginContext(t, mocks.WithGraphQL(mux), mocks.WithData(data),
+				mocks.WithNow(mocks.FixedClock(time.Date(2026, 5, 14, 10, 0, 0, 0, time.UTC))),
+				mocks.WithInputs(map[string]any{"plugin_stargazers": true, "plugin_stargazers_worldmap": sample.worldmap}))
+			pc.Provider = dataprovidertest.FromData(data)
+			out, err := stargazers.Plugin.Run(t.Context(), pc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			result := out.(*stargazers.Result)
+			series := result.Charts.Series
+			if sample.wantSeries {
+				if result.Charts.Unlisted != 7 || len(series) != 14 || series[13].Count != 2 {
+					t.Fatalf("expected the chart to cover only two listed stars, got %+v", result.Charts)
+				}
+			} else if result.Charts.Unlisted != 9 || len(series) != 0 {
+				t.Fatalf("unexpected history for unlisted stars: %+v", result.Charts)
+			}
+			if (result.Worldmap != nil) != sample.wantMap {
+				t.Fatalf("worldmap = %+v", result.Worldmap)
+			}
+			data.SetPlugin(stargazers.Name, result)
+			svg, height, err := stargazers.Partial(t.Context(), &templates.PartialContext{Data: data})
+			if err != nil || height <= 0 || !strings.Contains(svg, sample.wantLabel) || strings.Contains(svg, "Total stargazers") != sample.wantSeries {
+				t.Fatalf("expected %q and chart=%t, height=%d, err=%v", sample.wantLabel, sample.wantSeries, height, err)
+			}
+		})
+	}
+}

@@ -170,9 +170,10 @@ var perPluginCases = []perPluginCase{
 		name: "stargazers",
 		slug: "stargazers",
 		fixtures: map[string]string{
+			// The newest star predates the window on both repositories.
 			"RepositoriesStargazers": `{"data":{"nodes":[
-				{"__typename":"Repository","id":"R_kgDOA","stargazers":{"totalCount":75,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[]}},
-				{"__typename":"Repository","id":"R_kgDOB","stargazers":{"totalCount":75,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[]}}
+				{"__typename":"Repository","id":"R_kgDOA","stargazers":{"totalCount":75,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[{"starredAt":"2025-12-31T12:00:00Z"}]}},
+				{"__typename":"Repository","id":"R_kgDOB","stargazers":{"totalCount":75,"pageInfo":{"hasNextPage":false,"endCursor":null},"edges":[{"starredAt":"2025-12-31T12:00:00Z"}]}}
 			]}}`,
 		},
 		goldenPath: "classic/plugin-stargazers.svg",
