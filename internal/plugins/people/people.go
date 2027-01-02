@@ -125,7 +125,10 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	size := readPeopleSize(pc.Inputs)
 	shuffle := pluginutil.ReadBool(pc.Inputs, "plugin_people_shuffle")
 
-	isOrg := repo == nil && plugins.IsOrganization(ctx, pc.Provider, pc.Logger)
+	var organization *plugins.Organization
+	if repo == nil {
+		organization = plugins.OrganizationProfile(ctx, pc.Provider, pc.Logger)
+	}
 
 	out := make(map[string][]Person, len(types))
 	counts := make(map[string]int)
@@ -146,7 +149,7 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 			continue
 		}
 		// As upstream, each context keeps only its own types.
-		if !typeApplies(t, repo != nil, isOrg) {
+		if !typeApplies(t, repo != nil, organization != nil) {
 			continue
 		}
 		if _, dup := out[t]; dup {
@@ -187,6 +190,9 @@ func (p *peoplePlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any,
 	}
 
 	if needMembers {
+		if organization.MembersDenied {
+			return &Result{Skipped: true, SkippedReason: "token cannot read organization members", Types: map[string][]Person{}}, nil
+		}
 		truncated, err := fetchMembers(ctx, pc.GraphQL, login, limit, size, out, counts)
 		if err != nil {
 			return nil, xerrors.NewRetryableError(fmt.Errorf("people: members: %w", err))

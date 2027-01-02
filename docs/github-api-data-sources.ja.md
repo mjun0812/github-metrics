@@ -164,7 +164,8 @@ base プラグインが取得済みのデータを加工するだけで追加 AP
 ### GitHub Actions の `GITHUB_TOKEN` (installation token)
 
 - `Organization.membersWithRole` が拒否される ("Resource not accessible by integration")。ワークフローの `permissions:` ブロックにはこれを許可するキーが存在しない
-- GraphQL の non-null 伝播によりフルのプロフィールクエリでは `organization` オブジェクト全体が null になるため、プロフィール取得は識別フィールドのみの `OrganizationBasic` クエリにフォールバックする。メンバー、パッケージ、スポンサーの各カウントは 0 のまま
+- メンバー、パッケージ、スポンサーのいずれかの項目へのアクセスが拒否されると、`OrganizationBasic` で公開情報だけを再取得する。各件数は 0 のまま。レート制限を受けた場合は再取得せず、公開情報の取得に失敗した場合はその原因もログに残す
+- プロフィール取得時に `membersWithRole` へのアクセスが拒否された場合、`plugins_errors_fatal: yes` でも `people` はメンバー一覧の取得をスキップする
 - `traffic` プラグインはスキップされる: `X-OAuth-Scopes` ヘッダーから読む `repo` OAuth スコープを条件にしており (`scopes.go`)、installation token はスコープヘッダーを持たない
 
 ---

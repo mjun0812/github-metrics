@@ -457,6 +457,46 @@ func TestEngine_ComputeOrganization(t *testing.T) {
 	}
 }
 
+func TestEngine_OrganizationSkipsOnlyDeniedMembers(t *testing.T) {
+	t.Parallel()
+	for _, sample := range []struct {
+		field     string
+		wantCalls int
+	}{
+		{"membersWithRole", 0},
+		{"packages", 1},
+	} {
+		t.Run(sample.field, func(t *testing.T) {
+			t.Parallel()
+			denied := fmt.Sprintf(`{"data":{"organization":null},"errors":[{"type":"FORBIDDEN",
+				"path":["organization",%q],"message":"Resource not accessible by integration"}]}`, sample.field)
+			deps, fixture := newEngineDeps(t, map[string]string{
+				"User":                     `{"data":{"user":null}}`,
+				"Organization":             denied,
+				"OrganizationBasic":        orgGithub,
+				"OrganizationMembers":      orgMembersEmpty,
+				"OrganizationRepositories": orgRepositories12,
+			})
+			if sample.field == "membersWithRole" {
+				fixture.On("OrganizationMembers", denied)
+			}
+			result, err := engine.Compute(t.Context(), engine.Request{
+				Login: "github", Account: plugins.AccountUser, Format: "json", Die: true,
+				Inputs: map[string]any{"plugin_people": true, "plugin_people_types": "members"},
+			}, deps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Data.Account != plugins.AccountOrganization || len(result.Output) == 0 {
+				t.Fatal("expected organization output despite the field denial")
+			}
+			if calls := fixture.opCalls("OrganizationMembers"); calls != sample.wantCalls {
+				t.Errorf("OrganizationMembers called %d times, want %d", calls, sample.wantCalls)
+			}
+		})
+	}
+}
+
 // pixelPNG is a 1x1 transparent PNG.
 var pixelPNG = []byte{
 	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
