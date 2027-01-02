@@ -147,26 +147,24 @@ func (p *indepthPlugin) Run(ctx context.Context, pc *plugins.PluginContext) (any
 			Analyzed:      []string{},
 		}, nil
 	}
-	// Indepth counts the bytes of commits authored by the rendered
-	// login, and an organization authors no commits, so an org render
-	// would complete with zero counts everywhere — and the languages
-	// partial replaces the repository language stats with a completed
-	// analysis, wiping the most-used bars.
-	if reason, skip := plugins.RequireUserAccount(ctx, pc, IndepthName); skip {
+	logger := pc.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	// An organization has no commits of its own. Only an explicit
+	// identifier can select a contributor's commits for its card.
+	authoring, explicit := pluginutil.ReadCommitsAuthoring(pc.Inputs)
+	if !explicit && plugins.IsOrganization(ctx, pc.Provider, logger) {
+		logger.Warn("languages.indepth: set commits_authoring to analyze an organization's contributors")
 		return &IndepthResult{
 			Skipped:       true,
-			SkippedReason: reason,
+			SkippedReason: plugins.SkipReasonOrganization,
 			Repositories:  map[string]LanguageBytes{},
 			Total:         LanguageBytes{Bytes: map[string]int64{}, Lines: map[string]int64{}},
 			Analyzed:      []string{},
 		}, nil
 	}
 	in := parseIndepthInputs(pc.Inputs)
-	authoring := pluginutil.ReadCommitsAuthoring(pc.Inputs)
-	logger := pc.Logger
-	if logger == nil {
-		logger = slog.Default()
-	}
 	// A failure to list the contributed repositories leaves them out
 	// and is reported, in the result and to the engine, which honours
 	// plugins_errors_fatal; the other repositories are still analyzed.

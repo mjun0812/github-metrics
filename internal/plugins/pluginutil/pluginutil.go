@@ -290,7 +290,9 @@ const userLoginPlaceholder = ".user.login"
 // Entries are lowercased, and ".user.login" stands for the user's login.
 // When the input is absent it is the user's login alone, as upstream's
 // default is; an explicit empty value matches no commit.
-func ReadCommitsAuthoring(in map[string]any) []string {
+// The second result reports whether any identifier was supplied
+// independently of the .user.login placeholder.
+func ReadCommitsAuthoring(in map[string]any) ([]string, bool) {
 	login := LoginFromInputs(in)
 	entries := []string{userLoginPlaceholder}
 	if _, ok := in["commits_authoring"]; ok {
@@ -298,9 +300,12 @@ func ReadCommitsAuthoring(in map[string]any) []string {
 	}
 	out := make([]string, 0, len(entries))
 	seen := make(map[string]struct{}, len(entries))
+	explicit := false
 	for _, entry := range entries {
 		if entry == userLoginPlaceholder {
 			entry = login
+		} else {
+			explicit = true
 		}
 		entry = strings.ToLower(strings.TrimSpace(entry))
 		if _, dup := seen[entry]; dup || entry == "" {
@@ -309,7 +314,7 @@ func ReadCommitsAuthoring(in map[string]any) []string {
 		seen[entry] = struct{}{}
 		out = append(out, entry)
 	}
-	return out
+	return out, explicit
 }
 
 // Has reports whether nameWithOwner is in the set, either by its full

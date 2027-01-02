@@ -68,6 +68,8 @@ metrics-cli --user <your-login> \
 
 ## Notes
 
+For an organization or a repository it owns, set `commits_authoring` to a contributor's name or email address to use `plugin_languages_indepth`. With the default `.user.login`, the card shows repository language statistics and omits line counts from the most-used section.
+
 `plugin_languages_analysis_timeout` and `plugin_languages_analysis_timeout_repositories` are in minutes, or a duration with a unit such as `90s` or `1h`. A value outside the range shown in the table is clamped to it, with a warning in the log.
 
 `plugin_languages_analysis_timeout_repositories` is one budget for each repository, from the start of its clone; upstream starts it with the analysis, after the clone.

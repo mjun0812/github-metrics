@@ -524,7 +524,7 @@ func writeDetailsRows(b *strings.Builder, bars []plugins.LanguageStat, lines []i
 		numCols = 1
 	}
 	colW := float64(chrome.CardWidth) / float64(numCols)
-	showLines := detailIncludes(details, "lines")
+	showLines := lines != nil && detailIncludes(details, "lines")
 	showBytes := detailIncludes(details, "bytes-size")
 	showPct := detailIncludes(details, "percentage")
 
@@ -579,17 +579,17 @@ func indepthResult(pc *templates.PartialContext) (*IndepthResult, bool) {
 	return r, ok && r != nil && !r.Skipped
 }
 
-// indepthLines returns the lines of each most-used bar, 0 without an
+// indepthLines returns the lines of each most-used bar, nil without an
 // indepth analysis. The indepth "Other" row, last of the bars, holds the
 // missed lines, without those of a language it takes over at the limit,
 // as upstream's does, whatever its name: a language aliased to "Other"
 // keeps its own row and lines.
 func indepthLines(pc *templates.PartialContext, bars []plugins.LanguageStat) []int64 {
-	lines := make([]int64, len(bars))
 	ind, ok := indepthResult(pc)
 	if !ok {
-		return lines
+		return nil
 	}
+	lines := make([]int64, len(bars))
 	for i, lang := range bars {
 		lines[i] = ind.Total.Lines[lang.Name]
 	}

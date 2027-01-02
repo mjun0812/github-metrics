@@ -68,6 +68,8 @@ metrics-cli --user <your-login> \
 
 ## 備考
 
+組織や組織が所有するリポジトリで `plugin_languages_indepth` を使うには、`commits_authoring` に貢献者の名前やメールアドレスを指定します。既定の `.user.login` ではリポジトリの言語統計を表示し、`most-used` の行数は省略します。
+
 `plugin_languages_analysis_timeout` と `plugin_languages_analysis_timeout_repositories` の単位は分です (`90s` や `1h` のように単位付きの時間も指定できます)。表の範囲外の値は範囲内に丸められ、ログに警告が出力されます。
 
 `plugin_languages_analysis_timeout_repositories` はリポジトリごとの一つの持ち時間で、クローンの開始から数えます。アップストリームではクローンの後、解析の開始から数えます。

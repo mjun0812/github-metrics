@@ -5,12 +5,14 @@ import (
 	"errors"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/mjun0812/github-metrics/internal/dataprovider/dataprovidertest"
 	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/plugins/languages"
+	"github.com/mjun0812/github-metrics/internal/templates"
 )
 
 // repos is a small octocat-shaped fixture: 3 repos covering Go,
@@ -313,45 +315,40 @@ func TestRun_CountsForksInList(t *testing.T) {
 	}
 }
 
-// TestIndepthRun_SkipsOrganizations asserts the indepth sub-mode skips
-// an organization render: it counts the bytes of commits authored by
-// the rendered login, an organization authors none, and a completed
-// zero-count analysis would replace the repository language stats.
-func TestIndepthRun_SkipsOrganizations(t *testing.T) {
+func TestIndepthRun_OrganizationDefaultKeepsBarsWithoutLines(t *testing.T) {
 	t.Parallel()
 	data := plugins.NewData()
+	data.Organization = &plugins.Organization{Login: "octo-org"}
 	data.Computed.RepositoryList = octocatRepos()
 	pc := &plugins.PluginContext{
 		Inputs: map[string]any{
 			"user":                     "octo-org",
 			"plugin_languages":         true,
 			"plugin_languages_indepth": true,
+			"plugin_languages_details": "lines,percentage",
+			"commits_authoring":        ".user.login",
 		},
-		Data: data,
-		Provider: &dataprovidertest.CountingMock{
-			ProfileFn: func(context.Context) (*plugins.Profile, error) {
-				return &plugins.Profile{
-					Kind:         plugins.ProfileKindOrganization,
-					Organization: &plugins.Organization{Login: "octo-org"},
-				}, nil
-			},
-		},
-		Now: time.Now,
+		Data: data, Provider: dataprovidertest.FromData(data), Now: time.Now,
 	}
-
-	out, err := languages.IndepthPlugin.Run(context.Background(), pc)
+	standard, err := languages.Plugin.Run(t.Context(), pc)
 	if err != nil {
-		t.Fatalf("Run: %v", err)
+		t.Fatal(err)
 	}
-	result, ok := out.(*languages.IndepthResult)
-	if !ok {
-		t.Fatalf("Run returned %T, want *languages.IndepthResult", out)
+	out, err := languages.IndepthPlugin.Run(t.Context(), pc)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if !result.Skipped || result.SkippedReason != plugins.SkipReasonOrganization {
-		t.Fatalf("Skipped = %v, SkippedReason = %q; want a %q skip",
-			result.Skipped, result.SkippedReason, plugins.SkipReasonOrganization)
+	result := out.(*languages.IndepthResult)
+	if !result.Skipped || result.SkippedReason != plugins.SkipReasonOrganization || len(result.Analyzed) != 0 {
+		t.Fatalf("expected skipped organization analysis, got %+v", result)
 	}
-	if len(result.Analyzed) != 0 {
-		t.Fatalf("Analyzed = %v, want no repository analyzed", result.Analyzed)
+	data.SetPlugin(languages.Name, standard)
+	data.SetPlugin(languages.IndepthName, result)
+	svg, _, err := languages.Partial(t.Context(), &templates.PartialContext{Data: data})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(svg, `class="languages-progress"`) || !strings.Contains(svg, "%<") || strings.Contains(svg, " lines") {
+		t.Errorf("expected language bars with percentages and no line counts, got %s", svg)
 	}
 }
