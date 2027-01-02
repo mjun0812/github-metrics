@@ -35,10 +35,15 @@ updates:
       prefix: "chore(ci)"
       include: scope
 
-  # Dockerfile base images (golang / rust / debian). Weekly so security
-  # patches for the runtime image land within a week without manual
-  # tracking.
+  # Check Dockerfile base images weekly for runtime patches.
   - package-ecosystem: docker
+    # Renovate updates the Rust image together with mise.toml.
+    ignore:
+      - dependency-name: rust
+        update-types:
+          - "version-update:semver-major"
+          - "version-update:semver-minor"
+          - "version-update:semver-patch"
     directory: /
     schedule:
       interval: weekly

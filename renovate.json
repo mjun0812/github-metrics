@@ -1,0 +1,48 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended"],
+  "enabledManagers": ["mise", "custom.regex"],
+  "labels": ["dependencies"],
+  "assignees": ["mjun0812"],
+  "commitMessagePrefix": "chore(deps):",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^\\.github/workflows/(go-ci|release|regen-doc-samples)\\.yml$/"],
+      "matchStrings": [
+        "GO_VERSION: \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"",
+        "image: golang:(?<currentValue>\\d+\\.\\d+\\.\\d+)-bookworm"
+      ],
+      "depNameTemplate": "go",
+      "packageNameTemplate": "golang/go",
+      "datasourceTemplate": "github-tags",
+      "extractVersionTemplate": "^go(?<version>\\S+)"
+    },
+    {
+      "customType": "regex",
+      "managerFilePatterns": ["/^Dockerfile$/"],
+      "matchStrings": ["rust:(?<currentValue>\\d+\\.\\d+\\.\\d+)-bookworm"],
+      "depNameTemplate": "rust",
+      "datasourceTemplate": "rust-version"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchManagers": ["mise"],
+      "groupName": "mise tools"
+    },
+    {
+      "matchDepNames": ["go", "golangci-lint"],
+      "groupName": "Go toolchain"
+    },
+    {
+      "matchDepNames": ["rust"],
+      "groupName": "Rust toolchain"
+    },
+    {
+      "description": "Update cargo-about manually with both release checksums in Dockerfile.",
+      "matchPackageNames": ["EmbarkStudios/cargo-about"],
+      "enabled": false
+    }
+  ]
+}
