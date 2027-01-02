@@ -323,7 +323,7 @@ jobs:
       # The binaries embed resvg compiled to WebAssembly. Build it once
       # (the module is the same for every target) with the Rust
       # toolchain, wasm-opt and cargo-about pinned in mise.toml.
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - uses: jdx/mise-action@52c224d3fd1306f28093070a2459b5ad26d3fcf7 # v5.8.0
         with:
           install_args: rust aqua:WebAssembly/binaryen github:EmbarkStudios/cargo-about
       - name: Build resvg.wasm
