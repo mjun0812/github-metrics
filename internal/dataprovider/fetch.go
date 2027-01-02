@@ -9,6 +9,8 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/vektah/gqlparser/v2/gqlerror"
+
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
 	"github.com/mjun0812/github-metrics/internal/plugins"
@@ -87,32 +89,18 @@ func (p *Provider) fetchProfile(ctx context.Context) (*plugins.Profile, error) {
 		}, nil
 	}
 
-	// A token can be refused single fields of the organization query: a
-	// GitHub Actions installation token (a workflow's GITHUB_TOKEN)
-	// cannot read membersWithRole, and GraphQL's non-null propagation
-	// then nulls out the whole organization object. Retry with the
-	// public identity fields every token can read before concluding the
-	// login does not exist; the counts the full query carries stay 0.
-	// An empty `{"data": null}` reply is GitHub's secondary rate limit
-	// (#732), not a field refusal, and must keep surfacing as an error:
-	// a successful retry would mask it behind a zero-count profile.
-	if orgErr != nil && !isTransient(orgErr) && !queryTooHeavy(orgErr) &&
-		!errors.Is(orgErr, githubapi.ErrEmptyGraphQLResponse) {
+	// A denied non-null field can null out the whole organization.
+	if membersDenied, retry := deniedOrganizationFields(orgErr); retry {
 		basicResp, basicErr := p.gql.OrganizationBasic(ctx, p.login)
-		if basicErr == nil && basicResp != nil && basicResp.Organization != nil {
+		if basicErr != nil {
+			orgErr = fmt.Errorf("%w; OrganizationBasic: %w", orgErr, basicErr)
+		} else if basicResp.Organization != nil {
 			p.logger.Warn(
 				"dataprovider: the token cannot read every organization profile field; member, package and sponsor counts stay 0",
 				"login", p.login, "err", orgErr)
-			return &plugins.Profile{
-				Kind:         plugins.ProfileKindOrganization,
-				Organization: organizationBasicFromGraphQL(basicResp.Organization),
-			}, nil
-		}
-		// A canceled or timed-out fallback describes the caller's ctx,
-		// not the account: surface it wrapped so memoize's context-error
-		// exemption keeps it out of the cache.
-		if basicErr != nil && (errors.Is(basicErr, context.Canceled) || errors.Is(basicErr, context.DeadlineExceeded)) {
-			return nil, fmt.Errorf("dataprovider: organization(%q): %w", p.login, basicErr)
+			organization := organizationBasicFromGraphQL(basicResp.Organization)
+			organization.MembersDenied = membersDenied
+			return &plugins.Profile{Kind: plugins.ProfileKindOrganization, Organization: organization}, nil
 		}
 	}
 
@@ -130,6 +118,30 @@ func (p *Provider) fetchProfile(ctx context.Context) (*plugins.Profile, error) {
 		return nil, fmt.Errorf("dataprovider: organization(%q): %w", p.login, orgErr)
 	}
 	return nil, fmt.Errorf("dataprovider: %q: account not found", p.login)
+}
+
+// deniedOrganizationFields permits a smaller query only when every error
+// denies access to a field it omits. genqlient keeps the path and message
+// but drops GitHub's top-level error type.
+func deniedOrganizationFields(err error) (membersDenied, retry bool) {
+	failures, ok := errors.AsType[gqlerror.List](err)
+	if !ok {
+		return false, false
+	}
+	for _, failure := range failures {
+		if failure.Message != "Resource not accessible by integration" {
+			return false, false
+		}
+		switch failure.Path.String() {
+		case "organization.membersWithRole":
+			membersDenied = true
+		case "organization.packages", "organization.sponsorshipsAsSponsor", "organization.sponsorshipsAsMaintainer":
+			continue
+		default:
+			return false, false
+		}
+	}
+	return membersDenied, true
 }
 
 // userFromGraphQL converts the genqlient-generated user payload into

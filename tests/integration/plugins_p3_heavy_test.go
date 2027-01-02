@@ -19,6 +19,7 @@ import (
 	"github.com/mjun0812/github-metrics/internal/engine"
 	"github.com/mjun0812/github-metrics/internal/githubapi"
 	"github.com/mjun0812/github-metrics/internal/httpx"
+	"github.com/mjun0812/github-metrics/internal/plugins"
 	"github.com/mjun0812/github-metrics/internal/render"
 
 	_ "github.com/mjun0812/github-metrics/internal/plugins/languages"
@@ -226,4 +227,48 @@ func snippet(s string) string {
 		return s
 	}
 	return s[:max] + "..."
+}
+
+func TestComputeSVG_OrganizationExplicitAuthor(t *testing.T) {
+	t.Parallel()
+	source := makeHeavyRepo(t, t.TempDir(), map[string]string{"main.go": "package main\nfunc main() {}\n"})
+	cloner := &fsCloner{sources: map[string]string{
+		"https://github.com/github/site.git":        source,
+		"https://github.com/github/hello-world.git": source,
+	}}
+	for _, template := range []string{"classic", "repository"} {
+		t.Run(template, func(t *testing.T) {
+			deps, _ := newEngineDeps(t, map[string]string{
+				"User":         `{"data":{"user":null}}`,
+				"Organization": orgGithub,
+				"OrganizationRepositories": `{"data":{"organization":{"repositories":{"totalCount":1,"pageInfo":{"hasNextPage":false},"nodes":[{
+					"nameWithOwner":"github/site","languages":{"edges":[{"size":200,"node":{"name":"Rust"}}]}
+				}]}}}}`,
+				"Repository": strings.NewReplacer("octocat", "github", `"__typename": "User"`, `"__typename": "Organization"`).Replace(repositoryHelloWorld),
+			})
+			deps.HistoryClone = cloner.Clone
+			request := engine.Request{
+				Login: "github", Account: plugins.AccountUser, Template: template, Format: "svg",
+				Inputs: map[string]any{
+					"plugin_languages":         true,
+					"plugin_languages_indepth": true,
+					"plugin_languages_details": "lines",
+					"commits_authoring":        "octocat@example.com",
+				},
+			}
+			if template == "repository" {
+				request.Account = plugins.AccountRepository
+				request.Repo = "hello-world"
+				request.Inputs["repo"] = request.Repo
+			}
+			result, err := engine.Compute(t.Context(), request, deps)
+			if err != nil {
+				t.Fatal(err)
+			}
+			output := string(result.Output)
+			if !strings.Contains(output, `data-language="Go" data-bytes="26"`) || !strings.Contains(output, ">2 lines<") {
+				t.Errorf("expected 26 Go bytes and two added lines, errors %v, output %s", result.Errors, snippet(output))
+			}
+		})
+	}
 }

@@ -374,6 +374,61 @@ func TestProvider_Profile_OrgFallsBackToIdentityQuery(t *testing.T) {
 	}
 }
 
+func TestProvider_Profile_OnlyRetriesDeniedOrgFields(t *testing.T) {
+	t.Parallel()
+	for _, sample := range []struct {
+		name   string
+		body   string
+		status int
+	}{
+		{name: "HTTP rate limit", status: http.StatusTooManyRequests},
+		{name: "GraphQL rate limit", body: `{"data":null,"errors":[{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}`},
+		{name: "empty data", body: `{"data":null}`},
+		{name: "unknown organization", body: `{"errors":[{"type":"NOT_FOUND","path":["organization"],"message":"Could not resolve to an Organization"}]}`},
+		{name: "members error", body: `{"errors":[{"path":["organization","membersWithRole"],"message":"Something went wrong"}]}`},
+		{name: "mixed errors", body: `{"errors":[
+			{"path":["organization","membersWithRole"],"message":"Resource not accessible by integration"},
+			{"type":"RATE_LIMITED","message":"API rate limit exceeded"}]}`},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			t.Parallel()
+			transport := &opStatusTransport{inner: newCountingTransport()}
+			transport.inner.setResponse("User", userNotFoundBody)
+			transport.inner.setResponse("Organization", sample.body)
+			transport.inner.setResponse("OrganizationBasic", orgResponseBody)
+			if sample.status != 0 {
+				transport.status = map[string]int{"Organization": sample.status}
+			}
+			_, err := newProviderWith(t, transport).Profile(t.Context())
+			if err == nil || !strings.Contains(err.Error(), `organization("octocat")`) {
+				t.Errorf("expected organization lookup error, got %v", err)
+			}
+			if calls := transport.calls["OrganizationBasic"]; calls != 0 {
+				t.Errorf("OrganizationBasic called %d times, want 0", calls)
+			}
+		})
+	}
+}
+
+func TestProvider_Profile_ReportsBasicQueryFailure(t *testing.T) {
+	t.Parallel()
+	transport := newCountingTransport()
+	transport.setResponse("User", userNotFoundBody)
+	transport.setResponse("Organization", orgFieldForbiddenBody)
+	transport.setResponse("OrganizationBasic", `{"data":null}`)
+	_, err := newProviderWith(t, transport).Profile(t.Context())
+	if !errors.Is(err, githubapi.ErrEmptyGraphQLResponse) {
+		t.Errorf("expected empty OrganizationBasic response, got %v", err)
+	}
+
+	unavailable := &opStatusTransport{inner: transport, status: map[string]int{"OrganizationBasic": http.StatusServiceUnavailable}}
+	_, err = newProviderWith(t, unavailable).Profile(t.Context())
+	var statusErr *httpx.StatusError
+	if !errors.As(err, &statusErr) || statusErr.StatusCode != http.StatusServiceUnavailable {
+		t.Errorf("expected OrganizationBasic HTTP 503, got %v", err)
+	}
+}
+
 // TestProvider_Profile_ErrorNamesBothLookups verifies that when the
 // organization lookups fail after a user NOT_FOUND, the error names the
 // organization cause too: the user error alone reads as "no such

@@ -489,28 +489,35 @@ func TestReadDuration(t *testing.T) {
 
 func TestReadCommitsAuthoring(t *testing.T) {
 	cases := []struct {
-		name string
-		in   map[string]any
-		want []string
+		name     string
+		in       map[string]any
+		want     []string
+		explicit bool
 	}{
-		{"absent is the login", map[string]any{"user": "Octocat"}, []string{"octocat"}},
-		{"absent without login", map[string]any{}, []string{}},
-		{"placeholder is the login", map[string]any{"user": "octocat", "commits_authoring": ".user.login"}, []string{"octocat"}},
+		{"absent is the login", map[string]any{"user": "Octocat"}, []string{"octocat"}, false},
+		{"absent without login", map[string]any{}, []string{}, false},
+		{"placeholder is the login", map[string]any{"user": "octocat", "commits_authoring": ".user.login"}, []string{"octocat"}, false},
 		{
 			"explicit list replaces the login",
 			map[string]any{"user": "octocat", "commits_authoring": "Mona Lisa, mona@example.com"},
 			[]string{"mona lisa", "mona@example.com"},
+			true,
 		},
 		{
 			"placeholder among others, duplicates dropped",
 			map[string]any{"user": "octocat", "commits_authoring": "octocat, .user.login, Octo Cat"},
 			[]string{"octocat", "octo cat"},
+			true,
 		},
-		{"explicit empty matches nothing", map[string]any{"user": "octocat", "commits_authoring": ""}, []string{}},
+		{"explicit empty matches nothing", map[string]any{"user": "octocat", "commits_authoring": ""}, []string{}, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := pluginutil.ReadCommitsAuthoring(tc.in); !reflect.DeepEqual(got, tc.want) {
+			got, explicit := pluginutil.ReadCommitsAuthoring(tc.in)
+			if explicit != tc.explicit {
+				t.Errorf("explicit = %v, want %v", explicit, tc.explicit)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
 				t.Errorf("ReadCommitsAuthoring = %#v, want %#v", got, tc.want)
 			}
 		})

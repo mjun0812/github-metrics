@@ -253,6 +253,7 @@ type Organization struct {
 	Sponsoring               int
 	SponsorshipsAsMaintainer int
 	MembersCount             int
+	MembersDenied            bool `json:"-"`
 	Members                  []OrgMember
 }
 
